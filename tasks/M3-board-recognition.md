@@ -30,7 +30,7 @@
 - [x] **M3-11** Combine with the first-move rule from the parser (`1...`) and legality, per PRD §7.3. Expose `side_to_move(marker, first_move_token, board)`.
 
 ### Benchmark and fallback
-- [ ] **M3-12** *Script done (`scripts/bench_board.py`, real folder or `--synthetic N`); needs the real ChessQ weights and ~50 book diagrams, which I can't download or get from here.* Collect ~50 diagrams from different books (private fixtures) + their true FENs. Script `models/bench_board.py` reports exact-board accuracy, per-square accuracy, latency on the reference server (4 vCPU / 8 GB, no GPU).
+- [~] **M3-12** *6 real book diagrams so far: 6/6 exact (docs/benchmarks/board-reading.md, tests/test_real_diagrams.py). Grow the set towards ~50.* Collect ~50 diagrams from different books (private fixtures) + their true FENs. Script `models/bench_board.py` reports exact-board accuracy, per-square accuracy, latency on the reference server (4 vCPU / 8 GB, no GPU).
 - [x] **M3-13** Synthetic diagram generator (`models/synth/`): render random legal-ish positions with several open chess fonts (check font licenses), hatched/grey/plain dark squares, borders, coordinates, plus augmentations. Used for the benchmark's public part and for training.
-- [ ] **M3-14** *Waiting on the M3-12 benchmark.* If ChessQ < 95% exact boards: train the fallback CNN (PyTorch, export ONNX, ~1 MB) on synthetic data, evaluate on the same benchmark, ship as `BOARD_READER=cnn`. Training/eval scripts in `models/`.
+- [ ] **M3-14** *Not needed so far: ChessQ is 100% on the real set.* If ChessQ < 95% exact boards: train the fallback CNN (PyTorch, export ONNX, ~1 MB) on synthetic data, evaluate on the same benchmark, ship as `BOARD_READER=cnn`. Training/eval scripts in `models/`.
 - [x] **M3-15** Tests: layout detection on synthetic pages; FEN for the sample (private fixture, skipped in public CI if missing); sanity-check unit tests.
