@@ -1,0 +1,24 @@
+[Event "Malmö/Copenhagen"]
+[Site "?"]
+[Date "2005.??.??"]
+[Round "?"]
+[White "Nakamura"]
+[Black "Hillarp Persson"]
+[Result "1-0"]
+[FEN "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1"]
+[SetUp "1"]
+
+{ Bishop against three connected pawns. How it ends depends on which files the pawns stand on and how far they have advanced.
+
+Here the black king is far from the pawns, which should decide the game in White's favour. }
+1... Ke7 { Black wants ...Kf7 to blockade the pawns. } 2. Kg5 $2 (
+{ The winning idea was } 2. Kg6 $1 Kf8 ( 2... Bf7+ 3. Kg7 Bh5 4. g4 { and } ) (
+2... Bf3 3. Kg7 Bh5 4. g4 { also win for White. } ) 3. g4 Kg8 4. g5 Be4 5. Kf6
+Kh7 6. Ke6 $1 Bf3 7. Kf7 Be4 8. g6+ Kh6 9. g7 Bd5+ 10. Kf8
+{ and the g-pawn queens. } ) 2... Kf7 3. g4 Bf3 4. h5 Kg7 $1
+{ Black must hurry. } ( 4... Be2 $2 { is too slow: } 5. h6 Bc4 6. Kf4 Kg8 7. g5
+Kh7 8. Ke5 Bd3 9. Ke6 ) 5. Kh4 ( 5. h6+ Kh7 { and } ) ( 5. f6+ Kh7
+{ both hold the draw for Black. } ) 5... Bd1 $2 { The losing mistake. } ( 5...
+Be4 $1 { stopping g5 was the only drawing move. } ) 6. g5 $1 Bc2 7. h6+ Kh7 8.
+Kg4 Bb1 9. Kf4 Bc2 10. Ke5 Bd3 11. Ke6 Bc4+ 12. Ke7 Bb3 13. f6 Kg6 14. f7 Bxf7
+15. h7 Kxh7 16. Kxf7 Kh8 17. Kg6 1-0

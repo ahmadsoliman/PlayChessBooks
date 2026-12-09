@@ -19,7 +19,9 @@ import { EvalBar } from './EvalBar'
 import { PlayPanel } from './play/PlayPanel'
 import { Controls } from './Controls'
 import { ExplorePanel } from './explore/ExplorePanel'
+import { LessonMenu } from './LessonMenu'
 import { LiveRegion } from './LiveRegion'
+import { Link } from './TopBar'
 import { StudyPanel } from './study/StudyPanel'
 import { StudyToolbar } from './StudyToolbar'
 
@@ -93,14 +95,22 @@ export function LessonScreen() {
 
   return (
     <div className="flex h-dvh flex-col bg-stone-100 text-stone-900">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-stone-300 bg-white px-4 py-2">
-        <h1 className="text-base font-bold lg:text-lg">{lesson.title}</h1>
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-stone-300 bg-white px-2 py-2 sm:gap-x-4 sm:px-4">
+        <Link
+          to="/"
+          aria-label="Library"
+          className="rounded-md px-2 py-1.5 text-sm hover:bg-stone-200"
+        >
+          ←<span className="hidden sm:inline"> Library</span>
+        </Link>
+        <h1 className="min-w-0 truncate text-base font-bold lg:text-lg">{lesson.title}</h1>
         {lesson.headers.Event && (
-          <span className="text-sm text-stone-500 italic">
+          <span className="hidden text-sm text-stone-500 italic lg:inline">
             {lesson.headers.Event}
             {lesson.headers.Date ? ` ${lesson.headers.Date.slice(0, 4)}` : ''}
           </span>
         )}
+        <LessonMenu />
         <nav role="tablist" aria-label="Mode" className="ml-auto flex gap-1">
           {MODES.map((m) => (
             <button

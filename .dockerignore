@@ -1,0 +1,14 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+frontend/dist
+frontend/public/engine
+frontend/test-results
+frontend/playwright-report
+backend/models
+fixtures-private
+.env
+.git

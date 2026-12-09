@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Import flow with a mocked API: upload → lesson → library → group → Copy PGN.
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+const lesson = JSON.parse(
+  readFileSync(new URL('../src/fixtures/bishop-vs-pawns.lesson.json', import.meta.url), 'utf8'),
+)
+const START_FEN = '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1'
+
+async function mockApi(page: Page, final: object) {
+  let polls = 0
+  await page.route('**/api/v1/extract', (route) =>
+    route.fulfill({ status: 202, json: { jobId: 'job1' } }),
+  )
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: polls++ === 0 ? { status: 'running', step: 'board' } : final }),
+  )
+}
+
+async function upload(page: Page) {
+  await page.goto('/import')
+  await page.getByLabel('Page image').setInputFiles({
+    name: 'page.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not really a png'),
+  })
+  await page.getByRole('button', { name: 'Read the page' }).click()
+}
+
+test('import a page, find it in the library, group it and copy its PGN', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  if (browserName === 'chromium')
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await expect(page.getByText('No lessons yet')).toBeVisible()
+
+  await mockApi(page, { status: 'done', lesson: { ...lesson, id: 'abc' } })
+  await upload(page)
+  await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
+  await expect(page).toHaveURL(/\/lesson\/abc/)
+
+  await page.getByRole('link', { name: 'Library' }).click()
+  const card = page.getByRole('listitem', { name: 'Nakamura – Hillarp Persson' })
+  await expect(card).toBeVisible()
+
+  await page.getByRole('button', { name: 'New group' }).click()
+  await page.getByLabel('Group name').fill('Endgames')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await card.getByText('More').click()
+  await card.getByLabel('Move to group').selectOption({ label: 'Endgames' })
+  await expect(page.getByRole('region', { name: 'Endgames' }).getByRole('listitem')).toHaveCount(1)
+
+  const moved = page.getByRole('region', { name: 'Endgames' }).getByRole('listitem')
+  await moved.getByText('More').click()
+  await moved.getByRole('button', { name: 'Copy PGN' }).click()
+  await expect(moved.getByRole('button', { name: 'PGN copied' })).toBeVisible()
+  const clip = (await page.evaluate('navigator.clipboard.readText()')) as string
+  expect(clip).toContain('[White "Nakamura"]')
+  expect(clip).toContain('17. Kg6 1-0')
+
+  // Still there after a reload: stored in IndexedDB.
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Endgames' }).getByRole('listitem')).toHaveCount(1)
+})
+
+test('a reading error explains itself and can open the board in Explore', async ({ page }) => {
+  await mockApi(page, {
+    status: 'error',
+    error: {
+      code: 'ILLEGAL_MOVE',
+      message: 'The move 2...Ke3 is not legal in this position.',
+      detail: { move: '2...Ke3', line: '1... Ke7 2. Kg5', sentence: '1...Ke7 2 Kg5 Ke3' },
+    },
+    partial: { startFen: START_FEN },
+  })
+  await upload(page)
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('2...Ke3 is not legal')
+  await expect(alert).toContainText('1... Ke7 2. Kg5')
+  await alert.getByRole('button', { name: 'Open the board in Explore' }).click()
+  await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByLabel('Lesson menu').click()
+  await page.getByRole('button', { name: 'Save to library' }).click()
+  await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}/)
+})

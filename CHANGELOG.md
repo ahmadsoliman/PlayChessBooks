@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0 (unreleased)
+
+First feature-complete version (milestones M0 to M7 of the [PRD](docs/PRD.md)).
+
+- **Study mode:** the author's lines as a move tree, text revealed as you reach it, fork cards at variations, breadcrumbs, key moments, guess the move, auto-play, NAG badges on the board.
+- **The author's ideas on the board:** threats, plans, prevented moves, targets, good and bad moves from the comments, drawn only when the position proves them.
+- **Explore** your own moves off the book, and **Play vs computer** (Stockfish in the browser) from any position, as either side, with an optional evaluation bar and best-move arrows.
+- **Import:** photo of a book page → board recognition (ChessQ), text reading (local OCR model, Gemini fallback), deterministic notation parser with clear errors, and "Open the board in Explore" when only the board was read.
+- **Library** in the browser: groups, rename, move, delete, Copy PGN, backup export and import.
+- **PWA:** installable, mobile friendly.
+- **Self-hosting:** production Docker Compose with Caddy (HTTPS), the backend and the OCR model.

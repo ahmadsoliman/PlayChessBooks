@@ -13,7 +13,7 @@ async function openOptions(page: Page) {
 }
 
 test('study mode hides the text until it is reached', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await expect(page.getByRole('button', { name: "Read the author's intro" })).toBeVisible()
   await expect(page.getByText('Bishop against three connected pawns')).toBeHidden()
   await page.getByRole('button', { name: "Read the author's intro" }).click()
@@ -23,7 +23,7 @@ test('study mode hides the text until it is reached', async ({ page }) => {
 
 test('navigate the variation tree with the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keyboard flow is desktop only')
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await expect(page.getByTestId('board')).toBeVisible()
   await page.keyboard.press('ArrowRight') // 1...Ke7
   await expect(current(page)).toHaveText('1... Ke7')
@@ -57,7 +57,7 @@ test('navigate the variation tree with the keyboard', async ({ page, isMobile })
 })
 
 test('both alternatives at move 5 are separate lines', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await openOptions(page)
   await page.getByLabel('Reveal all text').filter({ visible: true }).check()
   await chip(page, '5. h6+').click()
@@ -71,7 +71,7 @@ test('both alternatives at move 5 are separate lines', async ({ page }) => {
 })
 
 test('guess the move', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await openOptions(page)
   await page.getByLabel('Guess the move as').filter({ visible: true }).check()
   await expect(page.getByText('Your guess:')).toBeVisible()
@@ -80,7 +80,7 @@ test('guess the move', async ({ page }) => {
 })
 
 test('explore off-book moves and come back', async ({ page }) => {
-  await page.goto('/?mode=explore')
+  await page.goto('/lesson/sample?mode=explore')
   await expect(page.getByTestId('move-tree')).toBeVisible()
   // Play 1...Kc7 by clicking the king, then c7.
   const board = page.locator('cg-board')
@@ -99,7 +99,7 @@ test('explore off-book moves and come back', async ({ page }) => {
 })
 
 test("author's ideas are drawn on the board and can be turned off", async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   const arrows = page.locator('[data-testid="board"] svg.cg-shapes line')
   await page.getByRole('button', { name: 'Next move (→)' }).filter({ visible: true }).click() // 1...Ke7
   // "Black wants ...Kf7 to blockade the pawns." → an idea arrow e7→f7.

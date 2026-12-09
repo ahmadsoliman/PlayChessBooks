@@ -17,7 +17,7 @@ async function clickSquare(page: Page, square: string, orientation: 'white' | 'b
 }
 
 test('engine shows an evaluation and lines', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await page.getByRole('button', { name: 'Engine on (E)' }).click()
   await expect(page.getByTestId('eval-bar')).toBeVisible()
   await expect(page.getByTestId('engine-lines')).toContainText('depth', { timeout: 20_000 })
@@ -25,7 +25,7 @@ test('engine shows an evaluation and lines', async ({ page }) => {
 })
 
 test('play the position against the computer as Black', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await page.getByRole('tab', { name: 'Play vs computer' }).click()
   await expect(page.getByTestId('play-setup')).toContainText('Black is to move')
   await page.getByLabel('Computer strength').fill('0')
@@ -51,7 +51,7 @@ test('play the position against the computer as Black', async ({ page }) => {
 })
 
 test('computer moves first when it has the move', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/lesson/sample')
   await page.getByRole('tab', { name: 'Play vs computer' }).click()
   await page.getByRole('radio', { name: 'White' }).check()
   await page.getByLabel('Computer strength').fill('0')
