@@ -1,4 +1,12 @@
 fixtures-private/
 .env
 __pycache__/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 node_modules/
+dist/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo

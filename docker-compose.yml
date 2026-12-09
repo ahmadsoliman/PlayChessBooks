@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+services:
+  backend:
+    build: ./backend
+    ports: ["8000:8000"]
+    environment:
+      TMP_DIR: /tmp/playchessbooks
+      CORS_ORIGINS: '["http://localhost:5173"]'
+    tmpfs:
+      - /tmp/playchessbooks  # uploaded images never touch disk
+  frontend:
+    build: ./frontend
+    ports: ["5173:5173"]
+    environment:
+      API_URL: http://backend:8000
+    depends_on: [backend]
