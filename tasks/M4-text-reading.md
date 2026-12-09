@@ -25,7 +25,7 @@
 
 ### Gemini
 - [x] **M4-06** `GeminiReader` using `google-genai`: image part + prompt; temperature 0; returns markdown. Optional: response schema `{paragraphs: [{runs: [{text, bold}]}]}` to avoid markdown parsing errors.
-- [ ] **M4-07** Fallback logic: if the M5 parser fails (illegal move, unanchored variation, no moves found) on local output, retry text reading once with Gemini when `LLM_FALLBACK=gemini` and a key is set. Record which reader produced the lesson (in job metadata, not stored with the image).
+- [x] **M4-07** Fallback logic: if the M5 parser fails (illegal move, unanchored variation, no moves found) on local output, retry text reading once with Gemini when `LLM_FALLBACK=gemini` and a key is set. Record which reader produced the lesson (in job metadata, not stored with the image).
 - [x] **M4-08** Cost/usage guard: per-IP rate limit (shared with the extract endpoint), daily global cap on Gemini calls via config.
 
 ### Benchmark

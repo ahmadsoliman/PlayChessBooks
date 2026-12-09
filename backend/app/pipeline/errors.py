@@ -14,6 +14,8 @@ ErrorCode = Literal[
     "RATE_LIMITED",
     "PROVIDER_ERROR",
     "MODEL_MISSING",
+    "TIMEOUT",
+    "NOT_FOUND",
 ]
 
 
@@ -23,3 +25,4 @@ class PipelineError(Exception):
         self.code = code
         self.message = message
         self.detail = detail
+        self.partial: dict[str, Any] | None = None  # e.g. {"startFen": ...} when the board was read

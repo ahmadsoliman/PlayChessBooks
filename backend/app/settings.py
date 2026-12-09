@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     rate_limit_per_ip: str = "20/hour"
     tmp_dir: str = "/tmp/playchessbooks"
+    job_timeout_s: float = 120
+    trust_proxy_headers: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
 
 
