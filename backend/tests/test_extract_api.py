@@ -193,3 +193,79 @@ def test_rate_limiter_spec(spec: str) -> None:
     assert all(limiter.allow("a") for _ in range(n))
     assert not limiter.allow("a")
     assert limiter.allow("b")
+
+
+def test_board_endpoint_reads_only_the_board(tmp_path: Path) -> None:
+    text = StubText("local_ocr", SAMPLE_MD)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), text))
+    with client:
+        r = client.post("/api/v1/board", files={"image": ("p.png", page_png(), "image/png")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["fen"] == SAMPLE_FEN  # "B" read from the marker
+    assert body["sideKnown"] is True
+    assert body["lowConfidence"] == []
+    assert text.calls == 0  # the page text is not read
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_board_endpoint_returns_an_illegal_board_for_fixing(tmp_path: Path) -> None:
+    # Both kings in check from each other's rooks: not legal for either side.
+    client, _ = make_client(
+        tmp_path, Readers(StubBoard("r3k3/8/8/8/8/8/8/R3K3"), StubText("x", ""))
+    )
+    with client:
+        r = client.post("/api/v1/board", files={"image": ("p.png", page_png(), "image/png")})
+    assert r.status_code == 200
+    assert r.json()["fen"].startswith("r3k3/8/8/8/8/8/8/R3K3 ")
+
+
+def test_extract_with_confirmed_position_skips_the_board(tmp_path: Path) -> None:
+    class FailingBoard:
+        def read(self, board_crop: Image.Image) -> BoardResult:
+            raise AssertionError("the board must not be read again")
+
+    client, _ = make_client(tmp_path, Readers(FailingBoard(), StubText("x", SAMPLE_MD)))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": SAMPLE_FEN},
+            files={"image": ("p.png", page_png(), "image/png")},
+        )
+        body = wait(client, r.json()["jobId"])
+    assert body["status"] == "done", body
+    assert body["lesson"]["startFen"] == SAMPLE_FEN
+
+
+def test_extract_rejects_an_illegal_confirmed_position(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": "8/8/8/8/8/8/8/K7 w - - 0 1"},
+            files={"image": ("p.png", page_png(), "image/png")},
+        )
+    assert r.status_code == 400
+    assert "Black has no king" in r.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("fen", "problem"),
+    [
+        ("8/8/8/8/8/8/8/K7 w - - 0 1", "Black has no king"),
+        ("k7/8/8/8/8/8/8/K6P w - - 0 1", "first or last rank"),
+        ("k6R/8/8/8/8/8/8/K7 w - - 0 1", "not to move is in check"),
+        ("r3k3/8/8/8/8/8/8/4K3 b KQkq - 0 1", "Castling rights"),
+        ("not a fen", "not a valid FEN"),
+    ],
+)
+def test_fen_problems(fen: str, problem: str) -> None:
+    from app.pipeline.board import fen_problems
+
+    assert any(problem in p for p in fen_problems(fen))
+
+
+def test_fen_problems_legal() -> None:
+    from app.pipeline.board import fen_problems
+
+    assert fen_problems(SAMPLE_FEN) == []

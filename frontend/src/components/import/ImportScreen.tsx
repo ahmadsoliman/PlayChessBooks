@@ -4,28 +4,38 @@ import {
   ApiError,
   downscale,
   ERROR_HELP,
+  readBoard,
   startExtract,
   waitForJob,
   type JobError,
   type JobStep,
 } from '../../lib/api'
-import { boardOnlyLesson, listGroups, saveLesson } from '../../lib/library'
+import { parseFen, type EditorPosition } from '../../lib/boardEdit'
+import { openPosition } from '../../lib/openPosition'
+import { BoardEditor } from '../editor/BoardEditor'
+import { listGroups, saveLesson } from '../../lib/library'
 import { navigate } from '../../lib/router'
-import { setUnsaved, UNSAVED_ID } from '../../lib/unsaved'
 import type { Group } from '../../types/lesson'
 import { TopBar } from '../TopBar'
 
+// The board is read and reviewed first (PRD §22.3), so the job only reads the text.
 const STEPS: { step: JobStep; label: string }[] = [
-  { step: 'layout', label: 'Finding the diagram' },
-  { step: 'board', label: 'Reading the board' },
+  { step: 'layout', label: 'Finding the text' },
   { step: 'text', label: 'Reading the text' },
   { step: 'tree', label: 'Building the move tree' },
 ]
 
 type Phase =
   | { kind: 'pick' }
+  | { kind: 'reading-board' }
+  | { kind: 'review'; position: EditorPosition; unsure: string[]; sideKnown: boolean }
   | { kind: 'working'; step: JobStep | null }
   | { kind: 'error'; error: JobError; startFen?: string }
+
+const toError = (e: unknown): JobError => {
+  const err = e instanceof ApiError ? e : new ApiError('NETWORK', 'Could not reach the server.')
+  return { code: err.code, message: err.message, detail: {} }
+}
 
 const BUTTON = 'rounded-md border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-100'
 
@@ -36,6 +46,7 @@ export function ImportScreen() {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' })
   const [dragOver, setDragOver] = useState(false)
   const abort = useRef<AbortController | null>(null)
+  const upload = useRef<Blob | null>(null)
 
   useEffect(() => {
     void listGroups().then(setGroups)
@@ -47,17 +58,40 @@ export function ImportScreen() {
   const pick = (f: File | undefined | null) => {
     if (f) {
       setFile(f)
+      upload.current = null
       setPhase({ kind: 'pick' })
     }
   }
 
-  const run = async () => {
+  /** Step 1: read the board only, then let the user review it. */
+  const readFirst = async () => {
+    if (!file) return
+    setPhase({ kind: 'reading-board' })
+    try {
+      upload.current = upload.current ?? (await downscale(file))
+      const board = await readBoard(upload.current)
+      const position = parseFen(board.fen)
+      if (!position) throw new ApiError('BOARD_INVALID', 'The board could not be read.')
+      setPhase({
+        kind: 'review',
+        position,
+        unsure: board.lowConfidence,
+        sideKnown: board.sideKnown,
+      })
+    } catch (e) {
+      setPhase({ kind: 'error', error: toError(e) })
+    }
+  }
+
+  /** Step 2: read the text from the confirmed position. */
+  const run = async (startFen: string) => {
     if (!file) return
     const ctrl = new AbortController()
     abort.current = ctrl
     setPhase({ kind: 'working', step: null })
     try {
-      const jobId = await startExtract(await downscale(file))
+      upload.current = upload.current ?? (await downscale(file))
+      const jobId = await startExtract(upload.current, 'figurine-wb', startFen)
       const job = await waitForJob(
         jobId,
         (j) => !ctrl.signal.aborted && setPhase({ kind: 'working', step: j.step ?? null }),
@@ -75,8 +109,7 @@ export function ImportScreen() {
       })
     } catch (e) {
       if (ctrl.signal.aborted) return
-      const err = e instanceof ApiError ? e : new ApiError('NETWORK', 'Could not reach the server.')
-      setPhase({ kind: 'error', error: { code: err.code, message: err.message, detail: {} } })
+      setPhase({ kind: 'error', error: toError(e), startFen })
     }
   }
 
@@ -85,22 +118,17 @@ export function ImportScreen() {
     setPhase({ kind: 'pick' })
   }
 
-  const exploreBoard = (fen: string) => {
-    setUnsaved(boardOnlyLesson(fen))
-    navigate(`/lesson/${UNSAVED_ID}?mode=explore`)
-  }
-
   return (
     <div className="min-h-dvh bg-stone-100 text-stone-900">
       <TopBar />
-      <main className="mx-auto max-w-2xl p-4">
+      <main className={`mx-auto p-4 ${phase.kind === 'review' ? 'max-w-6xl' : 'max-w-2xl'}`}>
         <h1 className="text-xl font-bold">Import a book page</h1>
         <p className="mt-1 text-stone-600">
           One diagram per photo. Take it straight on, in good light, with the diagram and its text
           in view.
         </p>
 
-        {phase.kind !== 'working' && (
+        {(phase.kind === 'pick' || phase.kind === 'error' || phase.kind === 'reading-board') && (
           <>
             <div
               data-testid="drop-zone"
@@ -172,17 +200,58 @@ export function ImportScreen() {
             </div>
 
             <button
-              disabled={!file}
-              onClick={run}
+              disabled={!file || phase.kind === 'reading-board'}
+              onClick={readFirst}
               className="mt-4 w-full rounded-md bg-stone-800 px-4 py-3 font-semibold text-white hover:bg-stone-700 disabled:opacity-40"
             >
-              Read the page
+              {phase.kind === 'reading-board' ? 'Reading the board…' : 'Read the page'}
             </button>
             <p className="mt-2 text-xs text-stone-500">
               The photo is sent to the server, read, and deleted right after. It may be sent to
               Google Gemini when the local reader can't read the text.
             </p>
           </>
+        )}
+
+        {phase.kind === 'review' && (
+          <section aria-label="Check the board" className="mt-4">
+            <h2 className="text-lg font-semibold">Check the board</h2>
+            <p className="mb-3 text-stone-600">
+              Compare it with the photo and fix anything that was misread
+              {phase.sideKnown ? '' : ', including who is to move'}. The moves in the text are read
+              from this position.
+            </p>
+            {preview && (
+              <details className="mb-3" open>
+                <summary className="cursor-pointer text-sm text-stone-600">Photo</summary>
+                <img src={preview} alt="Your photo" className="mt-2 max-h-80 rounded shadow" />
+              </details>
+            )}
+            <BoardEditor
+              value={phase.position}
+              unsure={phase.unsure}
+              onChange={(position) => setPhase({ ...phase, position })}
+              actions={(fen) => (
+                <>
+                  <button
+                    onClick={() => run(fen)}
+                    className="rounded-md bg-stone-800 px-4 py-2 font-semibold text-white hover:bg-stone-700"
+                  >
+                    Looks right, read the text
+                  </button>
+                  <button className={BUTTON} onClick={() => openPosition(fen, 'explore')}>
+                    Just explore it
+                  </button>
+                  <button className={BUTTON} onClick={() => openPosition(fen, 'play')}>
+                    Play vs computer
+                  </button>
+                </>
+              )}
+            />
+            <button className={`${BUTTON} mt-3`} onClick={() => setPhase({ kind: 'pick' })}>
+              Choose another photo
+            </button>
+          </section>
         )}
 
         {phase.kind === 'working' && (
@@ -232,11 +301,14 @@ export function ImportScreen() {
               </dl>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button className={BUTTON} onClick={run}>
+              <button
+                className={BUTTON}
+                onClick={() => (phase.startFen ? run(phase.startFen) : readFirst())}
+              >
                 Try again
               </button>
               {phase.startFen && (
-                <button className={BUTTON} onClick={() => exploreBoard(phase.startFen!)}>
+                <button className={BUTTON} onClick={() => openPosition(phase.startFen!, 'explore')}>
                   Open the board in Explore
                 </button>
               )}

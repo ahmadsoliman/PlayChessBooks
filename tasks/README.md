@@ -12,6 +12,7 @@ These files are the build plan for the [PRD](../docs/PRD.md). There is one file 
 | [M5-notation-parser.md](M5-notation-parser.md) | Normalized text → move tree, validation, extract API | M3, M4 |
 | [M6-author-ideas.md](M6-author-ideas.md) | Arrows and highlights from comments | M5 |
 | [M7-library-and-release.md](M7-library-and-release.md) | Import flow, library, groups, export, PWA, deploy | M1–M6 |
+| [M9-board-editor.md](M9-board-editor.md) | Board editor page and position review in the import flow | M3, M7 |
 
 ## Conventions
 

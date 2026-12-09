@@ -92,15 +92,19 @@ This page is a good test because it contains nearly every hard case:
 1. User opens the app, taps **New lesson**, and picks or drops an image (JPG/PNG/WebP/HEIC, ≤ 10 MB). On mobile, the camera is offered directly.
 2. Tip shown on the upload screen: "One diagram per image. Crop to the diagram and the text that belongs to it."
 3. Optional: choose a group (§14) and the book style (only "Figurine algebraic, W/B marker" in v1, preselected).
-4. The image is uploaded. A progress view shows the steps: *Reading board → Reading text → Building move tree*.
-5. On success the lesson opens in **Study** mode and is saved in the browser. The server deletes the image (§13).
-6. On failure the user sees a clear error with the reason (e.g. "Move 5...Bd1 is not legal in this position") and can retry or try another image. If the board was read but the text failed, the user can still open **the board only** in Explore mode, with the engine and Play vs computer available.
+4. The image is uploaded and the board is read first. The **position review** (§22) shows the board that was read, with unsure squares marked, next to the photo. The user fixes pieces, who is to move and castling rights, and confirms. Only a legal position can be confirmed.
+5. The confirmed position and the image are sent for the rest of the reading. A progress view shows the steps: *Reading text → Building move tree*.
+6. On success the lesson opens in **Study** mode and is saved in the browser. The server deletes the image (§13).
+7. On failure the user sees a clear error with the reason (e.g. "Move 5...Bd1 is not legal in this position") and can retry or try another image. If the board was read but the text failed, the user can still open **the board only** in Explore mode, with the engine and Play vs computer available.
 
 ### 5.2 Learn
 Library → open lesson → switch between Study, Play vs computer and Explore with tabs. Every mode shares the same board, engine toggle and flip button.
 
 ### 5.3 Export
 A **Copy PGN** button in the lesson menu copies the full PGN (headers, FEN, variations, comments, NAGs) to the clipboard.
+
+### 5.4 Set up a position
+From the library, **Set up a position** opens the board editor (§22) on its own: type or paste a FEN, start from an empty board or the starting position, or upload a photo of a board. When the position is legal, open it in **Explore** (with the engine) or **Play vs computer**.
 
 ## 6. Architecture
 
@@ -592,8 +596,9 @@ v1 ships one style. Contributors add more with a fixture page and its expected P
 | M5 | Notation parser + validation | Sample image → PGN equals fixture |
 | M6 | Arrow/highlight resolver | Annotation test table passes |
 | M7 | Library, groups, export, mobile polish, PWA | v1 release |
+| M9 | Board editor and position review (§22) | A position can be set up by hand, from a FEN or from a board photo, and opened in Explore or Play; every import is reviewed in the editor before the text is read |
 
-Detailed tasks for each milestone are in `tasks/M0-…M7-….md`. Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
+Detailed tasks for each milestone are in `tasks/M0-…M9-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
 
 ## 21. Decisions log and remaining questions
 
@@ -613,3 +618,42 @@ Decided 2026-12-09:
 - App name: **PlayChessBooks**.
 
 No open questions remain. The implementation plan is in `tasks/` (one file per milestone).
+
+## 22. Board editor and position review (M9)
+
+Added 2026-12-09. One **board editor** component, used in two places:
+
+1. **Its own page** (`/board`, "Set up a position" in the library): set up any position, then open it in **Explore** (analysis with the engine) or **Play vs computer**.
+2. **Position review in the import flow** (§5.1): after the board is read from the photo, the user checks and fixes it before the text is read. The text is then parsed from the confirmed position, so a misread piece can no longer break the move tree.
+
+### 22.1 What the editor can do
+| Feature | Details |
+|---|---|
+| Move pieces | Drag pieces on the board. Drag a piece off the board to remove it. |
+| Add pieces | A palette with all 12 pieces: pick one, then tap or click squares to place it (it stays selected until tapped again). |
+| Remove pieces | An eraser tool in the palette, or drag off the board. |
+| Clear / Start | **Clear board** (kings stay off, so the position is not legal until both are placed) and **Starting position**. |
+| Flip | Flip the board (doesn't change the position). |
+| FEN | A FEN field always shows the current position; typing or pasting a FEN loads it when it parses. |
+| Who is to move | White / Black. |
+| Castling | Four checkboxes (White O-O, O-O-O; Black O-O, O-O-O), enabled only when the king and that rook are on their home squares. |
+| En passant | Not editable in v1; set to "-" (a book diagram rarely needs it). |
+| Board photo | Upload or take a photo of a diagram; the board is read (§7.2) and loaded into the editor with unsure squares ringed. |
+
+### 22.2 Legal positions only
+The "Continue" actions (Explore, Play, Confirm) are disabled until the position passes every check, and the editor lists what is wrong in plain words:
+- exactly one white king and one black king;
+- no pawns on the first or last rank;
+- at most 8 pawns and 16 pieces per side, and no more extra pieces than missing pawns allow (e.g. 3 queens need at least 2 missing pawns);
+- the side **not** to move is not in check;
+- the side to move is not checked by three or more pieces, or by two pieces in an impossible way (e.g. two pawns);
+- castling rights match the king and rook squares.
+
+### 22.3 Review step in the import flow
+- `POST /api/v1/board` (image) reads only the board and the side marker, and returns `{fen, lowConfidence: [squares], flipped}` within a few seconds. The image is kept in memory only and dropped after the response.
+- The review screen shows the photo next to the editor, rings the unsure squares, and says how many there are ("2 squares were hard to read: check e4 and g7").
+- **Looks right, read the text** sends the image again with `startFen` to `POST /api/v1/extract`; the server skips board reading and trusts the confirmed position (side to move included).
+- "Open in Explore" and "Play vs computer" are also offered at this step, for a user who only wants the position.
+
+### 22.4 Not in v1
+Editing en passant and move counters, a position search ("find this position in my library"), and reviewing the text (moves) before the tree is built.

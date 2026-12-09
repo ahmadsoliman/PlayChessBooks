@@ -155,3 +155,43 @@ def full_fen(placement: str, side: str) -> str:
             "so the diagram or the side to move is wrong.",
         )
     return fen
+
+
+_STATUS_MESSAGES = [
+    (chess.STATUS_PAWNS_ON_BACKRANK, "A pawn is on the first or last rank."),
+    (chess.STATUS_TOO_MUCH_MATERIAL, "There are more pieces than missing pawns allow."),
+    (chess.STATUS_INVALID_CASTLING_RIGHTS, "Castling rights don't match the kings and rooks."),
+    (chess.STATUS_INVALID_EP_SQUARE, "The en passant square is not possible."),
+    (chess.STATUS_OPPOSITE_CHECK, "The side that is not to move is in check."),
+    (chess.STATUS_IMPOSSIBLE_CHECK, "The check on the side to move is impossible."),
+]
+
+
+def fen_problems(fen: str) -> list[str]:
+    """Why a FEN is not a legal position (PRD §22.2), in plain words; [] when legal."""
+    try:
+        board = chess.Board(fen)
+    except ValueError:
+        return ["This is not a valid FEN."]
+    problems = []
+    for color, name in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        kings = len(board.pieces(chess.KING, color))
+        if kings == 0:
+            problems.append(f"{name} has no king.")
+        elif kings > 1:
+            problems.append(f"{name} has more than one king.")
+        if len(board.pieces(chess.PAWN, color)) > 8:
+            problems.append(f"{name} has more than 8 pawns.")
+        if chess.popcount(board.occupied_co[color]) > 16:
+            problems.append(f"{name} has more than 16 pieces.")
+    status = board.status()
+    problems += [msg for flag, msg in _STATUS_MESSAGES if status & flag]
+    return problems
+
+
+def checked_start_fen(fen: str) -> str:
+    """A position confirmed by the user in the review step. Raises BOARD_INVALID."""
+    problems = fen_problems(fen)
+    if problems:
+        raise PipelineError("BOARD_INVALID", " ".join(problems), fen=fen)
+    return chess.Board(fen).fen()

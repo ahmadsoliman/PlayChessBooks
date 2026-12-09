@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react'
 import { AboutScreen } from './components/AboutScreen'
+import { BoardScreen } from './components/editor/BoardScreen'
 import { ImportScreen } from './components/import/ImportScreen'
 import { LessonScreen } from './components/LessonScreen'
 import { LibraryScreen } from './components/library/LibraryScreen'
@@ -9,11 +10,13 @@ import { getLesson } from './lib/library'
 import { useRoute } from './lib/router'
 import { memoryLesson } from './lib/unsaved'
 import { useLesson, type Mode } from './store/lessonStore'
+import { usePlay } from './store/playStore'
 
 export default function App() {
   const route = useRoute()
   if (route.name === 'import') return <ImportScreen />
   if (route.name === 'about') return <AboutScreen />
+  if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonLoader key={route.id} id={route.id} />
   return <LibraryScreen />
 }
@@ -30,6 +33,10 @@ function LessonLoader({ id }: { id: string }) {
       useLesson.getState().load(lesson, params.get('node') ?? undefined)
       const mode = params.get('mode') as Mode | null
       if (mode === 'study' || mode === 'explore') useLesson.getState().setMode(mode)
+      if (mode === 'play') {
+        usePlay.getState().openSetup(lesson.startFen, null)
+        useLesson.getState().setMode('play')
+      }
       setState('ready')
     })()
     return () => {

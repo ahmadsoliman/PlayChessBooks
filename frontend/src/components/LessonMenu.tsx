@@ -5,7 +5,7 @@ import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
 import { navigate } from '../lib/router'
 import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
-import { useLesson } from '../store/lessonStore'
+import { currentFen, useLesson } from '../store/lessonStore'
 
 /** Library link, Copy PGN, and "Save to library" for lessons opened from memory. */
 export function LessonMenu() {
@@ -26,6 +26,14 @@ export function LessonMenu() {
           onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
         >
           {copied ? 'PGN copied' : 'Copy PGN'}
+        </button>
+        <button
+          className="rounded-md px-2 py-1.5 text-left hover:bg-stone-200"
+          onClick={() =>
+            navigate(`/board?fen=${encodeURIComponent(currentFen(useLesson.getState()))}`)
+          }
+        >
+          Edit this position
         </button>
         {inMemory && (
           <button

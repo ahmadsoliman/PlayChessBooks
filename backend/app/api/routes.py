@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -12,8 +13,9 @@ from pydantic.alias_generators import to_camel
 
 from app.api.deps import Services, get_services
 from app.models.lesson import Lesson
+from app.pipeline.board import fen_problems
 from app.pipeline.errors import PipelineError
-from app.pipeline.run import Step, analyze
+from app.pipeline.run import Step, analyze, read_board
 from app.styles import STYLES
 
 router = APIRouter()
@@ -38,6 +40,13 @@ class JobError(Camel):
     code: str
     message: str
     detail: dict[str, Any] = {}
+
+
+class BoardView(Camel):
+    fen: str
+    low_confidence: list[str]
+    flipped: bool
+    side_known: bool
 
 
 class JobView(Camel):
@@ -71,13 +80,10 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     )
 
 
-@router.post("/extract", status_code=202, response_model=JobCreated)
-async def extract(
-    request: Request,
-    services: Annotated[Services, Depends(get_services)],
-    image: Annotated[UploadFile, File()],
-    style: Annotated[str, Form()] = "figurine-wb",
-) -> JobCreated | JSONResponse:
+async def _read_upload(
+    request: Request, services: Services, image: UploadFile, style: str
+) -> bytes | JSONResponse:
+    """Shared checks for uploads: style, rate limit, size."""
     settings = services.settings
     if style not in STYLES:
         return _error(400, "BAD_REQUEST", f"Unknown book style: {style}.")
@@ -89,6 +95,55 @@ async def extract(
         return _error(413, "BAD_IMAGE", f"The image is larger than {settings.max_upload_mb} MB.")
     if not data:
         return _error(400, "BAD_IMAGE", "The upload is empty.")
+    return data
+
+
+@router.post("/board", response_model=BoardView)
+async def board(
+    request: Request,
+    services: Annotated[Services, Depends(get_services)],
+    image: Annotated[UploadFile, File()],
+    style: Annotated[str, Form()] = "figurine-wb",
+) -> BoardView | JSONResponse:
+    """Read only the board, for the position review (PRD §22.3). The image stays in memory."""
+    data = await _read_upload(request, services, image, style)
+    if isinstance(data, JSONResponse):
+        return data
+    try:
+        result = await asyncio.wait_for(
+            read_board(data, services.readers(), STYLES[style]), services.settings.job_timeout_s
+        )
+    except PipelineError as e:
+        status = 503 if e.code == "MODEL_MISSING" else 422
+        return JSONResponse(
+            status_code=status,
+            content={"error": {"code": e.code, "message": e.message, "detail": e.detail}},
+        )
+    except TimeoutError:
+        return _error(504, "TIMEOUT", "Reading the board took too long.")
+    return BoardView(
+        fen=result.fen,
+        low_confidence=result.low_confidence,
+        flipped=result.flipped,
+        side_known=result.side_known,
+    )
+
+
+@router.post("/extract", status_code=202, response_model=JobCreated)
+async def extract(
+    request: Request,
+    services: Annotated[Services, Depends(get_services)],
+    image: Annotated[UploadFile, File()],
+    style: Annotated[str, Form()] = "figurine-wb",
+    start_fen: Annotated[str | None, Form(alias="startFen")] = None,
+) -> JobCreated | JSONResponse:
+    data = await _read_upload(request, services, image, style)
+    if isinstance(data, JSONResponse):
+        return data
+    if start_fen:
+        problems = fen_problems(start_fen)
+        if problems:
+            return _error(400, "BOARD_INVALID", " ".join(problems))
     try:
         readers = services.readers()
     except PipelineError as e:
@@ -96,7 +151,7 @@ async def extract(
     book_style = STYLES[style]
 
     async def runner(payload: bytes, progress: Any) -> Any:
-        return await analyze(payload, readers, book_style, progress)
+        return await analyze(payload, readers, book_style, progress, start_fen=start_fen)
 
     job = services.jobs.submit(data, runner)
     return JobCreated(job_id=job.id)

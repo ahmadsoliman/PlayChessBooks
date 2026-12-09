@@ -30,10 +30,16 @@ export class ApiError extends Error {
 const BASE = '/api/v1'
 export const MAX_SIDE = 2500
 
-export async function startExtract(image: Blob, style = 'figurine-wb'): Promise<string> {
+export async function startExtract(
+  image: Blob,
+  style = 'figurine-wb',
+  startFen?: string,
+): Promise<string> {
   const form = new FormData()
   form.append('image', image, 'page')
   form.append('style', style)
+  // A position confirmed in the review step: the server skips reading the board.
+  if (startFen) form.append('startFen', startFen)
   const r = await fetch(`${BASE}/extract`, { method: 'POST', body: form })
   const body = await r.json().catch(() => ({}))
   if (!r.ok) {
@@ -103,4 +109,25 @@ export const ERROR_HELP: Record<string, string> = {
   RATE_LIMITED: 'Too many pages for now. Please try again later.',
   TIMEOUT: 'Reading the page took too long. Please try again.',
   MODEL_MISSING: 'The server is not set up yet (the board model is missing).',
+}
+
+export interface BoardRead {
+  fen: string
+  lowConfidence: string[]
+  flipped: boolean
+  sideKnown: boolean
+}
+
+/** Read only the board from a photo, for the editor and the review step (PRD §22.3). */
+export async function readBoard(image: Blob, style = 'figurine-wb'): Promise<BoardRead> {
+  const form = new FormData()
+  form.append('image', image, 'page')
+  form.append('style', style)
+  const r = await fetch(`${BASE}/board`, { method: 'POST', body: form })
+  const body = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    const e = body.error ?? {}
+    throw new ApiError(e.code ?? 'NETWORK', e.message ?? `The server answered ${r.status}.`)
+  }
+  return body as BoardRead
 }

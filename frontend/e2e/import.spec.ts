@@ -10,9 +10,16 @@ const START_FEN = '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1'
 
 async function mockApi(page: Page, final: object) {
   let polls = 0
-  await page.route('**/api/v1/extract', (route) =>
-    route.fulfill({ status: 202, json: { jobId: 'job1' } }),
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({
+      json: { fen: START_FEN, lowConfidence: ['d5'], flipped: false, sideKnown: true },
+    }),
   )
+  await page.route('**/api/v1/extract', (route) => {
+    // The confirmed position from the review step goes with the image.
+    expect(route.request().postData()).toContain(START_FEN)
+    return route.fulfill({ status: 202, json: { jobId: 'job1' } })
+  })
   await page.route('**/api/v1/jobs/job1', (route) =>
     route.fulfill({ json: polls++ === 0 ? { status: 'running', step: 'board' } : final }),
   )
@@ -26,6 +33,11 @@ async function upload(page: Page) {
     buffer: Buffer.from('not really a png'),
   })
   await page.getByRole('button', { name: 'Read the page' }).click()
+  // Review step: the board read from the photo, with the unsure square named.
+  const review = page.getByRole('region', { name: 'Check the board' })
+  await expect(review.getByTestId('unsure-note')).toContainText('d5')
+  await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
+  await review.getByRole('button', { name: 'Looks right, read the text' }).click()
 }
 
 test('import a page, find it in the library, group it and copy its PGN', async ({

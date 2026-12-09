@@ -83,6 +83,9 @@ export function LibraryScreen() {
           >
             + Import a page
           </Link>
+          <Link to="/board" className={BUTTON}>
+            Set up a position
+          </Link>
           <NewGroup onCreate={addGroup} />
         </div>
 
