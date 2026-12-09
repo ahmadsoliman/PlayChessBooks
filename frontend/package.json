@@ -14,13 +14,17 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "gen:types": "json2ts -i ../docs/lesson.schema.json -o src/types/lesson.ts --additionalProperties false --bannerComment \"/* SPDX-License-Identifier: GPL-3.0-or-later */\n/* Generated from docs/lesson.schema.json by json-schema-to-typescript. Do not edit; run npm run gen:types. */\""
+    "gen:types": "json2ts -i ../docs/lesson.schema.json -o src/types/lesson.ts --additionalProperties false --bannerComment \"/* SPDX-License-Identifier: GPL-3.0-or-later */\n/* Generated from docs/lesson.schema.json by json-schema-to-typescript. Do not edit; run npm run gen:types. */\"",
+    "copy:engine": "node scripts/copy-engine.mjs",
+    "predev": "npm run copy:engine",
+    "prebuild": "npm run copy:engine"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.1.1",
     "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "stockfish": "^19.0.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
