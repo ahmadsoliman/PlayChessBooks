@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Thin React wrapper around chessground (the Lichess board).
+import { Chessground } from '@lichess-org/chessground'
+import type { Api } from '@lichess-org/chessground/api'
+import type { DrawShape } from '@lichess-org/chessground/draw'
+import type { Key } from '@lichess-org/chessground/types'
+import '@lichess-org/chessground/assets/chessground.base.css'
+import '@lichess-org/chessground/assets/chessground.brown.css'
+import '@lichess-org/chessground/assets/chessground.cburnett.css'
+import { useEffect, useRef, useState } from 'react'
+import { BRUSHES } from '../lib/brushes'
+import { inCheck, isPromotion, legalDests, turnOf, type Color } from '../lib/position'
+
+export interface BoardProps {
+  fen: string
+  orientation: Color
+  lastMove?: string // UCI
+  /** Which side may move; null for a view-only board. */
+  movableColor: Color | 'both' | null
+  shapes?: DrawShape[]
+  onMove?: (uci: string) => void
+}
+
+const PROMOTIONS = [
+  ['q', '♛', 'Queen'],
+  ['r', '♜', 'Rook'],
+  ['b', '♝', 'Bishop'],
+  ['n', '♞', 'Knight'],
+] as const
+
+export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove }: BoardProps) {
+  const el = useRef<HTMLDivElement>(null)
+  const api = useRef<Api | null>(null)
+  const onMoveRef = useRef(onMove)
+  const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null)
+
+  useEffect(() => {
+    onMoveRef.current = onMove
+  }, [onMove])
+
+  useEffect(() => {
+    if (!el.current) return
+    api.current = Chessground(el.current, {
+      animation: { enabled: true, duration: 200 },
+      highlight: { lastMove: true, check: true },
+      drawable: { enabled: true },
+      movable: { free: false, showDests: true },
+      premovable: { enabled: false },
+    })
+    // Add our brushes next to chessground's defaults (which user-drawn arrows rely on).
+    Object.assign(api.current.state.drawable.brushes, BRUSHES)
+    return () => api.current?.destroy()
+  }, [])
+
+  // Sync props to chessground on every change.
+  useEffect(() => {
+    const turn = turnOf(fen)
+    const canMove = movableColor === 'both' || movableColor === turn
+    api.current?.set({
+      fen,
+      orientation,
+      turnColor: turn,
+      check: inCheck(fen) ? turn : false,
+      lastMove: lastMove ? ([lastMove.slice(0, 2), lastMove.slice(2, 4)] as Key[]) : undefined,
+      movable: {
+        color: canMove ? turn : undefined,
+        dests: canMove ? (legalDests(fen) as Map<Key, Key[]>) : new Map(),
+        events: {
+          after: (orig, dest) => {
+            if (isPromotion(fen, orig, dest)) setPromotion({ from: orig, to: dest })
+            else onMoveRef.current?.(orig + dest)
+          },
+        },
+      },
+    })
+  }, [fen, orientation, lastMove, movableColor])
+
+  useEffect(() => {
+    api.current?.setAutoShapes(shapes ?? [])
+  }, [shapes])
+
+  const choosePromotion = (piece: string | null) => {
+    if (promotion && piece) onMoveRef.current?.(promotion.from + promotion.to + piece)
+    else api.current?.set({ fen }) // cancelled: put the pawn back
+    setPromotion(null)
+  }
+
+  return (
+    <div className="relative aspect-square w-full" data-testid="board">
+      <div ref={el} className="h-full w-full" />
+      {promotion && (
+        <div
+          role="dialog"
+          aria-label="Choose promotion piece"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-black/40"
+          onClick={() => choosePromotion(null)}
+        >
+          <div className="flex gap-2 rounded-lg bg-white p-3 shadow-xl">
+            {PROMOTIONS.map(([p, glyph, name]) => (
+              <button
+                key={p}
+                aria-label={name}
+                className="h-14 w-14 rounded text-4xl hover:bg-stone-200"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  choosePromotion(p)
+                }}
+              >
+                {glyph}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

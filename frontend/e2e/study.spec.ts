@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { expect, test, type Page } from '@playwright/test'
+
+const chip = (page: Page, label: string) =>
+  page.getByTestId('study-text').getByRole('button', { name: label, exact: true })
+
+const current = (page: Page) => page.locator('[aria-current="step"]')
+
+/** On phones the study options are folded away. */
+async function openOptions(page: Page) {
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
+}
+
+test('study mode hides the text until it is reached', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: "Read the author's intro" })).toBeVisible()
+  await expect(page.getByText('Bishop against three connected pawns')).toBeHidden()
+  await page.getByRole('button', { name: "Read the author's intro" }).click()
+  await expect(page.getByText('Bishop against three connected pawns')).toBeVisible()
+  await expect(page.getByTestId('study-text')).not.toContainText('Kg5')
+})
+
+test('navigate the variation tree with the keyboard', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keyboard flow is desktop only')
+  await page.goto('/')
+  await expect(page.getByTestId('board')).toBeVisible()
+  await page.keyboard.press('ArrowRight') // 1...Ke7
+  await expect(current(page)).toHaveText('1... Ke7')
+  await expect(page.getByTestId('live-region')).toHaveText('Black king to e7')
+
+  // Fork card offers the main move and the alternative once 2. Kg5 is revealed.
+  await page.keyboard.press('ArrowRight') // 2. Kg5?
+  await expect(current(page)).toHaveText('2. Kg5?')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByTestId('fork-card')).toContainText('Alternative: 2. Kg6!')
+
+  // Into 2. Kg6!, then the nested 2...Bf7+ line.
+  await page.keyboard.press('ArrowDown')
+  await expect(current(page)).toHaveText('2. Kg6!')
+  await page.keyboard.press('ArrowDown')
+  await expect(current(page)).toHaveText('2... Bf7+')
+  await expect(page.getByRole('navigation', { name: 'Variation path' })).toContainText('2. Kg6')
+
+  // To the end of the sub-line, then out one level at a time.
+  await page.keyboard.press('End')
+  await expect(page.getByTestId('end-card')).toContainText('Next alternative: 2... Bf3')
+  await page.keyboard.press('ArrowUp')
+  await expect(current(page)).toHaveText('2. Kg6!')
+  await page.keyboard.press('ArrowUp')
+  await expect(current(page)).toHaveText('1... Ke7')
+
+  // Main line to the end.
+  await page.keyboard.press('End')
+  await expect(current(page)).toHaveText('17. Kg6')
+  await expect(page.getByText('1-0', { exact: true })).toBeVisible()
+})
+
+test('both alternatives at move 5 are separate lines', async ({ page }) => {
+  await page.goto('/')
+  await openOptions(page)
+  await page.getByLabel('Reveal all text').filter({ visible: true }).check()
+  await chip(page, '5. h6+').click()
+  await expect(current(page)).toHaveText('5. h6+')
+  await chip(page, '5. f6+').click()
+  await expect(current(page)).toHaveText('5. f6+')
+  await chip(page, '5... Bd1?').click()
+  await expect(page.getByTestId('fork-card')).toHaveCount(0)
+  await chip(page, '5... Be4!').click()
+  await expect(current(page)).toHaveText('5... Be4!')
+})
+
+test('guess the move', async ({ page }) => {
+  await page.goto('/')
+  await openOptions(page)
+  await page.getByLabel('Guess the move as').filter({ visible: true }).check()
+  await expect(page.getByText('Your guess:')).toBeVisible()
+  await page.getByRole('button', { name: 'Show the move' }).click()
+  await expect(current(page)).toHaveText('1... Ke7')
+})
+
+test('explore off-book moves and come back', async ({ page }) => {
+  await page.goto('/?mode=explore')
+  await expect(page.getByTestId('move-tree')).toBeVisible()
+  // Play 1...Kc7 by clicking the king, then c7.
+  const board = page.locator('cg-board')
+  const box = (await board.boundingBox())!
+  const sq = (file: number, rank: number) => ({
+    x: box.x + (file + 0.5) * (box.width / 8),
+    y: box.y + (8 - rank + 0.5) * (box.height / 8),
+  })
+  const d7 = sq(3, 7)
+  const c7 = sq(2, 7)
+  await page.mouse.click(d7.x, d7.y)
+  await page.mouse.click(c7.x, c7.y)
+  await expect(page.getByTestId('your-line')).toContainText('1... Kc7')
+  await page.getByTestId('your-line').getByRole('button', { name: 'Back to book' }).click()
+  await expect(page.getByTestId('your-line')).toHaveCount(0)
+})

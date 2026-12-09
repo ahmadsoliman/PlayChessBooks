@@ -1,0 +1,445 @@
+{
+  "$defs": {
+    "AnnotationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "segmentIndex": {
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "rule"
+      ],
+      "title": "AnnotationSource",
+      "type": "object"
+    },
+    "ArrowAnnotation": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "arrow",
+          "default": "arrow",
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "style": {
+          "enum": [
+            "threat",
+            "idea",
+            "prevented",
+            "target",
+            "good",
+            "bad"
+          ],
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnnotationSource"
+        }
+      },
+      "required": [
+        "kind",
+        "from",
+        "to",
+        "style",
+        "source"
+      ],
+      "title": "ArrowAnnotation",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "order": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "createdAt",
+        "order"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Lesson": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "default": 1,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "groupId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/LessonSource",
+          "default": {
+            "diagramLabel": null,
+            "bookStyle": "figurine-wb"
+          }
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "startFen": {
+          "type": "string"
+        },
+        "intro": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TextBlock"
+          },
+          "type": "array"
+        },
+        "root": {
+          "$ref": "#/$defs/MoveNode"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "groupId",
+        "title",
+        "createdAt",
+        "source",
+        "headers",
+        "startFen",
+        "intro",
+        "root"
+      ],
+      "title": "Lesson",
+      "type": "object"
+    },
+    "LessonSource": {
+      "additionalProperties": false,
+      "properties": {
+        "diagramLabel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "bookStyle": {
+          "const": "figurine-wb",
+          "default": "figurine-wb",
+          "type": "string"
+        }
+      },
+      "required": [
+        "diagramLabel",
+        "bookStyle"
+      ],
+      "title": "LessonSource",
+      "type": "object"
+    },
+    "MoveNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ply": {
+          "description": "Half-moves from the start position; the root is 0",
+          "type": "integer"
+        },
+        "san": {
+          "description": "Empty for the root",
+          "type": "string"
+        },
+        "uci": {
+          "description": "Empty for the root",
+          "type": "string"
+        },
+        "fenAfter": {
+          "type": "string"
+        },
+        "nags": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "preComment": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TextBlock"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TextBlock"
+          },
+          "type": "array"
+        },
+        "annotations": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "arrow": "#/$defs/ArrowAnnotation",
+                "square": "#/$defs/SquareAnnotation"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ArrowAnnotation"
+              },
+              {
+                "$ref": "#/$defs/SquareAnnotation"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "children": {
+          "default": [],
+          "description": "children[0] is the main continuation, the rest are variations",
+          "items": {
+            "$ref": "#/$defs/MoveNode"
+          },
+          "type": "array"
+        },
+        "isMainLine": {
+          "description": "Printed in bold in the book (the game's main line)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "ply",
+        "san",
+        "uci",
+        "fenAfter",
+        "nags",
+        "preComment",
+        "comment",
+        "annotations",
+        "children",
+        "isMainLine"
+      ],
+      "title": "MoveNode",
+      "type": "object"
+    },
+    "MoveRefSegment": {
+      "additionalProperties": false,
+      "description": "A move mentioned inside a comment, such as \"...Kf7\" in \"Threatening ...Kf7\".",
+      "properties": {
+        "kind": {
+          "const": "moveRef",
+          "default": "moveRef",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "san": {
+          "type": "string"
+        },
+        "fromNodeId": {
+          "description": "Node whose position the move is played from",
+          "type": "string"
+        },
+        "side": {
+          "description": "Side that plays the referenced move",
+          "enum": [
+            "w",
+            "b"
+          ],
+          "type": "string"
+        },
+        "legal": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "san",
+        "fromNodeId",
+        "side",
+        "legal"
+      ],
+      "title": "MoveRefSegment",
+      "type": "object"
+    },
+    "SquareAnnotation": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "square",
+          "default": "square",
+          "type": "string"
+        },
+        "square": {
+          "type": "string"
+        },
+        "style": {
+          "enum": [
+            "threat",
+            "idea",
+            "prevented",
+            "target",
+            "good",
+            "bad"
+          ],
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnnotationSource"
+        }
+      },
+      "required": [
+        "kind",
+        "square",
+        "style",
+        "source"
+      ],
+      "title": "SquareAnnotation",
+      "type": "object"
+    },
+    "SquareRefSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "squareRef",
+          "default": "squareRef",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "square": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "square"
+      ],
+      "title": "SquareRefSegment",
+      "type": "object"
+    },
+    "TextBlock": {
+      "additionalProperties": false,
+      "description": "One paragraph of the author's text.",
+      "properties": {
+        "segments": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "moveRef": "#/$defs/MoveRefSegment",
+                "squareRef": "#/$defs/SquareRefSegment",
+                "text": "#/$defs/TextSegment"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/TextSegment"
+              },
+              {
+                "$ref": "#/$defs/MoveRefSegment"
+              },
+              {
+                "$ref": "#/$defs/SquareRefSegment"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "segments"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    },
+    "TextSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text",
+          "default": "text",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "title": "TextSegment",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Wrapper so one JSON Schema file holds every type the frontend needs.",
+  "properties": {
+    "lesson": {
+      "$ref": "#/$defs/Lesson"
+    },
+    "group": {
+      "$ref": "#/$defs/Group"
+    }
+  },
+  "required": [
+    "lesson",
+    "group"
+  ],
+  "title": "PlayChessBooks",
+  "type": "object"
+}
