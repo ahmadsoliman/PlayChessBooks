@@ -118,3 +118,24 @@ describe('guess the move', () => {
     expect(awaitingGuess(s())).toBe(false)
   })
 })
+
+describe('a position without a book', () => {
+  const position = (): Lesson => ({
+    ...(fixture as Lesson),
+    intro: [],
+    root: { ...(fixture as Lesson).root, children: [], comment: [], preComment: [] },
+  })
+
+  it('opens in Explore and never switches to Study', () => {
+    s().load(position())
+    expect(s().mode).toBe('explore')
+    s().setMode('study')
+    expect(s().mode).toBe('explore')
+    s().setMode('play')
+    expect(s().mode).toBe('play')
+  })
+
+  it('a book lesson still opens in Study', () => {
+    expect(s().mode).toBe('study')
+  })
+})

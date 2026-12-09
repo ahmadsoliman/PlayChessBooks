@@ -83,8 +83,9 @@ export function LibraryScreen() {
           >
             + Import a page
           </Link>
-          <Link to="/board" className={BUTTON}>
+          <Link to="/board" className={`${BUTTON} flex flex-col items-start !py-1 leading-tight`}>
             Set up a position
+            <span className="text-xs text-stone-500">or upload a board image</span>
           </Link>
           <NewGroup onCreate={addGroup} />
         </div>

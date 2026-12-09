@@ -20,7 +20,7 @@ test('set up a position by hand and play it', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear board' }).click()
   const alert = page.getByRole('alert')
   await expect(alert).toContainText('White has no king')
-  await expect(page.getByRole('button', { name: 'Play vs computer' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Play vs computer' })).toBeDisabled()
 
   await page.getByRole('button', { name: 'white king' }).click()
   await clickSquare(page, 'e1')
@@ -54,12 +54,60 @@ test('load a FEN, erase a piece and explore it', async ({ page }) => {
   await page.goto('/board')
   await fen(page).fill('8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1')
   await expect(page.getByLabel('Black', { exact: true })).toBeChecked()
-  await page.getByRole('button', { name: '⌫ Eraser' }).click()
+  await page.getByRole('button', { name: 'Erase' }).click()
   await clickSquare(page, 'd5')
   await fen(page).blur()
   await expect(fen(page)).toHaveValue('8/3k4/8/5P1K/7P/6P1/8/8 b - - 0 1')
   await page.getByRole('button', { name: 'Analyse in Explore' }).click()
   await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
+
+  // A position from the editor has no book: no Study tab and no book moves.
+  await expect(page.getByRole('tab', { name: 'Study' })).toHaveCount(0)
+  await expect(page.getByText(/book/i)).toHaveCount(0)
+  await expect(page.getByTestId('no-moves-yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to set up' }).click()
+  await expect(fen(page)).toHaveValue('8/3k4/8/5P1K/7P/6P1/8/8 b - - 0 1')
+})
+
+const image = { name: 'board.png', mimeType: 'image/png', buffer: Buffer.from('not really a png') }
+
+test('read a board image by choosing a file', async ({ page }) => {
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({
+      json: {
+        fen: '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1',
+        lowConfidence: ['d5'],
+        flipped: false,
+        sideKnown: true,
+      },
+    }),
+  )
+  await page.goto('/board')
+  await page.getByLabel('Board image').setInputFiles(image)
+  await expect(fen(page)).toHaveValue('8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1')
+  await expect(page.getByTestId('unsure-note')).toContainText('d5')
+  await expect(page.getByTestId('board-drop')).toContainText('Use another board image')
+})
+
+test('read a board image by dropping it on the zone', async ({ page }) => {
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({
+      json: { fen: '4k3/8/8/8/8/8/8/4K2R w - - 0 1', lowConfidence: [], flipped: false },
+    }),
+  )
+  await page.goto('/board')
+  // e2e code has no DOM types, so the DataTransfer is built from a string.
+  const drop = await page.evaluateHandle(`(() => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([new Uint8Array([1, 2, 3])], 'board.png', { type: 'image/png' }))
+    return dt
+  })()`)
+  const zone = page.getByTestId('board-drop')
+  await zone.dispatchEvent('dragenter', { dataTransfer: drop })
+  await expect(zone).toHaveAttribute('data-over', 'true')
+  await zone.dispatchEvent('drop', { dataTransfer: drop })
+  await expect(fen(page)).toHaveValue('4k3/8/8/8/8/8/8/4K2R w - - 0 1')
+  await expect(zone).toHaveAttribute('data-over', 'false')
 })
 
 test('a bad FEN is flagged and the URL keeps the position', async ({ page }) => {

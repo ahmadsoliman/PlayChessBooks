@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Board editor: piece trays reuse chessground's cburnett pieces outside the board. */
+
+.piece-tray .cg-wrap {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.piece-tray .cg-wrap piece {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The piece being placed is marked with the highlighter, like a move in the book text. */
+.tray-piece[aria-pressed='true'] {
+  background-image: linear-gradient(var(--color-marker), var(--color-marker));
+}
+
+/* The photo drop zone: a dashed outline that turns solid ink while a file is over it. */
+.drop-zone {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 10px,
+    color-mix(in srgb, var(--color-rule) 25%, transparent) 10px 11px
+  );
+}
+.drop-zone[data-over='true'] {
+  border-style: solid;
+  border-color: var(--color-ink);
+  background-color: color-mix(in srgb, var(--color-marker) 30%, white);
+}

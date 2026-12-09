@@ -20,7 +20,7 @@ export function LessonMenu() {
       >
         ⋯
       </summary>
-      <div className="absolute left-0 z-20 mt-1 flex w-44 flex-col items-stretch rounded-md border border-stone-300 bg-white p-1 shadow-lg">
+      <div className="absolute left-0 z-20 mt-1 flex w-52 flex-col items-stretch rounded-md border border-stone-300 bg-white p-1 shadow-lg">
         <button
           className="rounded-md px-2 py-1.5 text-left hover:bg-stone-200"
           onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
@@ -28,12 +28,13 @@ export function LessonMenu() {
           {copied ? 'PGN copied' : 'Copy PGN'}
         </button>
         <button
-          className="rounded-md px-2 py-1.5 text-left hover:bg-stone-200"
+          className="flex flex-col rounded-md px-2 py-1.5 text-left leading-tight hover:bg-stone-200"
           onClick={() =>
             navigate(`/board?fen=${encodeURIComponent(currentFen(useLesson.getState()))}`)
           }
         >
           Edit this position
+          <span className="text-xs text-stone-500">or upload a board image</span>
         </button>
         {inMemory && (
           <button
