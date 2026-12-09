@@ -14,7 +14,9 @@ class Settings(BaseSettings):
     board_reader: Literal["chessq_nano", "cnn"] = "chessq_nano"
     chessq_model_path: str = "models/chessq-nano.onnx"
     text_reader: Literal["local_ocr", "gemini"] = "local_ocr"
-    text_reader_model: str = ""
+    text_reader_model: str = "lightonocr-2-1b"
+    ocr_url: str = "http://localhost:8080"
+    gemini_daily_cap: int = 2000
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

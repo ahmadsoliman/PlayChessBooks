@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+TRANSCRIBE_PAGE = """Transcribe the text in this image of a chess book page as markdown.
+
+Rules:
+- Keep paragraphs, separated by a blank line.
+- Wrap bold text in **double asterisks**. In chess books the moves actually played are
+  printed in bold; keep that bold exactly.
+- Chess pieces are often printed as small figurine icons. Write them as English letters:
+  king K, queen Q, rook R, bishop B, knight N. Write nothing for a pawn icon.
+- Keep move numbers, "..." before Black's moves, and symbols like ! ? !! ?? !? ?! + # = ± ∓ +- -+.
+- Keep parentheses and brackets exactly as printed.
+- Do not add, explain, summarize or correct anything. Output only the transcription."""
+
+READ_MARKER = """This crop is the label printed next to a chess diagram. Transcribe it exactly,
+one line per printed line. Output only the text."""
