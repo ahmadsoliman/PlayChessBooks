@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { create } from 'zustand'
+import {
+  anchorIndex,
+  indexTree,
+  lastSplit,
+  mainLineSplit,
+  nextAlternative,
+  node,
+  parentOf,
+  type TreeIndex,
+} from '../lib/tree'
+import { playUci, turnOf, type Color, type PlayedMove } from '../lib/position'
+import type { Lesson, MoveNode } from '../types/lesson'
+
+export type Mode = 'study' | 'play' | 'explore'
+
+/** Moves played off the book, starting from a book position. Not saved. */
+export interface TempLine {
+  baseId: string
+  moves: PlayedMove[]
+}
+
+export interface GuessFeedback {
+  kind: 'match' | 'alternative' | 'miss'
+  played: string
+  book: string
+  nodeId: string
+}
+
+/** A move or square the user tapped in the author's text, drawn on the board. */
+export type RefHighlight =
+  { kind: 'arrow'; from: string; to: string } | { kind: 'square'; square: string }
+
+export interface LessonState {
+  lesson: Lesson | null
+  tree: TreeIndex | null
+  currentId: string
+  mode: Mode
+  orientation: Color
+  /** Index into tree.mainLine of the furthest book block the user has reached. */
+  revealedMain: number
+  introShown: boolean
+  revealAll: boolean
+  temp: TempLine | null
+  guess: { enabled: boolean; side: Color }
+  guessFeedback: GuessFeedback | null
+  autoplay: { running: boolean; delayMs: number }
+  refHighlight: RefHighlight | null
+
+  load: (lesson: Lesson, nodeId?: string) => void
+  goTo: (id: string) => void
+  next: () => void
+  prev: () => void
+  backToSplit: () => void
+  backToMainLine: () => void
+  enterVariation: () => void
+  nextAlt: () => void
+  home: () => void
+  end: () => void
+  flip: () => void
+  setMode: (mode: Mode) => void
+  showIntro: () => void
+  setRevealAll: (v: boolean) => void
+  playMove: (uci: string) => void
+  clearTemp: () => void
+  setGuess: (g: Partial<LessonState['guess']>) => void
+  skipGuess: () => void
+  setAutoplay: (a: Partial<LessonState['autoplay']>) => void
+  setRefHighlight: (h: RefHighlight | null) => void
+}
+
+const initial = {
+  lesson: null,
+  tree: null,
+  currentId: '',
+  mode: 'study' as Mode,
+  orientation: 'white' as Color,
+  revealedMain: 0,
+  introShown: false,
+  revealAll: false,
+  temp: null,
+  guess: { enabled: false, side: 'white' as Color },
+  guessFeedback: null,
+  autoplay: { running: false, delayMs: 1500 },
+  refHighlight: null,
+}
+
+export const useLesson = create<LessonState>()((set, get) => {
+  /** Move to a book node: clears off-book moves and reveals the text up to it. */
+  const goTo = (id: string) => {
+    const { tree, revealedMain } = get()
+    if (!tree || !tree.byId.has(id)) return
+    set({
+      currentId: id,
+      temp: null,
+      refHighlight: null,
+      revealedMain: Math.max(revealedMain, anchorIndex(tree, id)),
+    })
+  }
+
+  return {
+    ...initial,
+
+    load: (lesson, nodeId) => {
+      const tree = indexTree(lesson)
+      set({
+        ...initial,
+        lesson,
+        tree,
+        currentId: lesson.root.id,
+        guess: { enabled: false, side: turnOf(lesson.startFen) },
+      })
+      if (nodeId) goTo(nodeId)
+    },
+
+    goTo: (id) => {
+      set({ guessFeedback: null })
+      goTo(id)
+    },
+
+    next: () => {
+      const s = get()
+      if (!s.tree || s.temp) return
+      if (awaitingGuess(s)) return
+      const child = node(s.tree, s.currentId).children[0]
+      if (child) {
+        set({ guessFeedback: null })
+        goTo(child.id)
+      }
+    },
+
+    prev: () => {
+      const s = get()
+      if (!s.tree) return
+      set({ guessFeedback: null })
+      if (s.temp) {
+        const moves = s.temp.moves.slice(0, -1)
+        set({ temp: moves.length ? { ...s.temp, moves } : null })
+        return
+      }
+      const p = parentOf(s.tree, s.currentId)
+      if (p) goTo(p.id)
+    },
+
+    backToSplit: () => {
+      const s = get()
+      if (!s.tree) return
+      if (s.temp) return goTo(s.temp.baseId)
+      const split = lastSplit(s.tree, s.currentId)
+      if (split) goTo(split.id)
+    },
+
+    backToMainLine: () => {
+      const s = get()
+      if (!s.tree) return
+      const split = mainLineSplit(s.tree, s.temp?.baseId ?? s.currentId)
+      if (split) goTo(split.id)
+      else if (s.temp) goTo(s.temp.baseId)
+    },
+
+    enterVariation: () => {
+      const s = get()
+      if (!s.tree || s.temp) return
+      const alt = node(s.tree, s.currentId).children[1]
+      if (alt) goTo(alt.id)
+    },
+
+    nextAlt: () => {
+      const s = get()
+      if (!s.tree) return
+      const alt = nextAlternative(s.tree, s.currentId)
+      if (alt) goTo(alt.id)
+    },
+
+    home: () => {
+      const { tree } = get()
+      if (tree) goTo(tree.root.id)
+    },
+
+    end: () => {
+      const s = get()
+      if (!s.tree) return
+      let n = node(s.tree, s.currentId)
+      while (n.children[0] && !awaitingGuess({ ...s, currentId: n.id })) n = n.children[0]
+      goTo(n.id)
+    },
+
+    flip: () => set((s) => ({ orientation: s.orientation === 'white' ? 'black' : 'white' })),
+    setMode: (mode) => set({ mode, autoplay: { ...get().autoplay, running: false } }),
+    showIntro: () => set({ introShown: true }),
+    setRevealAll: (revealAll) => set({ revealAll, introShown: get().introShown || revealAll }),
+
+    playMove: (uci) => {
+      const s = get()
+      if (!s.tree) return
+      const fen = currentFen(s)
+      const played = playUci(fen, uci)
+      if (!played) return
+      if (s.temp) {
+        set({ temp: { ...s.temp, moves: [...s.temp.moves, played] } })
+        return
+      }
+      const cur = node(s.tree, s.currentId)
+      const book = cur.children.find((c) => c.uci === played.uci)
+      if (awaitingGuess(s)) {
+        const main = cur.children[0]
+        set({
+          guessFeedback: {
+            kind: book === main ? 'match' : book ? 'alternative' : 'miss',
+            played: played.san,
+            book: main.san,
+            nodeId: main.id,
+          },
+        })
+        goTo(main.id)
+        return
+      }
+      if (book) {
+        set({ guessFeedback: null })
+        goTo(book.id)
+      } else {
+        set({ temp: { baseId: cur.id, moves: [played] }, guessFeedback: null })
+      }
+    },
+
+    clearTemp: () => {
+      const s = get()
+      if (s.temp) goTo(s.temp.baseId)
+    },
+
+    setGuess: (g) => set((s) => ({ guess: { ...s.guess, ...g }, guessFeedback: null })),
+
+    skipGuess: () => {
+      const s = get()
+      if (!s.tree) return
+      const main = node(s.tree, s.currentId).children[0]
+      if (main) goTo(main.id)
+    },
+
+    setAutoplay: (a) => set((s) => ({ autoplay: { ...s.autoplay, ...a } })),
+    setRefHighlight: (refHighlight) => set({ refHighlight }),
+  }
+})
+
+/** FEN of the position on the board (book node or end of the off-book line). */
+export function currentFen(s: Pick<LessonState, 'tree' | 'currentId' | 'temp'>): string {
+  if (s.temp?.moves.length) return s.temp.moves[s.temp.moves.length - 1].fen
+  return s.tree ? node(s.tree, s.currentId).fenAfter : ''
+}
+
+/** The side that played the node's move. */
+export function moverOf(n: MoveNode): Color {
+  return turnOf(n.fenAfter) === 'white' ? 'black' : 'white'
+}
+
+/**
+ * Guess the move: the next book move is an unrevealed main-line move of the user's side,
+ * so the board waits for the user's guess.
+ */
+export function awaitingGuess(
+  s: Pick<
+    LessonState,
+    'tree' | 'currentId' | 'temp' | 'guess' | 'mode' | 'revealedMain' | 'revealAll'
+  >,
+): boolean {
+  if (!s.tree || !s.guess.enabled || s.mode !== 'study' || s.temp || s.revealAll) return false
+  const main = node(s.tree, s.currentId).children[0]
+  if (!main || !main.isMainLine) return false
+  const idx = s.tree.mainIndex.get(main.id) ?? 0
+  return moverOf(main) === s.guess.side && idx > s.revealedMain
+}

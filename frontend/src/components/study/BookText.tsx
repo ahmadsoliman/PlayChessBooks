@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Renders the author's text and moves in book order (PRD §10.1).
+import { Fragment, useEffect, useRef } from 'react'
+import { playSan } from '../../lib/position'
+import { DEPTH_BORDER, DEPTH_TEXT, moveLabel } from '../../lib/display'
+import { evalNags, moveNag } from '../../lib/nag'
+import { node as getNode, parentOf } from '../../lib/tree'
+import { useLesson } from '../../store/lessonStore'
+import type { MoveNode, TextBlock } from '../../types/lesson'
+
+export function MoveChip({
+  n,
+  forceNumber,
+  bold,
+}: {
+  n: MoveNode
+  forceNumber: boolean
+  bold?: boolean
+}) {
+  const tree = useLesson((s) => s.tree)!
+  const current = useLesson((s) => s.currentId === n.id && !s.temp)
+  const goTo = useLesson((s) => s.goTo)
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (current) ref.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [current])
+  const nag = moveNag(n.nags)
+  const evals = evalNags(n.nags)
+  return (
+    <button
+      ref={ref}
+      data-node-id={n.id}
+      aria-current={current ? 'step' : undefined}
+      onClick={() => goTo(n.id)}
+      className={`mx-0.5 rounded px-1 py-0.5 whitespace-nowrap transition-colors hover:bg-stone-200 ${
+        bold ? 'font-bold' : ''
+      } ${current ? 'bg-amber-200 ring-2 ring-amber-500 hover:bg-amber-200' : ''}`}
+    >
+      {moveLabel(tree, n, forceNumber)}
+      {nag && (
+        <span className={`ml-0.5 font-bold ${nag.text}`} title={nag.label}>
+          {nag.glyph}
+        </span>
+      )}
+      {evals.map((e) => (
+        <span key={e.glyph} className="ml-1 text-xs text-stone-600" title={e.label}>
+          {e.glyph}
+        </span>
+      ))}
+    </button>
+  )
+}
+
+export function CommentBlocks({ blocks, inline }: { blocks: TextBlock[]; inline?: boolean }) {
+  if (!blocks.length) return null
+  if (inline) {
+    return (
+      <span className="text-stone-700">
+        {' '}
+        {blocks.map((b, i) => (
+          <Segments key={i} block={b} />
+        ))}{' '}
+      </span>
+    )
+  }
+  return (
+    <>
+      {blocks.map((b, i) => (
+        <p key={i} className="my-2 leading-relaxed text-stone-800">
+          <Segments block={b} />
+        </p>
+      ))}
+    </>
+  )
+}
+
+function Segments({ block }: { block: TextBlock }) {
+  const tree = useLesson((s) => s.tree)!
+  const goTo = useLesson((s) => s.goTo)
+  const setRef = useLesson((s) => s.setRefHighlight)
+  return (
+    <>
+      {block.segments.map((seg, i) => {
+        if (seg.kind === 'text') return <Fragment key={i}>{seg.text}</Fragment>
+        if (seg.kind === 'squareRef') {
+          return (
+            <button
+              key={i}
+              className="font-semibold text-blue-700 underline decoration-dotted"
+              onClick={() => setRef({ kind: 'square', square: seg.square })}
+            >
+              {seg.text}
+            </button>
+          )
+        }
+        return (
+          <button
+            key={i}
+            className="font-semibold text-blue-700 underline decoration-dotted"
+            title={seg.legal ? `Show ${seg.san} on the board` : undefined}
+            onClick={() => {
+              const from = getNode(tree, seg.fromNodeId)
+              const moved = refMove(from.fenAfter, seg.san, seg.side)
+              goTo(seg.fromNodeId)
+              if (moved) setRef({ kind: 'arrow', from: moved.slice(0, 2), to: moved.slice(2, 4) })
+            }}
+          >
+            {seg.text}
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
+/** UCI of a referenced move, played by `side` even if it is not that side's turn. */
+function refMove(fen: string, san: string, side: 'w' | 'b'): string | null {
+  const parts = fen.split(' ')
+  parts[1] = side
+  parts[3] = '-'
+  return playSan(parts.join(' '), san)?.uci ?? null
+}
+
+/**
+ * A variation as inline text: pre-comment, moves with their comments, and nested
+ * alternatives in parentheses, like a book paragraph.
+ */
+export function InlineLine({ start, depth }: { start: MoveNode; depth: number }) {
+  const tree = useLesson((s) => s.tree)!
+  const items: React.ReactNode[] = []
+  let n: MoveNode | undefined = start
+  let needNumber = true
+  while (n) {
+    const cur: MoveNode = n
+    if (cur.preComment.length) {
+      items.push(<CommentBlocks key={`${cur.id}-pre`} blocks={cur.preComment} inline />)
+      needNumber = true
+    }
+    items.push(<MoveChip key={cur.id} n={cur} forceNumber={needNumber} bold={cur.isMainLine} />)
+    needNumber = false
+    if (cur.comment.length) {
+      items.push(<CommentBlocks key={`${cur.id}-c`} blocks={cur.comment} inline />)
+      needNumber = true
+    }
+    const parent = parentOf(tree, cur.id)
+    if (cur !== start && parent && parent.children[0] === cur && parent.children.length > 1) {
+      for (const alt of parent.children.slice(1)) {
+        items.push(
+          <span key={`${alt.id}-alt`} className={DEPTH_TEXT[(depth + 1) % DEPTH_TEXT.length]}>
+            {' ('}
+            <InlineLine start={alt} depth={depth + 1} />
+            {') '}
+          </span>,
+        )
+      }
+      needNumber = true
+    }
+    n = cur.children[0]
+  }
+  return <>{items}</>
+}
+
+/** One alternative to a main-line move, shown as an indented paragraph. */
+export function VariationParagraph({ start }: { start: MoveNode }) {
+  return (
+    <div
+      className={`my-2 border-l-4 pl-3 leading-relaxed ${DEPTH_BORDER[0]} ${DEPTH_TEXT[0]}`}
+      data-variation={start.id}
+    >
+      <InlineLine start={start} depth={0} />
+    </div>
+  )
+}

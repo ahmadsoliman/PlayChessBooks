@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { moveNag } from '../../lib/nag'
+import { nextAlternative, node, variationStarts } from '../../lib/tree'
+import { awaitingGuess, useLesson } from '../../store/lessonStore'
+import { moveLabel } from '../../lib/display'
+
+/**
+ * Fork card at a position with variations, end-of-variation card, or off-book card
+ * (PRD §10.2). Sits under the text.
+ */
+export function NavCard() {
+  const tree = useLesson((s) => s.tree)!
+  const currentId = useLesson((s) => s.currentId)
+  const temp = useLesson((s) => s.temp)
+  const revealedMain = useLesson((s) => s.revealedMain)
+  const revealAll = useLesson((s) => s.revealAll)
+  const waiting = useLesson(awaitingGuess)
+  const { goTo, backToMainLine, nextAlt, clearTemp } = useLesson.getState()
+
+  if (temp) {
+    return (
+      <Card tone="violet">
+        <span className="flex-1">You left the book. Your moves are not saved.</span>
+        <Btn onClick={clearTemp}>Back to book</Btn>
+      </Card>
+    )
+  }
+  if (waiting) return null
+
+  const cur = node(tree, currentId)
+  if (cur.children.length > 1) {
+    // Don't spoil main-line moves the reader hasn't reached.
+    const main = cur.children[0]
+    const mainIdx = tree.mainIndex.get(main.id)
+    const hidden = !revealAll && mainIdx !== undefined && mainIdx > revealedMain
+    if (hidden) {
+      return (
+        <Card tone="sky">
+          <span className="flex-1">The author looks at more than one move here.</span>
+          <Btn onClick={() => goTo(main.id)}>Continue →</Btn>
+        </Card>
+      )
+    }
+    return (
+      <Card tone="sky" testId="fork-card">
+        <span className="w-full text-xs font-semibold text-stone-500 uppercase">Choose a line</span>
+        {cur.children.map((c, i) => {
+          const nag = moveNag(c.nags)
+          return (
+            <Btn key={c.id} onClick={() => goTo(c.id)} primary={i === 0}>
+              {i === 0 ? 'Main: ' : 'Alternative: '}
+              {moveLabel(tree, c, true)}
+              {nag && <span className={`font-bold ${nag.text}`}>{nag.glyph}</span>}
+              {i === 0 ? ' →' : i === 1 ? ' ↓' : ''}
+            </Btn>
+          )
+        })}
+      </Card>
+    )
+  }
+
+  const inVariation = variationStarts(tree, currentId).length > 0
+  if (!cur.children.length && inVariation) {
+    const alt = nextAlternative(tree, currentId)
+    return (
+      <Card tone="stone" testId="end-card">
+        <span className="flex-1">End of this line.</span>
+        {alt && <Btn onClick={nextAlt}>Next alternative: {moveLabel(tree, alt, true)}</Btn>}
+        <Btn onClick={backToMainLine} primary>
+          Back to main line
+        </Btn>
+      </Card>
+    )
+  }
+  return null
+}
+
+function Card({
+  children,
+  tone,
+  testId,
+}: {
+  children: React.ReactNode
+  tone: 'sky' | 'stone' | 'violet'
+  testId?: string
+}) {
+  const tones = {
+    sky: 'border-sky-300 bg-sky-50',
+    stone: 'border-stone-300 bg-stone-50',
+    violet: 'border-violet-300 bg-violet-50',
+  }
+  return (
+    <div
+      data-testid={testId}
+      className={`flex flex-wrap items-center gap-2 border-t px-4 py-3 text-sm ${tones[tone]}`}
+    >
+      {children}
+    </div>
+  )
+}
+
+function Btn({
+  children,
+  onClick,
+  primary,
+}: {
+  children: React.ReactNode
+  onClick: () => void
+  primary?: boolean
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded px-2.5 py-1 ${
+        primary
+          ? 'bg-stone-800 text-white hover:bg-stone-700'
+          : 'border border-stone-400 bg-white hover:bg-stone-100'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}

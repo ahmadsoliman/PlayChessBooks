@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import type { DrawShape } from '@lichess-org/chessground/draw'
+import type { Key } from '@lichess-org/chessground/types'
+import { useMemo, useState } from 'react'
+import { useAutoplay } from '../hooks/useAutoplay'
+import { useKeyboard } from '../hooks/useKeyboard'
+import { useUrlSync } from '../hooks/useUrlSync'
+import { moveNag } from '../lib/nag'
+import { node } from '../lib/tree'
+import { currentFen, useLesson, type Mode } from '../store/lessonStore'
+import { Board } from './Board'
+import { Controls } from './Controls'
+import { ExplorePanel } from './explore/ExplorePanel'
+import { LiveRegion } from './LiveRegion'
+import { StudyPanel } from './study/StudyPanel'
+import { StudyToolbar } from './StudyToolbar'
+
+const MODES: { id: Mode; label: string; disabled?: boolean }[] = [
+  { id: 'study', label: 'Study' },
+  { id: 'play', label: 'Play vs computer', disabled: true },
+  { id: 'explore', label: 'Explore' },
+]
+
+export function LessonScreen() {
+  useKeyboard()
+  useAutoplay()
+  useUrlSync()
+  const s = useLesson()
+  const lesson = s.lesson!
+  const tree = s.tree!
+  const cur = node(tree, s.currentId)
+  const fen = currentFen(s)
+  const lastMove = s.temp?.moves.length
+    ? s.temp.moves[s.temp.moves.length - 1].uci
+    : cur.uci || undefined
+  const [textExpanded, setTextExpanded] = useState(false)
+
+  const shapes = useMemo<DrawShape[]>(() => {
+    const out: DrawShape[] = []
+    const nag = !s.temp && moveNag(cur.nags)
+    if (nag && cur.uci) {
+      out.push({
+        orig: cur.uci.slice(2, 4) as Key,
+        customSvg: {
+          html: `<circle cx="80" cy="20" r="17" fill="${nag.color}" stroke="white" stroke-width="3"/><text x="80" y="27" font-size="${nag.glyph.length > 1 ? 18 : 22}" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="white">${nag.glyph}</text>`,
+        },
+      })
+    }
+    const h = s.refHighlight
+    if (h?.kind === 'arrow') out.push({ orig: h.from as Key, dest: h.to as Key, brush: 'ref' })
+    if (h?.kind === 'square') out.push({ orig: h.square as Key, brush: 'refSquare' })
+    return out
+  }, [cur, s.temp, s.refHighlight])
+
+  return (
+    <div className="flex h-dvh flex-col bg-stone-100 text-stone-900">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-stone-300 bg-white px-4 py-2">
+        <h1 className="text-base font-bold lg:text-lg">{lesson.title}</h1>
+        {lesson.headers.Event && (
+          <span className="text-sm text-stone-500 italic">
+            {lesson.headers.Event}
+            {lesson.headers.Date ? ` ${lesson.headers.Date.slice(0, 4)}` : ''}
+          </span>
+        )}
+        <nav role="tablist" aria-label="Mode" className="ml-auto flex gap-1">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              role="tab"
+              aria-selected={s.mode === m.id}
+              disabled={m.disabled}
+              title={m.disabled ? 'Coming in milestone M2' : undefined}
+              onClick={() => s.setMode(m.id)}
+              className={`rounded-md px-3 py-1.5 text-sm ${
+                s.mode === m.id ? 'bg-stone-800 text-white' : 'hover:bg-stone-200'
+              } disabled:opacity-40 disabled:hover:bg-transparent`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-4 lg:p-4">
+        <section
+          aria-label="Board"
+          className={`mx-auto w-full shrink-0 lg:mx-0 lg:w-[min(calc(100dvh-9rem),58vw)] ${
+            textExpanded ? 'max-w-[38dvh]' : 'max-w-[min(100vw,55dvh)]'
+          } lg:max-w-none`}
+        >
+          <Board
+            fen={fen}
+            orientation={s.orientation}
+            lastMove={lastMove}
+            movableColor={s.mode === 'play' ? null : 'both'}
+            shapes={shapes}
+            onMove={s.playMove}
+          />
+          <Controls />
+        </section>
+
+        <section
+          aria-label={s.mode === 'study' ? "Author's explanation" : 'Explore'}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-stone-300 bg-white lg:rounded-lg lg:border"
+        >
+          <button
+            className="border-b border-stone-200 py-1 text-xs text-stone-500 lg:hidden"
+            onClick={() => setTextExpanded((v) => !v)}
+            aria-expanded={textExpanded}
+          >
+            {textExpanded ? '▼ Bigger board' : '▲ More text'}
+          </button>
+          {s.mode === 'study' && <StudyToolbar />}
+          <div className="min-h-0 flex-1">
+            {s.mode === 'study' ? <StudyPanel /> : <ExplorePanel />}
+          </div>
+        </section>
+      </main>
+      <LiveRegion />
+    </div>
+  )
+}
