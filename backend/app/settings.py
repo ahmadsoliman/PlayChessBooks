@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     board_reader: Literal["chessq_nano", "cnn"] = "chessq_nano"
+    chessq_model_path: str = "models/chessq-nano.onnx"
     text_reader: Literal["local_ocr", "gemini"] = "local_ocr"
     text_reader_model: str = ""
     llm_fallback: Literal["gemini", "none"] = "gemini"

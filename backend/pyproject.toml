@@ -12,6 +12,10 @@ dependencies = [
     "pydantic-settings>=2.6",
     "python-multipart>=0.0.34",
     "chess>=2.0",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
+    "onnxruntime>=1.32.0",
 ]
 
 [dependency-groups]
@@ -20,6 +24,7 @@ dev = [
     "httpx>=0.28",
     "ruff>=0.17",
     "mypy>=1.13",
+    "onnx>=1.23.2",
 ]
 
 [tool.uv]
@@ -38,7 +43,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["chess", "chess.*"]
+module = ["chess", "chess.*", "onnxruntime", "onnxruntime.*", "cv2", "onnx", "onnx.*", "pillow_heif"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
