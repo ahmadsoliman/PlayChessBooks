@@ -78,6 +78,7 @@ function Segments({ block }: { block: TextBlock }) {
   const tree = useLesson((s) => s.tree)!
   const goTo = useLesson((s) => s.goTo)
   const setRef = useLesson((s) => s.setRefHighlight)
+  const playMove = useLesson((s) => s.playMove)
   return (
     <>
       {block.segments.map((seg, i) => {
@@ -93,14 +94,29 @@ function Segments({ block }: { block: TextBlock }) {
             </button>
           )
         }
+        // A move only playable later in a plan ("Ng5 and then Nxf7") stays plain text.
+        if (!seg.legal) return <Fragment key={i}>{seg.text}</Fragment>
         return (
           <button
             key={i}
             className="font-semibold text-blue-700 underline decoration-dotted"
-            title={seg.legal ? `Show ${seg.san} on the board` : undefined}
+            title={`Show ${seg.san} on the board; tap again to play it`}
             onClick={() => {
+              const s = useLesson.getState()
               const from = getNode(tree, seg.fromNodeId)
               const moved = refMove(from.fenAfter, seg.san, seg.side)
+              const h = s.refHighlight
+              const shown =
+                moved &&
+                h?.kind === 'arrow' &&
+                h.from + h.to === moved.slice(0, 4) &&
+                s.currentId === seg.fromNodeId &&
+                !s.temp
+              // Second tap: play it on a temporary branch, if it is that side's turn.
+              if (shown && from.fenAfter.split(' ')[1] === seg.side) {
+                playMove(moved)
+                return
+              }
               goTo(seg.fromNodeId)
               if (moved) setRef({ kind: 'arrow', from: moved.slice(0, 2), to: moved.slice(2, 4) })
             }}

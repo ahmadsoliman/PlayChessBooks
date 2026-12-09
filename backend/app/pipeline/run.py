@@ -11,6 +11,7 @@ from typing import Literal
 
 import chess
 
+from app.annotate.resolver import annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
 from app.models.lesson import Lesson
 from app.notation.tokens import tokenize
@@ -97,7 +98,9 @@ async def analyze(
             nonlocal partial_fen
             partial_fen = fen
             parsed = parse_notation(fen, doc)
-            lesson = game_to_lesson(parsed.game, diagram_label=parsed.diagram_label)
+            lesson = annotate_lesson(
+                game_to_lesson(parsed.game, diagram_label=parsed.diagram_label)
+            )
             return lesson, lesson_to_pgn(lesson)
 
         progress("tree")

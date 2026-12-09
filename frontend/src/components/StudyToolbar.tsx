@@ -25,6 +25,8 @@ function ToolbarItems() {
   const setAutoplay = useLesson((s) => s.setAutoplay)
   const revealAll = useLesson((s) => s.revealAll)
   const setRevealAll = useLesson((s) => s.setRevealAll)
+  const showIdeas = useLesson((s) => s.showIdeas)
+  const setShowIdeas = useLesson((s) => s.setShowIdeas)
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm">
       <label className="flex items-center gap-1.5">
@@ -64,6 +66,14 @@ function ToolbarItems() {
         </select>
       </span>
       <label className="ml-auto flex items-center gap-1.5 text-stone-600">
+        <input
+          type="checkbox"
+          checked={showIdeas}
+          onChange={(e) => setShowIdeas(e.target.checked)}
+        />
+        Show author's ideas on the board
+      </label>
+      <label className="flex items-center gap-1.5 text-stone-600">
         <input
           type="checkbox"
           checked={revealAll}

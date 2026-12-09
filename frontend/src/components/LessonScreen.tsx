@@ -6,6 +6,7 @@ import { useAnalysis } from '../hooks/useAnalysis'
 import { useAutoplay } from '../hooks/useAutoplay'
 import { useKeyboard } from '../hooks/useKeyboard'
 import { useUrlSync } from '../hooks/useUrlSync'
+import { annotationShapes } from '../lib/brushes'
 import { moveNag } from '../lib/nag'
 import { node } from '../lib/tree'
 import { currentFen, useLesson, type Mode } from '../store/lessonStore'
@@ -76,11 +77,12 @@ export function LessonScreen() {
         },
       })
     }
+    if (s.mode === 'study' && s.showIdeas && !s.temp) out.push(...annotationShapes(cur.annotations))
     const h = s.refHighlight
     if (h?.kind === 'arrow') out.push({ orig: h.from as Key, dest: h.to as Key, brush: 'ref' })
     if (h?.kind === 'square') out.push({ orig: h.square as Key, brush: 'refSquare' })
     return out
-  }, [cur, s.temp, s.refHighlight, engineLines, playing])
+  }, [cur, s.temp, s.refHighlight, s.mode, s.showIdeas, engineLines, playing])
 
   const selectMode = (mode: Mode) => {
     if (mode === 'play' && s.mode !== 'play' && !usePlay.getState().game) {

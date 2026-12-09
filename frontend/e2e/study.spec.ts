@@ -97,3 +97,14 @@ test('explore off-book moves and come back', async ({ page }) => {
   await page.getByTestId('your-line').getByRole('button', { name: 'Back to book' }).click()
   await expect(page.getByTestId('your-line')).toHaveCount(0)
 })
+
+test("author's ideas are drawn on the board and can be turned off", async ({ page }) => {
+  await page.goto('/')
+  const arrows = page.locator('[data-testid="board"] svg.cg-shapes line')
+  await page.getByRole('button', { name: 'Next move (→)' }).filter({ visible: true }).click() // 1...Ke7
+  // "Black wants ...Kf7 to blockade the pawns." → an idea arrow e7→f7.
+  await expect(arrows).toHaveCount(1)
+  await openOptions(page)
+  await page.getByLabel("Show author's ideas on the board").filter({ visible: true }).uncheck()
+  await expect(arrows).toHaveCount(0)
+})

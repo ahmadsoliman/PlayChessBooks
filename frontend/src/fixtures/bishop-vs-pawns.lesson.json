@@ -1,1190 +1,1207 @@
 {
- "schemaVersion": 1,
- "id": "fixture-bishop-vs-pawns",
- "groupId": null,
- "title": "Nakamura – Hillarp Persson",
- "createdAt": "2026-12-09T00:00:00+00:00",
- "source": {
-  "diagramLabel": null,
-  "bookStyle": "figurine-wb"
- },
- "headers": {
-  "Event": "Malmö/Copenhagen",
-  "Date": "2005.??.??",
-  "White": "Nakamura",
-  "Black": "Hillarp Persson",
-  "Result": "1-0"
- },
- "startFen": "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1",
- "intro": [
-  {
-   "segments": [
-    {
-     "kind": "text",
-     "text": "Bishop against three connected pawns. How it ends depends on which files the pawns stand on and how far they have advanced."
-    }
-   ]
+  "schemaVersion": 1,
+  "id": "fixture-bishop-vs-pawns",
+  "groupId": null,
+  "title": "Nakamura – Hillarp Persson",
+  "createdAt": "2026-12-09T00:00:00+00:00",
+  "source": {
+    "diagramLabel": null,
+    "bookStyle": "figurine-wb"
   },
-  {
-   "segments": [
+  "headers": {
+    "Event": "Malmö/Copenhagen",
+    "Date": "2005.??.??",
+    "White": "Nakamura",
+    "Black": "Hillarp Persson",
+    "Result": "1-0"
+  },
+  "startFen": "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1",
+  "intro": [
     {
-     "kind": "text",
-     "text": "Here the black king is far from the pawns, which should decide the game in White's favour."
+      "segments": [
+        {
+          "kind": "text",
+          "text": "Bishop against three connected pawns. How it ends depends on which files the pawns stand on and how far they have advanced."
+        }
+      ]
+    },
+    {
+      "segments": [
+        {
+          "kind": "text",
+          "text": "Here the black king is far from the pawns, which should decide the game in White's favour."
+        }
+      ]
     }
-   ]
-  }
- ],
- "root": {
-  "id": "n0",
-  "ply": 0,
-  "san": "",
-  "uci": "",
-  "fenAfter": "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1",
-  "nags": [],
-  "preComment": [],
-  "comment": [],
-  "annotations": [],
-  "children": [
-   {
-    "id": "n1",
-    "ply": 1,
-    "san": "Ke7",
-    "uci": "d7e7",
-    "fenAfter": "8/4k3/8/3b1P1K/7P/6P1/8/8 w - - 1 2",
+  ],
+  "root": {
+    "id": "n0",
+    "ply": 0,
+    "san": "",
+    "uci": "",
+    "fenAfter": "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1",
     "nags": [],
     "preComment": [],
-    "comment": [
-     {
-      "segments": [
-       {
-        "kind": "text",
-        "text": "Black wants "
-       },
-       {
-        "kind": "moveRef",
-        "text": "...Kf7",
-        "san": "Kf7",
-        "fromNodeId": "n1",
-        "side": "b",
-        "legal": true
-       },
-       {
-        "kind": "text",
-        "text": " to blockade the pawns."
-       }
-      ]
-     }
-    ],
+    "comment": [],
     "annotations": [],
     "children": [
-     {
-      "id": "n2",
-      "ply": 2,
-      "san": "Kg5",
-      "uci": "h5g5",
-      "fenAfter": "8/4k3/8/3b1PK1/7P/6P1/8/8 b - - 2 2",
-      "nags": [
-       2
-      ],
-      "preComment": [],
-      "comment": [],
-      "annotations": [],
-      "children": [
-       {
-        "id": "n3",
-        "ply": 3,
-        "san": "Kf7",
-        "uci": "e7f7",
-        "fenAfter": "8/5k2/8/3b1PK1/7P/6P1/8/8 w - - 3 3",
+      {
+        "id": "n1",
+        "ply": 1,
+        "san": "Ke7",
+        "uci": "d7e7",
+        "fenAfter": "8/4k3/8/3b1P1K/7P/6P1/8/8 w - - 1 2",
         "nags": [],
         "preComment": [],
-        "comment": [],
-        "annotations": [],
-        "children": [
-         {
-          "id": "n4",
-          "ply": 4,
-          "san": "g4",
-          "uci": "g3g4",
-          "fenAfter": "8/5k2/8/3b1PK1/6PP/8/8/8 b - - 0 3",
-          "nags": [],
-          "preComment": [],
-          "comment": [],
-          "annotations": [],
-          "children": [
-           {
-            "id": "n5",
-            "ply": 5,
-            "san": "Bf3",
-            "uci": "d5f3",
-            "fenAfter": "8/5k2/8/5PK1/6PP/5b2/8/8 w - - 1 4",
-            "nags": [],
-            "preComment": [],
-            "comment": [],
-            "annotations": [],
-            "children": [
-             {
-              "id": "n6",
-              "ply": 6,
-              "san": "h5",
-              "uci": "h4h5",
-              "fenAfter": "8/5k2/8/5PKP/6P1/5b2/8/8 b - - 0 4",
-              "nags": [],
-              "preComment": [],
-              "comment": [],
-              "annotations": [],
-              "children": [
-               {
-                "id": "n7",
-                "ply": 7,
-                "san": "Kg7",
-                "uci": "f7g7",
-                "fenAfter": "8/6k1/8/5PKP/6P1/5b2/8/8 w - - 1 5",
-                "nags": [
-                 1
-                ],
-                "preComment": [],
-                "comment": [
-                 {
-                  "segments": [
-                   {
-                    "kind": "text",
-                    "text": "Black must hurry."
-                   }
-                  ]
-                 }
-                ],
-                "annotations": [],
-                "children": [
-                 {
-                  "id": "n8",
-                  "ply": 8,
-                  "san": "Kh4",
-                  "uci": "g5h4",
-                  "fenAfter": "8/6k1/8/5P1P/6PK/5b2/8/8 b - - 2 5",
-                  "nags": [],
-                  "preComment": [],
-                  "comment": [],
-                  "annotations": [],
-                  "children": [
-                   {
-                    "id": "n9",
-                    "ply": 9,
-                    "san": "Bd1",
-                    "uci": "f3d1",
-                    "fenAfter": "8/6k1/8/5P1P/6PK/8/8/3b4 w - - 3 6",
-                    "nags": [
-                     2
-                    ],
-                    "preComment": [],
-                    "comment": [
-                     {
-                      "segments": [
-                       {
-                        "kind": "text",
-                        "text": "The losing mistake."
-                       }
-                      ]
-                     }
-                    ],
-                    "annotations": [],
-                    "children": [
-                     {
-                      "id": "n10",
-                      "ply": 10,
-                      "san": "g5",
-                      "uci": "g4g5",
-                      "fenAfter": "8/6k1/8/5PPP/7K/8/8/3b4 b - - 0 6",
-                      "nags": [
-                       1
-                      ],
-                      "preComment": [],
-                      "comment": [],
-                      "annotations": [],
-                      "children": [
-                       {
-                        "id": "n11",
-                        "ply": 11,
-                        "san": "Bc2",
-                        "uci": "d1c2",
-                        "fenAfter": "8/6k1/8/5PPP/7K/8/2b5/8 w - - 1 7",
-                        "nags": [],
-                        "preComment": [],
-                        "comment": [],
-                        "annotations": [],
-                        "children": [
-                         {
-                          "id": "n12",
-                          "ply": 12,
-                          "san": "h6+",
-                          "uci": "h5h6",
-                          "fenAfter": "8/6k1/7P/5PP1/7K/8/2b5/8 b - - 0 7",
-                          "nags": [],
-                          "preComment": [],
-                          "comment": [],
-                          "annotations": [],
-                          "children": [
-                           {
-                            "id": "n13",
-                            "ply": 13,
-                            "san": "Kh7",
-                            "uci": "g7h7",
-                            "fenAfter": "8/7k/7P/5PP1/7K/8/2b5/8 w - - 1 8",
-                            "nags": [],
-                            "preComment": [],
-                            "comment": [],
-                            "annotations": [],
-                            "children": [
-                             {
-                              "id": "n14",
-                              "ply": 14,
-                              "san": "Kg4",
-                              "uci": "h4g4",
-                              "fenAfter": "8/7k/7P/5PP1/6K1/8/2b5/8 b - - 2 8",
-                              "nags": [],
-                              "preComment": [],
-                              "comment": [],
-                              "annotations": [],
-                              "children": [
-                               {
-                                "id": "n15",
-                                "ply": 15,
-                                "san": "Bb1",
-                                "uci": "c2b1",
-                                "fenAfter": "8/7k/7P/5PP1/6K1/8/8/1b6 w - - 3 9",
-                                "nags": [],
-                                "preComment": [],
-                                "comment": [],
-                                "annotations": [],
-                                "children": [
-                                 {
-                                  "id": "n16",
-                                  "ply": 16,
-                                  "san": "Kf4",
-                                  "uci": "g4f4",
-                                  "fenAfter": "8/7k/7P/5PP1/5K2/8/8/1b6 b - - 4 9",
-                                  "nags": [],
-                                  "preComment": [],
-                                  "comment": [],
-                                  "annotations": [],
-                                  "children": [
-                                   {
-                                    "id": "n17",
-                                    "ply": 17,
-                                    "san": "Bc2",
-                                    "uci": "b1c2",
-                                    "fenAfter": "8/7k/7P/5PP1/5K2/8/2b5/8 w - - 5 10",
-                                    "nags": [],
-                                    "preComment": [],
-                                    "comment": [],
-                                    "annotations": [],
-                                    "children": [
-                                     {
-                                      "id": "n18",
-                                      "ply": 18,
-                                      "san": "Ke5",
-                                      "uci": "f4e5",
-                                      "fenAfter": "8/7k/7P/4KPP1/8/8/2b5/8 b - - 6 10",
-                                      "nags": [],
-                                      "preComment": [],
-                                      "comment": [],
-                                      "annotations": [],
-                                      "children": [
-                                       {
-                                        "id": "n19",
-                                        "ply": 19,
-                                        "san": "Bd3",
-                                        "uci": "c2d3",
-                                        "fenAfter": "8/7k/7P/4KPP1/8/3b4/8/8 w - - 7 11",
-                                        "nags": [],
-                                        "preComment": [],
-                                        "comment": [],
-                                        "annotations": [],
-                                        "children": [
-                                         {
-                                          "id": "n20",
-                                          "ply": 20,
-                                          "san": "Ke6",
-                                          "uci": "e5e6",
-                                          "fenAfter": "8/7k/4K2P/5PP1/8/3b4/8/8 b - - 8 11",
-                                          "nags": [],
-                                          "preComment": [],
-                                          "comment": [],
-                                          "annotations": [],
-                                          "children": [
-                                           {
-                                            "id": "n21",
-                                            "ply": 21,
-                                            "san": "Bc4+",
-                                            "uci": "d3c4",
-                                            "fenAfter": "8/7k/4K2P/5PP1/2b5/8/8/8 w - - 9 12",
-                                            "nags": [],
-                                            "preComment": [],
-                                            "comment": [],
-                                            "annotations": [],
-                                            "children": [
-                                             {
-                                              "id": "n22",
-                                              "ply": 22,
-                                              "san": "Ke7",
-                                              "uci": "e6e7",
-                                              "fenAfter": "8/4K2k/7P/5PP1/2b5/8/8/8 b - - 10 12",
-                                              "nags": [],
-                                              "preComment": [],
-                                              "comment": [],
-                                              "annotations": [],
-                                              "children": [
-                                               {
-                                                "id": "n23",
-                                                "ply": 23,
-                                                "san": "Bb3",
-                                                "uci": "c4b3",
-                                                "fenAfter": "8/4K2k/7P/5PP1/8/1b6/8/8 w - - 11 13",
-                                                "nags": [],
-                                                "preComment": [],
-                                                "comment": [],
-                                                "annotations": [],
-                                                "children": [
-                                                 {
-                                                  "id": "n24",
-                                                  "ply": 24,
-                                                  "san": "f6",
-                                                  "uci": "f5f6",
-                                                  "fenAfter": "8/4K2k/5P1P/6P1/8/1b6/8/8 b - - 0 13",
-                                                  "nags": [],
-                                                  "preComment": [],
-                                                  "comment": [],
-                                                  "annotations": [],
-                                                  "children": [
-                                                   {
-                                                    "id": "n25",
-                                                    "ply": 25,
-                                                    "san": "Kg6",
-                                                    "uci": "h7g6",
-                                                    "fenAfter": "8/4K3/5PkP/6P1/8/1b6/8/8 w - - 1 14",
-                                                    "nags": [],
-                                                    "preComment": [],
-                                                    "comment": [],
-                                                    "annotations": [],
-                                                    "children": [
-                                                     {
-                                                      "id": "n26",
-                                                      "ply": 26,
-                                                      "san": "f7",
-                                                      "uci": "f6f7",
-                                                      "fenAfter": "8/4KP2/6kP/6P1/8/1b6/8/8 b - - 0 14",
-                                                      "nags": [],
-                                                      "preComment": [],
-                                                      "comment": [],
-                                                      "annotations": [],
-                                                      "children": [
-                                                       {
-                                                        "id": "n27",
-                                                        "ply": 27,
-                                                        "san": "Bxf7",
-                                                        "uci": "b3f7",
-                                                        "fenAfter": "8/4Kb2/6kP/6P1/8/8/8/8 w - - 0 15",
-                                                        "nags": [],
-                                                        "preComment": [],
-                                                        "comment": [],
-                                                        "annotations": [],
-                                                        "children": [
-                                                         {
-                                                          "id": "n28",
-                                                          "ply": 28,
-                                                          "san": "h7",
-                                                          "uci": "h6h7",
-                                                          "fenAfter": "8/4Kb1P/6k1/6P1/8/8/8/8 b - - 0 15",
-                                                          "nags": [],
-                                                          "preComment": [],
-                                                          "comment": [],
-                                                          "annotations": [],
-                                                          "children": [
-                                                           {
-                                                            "id": "n29",
-                                                            "ply": 29,
-                                                            "san": "Kxh7",
-                                                            "uci": "g6h7",
-                                                            "fenAfter": "8/4Kb1k/8/6P1/8/8/8/8 w - - 0 16",
-                                                            "nags": [],
-                                                            "preComment": [],
-                                                            "comment": [],
-                                                            "annotations": [],
-                                                            "children": [
-                                                             {
-                                                              "id": "n30",
-                                                              "ply": 30,
-                                                              "san": "Kxf7",
-                                                              "uci": "e7f7",
-                                                              "fenAfter": "8/5K1k/8/6P1/8/8/8/8 b - - 0 16",
-                                                              "nags": [],
-                                                              "preComment": [],
-                                                              "comment": [],
-                                                              "annotations": [],
-                                                              "children": [
-                                                               {
-                                                                "id": "n31",
-                                                                "ply": 31,
-                                                                "san": "Kh8",
-                                                                "uci": "h7h8",
-                                                                "fenAfter": "7k/5K2/8/6P1/8/8/8/8 w - - 1 17",
-                                                                "nags": [],
-                                                                "preComment": [],
-                                                                "comment": [],
-                                                                "annotations": [],
-                                                                "children": [
-                                                                 {
-                                                                  "id": "n32",
-                                                                  "ply": 32,
-                                                                  "san": "Kg6",
-                                                                  "uci": "f7g6",
-                                                                  "fenAfter": "7k/8/6K1/6P1/8/8/8/8 b - - 2 17",
-                                                                  "nags": [],
-                                                                  "preComment": [],
-                                                                  "comment": [],
-                                                                  "annotations": [],
-                                                                  "children": [],
-                                                                  "isMainLine": true
-                                                                 }
-                                                                ],
-                                                                "isMainLine": true
-                                                               }
-                                                              ],
-                                                              "isMainLine": true
-                                                             }
-                                                            ],
-                                                            "isMainLine": true
-                                                           }
-                                                          ],
-                                                          "isMainLine": true
-                                                         }
-                                                        ],
-                                                        "isMainLine": true
-                                                       }
-                                                      ],
-                                                      "isMainLine": true
-                                                     }
-                                                    ],
-                                                    "isMainLine": true
-                                                   }
-                                                  ],
-                                                  "isMainLine": true
-                                                 }
-                                                ],
-                                                "isMainLine": true
-                                               }
-                                              ],
-                                              "isMainLine": true
-                                             }
-                                            ],
-                                            "isMainLine": true
-                                           }
-                                          ],
-                                          "isMainLine": true
-                                         }
-                                        ],
-                                        "isMainLine": true
-                                       }
-                                      ],
-                                      "isMainLine": true
-                                     }
-                                    ],
-                                    "isMainLine": true
-                                   }
-                                  ],
-                                  "isMainLine": true
-                                 }
-                                ],
-                                "isMainLine": true
-                               }
-                              ],
-                              "isMainLine": true
-                             }
-                            ],
-                            "isMainLine": true
-                           }
-                          ],
-                          "isMainLine": true
-                         }
-                        ],
-                        "isMainLine": true
-                       }
-                      ],
-                      "isMainLine": true
-                     }
-                    ],
-                    "isMainLine": true
-                   },
-                   {
-                    "id": "n33",
-                    "ply": 9,
-                    "san": "Be4",
-                    "uci": "f3e4",
-                    "fenAfter": "8/6k1/8/5P1P/4b1PK/8/8/8 w - - 3 6",
-                    "nags": [
-                     1
-                    ],
-                    "preComment": [],
-                    "comment": [
-                     {
-                      "segments": [
-                       {
-                        "kind": "text",
-                        "text": "stopping "
-                       },
-                       {
-                        "kind": "moveRef",
-                        "text": "g5",
-                        "san": "g5",
-                        "fromNodeId": "n33",
-                        "side": "w",
-                        "legal": true
-                       },
-                       {
-                        "kind": "text",
-                        "text": " was the only drawing move."
-                       }
-                      ]
-                     }
-                    ],
-                    "annotations": [],
-                    "children": [],
-                    "isMainLine": false
-                   }
-                  ],
-                  "isMainLine": true
-                 },
-                 {
-                  "id": "n34",
-                  "ply": 8,
-                  "san": "h6+",
-                  "uci": "h5h6",
-                  "fenAfter": "8/6k1/7P/5PK1/6P1/5b2/8/8 b - - 0 5",
-                  "nags": [],
-                  "preComment": [],
-                  "comment": [],
-                  "annotations": [],
-                  "children": [
-                   {
-                    "id": "n35",
-                    "ply": 9,
-                    "san": "Kh7",
-                    "uci": "g7h7",
-                    "fenAfter": "8/7k/7P/5PK1/6P1/5b2/8/8 w - - 1 6",
-                    "nags": [],
-                    "preComment": [],
-                    "comment": [
-                     {
-                      "segments": [
-                       {
-                        "kind": "text",
-                        "text": "and"
-                       }
-                      ]
-                     }
-                    ],
-                    "annotations": [],
-                    "children": [],
-                    "isMainLine": false
-                   }
-                  ],
-                  "isMainLine": false
-                 },
-                 {
-                  "id": "n36",
-                  "ply": 8,
-                  "san": "f6+",
-                  "uci": "f5f6",
-                  "fenAfter": "8/6k1/5P2/6KP/6P1/5b2/8/8 b - - 0 5",
-                  "nags": [],
-                  "preComment": [],
-                  "comment": [],
-                  "annotations": [],
-                  "children": [
-                   {
-                    "id": "n37",
-                    "ply": 9,
-                    "san": "Kh7",
-                    "uci": "g7h7",
-                    "fenAfter": "8/7k/5P2/6KP/6P1/5b2/8/8 w - - 1 6",
-                    "nags": [],
-                    "preComment": [],
-                    "comment": [
-                     {
-                      "segments": [
-                       {
-                        "kind": "text",
-                        "text": "both hold the draw for Black."
-                       }
-                      ]
-                     }
-                    ],
-                    "annotations": [],
-                    "children": [],
-                    "isMainLine": false
-                   }
-                  ],
-                  "isMainLine": false
-                 }
-                ],
-                "isMainLine": true
-               },
-               {
-                "id": "n38",
-                "ply": 7,
-                "san": "Be2",
-                "uci": "f3e2",
-                "fenAfter": "8/5k2/8/5PKP/6P1/8/4b3/8 w - - 1 5",
-                "nags": [
-                 2
-                ],
-                "preComment": [],
-                "comment": [
-                 {
-                  "segments": [
-                   {
-                    "kind": "text",
-                    "text": "is too slow:"
-                   }
-                  ]
-                 }
-                ],
-                "annotations": [],
-                "children": [
-                 {
-                  "id": "n39",
-                  "ply": 8,
-                  "san": "h6",
-                  "uci": "h5h6",
-                  "fenAfter": "8/5k2/7P/5PK1/6P1/8/4b3/8 b - - 0 5",
-                  "nags": [],
-                  "preComment": [],
-                  "comment": [],
-                  "annotations": [],
-                  "children": [
-                   {
-                    "id": "n40",
-                    "ply": 9,
-                    "san": "Bc4",
-                    "uci": "e2c4",
-                    "fenAfter": "8/5k2/7P/5PK1/2b3P1/8/8/8 w - - 1 6",
-                    "nags": [],
-                    "preComment": [],
-                    "comment": [],
-                    "annotations": [],
-                    "children": [
-                     {
-                      "id": "n41",
-                      "ply": 10,
-                      "san": "Kf4",
-                      "uci": "g5f4",
-                      "fenAfter": "8/5k2/7P/5P2/2b2KP1/8/8/8 b - - 2 6",
-                      "nags": [],
-                      "preComment": [],
-                      "comment": [],
-                      "annotations": [],
-                      "children": [
-                       {
-                        "id": "n42",
-                        "ply": 11,
-                        "san": "Kg8",
-                        "uci": "f7g8",
-                        "fenAfter": "6k1/8/7P/5P2/2b2KP1/8/8/8 w - - 3 7",
-                        "nags": [],
-                        "preComment": [],
-                        "comment": [],
-                        "annotations": [],
-                        "children": [
-                         {
-                          "id": "n43",
-                          "ply": 12,
-                          "san": "g5",
-                          "uci": "g4g5",
-                          "fenAfter": "6k1/8/7P/5PP1/2b2K2/8/8/8 b - - 0 7",
-                          "nags": [],
-                          "preComment": [],
-                          "comment": [],
-                          "annotations": [],
-                          "children": [
-                           {
-                            "id": "n44",
-                            "ply": 13,
-                            "san": "Kh7",
-                            "uci": "g8h7",
-                            "fenAfter": "8/7k/7P/5PP1/2b2K2/8/8/8 w - - 1 8",
-                            "nags": [],
-                            "preComment": [],
-                            "comment": [],
-                            "annotations": [],
-                            "children": [
-                             {
-                              "id": "n45",
-                              "ply": 14,
-                              "san": "Ke5",
-                              "uci": "f4e5",
-                              "fenAfter": "8/7k/7P/4KPP1/2b5/8/8/8 b - - 2 8",
-                              "nags": [],
-                              "preComment": [],
-                              "comment": [],
-                              "annotations": [],
-                              "children": [
-                               {
-                                "id": "n46",
-                                "ply": 15,
-                                "san": "Bd3",
-                                "uci": "c4d3",
-                                "fenAfter": "8/7k/7P/4KPP1/8/3b4/8/8 w - - 3 9",
-                                "nags": [],
-                                "preComment": [],
-                                "comment": [],
-                                "annotations": [],
-                                "children": [
-                                 {
-                                  "id": "n47",
-                                  "ply": 16,
-                                  "san": "Ke6",
-                                  "uci": "e5e6",
-                                  "fenAfter": "8/7k/4K2P/5PP1/8/3b4/8/8 b - - 4 9",
-                                  "nags": [],
-                                  "preComment": [],
-                                  "comment": [],
-                                  "annotations": [],
-                                  "children": [],
-                                  "isMainLine": false
-                                 }
-                                ],
-                                "isMainLine": false
-                               }
-                              ],
-                              "isMainLine": false
-                             }
-                            ],
-                            "isMainLine": false
-                           }
-                          ],
-                          "isMainLine": false
-                         }
-                        ],
-                        "isMainLine": false
-                       }
-                      ],
-                      "isMainLine": false
-                     }
-                    ],
-                    "isMainLine": false
-                   }
-                  ],
-                  "isMainLine": false
-                 }
-                ],
-                "isMainLine": false
-               }
-              ],
-              "isMainLine": true
-             }
-            ],
-            "isMainLine": true
-           }
-          ],
-          "isMainLine": true
-         }
+        "comment": [
+          {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "Black wants "
+              },
+              {
+                "kind": "moveRef",
+                "text": "...Kf7",
+                "san": "Kf7",
+                "fromNodeId": "n1",
+                "side": "b",
+                "legal": true
+              },
+              {
+                "kind": "text",
+                "text": " to blockade the pawns."
+              }
+            ]
+          }
         ],
-        "isMainLine": true
-       }
-      ],
-      "isMainLine": true
-     },
-     {
-      "id": "n48",
-      "ply": 2,
-      "san": "Kg6",
-      "uci": "h5g6",
-      "fenAfter": "8/4k3/6K1/3b1P2/7P/6P1/8/8 b - - 2 2",
-      "nags": [
-       1
-      ],
-      "preComment": [
-       {
-        "segments": [
-         {
-          "kind": "text",
-          "text": "The winning idea was"
-         }
-        ]
-       }
-      ],
-      "comment": [],
-      "annotations": [],
-      "children": [
-       {
-        "id": "n49",
-        "ply": 3,
-        "san": "Kf8",
-        "uci": "e7f8",
-        "fenAfter": "5k2/8/6K1/3b1P2/7P/6P1/8/8 w - - 3 3",
-        "nags": [],
-        "preComment": [],
-        "comment": [],
-        "annotations": [],
+        "annotations": [
+          {
+            "kind": "arrow",
+            "from": "e7",
+            "to": "f7",
+            "style": "idea",
+            "source": {
+              "segmentIndex": 1,
+              "rule": "idea-word"
+            }
+          }
+        ],
         "children": [
-         {
-          "id": "n50",
-          "ply": 4,
-          "san": "g4",
-          "uci": "g3g4",
-          "fenAfter": "5k2/8/6K1/3b1P2/6PP/8/8/8 b - - 0 3",
-          "nags": [],
-          "preComment": [],
-          "comment": [],
-          "annotations": [],
-          "children": [
-           {
-            "id": "n51",
-            "ply": 5,
-            "san": "Kg8",
-            "uci": "f8g8",
-            "fenAfter": "6k1/8/6K1/3b1P2/6PP/8/8/8 w - - 1 4",
-            "nags": [],
+          {
+            "id": "n2",
+            "ply": 2,
+            "san": "Kg5",
+            "uci": "h5g5",
+            "fenAfter": "8/4k3/8/3b1PK1/7P/6P1/8/8 b - - 2 2",
+            "nags": [2],
             "preComment": [],
             "comment": [],
             "annotations": [],
             "children": [
-             {
-              "id": "n52",
-              "ply": 6,
-              "san": "g5",
-              "uci": "g4g5",
-              "fenAfter": "6k1/8/6K1/3b1PP1/7P/8/8/8 b - - 0 4",
-              "nags": [],
-              "preComment": [],
-              "comment": [],
-              "annotations": [],
-              "children": [
-               {
-                "id": "n53",
-                "ply": 7,
-                "san": "Be4",
-                "uci": "d5e4",
-                "fenAfter": "6k1/8/6K1/5PP1/4b2P/8/8/8 w - - 1 5",
+              {
+                "id": "n3",
+                "ply": 3,
+                "san": "Kf7",
+                "uci": "e7f7",
+                "fenAfter": "8/5k2/8/3b1PK1/7P/6P1/8/8 w - - 3 3",
                 "nags": [],
                 "preComment": [],
                 "comment": [],
                 "annotations": [],
                 "children": [
-                 {
-                  "id": "n54",
-                  "ply": 8,
-                  "san": "Kf6",
-                  "uci": "g6f6",
-                  "fenAfter": "6k1/8/5K2/5PP1/4b2P/8/8/8 b - - 2 5",
-                  "nags": [],
-                  "preComment": [],
-                  "comment": [],
-                  "annotations": [],
-                  "children": [
-                   {
-                    "id": "n55",
-                    "ply": 9,
-                    "san": "Kh7",
-                    "uci": "g8h7",
-                    "fenAfter": "8/7k/5K2/5PP1/4b2P/8/8/8 w - - 3 6",
+                  {
+                    "id": "n4",
+                    "ply": 4,
+                    "san": "g4",
+                    "uci": "g3g4",
+                    "fenAfter": "8/5k2/8/3b1PK1/6PP/8/8/8 b - - 0 3",
                     "nags": [],
                     "preComment": [],
                     "comment": [],
                     "annotations": [],
                     "children": [
-                     {
-                      "id": "n56",
-                      "ply": 10,
-                      "san": "Ke6",
-                      "uci": "f6e6",
-                      "fenAfter": "8/7k/4K3/5PP1/4b2P/8/8/8 b - - 4 6",
-                      "nags": [
-                       1
-                      ],
-                      "preComment": [],
-                      "comment": [],
-                      "annotations": [],
-                      "children": [
-                       {
-                        "id": "n57",
-                        "ply": 11,
+                      {
+                        "id": "n5",
+                        "ply": 5,
                         "san": "Bf3",
-                        "uci": "e4f3",
-                        "fenAfter": "8/7k/4K3/5PP1/7P/5b2/8/8 w - - 5 7",
+                        "uci": "d5f3",
+                        "fenAfter": "8/5k2/8/5PK1/6PP/5b2/8/8 w - - 1 4",
                         "nags": [],
                         "preComment": [],
                         "comment": [],
                         "annotations": [],
                         "children": [
-                         {
-                          "id": "n58",
-                          "ply": 12,
-                          "san": "Kf7",
-                          "uci": "e6f7",
-                          "fenAfter": "8/5K1k/8/5PP1/7P/5b2/8/8 b - - 6 7",
-                          "nags": [],
-                          "preComment": [],
-                          "comment": [],
-                          "annotations": [],
-                          "children": [
-                           {
-                            "id": "n59",
-                            "ply": 13,
-                            "san": "Be4",
-                            "uci": "f3e4",
-                            "fenAfter": "8/5K1k/8/5PP1/4b2P/8/8/8 w - - 7 8",
+                          {
+                            "id": "n6",
+                            "ply": 6,
+                            "san": "h5",
+                            "uci": "h4h5",
+                            "fenAfter": "8/5k2/8/5PKP/6P1/5b2/8/8 b - - 0 4",
                             "nags": [],
                             "preComment": [],
                             "comment": [],
                             "annotations": [],
                             "children": [
-                             {
-                              "id": "n60",
-                              "ply": 14,
-                              "san": "g6+",
-                              "uci": "g5g6",
-                              "fenAfter": "8/5K1k/6P1/5P2/4b2P/8/8/8 b - - 0 8",
-                              "nags": [],
-                              "preComment": [],
-                              "comment": [],
-                              "annotations": [],
-                              "children": [
-                               {
-                                "id": "n61",
-                                "ply": 15,
-                                "san": "Kh6",
-                                "uci": "h7h6",
-                                "fenAfter": "8/5K2/6Pk/5P2/4b2P/8/8/8 w - - 1 9",
-                                "nags": [],
+                              {
+                                "id": "n7",
+                                "ply": 7,
+                                "san": "Kg7",
+                                "uci": "f7g7",
+                                "fenAfter": "8/6k1/8/5PKP/6P1/5b2/8/8 w - - 1 5",
+                                "nags": [1],
                                 "preComment": [],
-                                "comment": [],
+                                "comment": [
+                                  {
+                                    "segments": [
+                                      {
+                                        "kind": "text",
+                                        "text": "Black must hurry."
+                                      }
+                                    ]
+                                  }
+                                ],
                                 "annotations": [],
                                 "children": [
-                                 {
-                                  "id": "n62",
-                                  "ply": 16,
-                                  "san": "g7",
-                                  "uci": "g6g7",
-                                  "fenAfter": "8/5KP1/7k/5P2/4b2P/8/8/8 b - - 0 9",
-                                  "nags": [],
-                                  "preComment": [],
-                                  "comment": [],
-                                  "annotations": [],
-                                  "children": [
-                                   {
-                                    "id": "n63",
-                                    "ply": 17,
-                                    "san": "Bd5+",
-                                    "uci": "e4d5",
-                                    "fenAfter": "8/5KP1/7k/3b1P2/7P/8/8/8 w - - 1 10",
+                                  {
+                                    "id": "n8",
+                                    "ply": 8,
+                                    "san": "Kh4",
+                                    "uci": "g5h4",
+                                    "fenAfter": "8/6k1/8/5P1P/6PK/5b2/8/8 b - - 2 5",
                                     "nags": [],
                                     "preComment": [],
                                     "comment": [],
                                     "annotations": [],
                                     "children": [
-                                     {
-                                      "id": "n64",
-                                      "ply": 18,
-                                      "san": "Kf8",
-                                      "uci": "f7f8",
-                                      "fenAfter": "5K2/6P1/7k/3b1P2/7P/8/8/8 b - - 2 10",
-                                      "nags": [],
-                                      "preComment": [],
-                                      "comment": [
-                                       {
-                                        "segments": [
-                                         {
-                                          "kind": "text",
-                                          "text": "and the g-pawn queens."
-                                         }
-                                        ]
-                                       }
-                                      ],
-                                      "annotations": [],
-                                      "children": [],
-                                      "isMainLine": false
-                                     }
+                                      {
+                                        "id": "n9",
+                                        "ply": 9,
+                                        "san": "Bd1",
+                                        "uci": "f3d1",
+                                        "fenAfter": "8/6k1/8/5P1P/6PK/8/8/3b4 w - - 3 6",
+                                        "nags": [2],
+                                        "preComment": [],
+                                        "comment": [
+                                          {
+                                            "segments": [
+                                              {
+                                                "kind": "text",
+                                                "text": "The losing mistake."
+                                              }
+                                            ]
+                                          }
+                                        ],
+                                        "annotations": [],
+                                        "children": [
+                                          {
+                                            "id": "n10",
+                                            "ply": 10,
+                                            "san": "g5",
+                                            "uci": "g4g5",
+                                            "fenAfter": "8/6k1/8/5PPP/7K/8/8/3b4 b - - 0 6",
+                                            "nags": [1],
+                                            "preComment": [],
+                                            "comment": [],
+                                            "annotations": [],
+                                            "children": [
+                                              {
+                                                "id": "n11",
+                                                "ply": 11,
+                                                "san": "Bc2",
+                                                "uci": "d1c2",
+                                                "fenAfter": "8/6k1/8/5PPP/7K/8/2b5/8 w - - 1 7",
+                                                "nags": [],
+                                                "preComment": [],
+                                                "comment": [],
+                                                "annotations": [],
+                                                "children": [
+                                                  {
+                                                    "id": "n12",
+                                                    "ply": 12,
+                                                    "san": "h6+",
+                                                    "uci": "h5h6",
+                                                    "fenAfter": "8/6k1/7P/5PP1/7K/8/2b5/8 b - - 0 7",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                      {
+                                                        "id": "n13",
+                                                        "ply": 13,
+                                                        "san": "Kh7",
+                                                        "uci": "g7h7",
+                                                        "fenAfter": "8/7k/7P/5PP1/7K/8/2b5/8 w - - 1 8",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                          {
+                                                            "id": "n14",
+                                                            "ply": 14,
+                                                            "san": "Kg4",
+                                                            "uci": "h4g4",
+                                                            "fenAfter": "8/7k/7P/5PP1/6K1/8/2b5/8 b - - 2 8",
+                                                            "nags": [],
+                                                            "preComment": [],
+                                                            "comment": [],
+                                                            "annotations": [],
+                                                            "children": [
+                                                              {
+                                                                "id": "n15",
+                                                                "ply": 15,
+                                                                "san": "Bb1",
+                                                                "uci": "c2b1",
+                                                                "fenAfter": "8/7k/7P/5PP1/6K1/8/8/1b6 w - - 3 9",
+                                                                "nags": [],
+                                                                "preComment": [],
+                                                                "comment": [],
+                                                                "annotations": [],
+                                                                "children": [
+                                                                  {
+                                                                    "id": "n16",
+                                                                    "ply": 16,
+                                                                    "san": "Kf4",
+                                                                    "uci": "g4f4",
+                                                                    "fenAfter": "8/7k/7P/5PP1/5K2/8/8/1b6 b - - 4 9",
+                                                                    "nags": [],
+                                                                    "preComment": [],
+                                                                    "comment": [],
+                                                                    "annotations": [],
+                                                                    "children": [
+                                                                      {
+                                                                        "id": "n17",
+                                                                        "ply": 17,
+                                                                        "san": "Bc2",
+                                                                        "uci": "b1c2",
+                                                                        "fenAfter": "8/7k/7P/5PP1/5K2/8/2b5/8 w - - 5 10",
+                                                                        "nags": [],
+                                                                        "preComment": [],
+                                                                        "comment": [],
+                                                                        "annotations": [],
+                                                                        "children": [
+                                                                          {
+                                                                            "id": "n18",
+                                                                            "ply": 18,
+                                                                            "san": "Ke5",
+                                                                            "uci": "f4e5",
+                                                                            "fenAfter": "8/7k/7P/4KPP1/8/8/2b5/8 b - - 6 10",
+                                                                            "nags": [],
+                                                                            "preComment": [],
+                                                                            "comment": [],
+                                                                            "annotations": [],
+                                                                            "children": [
+                                                                              {
+                                                                                "id": "n19",
+                                                                                "ply": 19,
+                                                                                "san": "Bd3",
+                                                                                "uci": "c2d3",
+                                                                                "fenAfter": "8/7k/7P/4KPP1/8/3b4/8/8 w - - 7 11",
+                                                                                "nags": [],
+                                                                                "preComment": [],
+                                                                                "comment": [],
+                                                                                "annotations": [],
+                                                                                "children": [
+                                                                                  {
+                                                                                    "id": "n20",
+                                                                                    "ply": 20,
+                                                                                    "san": "Ke6",
+                                                                                    "uci": "e5e6",
+                                                                                    "fenAfter": "8/7k/4K2P/5PP1/8/3b4/8/8 b - - 8 11",
+                                                                                    "nags": [],
+                                                                                    "preComment": [],
+                                                                                    "comment": [],
+                                                                                    "annotations": [],
+                                                                                    "children": [
+                                                                                      {
+                                                                                        "id": "n21",
+                                                                                        "ply": 21,
+                                                                                        "san": "Bc4+",
+                                                                                        "uci": "d3c4",
+                                                                                        "fenAfter": "8/7k/4K2P/5PP1/2b5/8/8/8 w - - 9 12",
+                                                                                        "nags": [],
+                                                                                        "preComment": [],
+                                                                                        "comment": [],
+                                                                                        "annotations": [],
+                                                                                        "children": [
+                                                                                          {
+                                                                                            "id": "n22",
+                                                                                            "ply": 22,
+                                                                                            "san": "Ke7",
+                                                                                            "uci": "e6e7",
+                                                                                            "fenAfter": "8/4K2k/7P/5PP1/2b5/8/8/8 b - - 10 12",
+                                                                                            "nags": [],
+                                                                                            "preComment": [],
+                                                                                            "comment": [],
+                                                                                            "annotations": [],
+                                                                                            "children": [
+                                                                                              {
+                                                                                                "id": "n23",
+                                                                                                "ply": 23,
+                                                                                                "san": "Bb3",
+                                                                                                "uci": "c4b3",
+                                                                                                "fenAfter": "8/4K2k/7P/5PP1/8/1b6/8/8 w - - 11 13",
+                                                                                                "nags": [],
+                                                                                                "preComment": [],
+                                                                                                "comment": [],
+                                                                                                "annotations": [],
+                                                                                                "children": [
+                                                                                                  {
+                                                                                                    "id": "n24",
+                                                                                                    "ply": 24,
+                                                                                                    "san": "f6",
+                                                                                                    "uci": "f5f6",
+                                                                                                    "fenAfter": "8/4K2k/5P1P/6P1/8/1b6/8/8 b - - 0 13",
+                                                                                                    "nags": [],
+                                                                                                    "preComment": [],
+                                                                                                    "comment": [],
+                                                                                                    "annotations": [],
+                                                                                                    "children": [
+                                                                                                      {
+                                                                                                        "id": "n25",
+                                                                                                        "ply": 25,
+                                                                                                        "san": "Kg6",
+                                                                                                        "uci": "h7g6",
+                                                                                                        "fenAfter": "8/4K3/5PkP/6P1/8/1b6/8/8 w - - 1 14",
+                                                                                                        "nags": [],
+                                                                                                        "preComment": [],
+                                                                                                        "comment": [],
+                                                                                                        "annotations": [],
+                                                                                                        "children": [
+                                                                                                          {
+                                                                                                            "id": "n26",
+                                                                                                            "ply": 26,
+                                                                                                            "san": "f7",
+                                                                                                            "uci": "f6f7",
+                                                                                                            "fenAfter": "8/4KP2/6kP/6P1/8/1b6/8/8 b - - 0 14",
+                                                                                                            "nags": [],
+                                                                                                            "preComment": [],
+                                                                                                            "comment": [],
+                                                                                                            "annotations": [],
+                                                                                                            "children": [
+                                                                                                              {
+                                                                                                                "id": "n27",
+                                                                                                                "ply": 27,
+                                                                                                                "san": "Bxf7",
+                                                                                                                "uci": "b3f7",
+                                                                                                                "fenAfter": "8/4Kb2/6kP/6P1/8/8/8/8 w - - 0 15",
+                                                                                                                "nags": [],
+                                                                                                                "preComment": [],
+                                                                                                                "comment": [],
+                                                                                                                "annotations": [],
+                                                                                                                "children": [
+                                                                                                                  {
+                                                                                                                    "id": "n28",
+                                                                                                                    "ply": 28,
+                                                                                                                    "san": "h7",
+                                                                                                                    "uci": "h6h7",
+                                                                                                                    "fenAfter": "8/4Kb1P/6k1/6P1/8/8/8/8 b - - 0 15",
+                                                                                                                    "nags": [],
+                                                                                                                    "preComment": [],
+                                                                                                                    "comment": [],
+                                                                                                                    "annotations": [],
+                                                                                                                    "children": [
+                                                                                                                      {
+                                                                                                                        "id": "n29",
+                                                                                                                        "ply": 29,
+                                                                                                                        "san": "Kxh7",
+                                                                                                                        "uci": "g6h7",
+                                                                                                                        "fenAfter": "8/4Kb1k/8/6P1/8/8/8/8 w - - 0 16",
+                                                                                                                        "nags": [],
+                                                                                                                        "preComment": [],
+                                                                                                                        "comment": [],
+                                                                                                                        "annotations": [],
+                                                                                                                        "children": [
+                                                                                                                          {
+                                                                                                                            "id": "n30",
+                                                                                                                            "ply": 30,
+                                                                                                                            "san": "Kxf7",
+                                                                                                                            "uci": "e7f7",
+                                                                                                                            "fenAfter": "8/5K1k/8/6P1/8/8/8/8 b - - 0 16",
+                                                                                                                            "nags": [],
+                                                                                                                            "preComment": [],
+                                                                                                                            "comment": [],
+                                                                                                                            "annotations": [],
+                                                                                                                            "children": [
+                                                                                                                              {
+                                                                                                                                "id": "n31",
+                                                                                                                                "ply": 31,
+                                                                                                                                "san": "Kh8",
+                                                                                                                                "uci": "h7h8",
+                                                                                                                                "fenAfter": "7k/5K2/8/6P1/8/8/8/8 w - - 1 17",
+                                                                                                                                "nags": [],
+                                                                                                                                "preComment": [],
+                                                                                                                                "comment": [],
+                                                                                                                                "annotations": [],
+                                                                                                                                "children": [
+                                                                                                                                  {
+                                                                                                                                    "id": "n32",
+                                                                                                                                    "ply": 32,
+                                                                                                                                    "san": "Kg6",
+                                                                                                                                    "uci": "f7g6",
+                                                                                                                                    "fenAfter": "7k/8/6K1/6P1/8/8/8/8 b - - 2 17",
+                                                                                                                                    "nags": [],
+                                                                                                                                    "preComment": [],
+                                                                                                                                    "comment": [],
+                                                                                                                                    "annotations": [],
+                                                                                                                                    "children": [],
+                                                                                                                                    "isMainLine": true
+                                                                                                                                  }
+                                                                                                                                ],
+                                                                                                                                "isMainLine": true
+                                                                                                                              }
+                                                                                                                            ],
+                                                                                                                            "isMainLine": true
+                                                                                                                          }
+                                                                                                                        ],
+                                                                                                                        "isMainLine": true
+                                                                                                                      }
+                                                                                                                    ],
+                                                                                                                    "isMainLine": true
+                                                                                                                  }
+                                                                                                                ],
+                                                                                                                "isMainLine": true
+                                                                                                              }
+                                                                                                            ],
+                                                                                                            "isMainLine": true
+                                                                                                          }
+                                                                                                        ],
+                                                                                                        "isMainLine": true
+                                                                                                      }
+                                                                                                    ],
+                                                                                                    "isMainLine": true
+                                                                                                  }
+                                                                                                ],
+                                                                                                "isMainLine": true
+                                                                                              }
+                                                                                            ],
+                                                                                            "isMainLine": true
+                                                                                          }
+                                                                                        ],
+                                                                                        "isMainLine": true
+                                                                                      }
+                                                                                    ],
+                                                                                    "isMainLine": true
+                                                                                  }
+                                                                                ],
+                                                                                "isMainLine": true
+                                                                              }
+                                                                            ],
+                                                                            "isMainLine": true
+                                                                          }
+                                                                        ],
+                                                                        "isMainLine": true
+                                                                      }
+                                                                    ],
+                                                                    "isMainLine": true
+                                                                  }
+                                                                ],
+                                                                "isMainLine": true
+                                                              }
+                                                            ],
+                                                            "isMainLine": true
+                                                          }
+                                                        ],
+                                                        "isMainLine": true
+                                                      }
+                                                    ],
+                                                    "isMainLine": true
+                                                  }
+                                                ],
+                                                "isMainLine": true
+                                              }
+                                            ],
+                                            "isMainLine": true
+                                          }
+                                        ],
+                                        "isMainLine": true
+                                      },
+                                      {
+                                        "id": "n33",
+                                        "ply": 9,
+                                        "san": "Be4",
+                                        "uci": "f3e4",
+                                        "fenAfter": "8/6k1/8/5P1P/4b1PK/8/8/8 w - - 3 6",
+                                        "nags": [1],
+                                        "preComment": [],
+                                        "comment": [
+                                          {
+                                            "segments": [
+                                              {
+                                                "kind": "text",
+                                                "text": "stopping "
+                                              },
+                                              {
+                                                "kind": "moveRef",
+                                                "text": "g5",
+                                                "san": "g5",
+                                                "fromNodeId": "n33",
+                                                "side": "w",
+                                                "legal": true
+                                              },
+                                              {
+                                                "kind": "text",
+                                                "text": " was the only drawing move."
+                                              }
+                                            ]
+                                          }
+                                        ],
+                                        "annotations": [
+                                          {
+                                            "kind": "arrow",
+                                            "from": "g4",
+                                            "to": "g5",
+                                            "style": "prevented",
+                                            "source": {
+                                              "segmentIndex": 1,
+                                              "rule": "prevented-word"
+                                            }
+                                          }
+                                        ],
+                                        "children": [],
+                                        "isMainLine": false
+                                      }
+                                    ],
+                                    "isMainLine": true
+                                  },
+                                  {
+                                    "id": "n34",
+                                    "ply": 8,
+                                    "san": "h6+",
+                                    "uci": "h5h6",
+                                    "fenAfter": "8/6k1/7P/5PK1/6P1/5b2/8/8 b - - 0 5",
+                                    "nags": [],
+                                    "preComment": [],
+                                    "comment": [],
+                                    "annotations": [],
+                                    "children": [
+                                      {
+                                        "id": "n35",
+                                        "ply": 9,
+                                        "san": "Kh7",
+                                        "uci": "g7h7",
+                                        "fenAfter": "8/7k/7P/5PK1/6P1/5b2/8/8 w - - 1 6",
+                                        "nags": [],
+                                        "preComment": [],
+                                        "comment": [
+                                          {
+                                            "segments": [
+                                              {
+                                                "kind": "text",
+                                                "text": "and"
+                                              }
+                                            ]
+                                          }
+                                        ],
+                                        "annotations": [],
+                                        "children": [],
+                                        "isMainLine": false
+                                      }
                                     ],
                                     "isMainLine": false
-                                   }
-                                  ],
-                                  "isMainLine": false
-                                 }
+                                  },
+                                  {
+                                    "id": "n36",
+                                    "ply": 8,
+                                    "san": "f6+",
+                                    "uci": "f5f6",
+                                    "fenAfter": "8/6k1/5P2/6KP/6P1/5b2/8/8 b - - 0 5",
+                                    "nags": [],
+                                    "preComment": [],
+                                    "comment": [],
+                                    "annotations": [],
+                                    "children": [
+                                      {
+                                        "id": "n37",
+                                        "ply": 9,
+                                        "san": "Kh7",
+                                        "uci": "g7h7",
+                                        "fenAfter": "8/7k/5P2/6KP/6P1/5b2/8/8 w - - 1 6",
+                                        "nags": [],
+                                        "preComment": [],
+                                        "comment": [
+                                          {
+                                            "segments": [
+                                              {
+                                                "kind": "text",
+                                                "text": "both hold the draw for Black."
+                                              }
+                                            ]
+                                          }
+                                        ],
+                                        "annotations": [],
+                                        "children": [],
+                                        "isMainLine": false
+                                      }
+                                    ],
+                                    "isMainLine": false
+                                  }
+                                ],
+                                "isMainLine": true
+                              },
+                              {
+                                "id": "n38",
+                                "ply": 7,
+                                "san": "Be2",
+                                "uci": "f3e2",
+                                "fenAfter": "8/5k2/8/5PKP/6P1/8/4b3/8 w - - 1 5",
+                                "nags": [2],
+                                "preComment": [],
+                                "comment": [
+                                  {
+                                    "segments": [
+                                      {
+                                        "kind": "text",
+                                        "text": "is too slow:"
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "annotations": [],
+                                "children": [
+                                  {
+                                    "id": "n39",
+                                    "ply": 8,
+                                    "san": "h6",
+                                    "uci": "h5h6",
+                                    "fenAfter": "8/5k2/7P/5PK1/6P1/8/4b3/8 b - - 0 5",
+                                    "nags": [],
+                                    "preComment": [],
+                                    "comment": [],
+                                    "annotations": [],
+                                    "children": [
+                                      {
+                                        "id": "n40",
+                                        "ply": 9,
+                                        "san": "Bc4",
+                                        "uci": "e2c4",
+                                        "fenAfter": "8/5k2/7P/5PK1/2b3P1/8/8/8 w - - 1 6",
+                                        "nags": [],
+                                        "preComment": [],
+                                        "comment": [],
+                                        "annotations": [],
+                                        "children": [
+                                          {
+                                            "id": "n41",
+                                            "ply": 10,
+                                            "san": "Kf4",
+                                            "uci": "g5f4",
+                                            "fenAfter": "8/5k2/7P/5P2/2b2KP1/8/8/8 b - - 2 6",
+                                            "nags": [],
+                                            "preComment": [],
+                                            "comment": [],
+                                            "annotations": [],
+                                            "children": [
+                                              {
+                                                "id": "n42",
+                                                "ply": 11,
+                                                "san": "Kg8",
+                                                "uci": "f7g8",
+                                                "fenAfter": "6k1/8/7P/5P2/2b2KP1/8/8/8 w - - 3 7",
+                                                "nags": [],
+                                                "preComment": [],
+                                                "comment": [],
+                                                "annotations": [],
+                                                "children": [
+                                                  {
+                                                    "id": "n43",
+                                                    "ply": 12,
+                                                    "san": "g5",
+                                                    "uci": "g4g5",
+                                                    "fenAfter": "6k1/8/7P/5PP1/2b2K2/8/8/8 b - - 0 7",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                      {
+                                                        "id": "n44",
+                                                        "ply": 13,
+                                                        "san": "Kh7",
+                                                        "uci": "g8h7",
+                                                        "fenAfter": "8/7k/7P/5PP1/2b2K2/8/8/8 w - - 1 8",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                          {
+                                                            "id": "n45",
+                                                            "ply": 14,
+                                                            "san": "Ke5",
+                                                            "uci": "f4e5",
+                                                            "fenAfter": "8/7k/7P/4KPP1/2b5/8/8/8 b - - 2 8",
+                                                            "nags": [],
+                                                            "preComment": [],
+                                                            "comment": [],
+                                                            "annotations": [],
+                                                            "children": [
+                                                              {
+                                                                "id": "n46",
+                                                                "ply": 15,
+                                                                "san": "Bd3",
+                                                                "uci": "c4d3",
+                                                                "fenAfter": "8/7k/7P/4KPP1/8/3b4/8/8 w - - 3 9",
+                                                                "nags": [],
+                                                                "preComment": [],
+                                                                "comment": [],
+                                                                "annotations": [],
+                                                                "children": [
+                                                                  {
+                                                                    "id": "n47",
+                                                                    "ply": 16,
+                                                                    "san": "Ke6",
+                                                                    "uci": "e5e6",
+                                                                    "fenAfter": "8/7k/4K2P/5PP1/8/3b4/8/8 b - - 4 9",
+                                                                    "nags": [],
+                                                                    "preComment": [],
+                                                                    "comment": [],
+                                                                    "annotations": [],
+                                                                    "children": [],
+                                                                    "isMainLine": false
+                                                                  }
+                                                                ],
+                                                                "isMainLine": false
+                                                              }
+                                                            ],
+                                                            "isMainLine": false
+                                                          }
+                                                        ],
+                                                        "isMainLine": false
+                                                      }
+                                                    ],
+                                                    "isMainLine": false
+                                                  }
+                                                ],
+                                                "isMainLine": false
+                                              }
+                                            ],
+                                            "isMainLine": false
+                                          }
+                                        ],
+                                        "isMainLine": false
+                                      }
+                                    ],
+                                    "isMainLine": false
+                                  }
                                 ],
                                 "isMainLine": false
-                               }
-                              ],
-                              "isMainLine": false
-                             }
+                              }
+                            ],
+                            "isMainLine": true
+                          }
+                        ],
+                        "isMainLine": true
+                      }
+                    ],
+                    "isMainLine": true
+                  }
+                ],
+                "isMainLine": true
+              }
+            ],
+            "isMainLine": true
+          },
+          {
+            "id": "n48",
+            "ply": 2,
+            "san": "Kg6",
+            "uci": "h5g6",
+            "fenAfter": "8/4k3/6K1/3b1P2/7P/6P1/8/8 b - - 2 2",
+            "nags": [1],
+            "preComment": [
+              {
+                "segments": [
+                  {
+                    "kind": "text",
+                    "text": "The winning idea was"
+                  }
+                ]
+              }
+            ],
+            "comment": [],
+            "annotations": [],
+            "children": [
+              {
+                "id": "n49",
+                "ply": 3,
+                "san": "Kf8",
+                "uci": "e7f8",
+                "fenAfter": "5k2/8/6K1/3b1P2/7P/6P1/8/8 w - - 3 3",
+                "nags": [],
+                "preComment": [],
+                "comment": [],
+                "annotations": [],
+                "children": [
+                  {
+                    "id": "n50",
+                    "ply": 4,
+                    "san": "g4",
+                    "uci": "g3g4",
+                    "fenAfter": "5k2/8/6K1/3b1P2/6PP/8/8/8 b - - 0 3",
+                    "nags": [],
+                    "preComment": [],
+                    "comment": [],
+                    "annotations": [],
+                    "children": [
+                      {
+                        "id": "n51",
+                        "ply": 5,
+                        "san": "Kg8",
+                        "uci": "f8g8",
+                        "fenAfter": "6k1/8/6K1/3b1P2/6PP/8/8/8 w - - 1 4",
+                        "nags": [],
+                        "preComment": [],
+                        "comment": [],
+                        "annotations": [],
+                        "children": [
+                          {
+                            "id": "n52",
+                            "ply": 6,
+                            "san": "g5",
+                            "uci": "g4g5",
+                            "fenAfter": "6k1/8/6K1/3b1PP1/7P/8/8/8 b - - 0 4",
+                            "nags": [],
+                            "preComment": [],
+                            "comment": [],
+                            "annotations": [],
+                            "children": [
+                              {
+                                "id": "n53",
+                                "ply": 7,
+                                "san": "Be4",
+                                "uci": "d5e4",
+                                "fenAfter": "6k1/8/6K1/5PP1/4b2P/8/8/8 w - - 1 5",
+                                "nags": [],
+                                "preComment": [],
+                                "comment": [],
+                                "annotations": [],
+                                "children": [
+                                  {
+                                    "id": "n54",
+                                    "ply": 8,
+                                    "san": "Kf6",
+                                    "uci": "g6f6",
+                                    "fenAfter": "6k1/8/5K2/5PP1/4b2P/8/8/8 b - - 2 5",
+                                    "nags": [],
+                                    "preComment": [],
+                                    "comment": [],
+                                    "annotations": [],
+                                    "children": [
+                                      {
+                                        "id": "n55",
+                                        "ply": 9,
+                                        "san": "Kh7",
+                                        "uci": "g8h7",
+                                        "fenAfter": "8/7k/5K2/5PP1/4b2P/8/8/8 w - - 3 6",
+                                        "nags": [],
+                                        "preComment": [],
+                                        "comment": [],
+                                        "annotations": [],
+                                        "children": [
+                                          {
+                                            "id": "n56",
+                                            "ply": 10,
+                                            "san": "Ke6",
+                                            "uci": "f6e6",
+                                            "fenAfter": "8/7k/4K3/5PP1/4b2P/8/8/8 b - - 4 6",
+                                            "nags": [1],
+                                            "preComment": [],
+                                            "comment": [],
+                                            "annotations": [],
+                                            "children": [
+                                              {
+                                                "id": "n57",
+                                                "ply": 11,
+                                                "san": "Bf3",
+                                                "uci": "e4f3",
+                                                "fenAfter": "8/7k/4K3/5PP1/7P/5b2/8/8 w - - 5 7",
+                                                "nags": [],
+                                                "preComment": [],
+                                                "comment": [],
+                                                "annotations": [],
+                                                "children": [
+                                                  {
+                                                    "id": "n58",
+                                                    "ply": 12,
+                                                    "san": "Kf7",
+                                                    "uci": "e6f7",
+                                                    "fenAfter": "8/5K1k/8/5PP1/7P/5b2/8/8 b - - 6 7",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                      {
+                                                        "id": "n59",
+                                                        "ply": 13,
+                                                        "san": "Be4",
+                                                        "uci": "f3e4",
+                                                        "fenAfter": "8/5K1k/8/5PP1/4b2P/8/8/8 w - - 7 8",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                          {
+                                                            "id": "n60",
+                                                            "ply": 14,
+                                                            "san": "g6+",
+                                                            "uci": "g5g6",
+                                                            "fenAfter": "8/5K1k/6P1/5P2/4b2P/8/8/8 b - - 0 8",
+                                                            "nags": [],
+                                                            "preComment": [],
+                                                            "comment": [],
+                                                            "annotations": [],
+                                                            "children": [
+                                                              {
+                                                                "id": "n61",
+                                                                "ply": 15,
+                                                                "san": "Kh6",
+                                                                "uci": "h7h6",
+                                                                "fenAfter": "8/5K2/6Pk/5P2/4b2P/8/8/8 w - - 1 9",
+                                                                "nags": [],
+                                                                "preComment": [],
+                                                                "comment": [],
+                                                                "annotations": [],
+                                                                "children": [
+                                                                  {
+                                                                    "id": "n62",
+                                                                    "ply": 16,
+                                                                    "san": "g7",
+                                                                    "uci": "g6g7",
+                                                                    "fenAfter": "8/5KP1/7k/5P2/4b2P/8/8/8 b - - 0 9",
+                                                                    "nags": [],
+                                                                    "preComment": [],
+                                                                    "comment": [],
+                                                                    "annotations": [],
+                                                                    "children": [
+                                                                      {
+                                                                        "id": "n63",
+                                                                        "ply": 17,
+                                                                        "san": "Bd5+",
+                                                                        "uci": "e4d5",
+                                                                        "fenAfter": "8/5KP1/7k/3b1P2/7P/8/8/8 w - - 1 10",
+                                                                        "nags": [],
+                                                                        "preComment": [],
+                                                                        "comment": [],
+                                                                        "annotations": [],
+                                                                        "children": [
+                                                                          {
+                                                                            "id": "n64",
+                                                                            "ply": 18,
+                                                                            "san": "Kf8",
+                                                                            "uci": "f7f8",
+                                                                            "fenAfter": "5K2/6P1/7k/3b1P2/7P/8/8/8 b - - 2 10",
+                                                                            "nags": [],
+                                                                            "preComment": [],
+                                                                            "comment": [
+                                                                              {
+                                                                                "segments": [
+                                                                                  {
+                                                                                    "kind": "text",
+                                                                                    "text": "and the g-pawn queens."
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ],
+                                                                            "annotations": [
+                                                                              {
+                                                                                "kind": "arrow",
+                                                                                "from": "g7",
+                                                                                "to": "g8",
+                                                                                "style": "good",
+                                                                                "source": {
+                                                                                  "segmentIndex": 0,
+                                                                                  "rule": "promotion"
+                                                                                }
+                                                                              }
+                                                                            ],
+                                                                            "children": [],
+                                                                            "isMainLine": false
+                                                                          }
+                                                                        ],
+                                                                        "isMainLine": false
+                                                                      }
+                                                                    ],
+                                                                    "isMainLine": false
+                                                                  }
+                                                                ],
+                                                                "isMainLine": false
+                                                              }
+                                                            ],
+                                                            "isMainLine": false
+                                                          }
+                                                        ],
+                                                        "isMainLine": false
+                                                      }
+                                                    ],
+                                                    "isMainLine": false
+                                                  }
+                                                ],
+                                                "isMainLine": false
+                                              }
+                                            ],
+                                            "isMainLine": false
+                                          }
+                                        ],
+                                        "isMainLine": false
+                                      }
+                                    ],
+                                    "isMainLine": false
+                                  }
+                                ],
+                                "isMainLine": false
+                              }
                             ],
                             "isMainLine": false
-                           }
-                          ],
-                          "isMainLine": false
-                         }
+                          }
                         ],
                         "isMainLine": false
-                       }
-                      ],
-                      "isMainLine": false
-                     }
+                      }
                     ],
                     "isMainLine": false
-                   }
-                  ],
-                  "isMainLine": false
-                 }
+                  }
                 ],
                 "isMainLine": false
-               }
-              ],
-              "isMainLine": false
-             }
+              },
+              {
+                "id": "n65",
+                "ply": 3,
+                "san": "Bf7+",
+                "uci": "d5f7",
+                "fenAfter": "8/4kb2/6K1/5P2/7P/6P1/8/8 w - - 3 3",
+                "nags": [],
+                "preComment": [],
+                "comment": [],
+                "annotations": [],
+                "children": [
+                  {
+                    "id": "n66",
+                    "ply": 4,
+                    "san": "Kg7",
+                    "uci": "g6g7",
+                    "fenAfter": "8/4kbK1/8/5P2/7P/6P1/8/8 b - - 4 3",
+                    "nags": [],
+                    "preComment": [],
+                    "comment": [],
+                    "annotations": [],
+                    "children": [
+                      {
+                        "id": "n67",
+                        "ply": 5,
+                        "san": "Bh5",
+                        "uci": "f7h5",
+                        "fenAfter": "8/4k1K1/8/5P1b/7P/6P1/8/8 w - - 5 4",
+                        "nags": [],
+                        "preComment": [],
+                        "comment": [],
+                        "annotations": [],
+                        "children": [
+                          {
+                            "id": "n68",
+                            "ply": 6,
+                            "san": "g4",
+                            "uci": "g3g4",
+                            "fenAfter": "8/4k1K1/8/5P1b/6PP/8/8/8 b - - 0 4",
+                            "nags": [],
+                            "preComment": [],
+                            "comment": [
+                              {
+                                "segments": [
+                                  {
+                                    "kind": "text",
+                                    "text": "and"
+                                  }
+                                ]
+                              }
+                            ],
+                            "annotations": [],
+                            "children": [],
+                            "isMainLine": false
+                          }
+                        ],
+                        "isMainLine": false
+                      }
+                    ],
+                    "isMainLine": false
+                  }
+                ],
+                "isMainLine": false
+              },
+              {
+                "id": "n69",
+                "ply": 3,
+                "san": "Bf3",
+                "uci": "d5f3",
+                "fenAfter": "8/4k3/6K1/5P2/7P/5bP1/8/8 w - - 3 3",
+                "nags": [],
+                "preComment": [],
+                "comment": [],
+                "annotations": [],
+                "children": [
+                  {
+                    "id": "n70",
+                    "ply": 4,
+                    "san": "Kg7",
+                    "uci": "g6g7",
+                    "fenAfter": "8/4k1K1/8/5P2/7P/5bP1/8/8 b - - 4 3",
+                    "nags": [],
+                    "preComment": [],
+                    "comment": [],
+                    "annotations": [],
+                    "children": [
+                      {
+                        "id": "n71",
+                        "ply": 5,
+                        "san": "Bh5",
+                        "uci": "f3h5",
+                        "fenAfter": "8/4k1K1/8/5P1b/7P/6P1/8/8 w - - 5 4",
+                        "nags": [],
+                        "preComment": [],
+                        "comment": [],
+                        "annotations": [],
+                        "children": [
+                          {
+                            "id": "n72",
+                            "ply": 6,
+                            "san": "g4",
+                            "uci": "g3g4",
+                            "fenAfter": "8/4k1K1/8/5P1b/6PP/8/8/8 b - - 0 4",
+                            "nags": [],
+                            "preComment": [],
+                            "comment": [
+                              {
+                                "segments": [
+                                  {
+                                    "kind": "text",
+                                    "text": "also win for White."
+                                  }
+                                ]
+                              }
+                            ],
+                            "annotations": [],
+                            "children": [],
+                            "isMainLine": false
+                          }
+                        ],
+                        "isMainLine": false
+                      }
+                    ],
+                    "isMainLine": false
+                  }
+                ],
+                "isMainLine": false
+              }
             ],
             "isMainLine": false
-           }
-          ],
-          "isMainLine": false
-         }
+          }
         ],
-        "isMainLine": false
-       },
-       {
-        "id": "n65",
-        "ply": 3,
-        "san": "Bf7+",
-        "uci": "d5f7",
-        "fenAfter": "8/4kb2/6K1/5P2/7P/6P1/8/8 w - - 3 3",
-        "nags": [],
-        "preComment": [],
-        "comment": [],
-        "annotations": [],
-        "children": [
-         {
-          "id": "n66",
-          "ply": 4,
-          "san": "Kg7",
-          "uci": "g6g7",
-          "fenAfter": "8/4kbK1/8/5P2/7P/6P1/8/8 b - - 4 3",
-          "nags": [],
-          "preComment": [],
-          "comment": [],
-          "annotations": [],
-          "children": [
-           {
-            "id": "n67",
-            "ply": 5,
-            "san": "Bh5",
-            "uci": "f7h5",
-            "fenAfter": "8/4k1K1/8/5P1b/7P/6P1/8/8 w - - 5 4",
-            "nags": [],
-            "preComment": [],
-            "comment": [],
-            "annotations": [],
-            "children": [
-             {
-              "id": "n68",
-              "ply": 6,
-              "san": "g4",
-              "uci": "g3g4",
-              "fenAfter": "8/4k1K1/8/5P1b/6PP/8/8/8 b - - 0 4",
-              "nags": [],
-              "preComment": [],
-              "comment": [
-               {
-                "segments": [
-                 {
-                  "kind": "text",
-                  "text": "and"
-                 }
-                ]
-               }
-              ],
-              "annotations": [],
-              "children": [],
-              "isMainLine": false
-             }
-            ],
-            "isMainLine": false
-           }
-          ],
-          "isMainLine": false
-         }
-        ],
-        "isMainLine": false
-       },
-       {
-        "id": "n69",
-        "ply": 3,
-        "san": "Bf3",
-        "uci": "d5f3",
-        "fenAfter": "8/4k3/6K1/5P2/7P/5bP1/8/8 w - - 3 3",
-        "nags": [],
-        "preComment": [],
-        "comment": [],
-        "annotations": [],
-        "children": [
-         {
-          "id": "n70",
-          "ply": 4,
-          "san": "Kg7",
-          "uci": "g6g7",
-          "fenAfter": "8/4k1K1/8/5P2/7P/5bP1/8/8 b - - 4 3",
-          "nags": [],
-          "preComment": [],
-          "comment": [],
-          "annotations": [],
-          "children": [
-           {
-            "id": "n71",
-            "ply": 5,
-            "san": "Bh5",
-            "uci": "f3h5",
-            "fenAfter": "8/4k1K1/8/5P1b/7P/6P1/8/8 w - - 5 4",
-            "nags": [],
-            "preComment": [],
-            "comment": [],
-            "annotations": [],
-            "children": [
-             {
-              "id": "n72",
-              "ply": 6,
-              "san": "g4",
-              "uci": "g3g4",
-              "fenAfter": "8/4k1K1/8/5P1b/6PP/8/8/8 b - - 0 4",
-              "nags": [],
-              "preComment": [],
-              "comment": [
-               {
-                "segments": [
-                 {
-                  "kind": "text",
-                  "text": "also win for White."
-                 }
-                ]
-               }
-              ],
-              "annotations": [],
-              "children": [],
-              "isMainLine": false
-             }
-            ],
-            "isMainLine": false
-           }
-          ],
-          "isMainLine": false
-         }
-        ],
-        "isMainLine": false
-       }
-      ],
-      "isMainLine": false
-     }
+        "isMainLine": true
+      }
     ],
     "isMainLine": true
-   }
-  ],
-  "isMainLine": true
- }
+  }
 }

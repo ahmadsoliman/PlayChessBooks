@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from app.annotate.resolver import annotate_lesson
 from app.lesson.pgn import pgn_to_lesson
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,10 +17,12 @@ def main() -> None:
     DST.mkdir(parents=True, exist_ok=True)
     stale = []
     for pgn in sorted(SRC.glob("*.pgn")):
-        lesson = pgn_to_lesson(
-            pgn.read_text(),
-            lesson_id=f"fixture-{pgn.stem}",
-            created_at="2026-12-09T00:00:00+00:00",
+        lesson = annotate_lesson(
+            pgn_to_lesson(
+                pgn.read_text(),
+                lesson_id=f"fixture-{pgn.stem}",
+                created_at="2026-12-09T00:00:00+00:00",
+            )
         )
         out = DST / f"{pgn.stem}.lesson.json"
         text = json.dumps(lesson.model_dump(mode="json"), indent=1, ensure_ascii=False) + "\n"
