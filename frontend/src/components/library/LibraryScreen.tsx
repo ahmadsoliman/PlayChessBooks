@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useInstallPrompt } from '../../hooks/useInstallPrompt'
+import { download } from '../../lib/clipboard'
+import {
+  createGroup,
+  deleteGroup,
+  exportAll,
+  importAll,
+  listGroups,
+  listLessons,
+  moveLesson,
+  renameGroup,
+} from '../../lib/library'
+import { SAMPLE_ID } from '../../lib/unsaved'
+import type { Group, Lesson } from '../../types/lesson'
+import { Link, TopBar } from '../TopBar'
+import { LessonCard } from './LessonCard'
+
+const BUTTON = 'rounded-md border border-stone-300 bg-white px-3 py-2 text-sm hover:bg-stone-100'
+
+export function LibraryScreen() {
+  const [lessons, setLessons] = useState<Lesson[] | null>(null)
+  const [groups, setGroups] = useState<Group[]>([])
+  const [message, setMessage] = useState<string | null>(null)
+  const install = useInstallPrompt()
+  const backupInput = useRef<HTMLInputElement>(null)
+
+  const refresh = useCallback(async () => {
+    const [l, g] = await Promise.all([listLessons(), listGroups()])
+    setLessons(l)
+    setGroups(g)
+  }, [])
+  useEffect(() => {
+    void Promise.all([listLessons(), listGroups()]).then(([l, g]) => {
+      setLessons(l)
+      setGroups(g)
+    })
+  }, [])
+
+  const addGroup = async (name: string) => {
+    if (!name.trim()) return
+    await createGroup(name)
+    await refresh()
+  }
+
+  const onBackup = async () => {
+    const data = await exportAll()
+    download(`playchessbooks-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data))
+  }
+
+  const onRestore = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const r = await importAll(JSON.parse(await file.text()))
+      setMessage(`Imported ${r.lessons} lessons and ${r.groups} groups.`)
+      await refresh()
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Could not import that file.')
+    }
+  }
+
+  const sections: { group: Group | null; items: Lesson[] }[] = [
+    ...groups.map((g) => ({ group: g, items: (lessons ?? []).filter((l) => l.groupId === g.id) })),
+    { group: null, items: (lessons ?? []).filter((l) => !groups.some((g) => g.id === l.groupId)) },
+  ]
+
+  return (
+    <div className="min-h-dvh bg-stone-100 text-stone-900">
+      <TopBar>
+        {install && (
+          <button onClick={install} className="rounded-md px-3 py-2 hover:bg-stone-200">
+            Install app
+          </button>
+        )}
+      </TopBar>
+      <main className="mx-auto max-w-6xl p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-auto text-xl font-bold">Your lessons</h1>
+          <Link
+            to="/import"
+            className="rounded-md bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700"
+          >
+            + Import a page
+          </Link>
+          <Link to="/board" className={BUTTON}>
+            Set up a position
+          </Link>
+          <NewGroup onCreate={addGroup} />
+        </div>
+
+        {message && (
+          <p role="status" className="mt-3 rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">
+            {message}
+          </p>
+        )}
+
+        {lessons?.length === 0 && (
+          <div className="mt-8 rounded-lg border border-dashed border-stone-300 bg-white p-8 text-center">
+            <p className="text-lg font-semibold">No lessons yet</p>
+            <p className="mt-1 text-stone-600">
+              Take a photo of a chess book page with one diagram and turn it into a lesson.
+            </p>
+            <div className="mt-4 flex justify-center gap-2">
+              <Link to="/import" className={BUTTON}>
+                Import a page
+              </Link>
+              <Link to={`/lesson/${SAMPLE_ID}`} className={BUTTON}>
+                Try the sample lesson
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {sections.map(({ group, items }) =>
+          group || items.length ? (
+            <GroupSection
+              key={group?.id ?? 'ungrouped'}
+              group={group}
+              lessons={items}
+              groups={groups}
+              onChange={refresh}
+            />
+          ) : null,
+        )}
+
+        <footer className="mt-10 border-t border-stone-300 pt-4 text-sm text-stone-600">
+          <p>
+            Lessons are stored only in this browser. Clearing the site's data deletes them, so keep
+            a backup.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className={BUTTON} onClick={onBackup}>
+              Export backup
+            </button>
+            <button className={BUTTON} onClick={() => backupInput.current?.click()}>
+              Import backup
+            </button>
+            <input
+              ref={backupInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label="Backup file"
+              onChange={(e) => void onRestore(e.target.files?.[0])}
+            />
+            {lessons && lessons.length > 0 && (
+              <Link to={`/lesson/${SAMPLE_ID}`} className={BUTTON}>
+                Open the sample lesson
+              </Link>
+            )}
+          </div>
+        </footer>
+      </main>
+    </div>
+  )
+}
+
+function NewGroup({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  if (!open)
+    return (
+      <button className={BUTTON} onClick={() => setOpen(true)}>
+        New group
+      </button>
+    )
+  return (
+    <form
+      className="flex gap-1"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        await onCreate(name)
+        setName('')
+        setOpen(false)
+      }}
+    >
+      <input
+        autoFocus
+        aria-label="Group name"
+        placeholder="Group name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        className="rounded-md border border-stone-300 px-2 py-2 text-sm"
+      />
+      <button className={BUTTON} type="submit">
+        Create
+      </button>
+    </form>
+  )
+}
+
+function GroupSection({
+  group,
+  lessons,
+  groups,
+  onChange,
+}: {
+  group: Group | null
+  lessons: Lesson[]
+  groups: Group[]
+  onChange: () => Promise<void>
+}) {
+  const [over, setOver] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(group?.name ?? '')
+  const [confirm, setConfirm] = useState(false)
+  const title = group ? group.name : 'Not in a group'
+  return (
+    <section
+      aria-label={title}
+      className={`mt-6 rounded-lg p-2 ${over ? 'bg-blue-50 ring-2 ring-blue-300' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={async (e) => {
+        e.preventDefault()
+        setOver(false)
+        const id = e.dataTransfer.getData('text/lesson-id')
+        if (id) {
+          await moveLesson(id, group?.id ?? null)
+          await onChange()
+        }
+      }}
+    >
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        {editing && group ? (
+          <form
+            className="flex gap-1"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (name.trim()) await renameGroup(group.id, name)
+              setEditing(false)
+              await onChange()
+            }}
+          >
+            <input
+              autoFocus
+              aria-label="New group name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="rounded-md border border-stone-300 px-2 py-1"
+            />
+            <button className={BUTTON}>Save</button>
+          </form>
+        ) : (
+          <h2 className="text-lg font-semibold">
+            {title} <span className="text-sm font-normal text-stone-500">({lessons.length})</span>
+          </h2>
+        )}
+        {group && !editing && (
+          <>
+            <button className="text-sm text-stone-600 underline" onClick={() => setEditing(true)}>
+              Rename
+            </button>
+            <button
+              className="text-sm text-red-700 underline"
+              onClick={async () => {
+                if (!confirm) return setConfirm(true)
+                await deleteGroup(group.id)
+                await onChange()
+              }}
+            >
+              {confirm ? 'Delete group? Lessons are kept' : 'Delete'}
+            </button>
+          </>
+        )}
+      </div>
+      {lessons.length === 0 ? (
+        <p className="text-sm text-stone-500">Empty. Drag lessons here or use "Move to".</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {lessons.map((l) => (
+            <LessonCard key={l.id} lesson={l} groups={groups} onChange={onChange} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

@@ -35,7 +35,7 @@ _UNKNOWN_VALUES = {"", "?", "????.??.??", "*"}
 # A move or square mentioned in prose: "...Kf7", "g5", "Bxf7+", "e8=Q".
 _REF_RE = re.compile(
     r"(?<![\w.])(?P<dots>\.\.\.)?"
-    r"(?P<san>(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8])"
+    r"(?P<san>(?:O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8])"
     r"(?:=[QRBN])?[+#]?)"
     r"(?![\w])"
 )
@@ -116,7 +116,9 @@ def _add_children(gnode: chess.pgn.GameNode, lnode: MoveNode, ids: Iterator[str]
             nags=sorted(child.nags),
             # A pre-comment is about the position before the move.
             pre_comment=text_to_blocks(_join(child.starting_comments), parent_board, lnode.id),
-            comment=text_to_blocks(_join(child.comments), board_after, node_id),
+            comment=text_to_blocks(
+                _join(child.comments), board_after, node_id, fallback=(parent_board, lnode.id)
+            ),
             is_main_line=child.is_mainline(),
         )
         lnode.children.append(lchild)
@@ -128,21 +130,49 @@ def _join(comments: list[str]) -> str:
     return "\n\n".join(c for c in comments if c.strip())
 
 
-def text_to_blocks(text: str, board: chess.Board, node_id: str) -> list[TextBlock]:
-    """Split a comment into paragraphs and mark the moves and squares it mentions."""
+Fallback = tuple[chess.Board, str] | None
+
+
+def text_to_blocks(
+    text: str, board: chess.Board, node_id: str, fallback: Fallback = None
+) -> list[TextBlock]:
+    """Split a comment into paragraphs and mark the moves and squares it mentions.
+
+    `fallback` is the position before the move: authors often talk about the move just
+    played or its alternatives (PRD §11.3, case 4).
+    """
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text or "")]
     return [
-        TextBlock(segments=segment_text(" ".join(p.split()), board, node_id))
+        TextBlock(segments=segment_text(" ".join(p.split()), board, node_id, fallback))
         for p in paragraphs
         if p
     ]
 
 
-def segment_text(text: str, board: chess.Board, node_id: str) -> list[Segment]:
+def segment_text(
+    text: str, board: chess.Board, node_id: str, fallback: Fallback = None
+) -> list[Segment]:
     segments: list[Segment] = []
     pos = 0
     for m in _REF_RE.finditer(text):
-        ref = _resolve_ref(m.group("san"), bool(m.group("dots")), board, node_id, m.group(0))
+        if _in_score(text, m.start(), m.end()):
+            continue
+        san, dots = m.group("san"), bool(m.group("dots"))
+        ref = _resolve_ref(san, dots, board, node_id, m.group(0), squares=fallback is None)
+        if ref is None and fallback is not None:
+            ref = _resolve_ref(san, dots, fallback[0], fallback[1], m.group(0), squares=False)
+        if ref is None and fallback is not None:
+            ref = _resolve_ref(san, dots, board, node_id, m.group(0), squares=True)
+        if ref is None and not _SQUARE_RE.match(san):
+            # Not playable here, but maybe later in a plan ("Ng5 and then Nxf7"); the
+            # annotator decides. The app shows it as plain text.
+            ref = MoveRefSegment(
+                text=m.group(0),
+                san=san,
+                from_node_id=node_id,
+                side="b" if dots else "w",
+                legal=False,
+            )
         if ref is None:
             continue
         if m.start() > pos:
@@ -154,8 +184,13 @@ def segment_text(text: str, board: chess.Board, node_id: str) -> list[Segment]:
     return segments
 
 
+def _in_score(text: str, start: int, end: int) -> bool:
+    """Skip things like "a 3-1 majority" or "2-1" that only look like references."""
+    return bool(re.match(r"[-–]\d", text[end : end + 2]))
+
+
 def _resolve_ref(
-    san: str, black_only: bool, board: chess.Board, node_id: str, raw: str
+    san: str, black_only: bool, board: chess.Board, node_id: str, raw: str, squares: bool = True
 ) -> Segment | None:
     """Find which side can legally play `san` from this position.
 
@@ -180,7 +215,7 @@ def _resolve_ref(
             side="w" if side == chess.WHITE else "b",
             legal=True,
         )
-    if _SQUARE_RE.match(san) and not black_only:
+    if squares and _SQUARE_RE.match(san) and not black_only:
         return SquareRefSegment(text=raw, square=san)
     return None
 

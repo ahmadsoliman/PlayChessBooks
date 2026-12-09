@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import asyncio
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import httpx
+import pytest
+from PIL import Image
+from pydantic import SecretStr
+
+from app.pipeline.errors import PipelineError
+from app.providers.text_readers import (
+    DailyCap,
+    GeminiReader,
+    LocalOcrReader,
+    build_readers,
+    read_text,
+)
+from app.settings import Settings
+from app.text.normalized import normalize_text, parse_markdown
+
+
+@pytest.mark.parametrize(
+    "raw, clean",
+    [
+        ("1…♔e7", "1...Ke7"),
+        ("2 ♔g6! ♔f8", "2 Kg6! Kf8"),
+        ("5…♗e4!, preventing g5", "5...Be4!, preventing g5"),
+        ("1. . . Kf7", "1...Kf7"),
+        ("..♘f3", "...Nf3"),
+        ("17 ♔g6 1–0", "17 Kg6 1-0"),
+        ("½–½", "1/2-1/2"),
+        ("0-0-0 and 0-0", "O-O-O and O-O"),
+        ("White’s king", "White's king"),
+        ("♚♛♜♝♞♟", "KQRBN"),
+    ],
+)
+def test_normalize_text(raw: str, clean: str) -> None:
+    assert normalize_text(raw) == clean
+
+
+def test_parse_markdown_keeps_bold_and_paragraphs() -> None:
+    md = (
+        "The result of bishop vs three connected\npawns varies.\n\n"
+        "**1…♔e7**\n\nThreatening to draw by …♔f7.\n\n"
+        "**2 ♔g5?**\n\nWhite could have won by 2 ♔g6! ♔f8 (2…♗f7+ 3 ♔g7)\n"
+        "and the g-pawn pro-\nmotes."
+    )
+    text = parse_markdown(md)
+    assert len(text.paragraphs) == 5
+    assert text.paragraphs[0][0].text == "The result of bishop vs three connected pawns varies."
+    assert text.paragraphs[1][0].bold and text.paragraphs[1][0].text == "1...Ke7"
+    assert text.paragraphs[2][0].text == "Threatening to draw by ...Kf7."
+    assert text.paragraphs[4][0].text.endswith("and the g-pawn promotes.")
+    assert "(2...Bf7+ 3 Kg7)" in text.paragraphs[4][0].text
+
+
+def test_parse_markdown_inline_bold_and_italics() -> None:
+    text = parse_markdown("*Malmö 2005*\n\n**6 g5!** text after")
+    assert text.paragraphs[0][0].text == "Malmö 2005"
+    assert [(r.text, r.bold) for r in text.paragraphs[1]] == [
+        ("6 g5!", True),
+        (" text after", False),
+    ]
+
+
+def test_local_ocr_reader_calls_openai_compatible_api() -> None:
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "**1…♔e7**"}}]})
+
+    reader = LocalOcrReader("http://ocr:8080/", "m", transport=httpx.MockTransport(handler))
+    text = asyncio.run(read_text(reader, Image.new("RGB", (20, 20), "white")))
+    assert seen["url"] == "http://ocr:8080/v1/chat/completions"
+    content = seen["body"]["messages"][0]["content"]
+    assert content[0]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert text.paragraphs[0][0].text == "1...Ke7" and text.paragraphs[0][0].bold
+
+
+def test_local_ocr_reader_errors() -> None:
+    reader = LocalOcrReader(
+        "http://ocr", "m", transport=httpx.MockTransport(lambda r: httpx.Response(500))
+    )
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
+    assert e.value.code == "PROVIDER_ERROR"
+
+
+def test_gemini_reader_with_fake_client() -> None:
+    reader = GeminiReader("key", "gemini-test", DailyCap(1))
+    calls: list[dict[str, Any]] = []
+
+    async def fake_generate(**kw: Any) -> SimpleNamespace:
+        calls.append(kw)
+        return SimpleNamespace(text="**1…♔e7**")
+
+    reader.client = SimpleNamespace(  # type: ignore[assignment]
+        aio=SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
+    )
+    md = asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
+    assert md == "**1…♔e7**"
+    assert calls[0]["model"] == "gemini-test"
+    # The daily cap of 1 is now used up.
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
+    assert e.value.code == "RATE_LIMITED"
+
+
+def test_build_readers_from_settings() -> None:
+    main, fallback = build_readers(Settings(gemini_api_key=None))
+    assert main.name == "local_ocr" and fallback is None
+    main, fallback = build_readers(Settings(gemini_api_key=SecretStr("k")))
+    assert main.name == "local_ocr" and fallback is not None and fallback.name == "gemini"
+    main, fallback = build_readers(Settings(gemini_api_key=SecretStr("k"), text_reader="gemini"))
+    assert main.name == "gemini" and fallback is None
+    with pytest.raises(PipelineError):
+        build_readers(Settings(gemini_api_key=None, text_reader="gemini"))

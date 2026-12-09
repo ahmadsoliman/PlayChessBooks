@@ -49,7 +49,13 @@ export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove
     })
     // Add our brushes next to chessground's defaults (which user-drawn arrows rely on).
     Object.assign(api.current.state.drawable.brushes, BRUSHES)
-    return () => api.current?.destroy()
+    // Redraw when the container changes size (eval bar toggled, layout change).
+    const observer = new ResizeObserver(() => api.current?.redrawAll())
+    observer.observe(el.current)
+    return () => {
+      observer.disconnect()
+      api.current?.destroy()
+    }
   }, [])
 
   // Sync props to chessground on every change.

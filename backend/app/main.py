@@ -1,16 +1,38 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """FastAPI application factory."""
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.deps import Services, default_services
 from app.api.routes import router
 from app.settings import get_settings
 
 
-def create_app() -> FastAPI:
+def create_app(services: Services | None = None) -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="PlayChessBooks API", version="0.1.0")
+    svc = services or default_services(settings)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        svc.jobs.sweep_files(max_age_s=0)  # leftovers from a previous run
+
+        async def sweeper() -> None:
+            while True:
+                await asyncio.sleep(60)
+                svc.jobs.sweep_files()
+                svc.jobs.purge()
+
+        task = asyncio.create_task(sweeper())
+        yield
+        task.cancel()
+
+    app = FastAPI(title="PlayChessBooks API", version="0.1.0", lifespan=lifespan)
+    app.state.services = svc
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

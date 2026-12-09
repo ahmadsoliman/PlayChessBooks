@@ -14,13 +14,19 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "gen:types": "json2ts -i ../docs/lesson.schema.json -o src/types/lesson.ts --additionalProperties false --bannerComment \"/* SPDX-License-Identifier: GPL-3.0-or-later */\n/* Generated from docs/lesson.schema.json by json-schema-to-typescript. Do not edit; run npm run gen:types. */\""
+    "gen:types": "json2ts -i ../docs/lesson.schema.json -o src/types/lesson.ts --additionalProperties false --bannerComment \"/* SPDX-License-Identifier: GPL-3.0-or-later */\n/* Generated from docs/lesson.schema.json by json-schema-to-typescript. Do not edit; run npm run gen:types. */\"",
+    "copy:engine": "node scripts/copy-engine.mjs",
+    "predev": "npm run copy:engine",
+    "prebuild": "npm run copy:engine"
   },
   "dependencies": {
+    "@fontsource-variable/literata": "^5.3.1",
     "@lichess-org/chessground": "^10.1.1",
     "chess.js": "^1.4.0",
+    "dexie": "^4.4.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "stockfish": "^19.0.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -32,6 +38,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "json-schema-to-typescript": "^16.0.0",
     "oxlint": "^1.94.0",
@@ -39,7 +46,9 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-window": "^7.4.1"
   },
   "license": "GPL-3.0-or-later"
 }

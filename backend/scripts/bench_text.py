@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Benchmark a text reader on pages with ground truth (M4-10).
+
+Usage:
+    uv run python -m scripts.bench_text DIR [--reader local_ocr|gemini]
+
+DIR holds pairs ``name.png`` + ``name.md`` (the expected markdown). Prints SAN
+token accuracy, bold-run F1 and seconds per page. Real book pages are
+copyrighted: keep them outside the repository (fixtures-private/).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import re
+import time
+from pathlib import Path
+
+from PIL import Image
+
+from app.providers.text_readers import DailyCap, GeminiReader, LocalOcrReader, TextReader
+from app.settings import get_settings
+from app.text.normalized import NormalizedText, normalize_text, parse_markdown
+
+SAN = re.compile(r"(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)[+#]?[!?]*")
+
+
+def san_tokens(text: str) -> list[str]:
+    return SAN.findall(normalize_text(text))
+
+
+def bold_spans(doc: NormalizedText) -> set[str]:
+    return {r.text.strip() for p in doc.paragraphs for r in p if r.bold and r.text.strip()}
+
+
+def lcs(a: list[str], b: list[str]) -> int:
+    prev = [0] * (len(b) + 1)
+    for x in a:
+        cur = [0]
+        for j, y in enumerate(b):
+            cur.append(prev[j] + 1 if x == y else max(prev[j + 1], cur[j]))
+        prev = cur
+    return prev[-1]
+
+
+def f1(expected: set[str], got: set[str]) -> float:
+    if not expected and not got:
+        return 1.0
+    hit = len(expected & got)
+    if hit == 0:
+        return 0.0
+    p, r = hit / len(got), hit / len(expected)
+    return 2 * p * r / (p + r)
+
+
+def make_reader(kind: str) -> TextReader:
+    s = get_settings()
+    if kind == "gemini":
+        if s.gemini_api_key is None:
+            raise SystemExit("GEMINI_API_KEY is not set")
+        return GeminiReader(s.gemini_api_key.get_secret_value(), s.gemini_model, DailyCap(10_000))
+    return LocalOcrReader(s.ocr_url, s.text_reader_model)
+
+
+async def run(directory: Path, kind: str) -> None:
+    reader = make_reader(kind)
+    rows = []
+    for png in sorted(directory.glob("*.png")):
+        truth = png.with_suffix(".md").read_text(encoding="utf-8")
+        start = time.perf_counter()
+        got = await reader.read_markdown(Image.open(png))
+        seconds = time.perf_counter() - start
+        exp_t, got_t = san_tokens(truth), san_tokens(got)
+        acc = lcs(exp_t, got_t) / max(len(exp_t), 1)
+        bold = f1(bold_spans(parse_markdown(truth)), bold_spans(parse_markdown(got)))
+        rows.append((png.name, acc, bold, seconds))
+        print(f"{png.name:30} san={acc:.3f} bold_f1={bold:.3f} {seconds:.1f}s")
+    if rows:
+        n = len(rows)
+        print(
+            f"\nmean san={sum(r[1] for r in rows) / n:.3f} "
+            f"bold_f1={sum(r[2] for r in rows) / n:.3f} "
+            f"s/page={sum(r[3] for r in rows) / n:.1f}"
+        )
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("directory", type=Path)
+    ap.add_argument("--reader", choices=["local_ocr", "gemini"], default="local_ocr")
+    args = ap.parse_args()
+    asyncio.run(run(args.directory, args.reader))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Notation parser (M5): golden fixture plus one small case per rule."""
+
+import io
+from pathlib import Path
+
+import chess.pgn
+import pytest
+
+from app.notation.tokens import tokenize
+from app.notation.tree import parse_notation
+from app.pipeline.errors import PipelineError
+from app.text.normalized import parse_markdown
+
+FIXTURES = Path(__file__).parent / "fixtures"
+PRIVATE = Path(__file__).parents[2] / "fixtures-private"
+SAMPLE_FEN = "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1"
+START = chess.STARTING_FEN
+
+
+def tree(node: chess.pgn.GameNode) -> list[object]:
+    """Moves, NAGs and comments of a tree, for comparison."""
+    out: list[object] = []
+    for child in node.variations:
+        out.append(
+            (
+                child.san(),
+                sorted(child.nags),
+                [" ".join(c.split()) for c in child.starting_comments],
+                [" ".join(c.split()) for c in child.comments],
+                tree(child),
+            )
+        )
+    return out
+
+
+def parse(md: str, fen: str = START) -> chess.pgn.Game:
+    return parse_notation(fen, parse_markdown(md)).game
+
+
+def pgn(text: str) -> chess.pgn.Game:
+    game = chess.pgn.read_game(io.StringIO(text))
+    assert game is not None
+    return game
+
+
+def test_golden_public_fixture() -> None:
+    result = parse_notation(
+        SAMPLE_FEN, parse_markdown((FIXTURES / "bishop-vs-pawns.md").read_text())
+    )
+    expected = pgn((FIXTURES / "bishop-vs-pawns.pgn").read_text())
+    assert tree(result.game) == tree(expected)
+
+    def flat(cs: list[str]) -> list[str]:
+        return [" ".join(c.split()) for c in cs]
+
+    assert flat(result.game.comments) == flat(expected.comments)
+    for key in ("White", "Black", "Event", "Date", "Result"):
+        assert result.game.headers[key] == expected.headers[key]
+    assert result.diagram_label == "25c"
+
+
+@pytest.mark.skipif(not (PRIVATE / "sample-25c.md").exists(), reason="private fixture")
+def test_golden_private_sample() -> None:  # pragma: no cover - needs fixtures-private/
+    got = parse(PRIVATE.joinpath("sample-25c.md").read_text(), SAMPLE_FEN)
+    expected = pgn(PRIVATE.joinpath("sample-25c.pgn").read_text())
+    assert tree(got) == tree(expected)
+
+
+def test_tokenizer_tags() -> None:
+    toks = tokenize(parse_markdown("**12...Nf6!?** Threatening ...Ng4 (13 a3 ±) 1-0"))
+    kinds = [t.kind for t in toks if t.text.strip()]
+    assert kinds == ["NUMBER", "SAN", "NAG", "TEXT", "REF", "SAN", "OPEN", "NUMBER", "SAN",
+                     "NAG", "CLOSE", "RESULT"]  # fmt: skip
+    assert toks[0].number == 12 and toks[0].black
+    assert toks[2].nag == 5
+
+
+def test_words_are_not_moves() -> None:
+    toks = tokenize(parse_markdown("Black must not delay a move; Be careful in 5 minutes."))
+    assert [t.kind for t in toks] == ["TEXT"]
+
+
+def test_white_first_and_main_line_numbers() -> None:
+    g = parse("**1 e4 e5 2 Nf3 Nc6**")
+    assert [m.uci() for m in g.mainline_moves()] == ["e2e4", "e7e5", "g1f3", "b8c6"]
+
+
+def test_main_line_can_start_late_in_the_game() -> None:
+    g = parse("**23 e4 e5 24 Nf3**")
+    assert g.board().fullmove_number == 23
+    assert "23. e4" in str(g)
+
+
+def test_variation_anchors_to_same_number_and_colour() -> None:
+    g = parse("**1 e4 e5 2 Nf3**\n\n2 Bc4 is also good.")
+    second = g.next().next()  # type: ignore[union-attr]
+    assert [v.san() for v in second.variations] == ["Nf3", "Bc4"]  # type: ignore[union-attr]
+    assert second.variations[1].comments == ["is also good."]  # type: ignore[union-attr]
+
+
+def test_variation_on_earlier_main_move() -> None:
+    g = parse("**1 e4 e5 2 Nf3 Nc6**\n\nInstead 1...c5 is the Sicilian.")
+    first = g.next()
+    assert [v.san() for v in first.variations] == ["e5", "c5"]  # type: ignore[union-attr]
+    assert first.variations[1].starting_comments == ["Instead"]  # type: ignore[union-attr]
+
+
+def test_sentence_before_run_goes_to_main_move() -> None:
+    g = parse("**1 e4 e5**\n\nSolid. Also 1...c5")
+    e5 = g.next().next()  # type: ignore[union-attr]
+    assert e5.comments == ["Solid."]  # type: ignore[union-attr]
+    assert g.next().variations[1].starting_comments == ["Also"]  # type: ignore[union-attr]
+
+
+def test_and_between_runs_makes_siblings() -> None:
+    g = parse("**1 e4 e5 2 Nf3**\n\n2 Bc4 Nf6 and 2 Nc3 Nf6 also play.")
+    after_e5 = g.next().next()  # type: ignore[union-attr]
+    sans = [v.san() for v in after_e5.variations]  # type: ignore[union-attr]
+    assert sans == ["Nf3", "Bc4", "Nc3"]
+    assert after_e5.variations[1].next().comments == ["and"]  # type: ignore[union-attr]
+
+
+def test_nested_parentheses_anchor_inside_enclosing_run() -> None:
+    g = parse("**1 e4 e5**\n\n1...c5 2 Nf3 (2 c3 d5) 2...d6")
+    c5 = g.next().variations[1]  # type: ignore[union-attr]
+    assert [v.san() for v in c5.variations] == ["Nf3", "c3"]
+    assert c5.variations[0].next().san() == "d6"  # type: ignore[union-attr]
+
+
+def test_unnumbered_moves_in_sentences_stay_text() -> None:
+    g = parse("**1 e4**\n\nThreatening d4 and ...e5 later.")
+    assert g.next().comments == ["Threatening d4 and ...e5 later."]  # type: ignore[union-attr]
+    assert len(g.next().variations) == 0  # type: ignore[union-attr]
+
+
+def test_nags_and_evaluation_symbols() -> None:
+    g = parse("**1 e4! e5?! 2 Qh5?? Nc6 ±**")
+    nodes = list(g.mainline())
+    assert [sorted(n.nags) for n in nodes] == [[1], [6], [4], [16]]
+
+
+def test_result_header() -> None:
+    assert parse("**1 e4 e5 0-1**").headers["Result"] == "0-1"
+
+
+def test_intro_paragraphs_become_root_comment() -> None:
+    g = parse("A short introduction.\n\n**1 e4**")
+    assert g.comments == ["A short introduction."]
+
+
+def test_illegal_move_reports_detail() -> None:
+    with pytest.raises(PipelineError) as e:
+        parse("**1 e4 e5 2 Ke3**")
+    assert e.value.code == "ILLEGAL_MOVE"
+    assert e.value.detail["move"] == "2.Ke3"
+    assert e.value.detail["line"] == "1. e4 e5"
+
+
+def test_unanchored_variation() -> None:
+    with pytest.raises(PipelineError) as e:
+        parse("**1 e4 e5**\n\n7 Qxf7 wins.")
+    assert e.value.code == "VARIATION_UNANCHORED"
+
+
+def test_no_bold_moves() -> None:
+    with pytest.raises(PipelineError) as e:
+        parse("Some text without moves.")
+    assert e.value.code == "TEXT_UNREADABLE"
+
+
+def test_illegal_move_inside_variation() -> None:
+    with pytest.raises(PipelineError) as e:
+        parse("**1 e4 e5**\n\n1...c5 2 Nf3 Ke7??")
+    assert e.value.code == "ILLEGAL_MOVE"
+    assert e.value.detail["line"] == "1. e4 c5 2. Nf3"
+
+
+def test_castling_promotion_and_captures() -> None:
+    fen = "r3k2r/1P6/8/8/8/8/8/R3K2R w KQkq - 0 1"
+    g = parse("**1 O-O-O O-O 2 bxa8=Q**", fen)
+    assert [n.san() for n in g.mainline()] == ["O-O-O", "O-O", "bxa8=Q"]

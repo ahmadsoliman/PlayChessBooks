@@ -13,24 +13,24 @@
 ## Tasks
 
 ### Layout split
-- [ ] **M3-01** Load image with Pillow (respect EXIF orientation, then strip EXIF), cap pixels (`Image.MAX_IMAGE_PIXELS`), convert to RGB.
-- [ ] **M3-02** Diagram detection with OpenCV: grayscale → adaptive threshold → contours → largest near-square quadrilateral; verify an 8×8 grid by projection profiles of edges. Return the four corners.
-- [ ] **M3-03** Perspective warp to a square crop (for phone photos); tight crop to the outer border.
-- [ ] **M3-04** Side-marker region: small text area to the left/right of the diagram at its top third (where "25c / B" sits). Crop it for M3-08.
-- [ ] **M3-05** Text region = page minus diagram and caption area; hand to M4.
-- [ ] **M3-06** Debug output (dev only): annotated PNG with detected regions, written to a temp dir that is wiped like uploads.
+- [x] **M3-01** Load image with Pillow (respect EXIF orientation, then strip EXIF), cap pixels (`Image.MAX_IMAGE_PIXELS`), convert to RGB.
+- [x] **M3-02** Diagram detection with OpenCV: grayscale → adaptive threshold → contours → largest near-square quadrilateral; verify an 8×8 grid by projection profiles of edges. Return the four corners.
+- [x] **M3-03** Perspective warp to a square crop (for phone photos); tight crop to the outer border.
+- [x] **M3-04** Side-marker region: small text area to the left/right of the diagram at its top third (where "25c / B" sits). Crop it for M3-08.
+- [x] **M3-05** Text region = page minus diagram and caption area; hand to M4.
+- [ ] **M3-06** *(skipped for now, low value)* Debug output (dev only): annotated PNG with detected regions, written to a temp dir that is wiped like uploads.
 
 ### Board → FEN
-- [ ] **M3-07** `BoardReader` protocol + `ChessQNanoReader`: preprocessing exactly as the reference, ONNX inference, argmax → FEN placement, softmax → per-square confidence. Low-confidence squares (< 0.6) listed in the result.
-- [ ] **M3-08** Sanity checks (PRD §7.2): one king each, no pawns on ranks 1/8, ≤ 16 pieces and ≤ 8 pawns per side, non-mover not in check. Flipped-board heuristic.
-- [ ] **M3-09** Castling rights inference (only when king and rook are on home squares), no en passant.
+- [x] **M3-07** `BoardReader` protocol + `ChessQNanoReader`: preprocessing exactly as the reference, ONNX inference, argmax → FEN placement, softmax → per-square confidence. Low-confidence squares (< 0.6) listed in the result.
+- [x] **M3-08** Sanity checks (PRD §7.2): one king each, no pawns on ranks 1/8, ≤ 16 pieces and ≤ 8 pawns per side, non-mover not in check. Flipped-board heuristic.
+- [x] **M3-09** Castling rights inference (only when king and rook are on home squares), no en passant.
 
 ### Side to move
-- [ ] **M3-10** Read the side marker: OCR the small crop (the M4 text reader, or Tesseract on just that crop) and match `^[WB]$` / "White to move" / "Black to move".
-- [ ] **M3-11** Combine with the first-move rule from the parser (`1...`) and legality, per PRD §7.3. Expose `side_to_move(marker, first_move_token, board)`.
+- [x] **M3-10** Read the side marker: OCR the small crop (with the M4 text reader) and match `^[WB]$` / "White to move" / "Black to move".
+- [x] **M3-11** Combine with the first-move rule from the parser (`1...`) and legality, per PRD §7.3. Expose `side_to_move(marker, first_move_token, board)`.
 
 ### Benchmark and fallback
-- [ ] **M3-12** Collect ~50 diagrams from different books (private fixtures) + their true FENs. Script `models/bench_board.py` reports exact-board accuracy, per-square accuracy, latency on the reference server (4 vCPU / 8 GB, no GPU).
-- [ ] **M3-13** Synthetic diagram generator (`models/synth/`): render random legal-ish positions with several open chess fonts (check font licenses), hatched/grey/plain dark squares, borders, coordinates, plus augmentations. Used for the benchmark's public part and for training.
-- [ ] **M3-14** If ChessQ < 95% exact boards: train the fallback CNN (PyTorch, export ONNX, ~1 MB) on synthetic data, evaluate on the same benchmark, ship as `BOARD_READER=cnn`. Training/eval scripts in `models/`.
-- [ ] **M3-15** Tests: layout detection on synthetic pages; FEN for the sample (private fixture, skipped in public CI if missing); sanity-check unit tests.
+- [ ] **M3-12** *Script done (`scripts/bench_board.py`, real folder or `--synthetic N`); needs the real ChessQ weights and ~50 book diagrams, which I can't download or get from here.* Collect ~50 diagrams from different books (private fixtures) + their true FENs. Script `models/bench_board.py` reports exact-board accuracy, per-square accuracy, latency on the reference server (4 vCPU / 8 GB, no GPU).
+- [x] **M3-13** Synthetic diagram generator (`models/synth/`): render random legal-ish positions with several open chess fonts (check font licenses), hatched/grey/plain dark squares, borders, coordinates, plus augmentations. Used for the benchmark's public part and for training.
+- [ ] **M3-14** *Waiting on the M3-12 benchmark.* If ChessQ < 95% exact boards: train the fallback CNN (PyTorch, export ONNX, ~1 MB) on synthetic data, evaluate on the same benchmark, ship as `BOARD_READER=cnn`. Training/eval scripts in `models/`.
+- [x] **M3-15** Tests: layout detection on synthetic pages; FEN for the sample (private fixture, skipped in public CI if missing); sanity-check unit tests.

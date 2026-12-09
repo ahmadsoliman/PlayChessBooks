@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Landing page (PRD §23).
+import { expect, test } from '@playwright/test'
+
+test('landing page explains the app and its calls to action open the app', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Play through your chess books.')
+  await expect(page.getByLabel('Book text')).toContainText('Black must hurry.')
+
+  // The hero animation moves on by itself, and can be paused.
+  const hero = page.getByTestId('hero-demo')
+  await expect(hero).not.toHaveAttribute('data-frame', '0', { timeout: 5000 })
+  await page.getByRole('button', { name: 'Pause animation' }).click()
+  const frame = await hero.getAttribute('data-frame')
+  await page.waitForTimeout(2500)
+  await expect(hero).toHaveAttribute('data-frame', frame!)
+  await page.getByRole('button', { name: 'Play animation' }).click()
+
+  await page.getByRole('link', { name: 'Try the sample lesson' }).first().click()
+  await expect(page).toHaveURL(/\/lesson\/sample$/)
+  await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Import a book page' }).first().click()
+  await expect(page).toHaveURL(/\/import$/)
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Set up a position' }).click()
+  await expect(page).toHaveURL(/\/board/)
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Play the sample position' }).click()
+  await expect(page).toHaveURL(/\/lesson\/sample\?mode=play/)
+
+  await page.goto('/')
+  await page.getByRole('banner').getByRole('link', { name: 'Library' }).click()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+})
+
+test('reduced motion shows the final frames and no pause button', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const hero = page.getByTestId('hero-demo')
+  const last = await hero.getAttribute('data-frame')
+  await page.waitForTimeout(2500)
+  await expect(hero).toHaveAttribute('data-frame', last!)
+  expect(Number(last)).toBeGreaterThan(10)
+  await expect(page.getByRole('button', { name: /animation/ })).toHaveCount(0)
+  await expect(page.getByTestId('editor-demo')).toContainText('Legal, Black to move.')
+})
+
+test('landing page fits a phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/')
+  const width = await page.locator('html').evaluate((el) => el.scrollWidth)
+  expect(width).toBeLessThanOrEqual(360)
+})

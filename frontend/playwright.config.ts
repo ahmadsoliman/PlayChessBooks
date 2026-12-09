@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: './e2e',
   use: {
     baseURL: 'http://localhost:4173',
+    // The PWA service worker would hide API requests from page.route() mocks.
+    serviceWorkers: 'block',
     // Use a locally installed Chrome when Playwright's own download isn't available.
     launchOptions: process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : {},
   },

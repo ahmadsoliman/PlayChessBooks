@@ -1,18 +1,58 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { AboutScreen } from './components/AboutScreen'
+import { BoardScreen } from './components/editor/BoardScreen'
+import { ImportScreen } from './components/import/ImportScreen'
+import { LandingScreen } from './components/landing/LandingScreen'
 import { LessonScreen } from './components/LessonScreen'
-import fixture from './fixtures/bishop-vs-pawns.lesson.json'
+import { LibraryScreen } from './components/library/LibraryScreen'
+import { Link } from './components/TopBar'
+import { getLesson } from './lib/library'
+import { useRoute } from './lib/router'
+import { memoryLesson } from './lib/unsaved'
 import { useLesson, type Mode } from './store/lessonStore'
-import type { Lesson } from './types/lesson'
+import { usePlay } from './store/playStore'
 
-// Until the import flow and library exist (M7), the app opens the fixture lesson.
 export default function App() {
-  const loaded = useLesson((s) => !!s.lesson)
+  const route = useRoute()
+  if (route.name === 'import') return <ImportScreen />
+  if (route.name === 'about') return <AboutScreen />
+  if (route.name === 'board') return <BoardScreen />
+  if (route.name === 'lesson') return <LessonLoader key={route.id} id={route.id} />
+  if (route.name === 'library') return <LibraryScreen />
+  return <LandingScreen />
+}
+
+function LessonLoader({ id }: { id: string }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    useLesson.getState().load(fixture as Lesson, params.get('node') ?? undefined)
-    const mode = params.get('mode') as Mode | null
-    if (mode === 'study' || mode === 'explore') useLesson.getState().setMode(mode)
-  }, [])
-  return loaded ? <LessonScreen /> : null
+    let live = true
+    void (async () => {
+      const lesson = memoryLesson(id) ?? (await getLesson(id).catch(() => undefined))
+      if (!live) return
+      if (!lesson) return setState('missing')
+      const params = new URLSearchParams(window.location.search)
+      useLesson.getState().load(lesson, params.get('node') ?? undefined)
+      const mode = params.get('mode') as Mode | null
+      if (mode === 'study' || mode === 'explore') useLesson.getState().setMode(mode)
+      if (mode === 'play') {
+        usePlay.getState().openSetup(lesson.startFen, null)
+        useLesson.getState().setMode('play')
+      }
+      setState('ready')
+    })()
+    return () => {
+      live = false
+    }
+  }, [id])
+  if (state === 'missing')
+    return (
+      <div className="p-8 text-center">
+        <p className="text-lg">This lesson is not in this browser's library.</p>
+        <Link to="/library" className="mt-4 inline-block underline">
+          Back to the library
+        </Link>
+      </div>
+    )
+  return state === 'ready' ? <LessonScreen /> : null
 }

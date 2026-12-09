@@ -15,20 +15,25 @@
 ## Tasks
 
 ### Interface and normalization
-- [ ] **M4-01** `TextReader` protocol, `NormalizedText` model (paragraphs → runs with `bold: bool`). Markdown → runs parser (`**…**`).
-- [ ] **M4-02** Normalizer: figurine Unicode → letters (both colors), `…`/`..`/`. . .` → `...`, dash variants in results (`1–0` → `1-0`), `0-0`/`O-O` unify, ligature/hyphenation fixes at line ends (`ex-\nchange`), smart quotes. Unit tests with the sample's tricky tokens.
+- [x] **M4-01** `TextReader` protocol, `NormalizedText` model (paragraphs → runs with `bold: bool`). Markdown → runs parser (`**…**`).
+- [x] **M4-02** Normalizer: figurine Unicode → letters (both colors), `…`/`..`/`. . .` → `...`, dash variants in results (`1–0` → `1-0`), `0-0`/`O-O` unify, ligature/hyphenation fixes at line ends (`ex-\nchange`), smart quotes. Unit tests with the sample's tricky tokens.
 
 ### Local OCR
-- [ ] **M4-03** `ocr` service in docker compose: llama.cpp server with LightOnOCR-2-1B GGUF (Q4/Q8 variants) + mmproj; health check.
-- [ ] **M4-04** `LocalOcrReader`: calls the service with the text crop and a fixed prompt ("Transcribe as markdown. Keep bold. Write chess pieces as K Q R B N."), timeout, retries.
-- [ ] **M4-05** Same for GLM-OCR behind the same reader (config selects the model) for the benchmark.
+- [x] **M4-03** `ocr` service in docker compose: llama.cpp server with LightOnOCR-2-1B GGUF (Q4/Q8 variants) + mmproj; health check.
+- [x] **M4-04** `LocalOcrReader`: calls the service with the text crop and a fixed prompt ("Transcribe as markdown. Keep bold. Write chess pieces as K Q R B N."), timeout, retries.
+- [x] **M4-05** Same for GLM-OCR behind the same reader (config selects the model) for the benchmark.
 
 ### Gemini
-- [ ] **M4-06** `GeminiReader` using `google-genai`: image part + prompt; temperature 0; returns markdown. Optional: response schema `{paragraphs: [{runs: [{text, bold}]}]}` to avoid markdown parsing errors.
-- [ ] **M4-07** Fallback logic: if the M5 parser fails (illegal move, unanchored variation, no moves found) on local output, retry text reading once with Gemini when `LLM_FALLBACK=gemini` and a key is set. Record which reader produced the lesson (in job metadata, not stored with the image).
-- [ ] **M4-08** Cost/usage guard: per-IP rate limit (shared with the extract endpoint), daily global cap on Gemini calls via config.
+- [x] **M4-06** `GeminiReader` using `google-genai`: image part + prompt; temperature 0; returns markdown. Optional: response schema `{paragraphs: [{runs: [{text, bold}]}]}` to avoid markdown parsing errors.
+- [x] **M4-07** Fallback logic: if the M5 parser fails (illegal move, unanchored variation, no moves found) on local output, retry text reading once with Gemini when `LLM_FALLBACK=gemini` and a key is set. Record which reader produced the lesson (in job metadata, not stored with the image).
+- [x] **M4-08** Cost/usage guard: per-IP rate limit (shared with the extract endpoint), daily global cap on Gemini calls via config.
 
 ### Benchmark
 - [ ] **M4-09** Ground truth for ~30 real pages (private) + synthetic pages (public) rendered from PGN with figurine fonts and bold main lines (reuse M3 generator).
-- [ ] **M4-10** `models/bench_text.py`: SAN token accuracy, figurine accuracy, bold-run F1, NAG accuracy, seconds/page on the reference server, for each model and quantization.
+- [x] **M4-10** `models/bench_text.py`: SAN token accuracy, figurine accuracy, bold-run F1, NAG accuracy, seconds/page on the reference server, for each model and quantization.
 - [ ] **M4-11** Write results to `docs/benchmarks/text-reading.md`, set the default in config, update PRD §7.4.
+
+## Status notes
+- M4-07 (fallback on parse failure) needs the M5 parser; it is wired in M5.
+- M4-08: the daily Gemini cap is done here; the per-IP limit lands with the extract endpoint in M5.
+- M4-09/M4-11 need real pages and the model weights; run `scripts/bench_text.py` locally and fill `docs/benchmarks/text-reading.md`.

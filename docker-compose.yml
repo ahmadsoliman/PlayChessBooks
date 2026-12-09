@@ -6,11 +6,28 @@ services:
     environment:
       TMP_DIR: /tmp/playchessbooks
       CORS_ORIGINS: '["http://localhost:5173"]'
+      OCR_URL: http://ocr:8080
     tmpfs:
       - /tmp/playchessbooks  # uploaded images never touch disk
+    depends_on: [ocr]
+  ocr:
+    # Local OCR vision model behind an OpenAI-compatible API (llama.cpp server).
+    # Swap the model with OCR_HF_MODEL; see docs/benchmarks/text-reading.md.
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: >
+      -hf ${OCR_HF_MODEL:-noctrex/LightOnOCR-2-1B-GGUF:Q8_0}
+      --host 0.0.0.0 --port 8080 --ctx-size 8192 --temp 0
+    volumes:
+      - ocr-models:/root/.cache/llama.cpp
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 15s
+      retries: 20
   frontend:
     build: ./frontend
     ports: ["5173:5173"]
     environment:
       API_URL: http://backend:8000
     depends_on: [backend]
+volumes:
+  ocr-models:

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Trigger words for the author's ideas on the board (PRD §11.2).
+# Phrases are matched as whole words, case-insensitive. Contributors: add phrases here
+# together with a case in tests/annotations_cases.yaml.
+
+# Words *before* a reference.
+threat: [threatening, threatens, threaten, threat, threats, "threat of", menacing]
+idea: [intending, intends, "with the idea", "the idea", idea, planning, plans, "aiming for",
+       "aims for", "hoping for", "hopes for", "preparing", prepares, "in order to play",
+       "followed by", "and then", wants, "wants to play"]
+prevented: [preventing, prevents, prevent, stopping, stops, "to stop", "ruling out",
+            "rules out", avoiding, avoids, against, "to meet", "to parry", parrying]
+target: [controls, controlling, covers, covering, attacks, attacking, "weak", weakness,
+         hole, outpost, "pressure on", eyeing, eyes, pinning, pins]
+square: [square, "-square"]
+
+# Words *after* a reference.
+good: [wins, "is winning", "was winning", "would win", decisive, "is decisive", promotes,
+       "is strong", "is crushing", "draws", "was the only move", "is the only move", "holds"]
+bad: [loses, "is losing", fails, "is a mistake", "was a mistake", "is refuted", "is met by",
+      "is too slow", "was too slow", "is bad", "was bad"]
+impossible: ["is impossible", "is not possible", "is illegal", "is not available"]
+
+# Anywhere in the clause before the reference.
+negation: [not, "n't", "no", never, without, nor, cannot, "can not", neither]
+hypothetical: [would, could, if, might, should, "in case of", maybe, perhaps]

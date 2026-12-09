@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Step 1: split a book page into the diagram, the side-to-move marker and the text (PRD §7.1)."""
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+from PIL import Image
+
+from app.pipeline.errors import PipelineError
+from app.pipeline.image import to_gray
+
+Quad = NDArray[np.float32]  # 4x2, ordered top-left, top-right, bottom-right, bottom-left
+
+
+@dataclass
+class Layout:
+    board_quad: Quad
+    board: Image.Image  # tight, perspective-corrected, square crop
+    side_marker: Image.Image | None
+    text: Image.Image | None
+    board_box: tuple[int, int, int, int]  # x0, y0, x1, y1 in page pixels
+
+
+def order_corners(pts: NDArray[np.float32]) -> Quad:
+    pts = pts.reshape(4, 2).astype(np.float32)
+    s = pts.sum(axis=1)
+    d = np.diff(pts, axis=1).ravel()
+    return np.array(
+        [pts[np.argmin(s)], pts[np.argmin(d)], pts[np.argmax(s)], pts[np.argmax(d)]],
+        dtype=np.float32,
+    )
+
+
+def find_board(gray: NDArray[np.uint8]) -> Quad:
+    """The largest near-square quadrilateral that looks like an 8x8 board."""
+    h, w = gray.shape
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    _, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    # Close small gaps in the frame so it forms one contour.
+    binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    best: tuple[float, Quad] | None = None
+    for c in contours:
+        area = cv2.contourArea(c)
+        if area < 0.03 * h * w:
+            continue
+        approx = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
+        if len(approx) != 4 or not cv2.isContourConvex(approx):
+            continue
+        quad = order_corners(approx.astype(np.float32))
+        side_a = np.linalg.norm(quad[1] - quad[0])
+        side_b = np.linalg.norm(quad[3] - quad[0])
+        if not 0.8 < side_a / max(side_b, 1) < 1.25:
+            continue
+        score = checker_score(warp(gray, quad, 256))
+        if score < 0.15:
+            continue
+        if best is None or area > best[0]:
+            best = (area, quad)
+    if best is None:
+        raise PipelineError("BOARD_NOT_FOUND", "No chess diagram was found in the image.")
+    return best[1]
+
+
+def warp(gray_or_rgb: NDArray[np.uint8], quad: Quad, size: int) -> NDArray[np.uint8]:
+    dst = np.array([[0, 0], [size - 1, 0], [size - 1, size - 1], [0, size - 1]], np.float32)
+    m = cv2.getPerspectiveTransform(quad, dst)
+    return np.asarray(cv2.warpPerspective(gray_or_rgb, m, (size, size)), dtype=np.uint8)
+
+
+def checker_score(board: NDArray[np.uint8]) -> float:
+    """How well square darkness alternates like a chessboard (0 = not at all, 1 = perfectly).
+
+    Uses the darkness of each square's border ring, which pieces rarely cover.
+    """
+    n = board.shape[0] // 8
+    dark = np.zeros((8, 8))
+    for r in range(8):
+        for f in range(8):
+            sq = board[r * n : (r + 1) * n, f * n : (f + 1) * n].astype(float)
+            ring = np.concatenate(
+                [sq[2:5, 2:-2].ravel(), sq[-5:-2, 2:-2].ravel(), sq[2:-2, 2:5].ravel()]
+            )
+            dark[r, f] = 255 - ring.mean()
+    pattern = np.indices((8, 8)).sum(axis=0) % 2  # 1 = dark square (a8 is light)
+    if dark.std() < 1e-6:
+        return 0.0
+    return float(abs(np.corrcoef(dark.ravel(), pattern.ravel())[0, 1]))
+
+
+def split_page(img: Image.Image) -> Layout:
+    rgb = np.asarray(img.convert("RGB"))
+    gray = to_gray(img)
+    quad = find_board(gray)
+    size = 768
+    board = Image.fromarray(warp(rgb, quad, size))
+    h, w = gray.shape
+    x0, y0 = np.floor(quad.min(axis=0)).astype(int)
+    x1, y1 = np.ceil(quad.max(axis=0)).astype(int)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w), min(y1, h)
+    bh = y1 - y0
+
+    # The "25c / B" marker sits beside the top part of the diagram.
+    marker_box = None
+    if x0 > 0.04 * w:
+        marker_box = (0, y0, x0, y0 + int(0.45 * bh))
+    elif w - x1 > 0.04 * w:
+        marker_box = (x1, y0, w, y0 + int(0.45 * bh))
+    side_marker = img.crop(marker_box) if marker_box else None
+
+    # Text: the part of the page below the diagram (caption included), and above it if large.
+    parts = []
+    if h - y1 > 0.05 * h:
+        parts.append(img.crop((0, y1, w, h)))
+    if y0 > 0.15 * h:
+        parts.insert(0, img.crop((0, 0, w, y0)))
+    text = _stack(parts) if parts else None
+    return Layout(quad, board, side_marker, text, (int(x0), int(y0), int(x1), int(y1)))
+
+
+def _stack(parts: list[Image.Image]) -> Image.Image:
+    width = max(p.width for p in parts)
+    out = Image.new("RGB", (width, sum(p.height for p in parts)), "white")
+    y = 0
+    for p in parts:
+        out.paste(p, (0, y))
+        y += p.height
+    return out

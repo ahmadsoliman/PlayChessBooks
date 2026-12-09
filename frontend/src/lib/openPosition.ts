@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { boardOnlyLesson } from './library'
+import { navigate } from './router'
+import { setUnsaved, UNSAVED_ID } from './unsaved'
+
+/** Open a position (not saved) in Explore or Play vs computer. */
+export function openPosition(fen: string, mode: 'explore' | 'play', title = 'Position') {
+  setUnsaved(boardOnlyLesson(fen, title))
+  navigate(`/lesson/${UNSAVED_ID}?mode=${mode}`)
+}

@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Extract API and jobs (M5-12..M5-17) with stub readers."""
+
+import io
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.api.deps import Services
+from app.jobs import JobStore, RateLimiter
+from app.main import create_app
+from app.pipeline.board import BoardResult
+from app.pipeline.errors import PipelineError
+from app.pipeline.run import Readers
+from app.pipeline.synth import render_page
+from app.providers.prompts import READ_MARKER
+from app.settings import Settings
+
+FIXTURES = Path(__file__).parent / "fixtures"
+SAMPLE_FEN = "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1"
+SAMPLE_MD = (FIXTURES / "bishop-vs-pawns.md").read_text()
+
+
+class StubBoard:
+    def __init__(self, placement: str = SAMPLE_FEN.split()[0]) -> None:
+        self.placement = placement
+
+    def read(self, board_crop: Image.Image) -> BoardResult:
+        return BoardResult(self.placement)
+
+
+class StubText:
+    def __init__(self, name: str, markdown: str, delay: float = 0) -> None:
+        self.name = name
+        self.markdown = markdown
+        self.delay = delay
+        self.calls = 0
+
+    async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+        import asyncio
+
+        if prompt == READ_MARKER:
+            return "25c\nB"
+        self.calls += 1
+        await asyncio.sleep(self.delay)
+        return self.markdown
+
+
+def page_png() -> bytes:
+    buf = io.BytesIO()
+    render_page(SAMPLE_FEN.split()[0]).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def make_client(
+    tmp_path: Path, readers: Readers, rate: str = "100/hour", timeout: float = 30
+) -> tuple[TestClient, Services]:
+    settings = Settings(tmp_dir=str(tmp_path), rate_limit_per_ip=rate, job_timeout_s=timeout)
+    services = Services(
+        settings, JobStore(str(tmp_path), timeout), RateLimiter(rate), lambda: readers
+    )
+    return TestClient(create_app(services)), services
+
+
+def wait(client: TestClient, job_id: str) -> dict[str, Any]:
+    for _ in range(200):
+        body: dict[str, Any] = client.get(f"/api/v1/jobs/{job_id}").json()
+        if body["status"] in ("done", "error"):
+            return body
+        time.sleep(0.02)
+    raise AssertionError("job did not finish")
+
+
+def post(client: TestClient, data: bytes) -> Any:
+    return client.post("/api/v1/extract", files={"image": ("page.png", data, "image/png")})
+
+
+def test_extract_end_to_end(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("local_ocr", SAMPLE_MD)))
+    with client:
+        r = post(client, page_png())
+        assert r.status_code == 202
+        body = wait(client, r.json()["jobId"])
+    assert body["status"] == "done", body
+    lesson = body["lesson"]
+    assert lesson["startFen"] == SAMPLE_FEN
+    assert lesson["headers"]["White"] == "Nakamura"
+    assert lesson["source"]["diagramLabel"] == "25c"
+    assert "2. Kg5 $2 ( { The winning idea was } 2. Kg6 $1" in " ".join(body["pgn"].split())
+    assert list(tmp_path.iterdir()) == []  # the upload is gone
+
+
+def test_fallback_reader_used_on_parse_failure(tmp_path: Path) -> None:
+    bad = StubText("local_ocr", "**1...Ke7 2 Kg5 Ke3**")
+    good = StubText("gemini", SAMPLE_MD)
+    client, services = make_client(tmp_path, Readers(StubBoard(), bad, good))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+        job = next(iter(services.jobs.jobs.values()))
+    assert body["status"] == "done"
+    assert good.calls == 1
+    assert job.analysis is not None and job.analysis.text_reader == "gemini"
+
+
+def test_parse_error_returns_detail_and_partial(tmp_path: Path) -> None:
+    text = StubText("local_ocr", "**1...Ke7 2 Kg5 Ke3**")
+    client, _ = make_client(tmp_path, Readers(StubBoard(), text))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+    assert body["status"] == "error"
+    assert body["error"]["code"] == "ILLEGAL_MOVE"
+    assert body["error"]["detail"]["move"] == "2...Ke3"
+    assert body["partial"]["startFen"] == SAMPLE_FEN
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_bad_board_has_no_partial(tmp_path: Path) -> None:
+    client, _ = make_client(
+        tmp_path, Readers(StubBoard("8/8/8/8/8/8/8/8"), StubText("x", SAMPLE_MD))
+    )
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+    assert body["error"]["code"] == "BOARD_INVALID"
+    assert "partial" not in body
+
+
+def test_timeout_deletes_upload(tmp_path: Path) -> None:
+    slow = StubText("local_ocr", SAMPLE_MD, delay=5)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), slow), timeout=0.3)
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+    assert body["error"]["code"] == "TIMEOUT"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_rejects_non_images_and_large_files(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    with client:
+        body = wait(client, post(client, b"not an image").json()["jobId"])
+        assert body["error"]["code"] == "BAD_IMAGE"
+        big = post(client, b"0" * (11 * 1024 * 1024))
+        assert big.status_code == 413
+        assert (
+            client.post(
+                "/api/v1/extract", data={"style": "x"}, files={"image": ("p.png", page_png())}
+            ).status_code
+            == 400
+        )
+
+
+def test_rate_limit(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)), rate="2/hour")
+    with client:
+        codes = [post(client, page_png()).status_code for _ in range(3)]
+    assert codes == [202, 202, 429]
+
+
+def test_unknown_job_is_404(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    assert client.get("/api/v1/jobs/nope").status_code == 404
+
+
+def test_missing_model_is_503(tmp_path: Path) -> None:
+    def readers() -> Readers:
+        raise PipelineError("MODEL_MISSING", "no model")
+
+    settings = Settings(tmp_dir=str(tmp_path))
+    services = Services(settings, JobStore(str(tmp_path), 5), RateLimiter("5/hour"), readers)
+    client = TestClient(create_app(services))
+    assert post(client, page_png()).status_code == 503
+
+
+def test_sweeper_removes_old_uploads(tmp_path: Path) -> None:
+    store = JobStore(str(tmp_path), 5)
+    old = tmp_path / "x.upload"
+    old.write_bytes(b"1")
+    assert store.sweep_files(max_age_s=0) == 0 or not old.exists()
+    old.write_bytes(b"1")
+    import os
+
+    os.utime(old, (0, 0))
+    assert store.sweep_files() == 1
+
+
+@pytest.mark.parametrize("spec", ["20/hour", "1/second", "5/day"])
+def test_rate_limiter_spec(spec: str) -> None:
+    limiter = RateLimiter(spec)
+    n = int(spec.split("/")[0])
+    assert all(limiter.allow("a") for _ in range(n))
+    assert not limiter.allow("a")
+    assert limiter.allow("b")
+
+
+def test_board_endpoint_reads_only_the_board(tmp_path: Path) -> None:
+    text = StubText("local_ocr", SAMPLE_MD)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), text))
+    with client:
+        r = client.post("/api/v1/board", files={"image": ("p.png", page_png(), "image/png")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["fen"] == SAMPLE_FEN  # "B" read from the marker
+    assert body["sideKnown"] is True
+    assert body["lowConfidence"] == []
+    assert text.calls == 0  # the page text is not read
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_board_endpoint_returns_an_illegal_board_for_fixing(tmp_path: Path) -> None:
+    # Both kings in check from each other's rooks: not legal for either side.
+    client, _ = make_client(
+        tmp_path, Readers(StubBoard("r3k3/8/8/8/8/8/8/R3K3"), StubText("x", ""))
+    )
+    with client:
+        r = client.post("/api/v1/board", files={"image": ("p.png", page_png(), "image/png")})
+    assert r.status_code == 200
+    assert r.json()["fen"].startswith("r3k3/8/8/8/8/8/8/R3K3 ")
+
+
+def test_extract_with_confirmed_position_skips_the_board(tmp_path: Path) -> None:
+    class FailingBoard:
+        def read(self, board_crop: Image.Image) -> BoardResult:
+            raise AssertionError("the board must not be read again")
+
+    client, _ = make_client(tmp_path, Readers(FailingBoard(), StubText("x", SAMPLE_MD)))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": SAMPLE_FEN},
+            files={"image": ("p.png", page_png(), "image/png")},
+        )
+        body = wait(client, r.json()["jobId"])
+    assert body["status"] == "done", body
+    assert body["lesson"]["startFen"] == SAMPLE_FEN
+
+
+def test_extract_rejects_an_illegal_confirmed_position(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": "8/8/8/8/8/8/8/K7 w - - 0 1"},
+            files={"image": ("p.png", page_png(), "image/png")},
+        )
+    assert r.status_code == 400
+    assert "Black has no king" in r.json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("fen", "problem"),
+    [
+        ("8/8/8/8/8/8/8/K7 w - - 0 1", "Black has no king"),
+        ("k7/8/8/8/8/8/8/K6P w - - 0 1", "first or last rank"),
+        ("k6R/8/8/8/8/8/8/K7 w - - 0 1", "not to move is in check"),
+        ("r3k3/8/8/8/8/8/8/4K3 b KQkq - 0 1", "Castling rights"),
+        ("not a fen", "not a valid FEN"),
+    ],
+)
+def test_fen_problems(fen: str, problem: str) -> None:
+    from app.pipeline.board import fen_problems
+
+    assert any(problem in p for p in fen_problems(fen))
+
+
+def test_fen_problems_legal() -> None:
+    from app.pipeline.board import fen_problems
+
+    assert fen_problems(SAMPLE_FEN) == []

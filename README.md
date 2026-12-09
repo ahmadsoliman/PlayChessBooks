@@ -2,7 +2,9 @@
 
 Turn a photo of a chess book page into an interactive lesson: the diagram becomes a live board, the author's moves and variations become a navigable tree, and the author's notes appear at the right moment. Then play the position against Stockfish.
 
-Status: early development. See the [PRD](docs/PRD.md) and the [implementation tasks](tasks/README.md).
+Features: a landing page at `/`, import a book page (with a check of the board before the text is read), Study, Explore, Play vs computer, a board editor to set up any position, and a library in the browser (`/library`).
+
+Status: v1 feature complete; the reading models still need benchmarking on real pages. See the [PRD](docs/PRD.md), the [implementation tasks](tasks/README.md) and the [changelog](CHANGELOG.md).
 
 ## Run it locally
 
@@ -19,6 +21,28 @@ cd frontend && npm install && npm run dev
 ```
 
 `make check` runs every linter and test. `make schema` regenerates the JSON Schema, TypeScript types and fixtures after a change to `backend/app/models/lesson.py`.
+
+## Self-hosting
+
+**Hardware:** 4 vCPU and 8 GB RAM, no GPU. A page takes up to about a minute with the local models.
+
+```sh
+git clone https://github.com/ahmadsoliman/PlayChessBooks && cd PlayChessBooks
+cp .env.example .env            # set DOMAIN for HTTPS; see the comments in the file
+docker compose -f docker-compose.prod.yml build
+# Board model (ChessQ Nano, non-commercial license, see below):
+docker compose -f docker-compose.prod.yml run --rm backend uv run python -m scripts.fetch_models
+docker compose -f docker-compose.prod.yml up -d
+```
+
+- **Web:** Caddy serves the app, proxies `/api` and gets HTTPS certificates when `DOMAIN` is a real host name.
+- **OCR:** the `ocr` service runs a small OCR vision model with llama.cpp; the first start downloads it (`OCR_HF_MODEL`).
+- **Gemini:** optional. With `GEMINI_API_KEY` set and `LLM_FALLBACK=gemini`, a page whose text can't be parsed is read again with Gemini. Use a paid API key. Set `LLM_FALLBACK=none` to never send images to Google. `GEMINI_DAILY_CAP` limits calls per day.
+- **Limits:** `RATE_LIMIT_PER_IP` (default 20 pages per hour), `MAX_UPLOAD_MB`, `JOB_TIMEOUT_S`.
+- **Privacy:** uploads live in a RAM-only `tmpfs` and are deleted as soon as a page is read. Lessons are stored in each user's browser only.
+- **Benchmarks:** `backend/scripts/bench_board.py` and `bench_text.py` measure the models on your own pages; see `docs/benchmarks/`.
+
+The ChessQ models are licensed for **non-commercial use only**. A commercial instance needs another board model (the `BoardReader` interface in `backend/app/pipeline/board.py` makes it swappable).
 
 ## Contributing
 

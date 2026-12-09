@@ -75,7 +75,18 @@
       ]
      }
     ],
-    "annotations": [],
+    "annotations": [
+     {
+      "kind": "arrow",
+      "from": "e7",
+      "to": "f7",
+      "style": "idea",
+      "source": {
+       "segmentIndex": 1,
+       "rule": "idea-word"
+      }
+     }
+    ],
     "children": [
      {
       "id": "n2",
@@ -547,7 +558,18 @@
                       ]
                      }
                     ],
-                    "annotations": [],
+                    "annotations": [
+                     {
+                      "kind": "arrow",
+                      "from": "g4",
+                      "to": "g5",
+                      "style": "prevented",
+                      "source": {
+                       "segmentIndex": 1,
+                       "rule": "prevented-word"
+                      }
+                     }
+                    ],
                     "children": [],
                     "isMainLine": false
                    }
@@ -1001,7 +1023,18 @@
                                         ]
                                        }
                                       ],
-                                      "annotations": [],
+                                      "annotations": [
+                                       {
+                                        "kind": "arrow",
+                                        "from": "g7",
+                                        "to": "g8",
+                                        "style": "good",
+                                        "source": {
+                                         "segmentIndex": 0,
+                                         "rule": "promotion"
+                                        }
+                                       }
+                                      ],
                                       "children": [],
                                       "isMainLine": false
                                      }

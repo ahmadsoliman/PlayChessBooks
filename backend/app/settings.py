@@ -12,14 +12,19 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     board_reader: Literal["chessq_nano", "cnn"] = "chessq_nano"
+    chessq_model_path: str = "models/chessq-nano.onnx"
     text_reader: Literal["local_ocr", "gemini"] = "local_ocr"
-    text_reader_model: str = ""
+    text_reader_model: str = "lightonocr-2-1b"
+    ocr_url: str = "http://localhost:8080"
+    gemini_daily_cap: int = 2000
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     rate_limit_per_ip: str = "20/hour"
     tmp_dir: str = "/tmp/playchessbooks"
+    job_timeout_s: float = 120
+    trust_proxy_headers: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
 
 

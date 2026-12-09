@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Author's ideas on the board (PRD §11.5): position + sentence -> expected annotations.
+#   fen:    start position (default: the initial position)
+#   moves:  moves played from it; the comment is on the last one
+#   text:   the comment
+#   expect: "e7-f7 threat" for arrows, "e5 target" for squares. [] means draw nothing.
+# The `case` field names the row of PRD §11.3 it covers.
+
+- {case: 1, fen: "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1", moves: Ke7,
+   text: "Threatening to draw by ...Kf7.", expect: [e7-f7 threat]}
+- {case: 1, fen: "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1", moves: Ke7,
+   text: "Black wants ...Kf7 to blockade the pawns.", expect: [e7-f7 idea]}
+- {case: 2, fen: "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1", moves: Ke7 Kg5 Kf7 g4 Bf3 h5 Kg7 Kh4 Be4,
+   text: ", preventing g5, was the only move to draw.", expect: [g4-g5 prevented]}
+- {case: 2, fen: "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1", moves: Ke7 Kg5 Kf7 g4 Bf3 h5 Kg7 Kh4 Be4,
+   text: "stopping g5 was the only drawing move.", expect: [g4-g5 prevented]}
+- {case: 14, fen: "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1",
+   moves: Ke7 Kg6 Kf8 g4 Kg8 g5 Be4 Kf6 Kh7 Ke6 Bf3 Kf7 Be4 g6+ Kh6 g7 Bd5+ Kf8,
+   text: "and the g-pawn promotes.", expect: [g7-g8 good]}
+- {case: 12, moves: e4 e5 Nf3, text: "Attacking the pawn on e5.", expect: [e5 target]}
+- {case: 12, moves: e4 e5 Nf3, text: "The knight on e5 is strong.", expect: []}
+- {case: 13, moves: e4 e5 Nf3, text: "Threatening Nxe5.", expect: [f3-e5 threat, e5 bad]}
+- {case: 8, moves: e4 e5 Nf3, text: "Black must not allow Nxe5.", expect: []}
+- {case: 0, moves: e4 e5 Nf3, text: "...Nc6 defends the pawn.", expect: []}
+- {case: 7, moves: e4 e5 Nf3, text: "If ...d6 then White has more space.", expect: [d7-d6 idea]}
+- {case: 0, moves: e4 e5 Nf3, text: "...f6? loses to Nxe5.", expect: [f7-f6 bad]}
+- {case: 10, moves: e4 e5 Nf3, text: "with the idea ...Nc6, ...Nf6 and ...Bc5",
+   expect: [b8-c6 idea, g8-f6 idea]}
+- {case: 10, moves: e4 e5 Nf3, text: "Planning d4 and Bc4.", expect: [d2-d4 idea, f1-c4 idea]}
+- {case: 9, moves: e4 e5 Nf3, text: "...Nc6 or ...d6 are the main moves.", expect: []}
+- {case: 10, moves: e4 e5 Nf3, text: "threatening Nxe5, Nxf7 and Nxd8",
+   expect: [f3-e5 threat, e5 bad, e5-f7 threat, f7 bad]}
+- {case: 13, moves: d4 d5 c4, text: "Black can take on c4, but ...dxc4 is met by e3.",
+   expect: [d5-c4 bad, c4 bad]}
+- {case: 3, moves: e4 e5 Nf3, text: "The f7-square is weak.", expect: [f7 target]}
+- {case: 3, moves: e4 e5 Nf3, text: "White controls d5.", expect: [d5 target]}
+- {case: 2, moves: e4 e5 Nf3, text: "Preventing ...d5.", expect: [d7-d5 prevented]}
+- {case: 2, moves: e4 e5 Nf3, text: "Preventing d4.", expect: []}
+- {case: 0, moves: e4 e5 Nf3, text: "...Nc6 wins.", expect: [b8-c6 good]}
+- {case: 8, moves: e4 e5 Nf3, text: "...Nc6 is impossible.", expect: []}
+- {case: 5, fen: "3k4/8/8/8/8/8/8/1N2KN2 w - - 0 1", moves: Ke2, text: "threatening Nd2", expect: []}
+- {case: 5, fen: "3k4/8/8/8/8/8/8/1N2KN2 w - - 0 1", moves: Ke2, text: "threatening Nbd2",
+   expect: [b1-d2 threat]}
+- {case: 4, moves: e4 e5 Nf3, text: "Ne2 is bad.", expect: [g1-e2 bad]}
+- {case: 4, moves: e4 f5 Qh5+, text: "threatening Qxe8", expect: []}
+- {case: 7, moves: e4 e5 Nf3, text: "If ...f6, Nxe5 wins.", expect: [f7-f6 idea, f3-e5 idea, e5 bad]}
+- {case: 16, moves: e4 e5 Nf3, text: "Black has a 4-3 majority on the queenside.", expect: []}
+- {case: 9, moves: e4 e5 Nf3, text: "threatening Nxe5, ...d6 or ...Nc6 or ...f6", expect: []}
+- {case: 11, moves: e4 e5 Nf3, text: "Play on the h-file comes later.", expect: []}
+- {case: 8, moves: e4 e5 Nf3, text: "Not ...Nc6?", expect: []}
+- {case: 0, moves: e4 e5 Nf3, text: "...Qf6 is a mistake.", expect: [d8-f6 bad]}
+- {case: 0, moves: e4 e5 Nf3 Nc6 Bc4 Nf6, text: "intending O-O", expect: []}
+- {case: 0, moves: e4 e5 Nf3 Nc6 Bc4, text: "intending O-O", expect: [e1-g1 idea]}
+- {case: 14, fen: "4k3/6p1/8/8/8/8/6P1/4K3 w - - 0 1", moves: Kd2, text: "and the g-pawn promotes",
+   expect: []}
+- {case: 14, fen: "4k3/8/8/8/8/8/6P1/4K3 w - - 0 1", moves: Kd2, text: "and the g-pawn queens",
+   expect: [g2-g8 good]}
+- {case: 3, moves: e4 e5 Nf3, text: "Attacking e5.", expect: [e5 target]}
+- {case: 3, moves: e4 e5 Nf3, text: "threatening g5", expect: []}
+- {case: 0, moves: e4 c5, text: "Black aims for ...d5.", expect: [d7-d5 idea]}
+- {case: 0, moves: e4 c5 Nf3, text: "Preparing d4.", expect: [d2-d4 idea]}
+- {case: 12, moves: e4 c5 Nf3 d6 d4 cxd4 Nxd4, text: "Attacking the pawn on d6.", expect: [d6 target]}
+- {case: 0, moves: e4 c5 Nf3 d6 d4 cxd4 Nxd4, text: "threatening Nb5", expect: [d4-b5 threat]}
+- {case: 3, moves: e4 c5 Nf3 d6 d4 cxd4 Nxd4, text: "...Nf6 attacks e4.", expect: [e4 target]}
+- {case: 8, moves: e4 e5 Nf3, text: "...d5 is not possible.", expect: []}
+- {case: 8, moves: e4 e5 Nf3, text: "without ...Nc6", expect: []}
+- {case: 12, moves: d4 Nf6 c4 e6 Nc3 Bb4, text: "pinning the knight on c3", expect: [c3 target]}
+- {case: 17, moves: e4 e5 Nf3 Nc6, text: "Bb5 is the Ruy Lopez, as in many famous games.",
+   expect: []}
+- {case: 10, moves: e4 e5 Nf3 Nc6 Bb5, text: "threatening Bxc6 and Nxe5",
+   expect: [b5-c6 threat, c6 bad, f3-e5 threat, e5 bad]}
+- {case: 1, moves: e4 e5, text: "White can play f4 with the idea fxe5.", expect: []}
+- {case: 13, moves: e4 e5 Nf3, text: "Threatening to win a pawn with Nxe5.",
+   expect: [f3-e5 threat, e5 bad]}
+- {case: 15, moves: e4 e5 Nf3, text: "Threatening Nxe5+!?", expect: [f3-e5 threat, e5 bad]}
+- {case: 6, moves: e4 e5 Nf3, text: "Threatening Ng5, then Nxf7.", expect: [f3-g5 threat, g5-f7 threat, f7 bad]}

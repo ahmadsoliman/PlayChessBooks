@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Production stack: Caddy (frontend + HTTPS + /api proxy), backend, local OCR model.
+#   cp .env.example .env   # then edit DOMAIN, GEMINI_API_KEY, limits
+#   docker compose -f docker-compose.prod.yml run --rm backend uv run python -m scripts.fetch_models
+#   docker compose -f docker-compose.prod.yml up -d --build
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    volumes:
+      - caddy-data:/data
+    depends_on: [backend]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      TMP_DIR: /tmp/playchessbooks
+      OCR_URL: http://ocr:8080
+      TRUST_PROXY_HEADERS: "true"
+      CORS_ORIGINS: '[]'  # same origin behind Caddy
+    tmpfs:
+      - /tmp/playchessbooks  # uploaded images never touch disk
+    volumes:
+      - ./backend/models:/app/models
+    depends_on: [ocr]
+    restart: unless-stopped
+
+  ocr:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: >
+      -hf ${OCR_HF_MODEL:-noctrex/LightOnOCR-2-1B-GGUF:Q8_0}
+      --host 0.0.0.0 --port 8080 --ctx-size 8192 --temp 0 --threads ${OCR_THREADS:-4}
+    volumes:
+      - ocr-models:/root/.cache/llama.cpp
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  ocr-models:

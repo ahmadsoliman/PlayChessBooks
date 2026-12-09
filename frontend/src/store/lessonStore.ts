@@ -47,6 +47,8 @@ export interface LessonState {
   guessFeedback: GuessFeedback | null
   autoplay: { running: boolean; delayMs: number }
   refHighlight: RefHighlight | null
+  /** Draw the author's ideas (arrows and squares from the comments) on the board. */
+  showIdeas: boolean
 
   load: (lesson: Lesson, nodeId?: string) => void
   goTo: (id: string) => void
@@ -68,6 +70,7 @@ export interface LessonState {
   skipGuess: () => void
   setAutoplay: (a: Partial<LessonState['autoplay']>) => void
   setRefHighlight: (h: RefHighlight | null) => void
+  setShowIdeas: (v: boolean) => void
 }
 
 const initial = {
@@ -84,6 +87,7 @@ const initial = {
   guessFeedback: null,
   autoplay: { running: false, delayMs: 1500 },
   refHighlight: null,
+  showIdeas: true,
 }
 
 export const useLesson = create<LessonState>()((set, get) => {
@@ -240,6 +244,7 @@ export const useLesson = create<LessonState>()((set, get) => {
 
     setAutoplay: (a) => set((s) => ({ autoplay: { ...s.autoplay, ...a } })),
     setRefHighlight: (refHighlight) => set({ refHighlight }),
+    setShowIdeas: (showIdeas) => set({ showIdeas }),
   }
 })
 
