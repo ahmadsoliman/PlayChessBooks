@@ -47,7 +47,7 @@ test('import a page, find it in the library, group it and copy its PGN', async (
 }) => {
   if (browserName === 'chromium')
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/')
+  await page.goto('/library')
   await expect(page.getByText('No lessons yet')).toBeVisible()
 
   await mockApi(page, { status: 'done', lesson: { ...lesson, id: 'abc' } })

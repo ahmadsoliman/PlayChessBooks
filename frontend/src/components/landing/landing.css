@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Landing page demos (PRD §23). Plain CSS because these style chessground's own elements. */
+
+/* The hero diagram starts as a printed book diagram (hatched dark squares, grey pieces). */
+.book-diagram cg-board::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--print-board) center / 100% 100%;
+  opacity: 0;
+  transition: opacity 900ms ease;
+  pointer-events: none;
+}
+.book-diagram cg-board piece {
+  transition: filter 900ms ease;
+}
+.book-diagram[data-print='true'] cg-board::before {
+  opacity: 1;
+}
+.book-diagram[data-print='true'] cg-board piece {
+  filter: grayscale(1) contrast(1.8) brightness(0.85);
+}
+
+/* The page being read: a line sweeps down the diagram. */
+.scan-line {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: 0;
+  height: 3px;
+  background: var(--color-marker);
+  box-shadow: 0 0 18px 6px color-mix(in srgb, var(--color-marker) 70%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.book-diagram[data-phase='scan'] .scan-line {
+  animation: scan 1300ms ease-in-out forwards;
+}
+@keyframes scan {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+/* Moves in the book text are marked with a highlighter as they are played. */
+.marked {
+  background-image: linear-gradient(var(--color-marker), var(--color-marker));
+  background-repeat: no-repeat;
+  background-position: 0 85%;
+  background-size: 0% 70%;
+  transition: background-size 450ms ease-out;
+  border-radius: 2px;
+}
+.marked[data-on='true'] {
+  background-size: 100% 70%;
+}
+.marked[data-current='true'] {
+  background-size: 100% 100%;
+}
+
+/* The study demo's hidden author text. */
+.hidden-text {
+  transition:
+    filter 500ms ease,
+    opacity 500ms ease;
+}
+.hidden-text[data-hidden='true'] {
+  filter: blur(6px);
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-diagram cg-board::before,
+  .book-diagram cg-board piece,
+  .marked,
+  .hidden-text {
+    transition: none;
+  }
+}

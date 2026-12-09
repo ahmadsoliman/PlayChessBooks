@@ -9,6 +9,7 @@ First feature-complete version (milestones M0 to M7 of the [PRD](docs/PRD.md)).
 - **Explore** your own moves off the book, and **Play vs computer** (Stockfish in the browser) from any position, as either side, with an optional evaluation bar and best-move arrows.
 - **Import:** photo of a book page → board recognition (ChessQ), text reading (local OCR model, Gemini fallback), deterministic notation parser with clear errors, and "Open the board in Explore" when only the board was read.
 - **Board editor** (`/board`): set up a position by hand, from a FEN or from a board photo, with legality checks, then analyse it or play it. The same editor reviews the board of every imported page before the text is read.
+- **Landing page** at `/` with animated demos of a book page coming alive, guess the move, play vs computer and the board editor. The library moved to `/library`, and the installed app opens there.
 - **Library** in the browser: groups, rename, move, delete, Copy PGN, backup export and import.
 - **PWA:** installable, mobile friendly.
 - **Self-hosting:** production Docker Compose with Caddy (HTTPS), the backend and the OCR model.

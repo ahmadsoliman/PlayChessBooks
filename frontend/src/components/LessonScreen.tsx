@@ -97,7 +97,7 @@ export function LessonScreen() {
     <div className="flex h-dvh flex-col bg-stone-100 text-stone-900">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-stone-300 bg-white px-2 py-2 sm:gap-x-4 sm:px-4">
         <Link
-          to="/"
+          to="/library"
           aria-label="Library"
           className="rounded-md px-2 py-1.5 text-sm hover:bg-stone-200"
         >

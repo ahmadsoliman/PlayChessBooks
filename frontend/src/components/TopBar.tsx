@@ -38,6 +38,9 @@ export function TopBar({ children }: { children?: ReactNode }) {
       </Link>
       <nav className="ml-auto flex items-center gap-1 text-sm">
         {children}
+        <Link to="/library" className="rounded-md px-3 py-2 hover:bg-stone-200">
+          Library
+        </Link>
         <Link to="/about" className="rounded-md px-3 py-2 hover:bg-stone-200">
           About
         </Link>

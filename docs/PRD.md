@@ -597,8 +597,9 @@ v1 ships one style. Contributors add more with a fixture page and its expected P
 | M6 | Arrow/highlight resolver | Annotation test table passes |
 | M7 | Library, groups, export, mobile polish, PWA | v1 release |
 | M9 | Board editor and position review (§22) | A position can be set up by hand, from a FEN or from a board photo, and opened in Explore or Play; every import is reviewed in the editor before the text is read |
+| M10 | Landing page (§23) | `/` explains the app with animated demos built from the real board and sample lesson, and every call to action opens a working part of the app; the library moves to `/library` |
 
-Detailed tasks for each milestone are in `tasks/M0-…M9-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
+Detailed tasks for each milestone are in `tasks/M0-…M10-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
 
 ## 21. Decisions log and remaining questions
 
@@ -657,3 +658,36 @@ The "Continue" actions (Explore, Play, Confirm) are disabled until the position 
 
 ### 22.4 Not in v1
 Editing en passant and move counters, a position search ("find this position in my library"), and reviewing the text (moves) before the tree is built.
+
+## 23. Landing page (M10)
+
+Added 2026-12-09. A first-time visitor lands on `/` and should understand in a few seconds what the app does, then try it without signing up.
+
+### 23.1 Routes
+- `/` is the landing page. The library moves to `/library`; the logo goes to `/`, and every "Library" link goes to `/library`.
+- The PWA `start_url` becomes `/library`, so an installed app opens straight to the user's lessons.
+- When the browser already has saved lessons, the landing page adds an **Open your library** button.
+
+### 23.2 Content
+| Section | What it shows | Call to action |
+|---|---|---|
+| Hero | Headline and one-line pitch next to the main animation: a printed book diagram with its notation comes alive. The board gains colour, the moves in the text are highlighted one by one as they are played, and the author's idea is drawn as an arrow. | **Try the sample lesson**, **Import a book page** |
+| How it works | Three steps, in order: photograph a page, check the board, study the lesson. | |
+| Study | Author's text stays hidden until the move is reached; guess the move first. Animated: a wrong guess is rejected, the right one is played, then the author's comment appears. | **Try the sample lesson** |
+| Play vs computer | Play the position against Stockfish from either side, with the eval bar and best-move arrows. Animated: moves played, eval bar moves, engine arrows. | **Play the sample position** |
+| Set up a position | Board editor: pieces placed one by one until the position is legal. | **Set up a position** |
+| Private and open source | Lessons stay in the browser, photos are deleted after reading, GPL-3.0 source on GitHub. | **View the source** |
+
+### 23.3 Animation rules
+- Every animation uses the real chessground board and positions from the public sample lesson, so what the visitor sees is what the app does.
+- Demos play only while on screen and loop. The hero has a visible pause button (WCAG 2.2.2).
+- With `prefers-reduced-motion`, each demo shows its final frame and nothing moves.
+- Animations are decorative: the text next to each one says the same thing, and the boards are hidden from screen readers.
+
+### 23.4 Look
+- Ink-on-paper theme taken from chess books: ink blue text on a cool page white, and a highlighter yellow to mark moves (as a reader marks a book). Boards and arrows use the app's own colours, so the demos match the app.
+- Literata (open source book typeface, SIL OFL, self-hosted through Fontsource, so no third-party font requests) for headings and book text; the app's system font for buttons and small text.
+- Mobile first: one column on phones, the hero board above the fold.
+
+### 23.5 Not in M10
+Screenshots or video of the import flow, testimonials, pricing (comes with the hosted version), translations.

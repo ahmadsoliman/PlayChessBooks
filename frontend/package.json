@@ -20,6 +20,7 @@
     "prebuild": "npm run copy:engine"
   },
   "dependencies": {
+    "@fontsource-variable/literata": "^5.3.1",
     "@lichess-org/chessground": "^10.1.1",
     "chess.js": "^1.4.0",
     "dexie": "^4.4.7",

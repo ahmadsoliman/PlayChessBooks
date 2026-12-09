@@ -4,11 +4,12 @@ import { parseRoute } from './router'
 
 describe('parseRoute', () => {
   it('maps paths to screens', () => {
-    expect(parseRoute('/')).toEqual({ name: 'library' })
+    expect(parseRoute('/')).toEqual({ name: 'home' })
+    expect(parseRoute('/library')).toEqual({ name: 'library' })
     expect(parseRoute('/import')).toEqual({ name: 'import' })
     expect(parseRoute('/about')).toEqual({ name: 'about' })
     expect(parseRoute('/board')).toEqual({ name: 'board' })
     expect(parseRoute('/lesson/abc')).toEqual({ name: 'lesson', id: 'abc' })
-    expect(parseRoute('/nope')).toEqual({ name: 'library' })
+    expect(parseRoute('/nope')).toEqual({ name: 'home' })
   })
 })

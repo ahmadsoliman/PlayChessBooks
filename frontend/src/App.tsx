@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { AboutScreen } from './components/AboutScreen'
 import { BoardScreen } from './components/editor/BoardScreen'
 import { ImportScreen } from './components/import/ImportScreen'
+import { LandingScreen } from './components/landing/LandingScreen'
 import { LessonScreen } from './components/LessonScreen'
 import { LibraryScreen } from './components/library/LibraryScreen'
 import { Link } from './components/TopBar'
@@ -18,7 +19,8 @@ export default function App() {
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonLoader key={route.id} id={route.id} />
-  return <LibraryScreen />
+  if (route.name === 'library') return <LibraryScreen />
+  return <LandingScreen />
 }
 
 function LessonLoader({ id }: { id: string }) {
@@ -47,7 +49,7 @@ function LessonLoader({ id }: { id: string }) {
     return (
       <div className="p-8 text-center">
         <p className="text-lg">This lesson is not in this browser's library.</p>
-        <Link to="/" className="mt-4 inline-block underline">
+        <Link to="/library" className="mt-4 inline-block underline">
           Back to the library
         </Link>
       </div>
