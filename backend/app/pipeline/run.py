@@ -7,7 +7,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 
 import chess
 
@@ -31,6 +31,7 @@ from app.providers.prompts import READ_MARKER
 from app.providers.text_readers import TextReader
 from app.styles import BookStyle
 from app.text.normalized import NormalizedText, parse_markdown
+from app.text.text_layer import LayerItem, read_text_layer
 
 log = logging.getLogger(__name__)
 
@@ -124,18 +125,70 @@ async def read_board(data: bytes, readers: Readers, style: BookStyle) -> BoardRe
     return BoardRead(f"{placement} {side or 'w'} - - 0 1", low, flipped, False, box)
 
 
+@dataclass
+class LessonSource:
+    """What one lesson is read from: a photo or a PDF region crop (PRD §24.4)."""
+
+    image: bytes
+    start_fen: str | None = None  # confirmed in the review step
+    text_layer: list[LayerItem] | None = None  # the PDF's own text for the region
+
+
+class TextSource(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    async def read(self, layout: Layout) -> NormalizedText: ...
+
+
+@dataclass
+class ReaderSource:
+    """OCR of the text part of the image with a text reader."""
+
+    reader: TextReader
+
+    @property
+    def name(self) -> str:
+        return self.reader.name
+
+    async def read(self, layout: Layout) -> NormalizedText:
+        if layout.text is None:
+            return NormalizedText()
+        return parse_markdown(await self.reader.read_markdown(layout.text))
+
+
+@dataclass
+class TextLayerSource:
+    items: list[LayerItem]
+    name: str = "text_layer"
+
+    async def read(self, layout: Layout) -> NormalizedText:
+        return read_text_layer(self.items)
+
+
+def text_sources(source: LessonSource, readers: Readers, layout: Layout) -> list[TextSource]:
+    """In order: the PDF's own text (free and exact), the local reader, the fallback."""
+    sources: list[TextSource] = []
+    if source.text_layer:
+        sources.append(TextLayerSource(source.text_layer))
+    if layout.text is not None or not sources:
+        sources.append(ReaderSource(readers.text))
+        if readers.fallback is not None and layout.text is not None:
+            sources.append(ReaderSource(readers.fallback))
+    return sources
+
+
 async def analyze(
-    data: bytes,
+    source: LessonSource,
     readers: Readers,
     style: BookStyle,
     progress: Callable[[Step], None] = lambda _step: None,
-    start_fen: str | None = None,
 ) -> Analysis:
-    """The whole reading. With `start_fen` (confirmed in the review step) the board is
+    """The whole reading. With `source.start_fen` (confirmed in the review step) the board is
     not read again and the position, side to move included, is trusted."""
-    confirmed = checked_start_fen(start_fen) if start_fen else None
+    confirmed = checked_start_fen(source.start_fen) if source.start_fen else None
     progress("layout")
-    img = await asyncio.to_thread(load_image, data)
+    img = await asyncio.to_thread(load_image, source.image)
     layout = await asyncio.to_thread(style.locate_regions, img)
 
     if confirmed:
@@ -148,12 +201,6 @@ async def analyze(
     try:
         progress("text")
         marker = None if confirmed else await _read_marker(readers, layout)
-        reader = readers.text
-        if layout.text is None:
-            # No text found: still a lesson on the position, with a note saying so.
-            doc = NormalizedText()
-        else:
-            doc = style.normalize(parse_markdown(await reader.read_markdown(layout.text)))
 
         def build(doc: NormalizedText) -> tuple[Lesson, str]:
             if confirmed:
@@ -181,7 +228,7 @@ async def analyze(
                 )
                 for n in parsed.notes
             ]
-            if layout.text is None:
+            if not doc.paragraphs:
                 lesson.reading_notes = [
                     ReadingNote(
                         kind="noMainLine",
@@ -192,30 +239,33 @@ async def analyze(
             lesson = annotate_lesson(lesson)
             return lesson, lesson_to_pgn(lesson)
 
-        progress("tree")
-        lesson, pgn = await asyncio.to_thread(build, doc)
-        if lesson.reading_notes and layout.text is not None and readers.fallback is not None:
-            log.info(
-                "%d reading notes with %s; trying %s",
-                len(lesson.reading_notes),
-                reader.name,
-                readers.fallback.name,
-            )
+        # Each source in turn until one reads cleanly; the best reading is kept.
+        best: tuple[Lesson, str, str] | None = None
+        for src in text_sources(source, readers, layout):
+            progress("text")
             try:
-                progress("text")
-                doc2 = style.normalize(
-                    parse_markdown(await readers.fallback.read_markdown(layout.text))
-                )
-                progress("tree")
-                lesson2, pgn2 = await asyncio.to_thread(build, doc2)
-                if _worse(lesson, lesson2):
-                    lesson, pgn, reader = lesson2, pgn2, readers.fallback
+                doc = style.normalize(await src.read(layout))
             except PipelineError as e:
-                log.info("fallback reader failed (%s); keeping the first reading", e.code)
+                if best is None and isinstance(src, ReaderSource):
+                    raise
+                log.info("text source %s failed (%s)", src.name, e.code)
+                continue
+            if best is not None and not doc.paragraphs:
+                continue
+            progress("tree")
+            lesson, pgn = await asyncio.to_thread(build, doc)
+            if best is None or _worse(best[0], lesson):
+                best = (lesson, pgn, src.name)
+            if not best[0].reading_notes:
+                break
+            log.info("%d reading notes with %s", len(lesson.reading_notes), src.name)
+        if best is None:  # every source failed: a lesson on the position, with a note
+            lesson, pgn = await asyncio.to_thread(build, NormalizedText())
+            best = (lesson, pgn, "none")
     except PipelineError as e:
         e.partial = {"startFen": partial_fen}
         raise
-    return Analysis(lesson, pgn, reader.name)
+    return Analysis(*best)
 
 
 def _worse(a: Lesson, b: Lesson) -> bool:

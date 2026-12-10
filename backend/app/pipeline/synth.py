@@ -89,3 +89,73 @@ def render_page(
         d.text((40, y), line, font=f, fill="black")
         y += line_h
     return page
+
+
+# Our own text for synthetic lessons (book text is copyrighted).
+SAMPLE_LINES = [
+    "Smith - Jones, Club Ch 2024",
+    "The white king is closer to the pawns.",
+    "1...Ke7 2 Kg5 Kf7 3 g4 Bf3",
+    "Black keeps the pawns under control.",
+    "4 h5 Be4 5 Kf4 Bd3 6 g5",
+]
+
+
+def render_book_page(
+    fens: list[str],
+    columns: int = 1,
+    lines_per_lesson: int = 5,
+    width: int = 1240,
+    height: int = 1754,
+    square: int = 34,
+    heading: str | None = None,
+    lead_lines: int = 0,
+) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
+    """A book page (A4 at 150 dpi by default) with one lesson per FEN: a diagram with its
+    label and side marker, then `lines_per_lesson` lines of text below it, flowing down the
+    columns. Returns the page and the expected box of each lesson's diagram."""
+    page = Image.new("RGB", (width, height), "white")
+    d = ImageDraw.Draw(page)
+    f = font(22)
+    big = font(40)
+    margin = 90
+    gap = 60
+    col_w = (width - 2 * margin - gap * (columns - 1)) // columns
+    line_h = 32
+    col = 0
+    y = margin
+    if heading:
+        d.text((margin, y), heading, font=big, fill="black")
+        y += 80
+    for i in range(lead_lines):
+        d.text((margin, y), f"End of the previous lesson, line {i + 1}.", font=f, fill="black")
+        y += line_h
+    if lead_lines:
+        y += line_h
+    boxes = []
+    for n, fen in enumerate(fens):
+        diagram = render_diagram(fen, square=square)
+        need = diagram.height + 20 + line_h * min(lines_per_lesson, 2)
+        if y + need > height - margin:
+            col += 1
+            y = margin
+            if col >= columns:
+                break
+        x_col = margin + col * (col_w + gap)
+        x = x_col + (col_w - diagram.width) // 2
+        page.paste(diagram, (x, y))
+        boxes.append((x, y, x + diagram.width, y + diagram.height))
+        d.text((x - 12, y + 20), f"{n + 1}a", font=f, anchor="ra", fill="black")
+        d.text((x - 12, y + 52), "W" if " w " in fen else "B", font=f, anchor="ra", fill="black")
+        y += diagram.height + 20
+        for k in range(lines_per_lesson):
+            if y + line_h > height - margin:
+                col += 1
+                y = margin
+                if col >= columns:
+                    break
+                x_col = margin + col * (col_w + gap)
+            d.text((x_col, y), SAMPLE_LINES[k % len(SAMPLE_LINES)], font=f, fill="black")
+            y += line_h
+        y += line_h
+    return page, boxes

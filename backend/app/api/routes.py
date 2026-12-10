@@ -8,15 +8,19 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
 from app.api.deps import Services, get_services
+from app.jobs import RateLimiter
 from app.models.lesson import Lesson
 from app.pipeline.board import fen_problems
 from app.pipeline.errors import PipelineError
-from app.pipeline.run import Step, analyze, read_board
+from app.pipeline.image import load_image
+from app.pipeline.regions import Box, TextItem
+from app.pipeline.run import LessonSource, Step, analyze, read_board
 from app.styles import STYLES
+from app.text.text_layer import LayerItem
 
 router = APIRouter()
 
@@ -48,6 +52,41 @@ class BoardView(Camel):
     flipped: bool
     side_known: bool
     board_box: tuple[float, float, float, float] | None = None  # fractions: x0, y0, x1, y1
+
+
+# At most a few thousand runs: a dense page has about 2000 words.
+LAYER_ITEMS = TypeAdapter(list[LayerItem])
+MAX_ITEMS = 5000
+
+
+class PageText(Camel):
+    """A text run on the page, in 0..1 page coordinates (PRD §24.8)."""
+
+    text: str = Field(max_length=2000)
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    size: float
+    bold: bool = False
+
+
+PAGE_TEXT = TypeAdapter(list[PageText])
+
+
+class RegionView(Camel):
+    id: str
+    boxes: list[tuple[float, float, float, float]]
+    board_box: tuple[float, float, float, float]
+    kind: Literal["lesson", "position"]
+    score: float
+    continues: bool
+
+
+class RegionsView(Camel):
+    regions: list[RegionView]
+    columns: list[tuple[float, float]]
+    lead: tuple[float, float, float, float] | None = None
 
 
 class JobView(Camel):
@@ -82,13 +121,18 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 
 
 async def _read_upload(
-    request: Request, services: Services, image: UploadFile, style: str
+    request: Request,
+    services: Services,
+    image: UploadFile,
+    style: str,
+    limiter: RateLimiter | None = None,
 ) -> bytes | JSONResponse:
     """Shared checks for uploads: style, rate limit, size."""
     settings = services.settings
     if style not in STYLES:
         return _error(400, "BAD_REQUEST", f"Unknown book style: {style}.")
-    if not services.limiter.allow(_client_ip(request, settings.trust_proxy_headers)):
+    limiter = limiter or services.limiter
+    if not limiter.allow(_client_ip(request, settings.trust_proxy_headers)):
         return _error(429, "RATE_LIMITED", "Too many pages for now. Please try again later.")
     limit = settings.max_upload_mb * 1024 * 1024
     data = await image.read(limit + 1)
@@ -138,10 +182,15 @@ async def extract(
     image: Annotated[UploadFile, File()],
     style: Annotated[str, Form()] = "figurine-wb",
     start_fen: Annotated[str | None, Form(alias="startFen")] = None,
+    text_layer: Annotated[str | None, Form(alias="textLayer")] = None,
 ) -> JobCreated | JSONResponse:
     data = await _read_upload(request, services, image, style)
     if isinstance(data, JSONResponse):
         return data
+    try:
+        items = LAYER_ITEMS.validate_json(text_layer) if text_layer else None
+    except ValidationError:
+        return _error(400, "BAD_REQUEST", "The text layer could not be read.")
     if start_fen:
         problems = fen_problems(start_fen)
         if problems:
@@ -153,7 +202,8 @@ async def extract(
     book_style = STYLES[style]
 
     async def runner(payload: bytes, progress: Any) -> Any:
-        return await analyze(payload, readers, book_style, progress, start_fen=start_fen)
+        source = LessonSource(payload, start_fen=start_fen, text_layer=items)
+        return await analyze(source, readers, book_style, progress)
 
     job = services.jobs.submit(data, runner)
     return JobCreated(job_id=job.id)
@@ -170,3 +220,55 @@ def get_job(job_id: str, services: Annotated[Services, Depends(get_services)]) -
     if job.error:
         view.error = JobError(**job.error)
     return view
+
+
+@router.post("/regions", response_model=RegionsView)
+async def regions(
+    request: Request,
+    services: Annotated[Services, Depends(get_services)],
+    image: Annotated[UploadFile, File()],
+    style: Annotated[str, Form()] = "figurine-wb",
+    text: Annotated[str | None, Form()] = None,
+) -> RegionsView | JSONResponse:
+    """Find the lessons on one book page (PRD §24.3). The page image stays in memory."""
+    data = await _read_upload(request, services, image, style, services.regions_limiter)
+    if isinstance(data, JSONResponse):
+        return data
+    try:
+        page_text = PAGE_TEXT.validate_json(text) if text else []
+    except ValidationError:
+        return _error(400, "BAD_REQUEST", "The page text could not be read.")
+    if len(page_text) > MAX_ITEMS:
+        return _error(400, "BAD_REQUEST", "The page has too much text.")
+    try:
+        img = await asyncio.to_thread(load_image, data)
+    except PipelineError as e:
+        return _error(422, e.code, e.message)
+    w, h = img.size
+
+    def px(t: PageText) -> TextItem:
+        box = (int(t.x0 * w), int(t.y0 * h), int(t.x1 * w), int(t.y1 * h))
+        return TextItem(t.text, box, t.size * h, t.bold)
+
+    found = await asyncio.to_thread(
+        STYLES[style].detect_regions, img, [px(t) for t in page_text] or None
+    )
+
+    def frac(b: Box) -> tuple[float, float, float, float]:
+        return (round(b[0] / w, 4), round(b[1] / h, 4), round(b[2] / w, 4), round(b[3] / h, 4))
+
+    return RegionsView(
+        regions=[
+            RegionView(
+                id=r.id,
+                boxes=[frac(b) for b in r.boxes],
+                board_box=frac(r.board_box),
+                kind=r.kind,
+                score=r.score,
+                continues=r.continues,
+            )
+            for r in found.regions
+        ],
+        columns=[(round(a / w, 4), round(b / w, 4)) for a, b in found.columns],
+        lead=frac(found.lead) if found.lead else None,
+    )
