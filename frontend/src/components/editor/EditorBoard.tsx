@@ -62,7 +62,16 @@ export function EditorBoard({
     api.current = cg
     const observer = new ResizeObserver(() => cg.redrawAll())
     observer.observe(el.current)
+    // chessground caches the board's position and only refreshes it on scroll or resize. The
+    // problem list above the board changes height as pieces are placed, which moves the board
+    // without either, so a tap would land on the wrong square. Refresh before every press.
+    const wrap = el.current
+    const refreshBounds = () => cg.state.dom.bounds.clear()
+    wrap.addEventListener('mousedown', refreshBounds, { capture: true })
+    wrap.addEventListener('touchstart', refreshBounds, { capture: true, passive: true })
     return () => {
+      wrap.removeEventListener('mousedown', refreshBounds, { capture: true })
+      wrap.removeEventListener('touchstart', refreshBounds, { capture: true })
       observer.disconnect()
       cg.destroy()
     }
