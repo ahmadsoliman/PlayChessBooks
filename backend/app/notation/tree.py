@@ -294,16 +294,18 @@ class TreeBuilder:
         candidates = [ctx.discussed] + [
             ln for ln in reversed(self.lines) if ln is not ctx.discussed
         ]
-        for line in candidates:
-            if depth >= len(line.nodes):
-                continue
-            parent = line.nodes[depth]
-            board = parent.board()
+        lines = [ln for ln in candidates if depth < len(ln.nodes)]
+        for line in lines:
             try:
-                move = board.parse_san(san.text)
+                move = line.nodes[depth].board().parse_san(san.text)
             except ValueError:
                 continue
             return Line(line.nodes[: depth + 1]), move
+        # Only when the move as printed fits nowhere: a misread piece letter.
+        for line in lines:
+            repaired = _misread_piece(line.nodes[depth].board(), san.text)
+            if repaired is not None:
+                return Line(line.nodes[: depth + 1]), repaired
         return None
 
     def _play(self, line: Line, san: Token, sentence: str) -> chess.pgn.GameNode:
@@ -314,7 +316,10 @@ class TreeBuilder:
         except chess.AmbiguousMoveError as e:
             raise self._illegal(line, san, sentence, "is ambiguous") from e
         except ValueError as e:
-            raise self._illegal(line, san, sentence, "is not legal") from e
+            repaired = _misread_piece(board, san.text)
+            if repaired is None:
+                raise self._illegal(line, san, sentence, "is not legal") from e
+            move = repaired
         if parent.has_variation(move):
             return parent.variation(move)
         return parent.add_variation(move)
@@ -385,6 +390,28 @@ def line_san(line: Line) -> str:
         return ""
     board = line.nodes[0].board()
     return board.variation_san([n.move for n in game_nodes if isinstance(n, chess.pgn.ChildNode)])
+
+
+# Figurines that text readers confuse: the king and bishop icons look alike at small sizes
+# (LightOnOCR reads every king as a bishop on some books), and so do the king and queen.
+_LOOKALIKES = {"B": "K", "K": "BQ", "Q": "K"}
+
+
+def _misread_piece(board: chess.Board, san: str) -> chess.Move | None:
+    """The move meant by a SAN whose piece letter was misread, when only one reading is legal.
+
+    "Be7" with no bishop able to reach e7 but a king that can is read as "Ke7". If no
+    lookalike, or more than one, gives a legal move, the move stays illegal.
+    """
+    if not san or san[0] not in _LOOKALIKES:
+        return None
+    found = []
+    for piece in _LOOKALIKES[san[0]]:
+        try:
+            found.append(board.parse_san(piece + san[1:]))
+        except ValueError:
+            continue
+    return found[0] if len(found) == 1 else None
 
 
 def _clean(text: str) -> str:

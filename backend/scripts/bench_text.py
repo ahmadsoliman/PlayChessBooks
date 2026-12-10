@@ -63,7 +63,7 @@ def make_reader(kind: str) -> TextReader:
         if s.gemini_api_key is None:
             raise SystemExit("GEMINI_API_KEY is not set")
         return GeminiReader(s.gemini_api_key.get_secret_value(), s.gemini_model, DailyCap(10_000))
-    return LocalOcrReader(s.ocr_url, s.text_reader_model)
+    return LocalOcrReader(s.ocr_url, s.text_reader_model, s.ocr_timeout_s)
 
 
 def text_crop(img: Image.Image) -> Image.Image:

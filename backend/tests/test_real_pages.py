@@ -77,6 +77,21 @@ def test_side_to_move_from_the_first_move(name: str) -> None:  # pragma: no cove
     assert STYLE.side_to_move(placement, None, first_move, first_san) == side
 
 
+OCR_OUT = sorted(p.stem for p in (PAGES / "ocr-out").glob("*.md")) if ANSWERS else []
+
+
+@pytest.mark.skipif(not OCR_OUT, reason="no saved OCR output")
+@pytest.mark.parametrize("name", OCR_OUT)
+def test_saved_ocr_output_gives_the_main_line(name: str) -> None:  # pragma: no cover
+    """What the OCR model really read (ocr-out/, saved from a run), with its quirks: bold as
+    headings, curly quotes, kings read as bishops. The main line must still match the book."""
+    doc = STYLE.normalize(parse_markdown((PAGES / "ocr-out" / f"{name}.md").read_text()))
+    got = parse_notation(start_fen(name), doc).game
+    expected = golden(name)
+    assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]
+    assert tree(got) == tree(expected)
+
+
 @needs_fixtures
 @pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
 @cases

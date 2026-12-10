@@ -194,3 +194,24 @@ def test_comment_does_not_start_with_joining_punctuation() -> None:
     g = parse("**1 e4 e5**\n\nAlso 1...c5; for example, 2 Nf3 d6.")
     c5 = g.next().variations[1]  # type: ignore[union-attr]
     assert c5.comments == ["for example,"]
+
+
+def test_headings_are_bold() -> None:
+    """OCR models write the bold lines of a page as markdown headings."""
+    g = parse("# Nobody – Somebody\n\n## 1 e4 e5\n\nA classical start.\n\n## 2 Nf3")
+    assert [m.uci() for m in g.mainline_moves()] == ["e2e4", "e7e5", "g1f3"]
+
+
+def test_king_misread_as_bishop_is_repaired() -> None:
+    """No bishop can reach e2, but the king can: "Be2" was a misread "Ke2"."""
+    g = parse("**1 Be2**", "4k3/8/8/8/8/8/8/4K3 w - - 0 1")
+    assert [m.uci() for m in g.mainline_moves()] == ["e1e2"]
+    # A bishop that can reach the square keeps the move as printed.
+    assert [m.uci() for m in parse("**1 e4 e5 2 Be2**").mainline_moves()][-1] == "f1e2"
+
+
+def test_misread_piece_is_not_guessed_when_two_readings_fit() -> None:
+    # "Ke3" is illegal; both Be3 and Qe3 would be legal, so neither is chosen.
+    with pytest.raises(PipelineError) as e:
+        parse("**1 Ke3**", "4k3/8/7Q/8/8/8/8/2B1K3 w - - 0 1")
+    assert e.value.code == "ILLEGAL_MOVE"

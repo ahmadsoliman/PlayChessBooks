@@ -26,7 +26,16 @@ move tree it must give, and `answers.json` holds the starting FENs. Measured 202
 | ChessQ reads the page diagram | 4 / 4 |
 | Side to move from the first bold move (no marker) | 4 / 4 |
 | Parser: hand transcription → expected tree | 4 / 4 (after fixing brackets without moves and leading punctuation) |
-| Whole page with the OCR model | not run yet |
+| Whole page with LightOnOCR-2-1B Q8_0 (Mac, Docker CPU), 1 page so far | 51 s per page; every king (♔) read as a bishop (♗), bold lines written as headings |
+| Parser on that saved OCR output (after the fixes below) | main line and whole tree match |
+
+What the first OCR run taught us (2026-12-10):
+- **Speed:** about 51 s for one page on a laptop CPU, just over the old 50 s reader timeout. The timeout is now `OCR_TIMEOUT_S` (default 150 s), and the job timeout went up to 240 s.
+- **Kings read as bishops:** the parser now repairs a misread piece letter when the move as printed is illegal and exactly one lookalike (B↔K, K↔Q) is legal. The prompt also describes the two icons.
+- **Headings instead of bold:** a markdown heading is now read as bold text, so the main line is kept.
+
+Saved OCR output goes in `fixtures-private/pages/ocr-out/<name>.md`. `test_saved_ocr_output_gives_the_main_line`
+checks it without running the model.
 
 `backend/tests/test_real_pages.py` runs these checks. The whole-page test needs a text reader:
 
