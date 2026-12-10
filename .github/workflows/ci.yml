@@ -42,7 +42,9 @@ jobs:
       - run: npm run build
 
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: the ubuntu-26.04 image has no Ubuntu apt sources for the fonts
+    # `playwright install --with-deps` needs, so it fails there.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
