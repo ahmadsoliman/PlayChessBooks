@@ -113,7 +113,8 @@ export const useLesson = create<LessonState>()((set, get) => {
         ...initial,
         lesson,
         tree,
-        mode: isPositionOnly(lesson) ? 'explore' : 'study',
+        // Nothing to study when no moves were read: open the position and its text.
+        mode: isPositionOnly(lesson) || !lesson.root.children.length ? 'explore' : 'study',
         currentId: lesson.root.id,
         guess: { enabled: false, side: turnOf(lesson.startFen) },
       })

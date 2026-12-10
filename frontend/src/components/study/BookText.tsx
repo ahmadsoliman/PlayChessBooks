@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Renders the author's text and moves in book order (PRD §10.1).
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { playSan } from '../../lib/position'
 import { DEPTH_BORDER, DEPTH_TEXT, moveLabel } from '../../lib/display'
 import { evalNags, moveNag } from '../../lib/nag'
+import { noteNodeIds } from '../../lib/readingNotes'
 import { node as getNode, parentOf } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import type { MoveNode, TextBlock } from '../../types/lesson'
@@ -141,8 +142,24 @@ function refMove(fen: string, san: string, side: 'w' | 'b'): string | null {
  * A variation as inline text: pre-comment, moves with their comments, and nested
  * alternatives in parentheses, like a book paragraph.
  */
+/** Marks the move after which the reader could not go on (see ReadingNotes). */
+export function StopMark() {
+  return (
+    <span
+      className="mx-0.5 rounded-full bg-amber-100 px-1.5 text-xs font-bold text-amber-800"
+      title="The next move on the page could not be read"
+      aria-label="The next move on the page could not be read"
+      data-testid="reading-stop"
+    >
+      !
+    </span>
+  )
+}
+
 export function InlineLine({ start, depth }: { start: MoveNode; depth: number }) {
   const tree = useLesson((s) => s.tree)!
+  const lesson = useLesson((s) => s.lesson)!
+  const stops = useMemo(() => noteNodeIds(lesson), [lesson])
   const items: React.ReactNode[] = []
   let n: MoveNode | undefined = start
   let needNumber = true
@@ -153,6 +170,7 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
       needNumber = true
     }
     items.push(<MoveChip key={cur.id} n={cur} forceNumber={needNumber} bold={cur.isMainLine} />)
+    if (stops.has(cur.id)) items.push(<StopMark key={`${cur.id}-stop`} />)
     needNumber = false
     if (cur.comment.length) {
       items.push(<CommentBlocks key={`${cur.id}-c`} blocks={cur.comment} inline />)

@@ -21,6 +21,10 @@ export interface Lesson {
   startFen: string
   intro: TextBlock[]
   root: MoveNode
+  /**
+   * What could not be read on the page; empty when all was read
+   */
+  readingNotes: ReadingNote[]
 }
 export interface LessonSource {
   diagramLabel: string | null
@@ -102,6 +106,17 @@ export interface SquareAnnotation {
   square: string
   style: 'threat' | 'idea' | 'prevented' | 'target' | 'good' | 'bad'
   source: AnnotationSource
+}
+/**
+ * A part of the page that could not be turned into moves. The lesson keeps the text
+ * as a comment on `node_id`, the last move read before it, and the app flags it.
+ */
+export interface ReadingNote {
+  kind: 'illegalMove' | 'unanchoredLine' | 'noMainLine'
+  nodeId: string
+  message: string
+  move: string | null
+  sentence: string | null
 }
 export interface Group {
   id: string

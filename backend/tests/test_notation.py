@@ -9,7 +9,7 @@ import pytest
 
 from app.notation.main_line import infer_main_line
 from app.notation.tokens import tokenize
-from app.notation.tree import parse_notation, resolve_lookalikes
+from app.notation.tree import ParseResult, parse_notation, resolve_lookalikes
 from app.pipeline.errors import PipelineError
 from app.text.normalized import normalize_text, parse_markdown
 
@@ -268,3 +268,43 @@ def test_nag_set_apart_from_its_move() -> None:
 def test_promotion_with_its_piece_lost_is_a_queen() -> None:
     game = parse("**1 d8 Kb3**", "8/3P4/8/8/8/8/k7/4K3 w - - 0 1")
     assert [m.uci() for m in game.mainline_moves()] == ["d7d8q", "a2b3"]
+
+
+def lenient(md: str, fen: str = START) -> ParseResult:
+    return parse_notation(fen, parse_markdown(md), strict=False)
+
+
+def test_lenient_keeps_the_game_up_to_an_illegal_main_move() -> None:
+    result = lenient("**1 e4 e5 2 Ke4 Nc6**\n\nA comment.\n\n**3 Nf3**")
+    moves = [m.uci() for m in result.game.mainline_moves()]
+    assert moves == ["e2e4", "e7e5"]
+    [note] = result.notes
+    assert note.kind == "illegalMove" and note.move == "2.Ke4"
+    e5 = result.game.end()
+    assert "Ke4" in " ".join(e5.comments) and "A comment." in " ".join(e5.comments)
+
+
+def test_lenient_cuts_a_variation_at_its_illegal_move() -> None:
+    result = lenient("**1 e4 e5**\n\nOr 1...c5 2 Nf3 Qxa1 3 d4 and Black is fine.\n\n**2 Nf3**")
+    c5 = result.game.variations[0].variations[1]
+    assert c5.san() == "c5"
+    nf3 = c5.variations[0]
+    assert nf3.san() == "Nf3" and not nf3.variations
+    assert "Qxa1" in " ".join(nf3.comments)
+    assert [n.kind for n in result.notes] == ["illegalMove"]
+    assert [m.uci() for m in result.game.mainline_moves()] == ["e2e4", "e7e5", "g1f3"]
+
+
+def test_lenient_keeps_an_unanchored_line_as_text() -> None:
+    result = lenient("**1 e4 e5**\n\nNot 1...Ke3 which is impossible.\n\n**2 Nf3**")
+    assert [n.kind for n in result.notes] == ["unanchoredLine"]
+    assert [m.uci() for m in result.game.mainline_moves()] == ["e2e4", "e7e5", "g1f3"]
+    e5 = result.game.variations[0].variations[0]
+    assert "1...Ke3 which is impossible." in " ".join(e5.comments)
+
+
+def test_lenient_without_moves_keeps_the_text() -> None:
+    result = lenient("Smith – Jones\n\nWhite to play and win.")
+    assert not result.game.variations
+    assert result.game.headers["White"] == "Smith"
+    assert [n.kind for n in result.notes] == ["noMainLine"]

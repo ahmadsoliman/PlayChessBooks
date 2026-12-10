@@ -13,7 +13,7 @@ import chess
 
 from app.annotate.resolver import annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
-from app.models.lesson import Lesson
+from app.models.lesson import Lesson, ReadingNote
 from app.notation.tokens import tokenize
 from app.notation.tree import parse_notation
 from app.pipeline.board import (
@@ -36,7 +36,6 @@ log = logging.getLogger(__name__)
 
 Step = Literal["layout", "board", "text", "tree"]
 # Parse failures that a better text reading can fix (PRD §7.4: one retry with Gemini).
-RETRYABLE = {"ILLEGAL_MOVE", "VARIATION_UNANCHORED", "TEXT_UNREADABLE"}
 
 
 @dataclass
@@ -148,11 +147,13 @@ async def analyze(
     partial_fen = confirmed or f"{placement} w - - 0 1"
     try:
         progress("text")
-        if layout.text is None:
-            raise PipelineError("TEXT_UNREADABLE", "No text was found next to the diagram.")
         marker = None if confirmed else await _read_marker(readers, layout)
         reader = readers.text
-        doc = style.normalize(parse_markdown(await reader.read_markdown(layout.text)))
+        if layout.text is None:
+            # No text found: still a lesson on the position, with a note saying so.
+            doc = NormalizedText()
+        else:
+            doc = style.normalize(parse_markdown(await reader.read_markdown(layout.text)))
 
         def build(doc: NormalizedText) -> tuple[Lesson, str]:
             if confirmed:
@@ -163,30 +164,65 @@ async def analyze(
                 fen = full_fen(placement, side)
             nonlocal partial_fen
             partial_fen = fen
-            parsed = parse_notation(fen, doc)
-            lesson = annotate_lesson(
-                game_to_lesson(parsed.game, diagram_label=parsed.diagram_label)
+            # Lenient: a move that can't be read is noted and its text kept, so the user
+            # gets a lesson with the problem flagged instead of an error (reading_notes).
+            parsed = parse_notation(fen, doc, strict=False)
+            node_ids: dict[int, str] = {}
+            lesson = game_to_lesson(
+                parsed.game, diagram_label=parsed.diagram_label, node_ids=node_ids
             )
+            lesson.reading_notes = [
+                ReadingNote(
+                    kind=n.kind,
+                    node_id=node_ids[id(n.node)],
+                    message=n.message,
+                    move=n.move,
+                    sentence=n.sentence,
+                )
+                for n in parsed.notes
+            ]
+            if layout.text is None:
+                lesson.reading_notes = [
+                    ReadingNote(
+                        kind="noMainLine",
+                        node_id=lesson.root.id,
+                        message="No text was found next to the diagram.",
+                    )
+                ]
+            lesson = annotate_lesson(lesson)
             return lesson, lesson_to_pgn(lesson)
 
         progress("tree")
-        try:
-            lesson, pgn = await asyncio.to_thread(build, doc)
-        except PipelineError as e:
-            if e.code not in RETRYABLE or readers.fallback is None:
-                raise
+        lesson, pgn = await asyncio.to_thread(build, doc)
+        if lesson.reading_notes and layout.text is not None and readers.fallback is not None:
             log.info(
-                "parse failed with %s (%s); retrying with %s",
+                "%d reading notes with %s; trying %s",
+                len(lesson.reading_notes),
                 reader.name,
-                e.code,
                 readers.fallback.name,
             )
-            progress("text")
-            reader = readers.fallback
-            doc = style.normalize(parse_markdown(await reader.read_markdown(layout.text)))
-            progress("tree")
-            lesson, pgn = await asyncio.to_thread(build, doc)
+            try:
+                progress("text")
+                doc2 = style.normalize(
+                    parse_markdown(await readers.fallback.read_markdown(layout.text))
+                )
+                progress("tree")
+                lesson2, pgn2 = await asyncio.to_thread(build, doc2)
+                if _worse(lesson, lesson2):
+                    lesson, pgn, reader = lesson2, pgn2, readers.fallback
+            except PipelineError as e:
+                log.info("fallback reader failed (%s); keeping the first reading", e.code)
     except PipelineError as e:
         e.partial = {"startFen": partial_fen}
         raise
     return Analysis(lesson, pgn, reader.name)
+
+
+def _worse(a: Lesson, b: Lesson) -> bool:
+    """Whether reading `a` is worse than `b`: no main line at all, then more notes."""
+
+    def badness(lesson: Lesson) -> tuple[bool, int]:
+        notes = lesson.reading_notes
+        return any(n.kind == "noMainLine" for n in notes), len(notes)
+
+    return badness(b) < badness(a)

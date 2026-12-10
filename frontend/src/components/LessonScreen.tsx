@@ -18,6 +18,7 @@ import { Board } from './Board'
 import { EngineLines } from './EngineLines'
 import { EvalBar } from './EvalBar'
 import { PlayPanel } from './play/PlayPanel'
+import { ReadingNotes } from './ReadingNotes'
 import { Controls } from './Controls'
 import { ExplorePanel } from './explore/ExplorePanel'
 import { LessonMenu } from './LessonMenu'
@@ -212,6 +213,7 @@ export function LessonScreen() {
             {textExpanded ? 'Bigger board' : 'More text'}
           </button>
           <EngineLines fen={fen} />
+          {!playing && <ReadingNotes />}
           {s.mode === 'study' && <StudyToolbar />}
           <div className="min-h-0 flex-1">
             {s.mode === 'study' ? <StudyPanel /> : playing ? <PlayPanel /> : <ExplorePanel />}

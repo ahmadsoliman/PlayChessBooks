@@ -133,3 +133,30 @@ test('the review shows only the board part of the photo, or the whole photo', as
   await review.getByRole('button', { name: 'Show only the board' }).click()
   await expect(crop).toBeVisible()
 })
+
+test('a page with a move that could not be read still opens, with the problem shown', async ({
+  page,
+}) => {
+  // The reader stopped after White's 2nd move; the rest of the page is kept as text.
+  const notes = [
+    {
+      kind: 'illegalMove',
+      nodeId: lesson.root.children[0].children[0].id,
+      message: 'The move 2...Ke3 is not legal in this position.',
+      move: '2...Ke3',
+      sentence: '2 Kg5 Ke3 3 Kf6',
+    },
+  ]
+  await mockApi(page, { status: 'done', lesson: { ...lesson, id: 'soft', readingNotes: notes } })
+  await upload(page)
+  await expect(page).toHaveURL(/\/lesson\/soft/)
+  const box = page.getByTestId('reading-notes')
+  await expect(box).toContainText('One part of this page wasn’t read as moves')
+  await box.getByRole('button', { name: 'Details' }).click()
+  await expect(box).toContainText("Couldn't play 2...Ke3")
+  await box.getByRole('button', { name: 'Show' }).click()
+  await expect(page).toHaveURL(new RegExp(`node=${notes[0].nodeId}`))
+
+  await page.getByRole('tab', { name: 'Explore' }).click()
+  await expect(page.getByTestId('move-tree').getByTestId('reading-stop')).toHaveCount(1)
+})
