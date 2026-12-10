@@ -205,6 +205,8 @@ def test_board_endpoint_reads_only_the_board(tmp_path: Path) -> None:
     assert body["fen"] == SAMPLE_FEN  # "B" read from the marker
     assert body["sideKnown"] is True
     assert body["lowConfidence"] == []
+    x0, y0, x1, y1 = body["boardBox"]  # where the diagram is, as fractions of the photo
+    assert 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1
     assert text.calls == 0  # the page text is not read
     assert list(tmp_path.iterdir()) == []
 

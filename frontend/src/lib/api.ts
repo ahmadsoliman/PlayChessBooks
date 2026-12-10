@@ -116,6 +116,8 @@ export interface BoardRead {
   lowConfidence: string[]
   flipped: boolean
   sideKnown: boolean
+  /** Where the diagram is in the photo, as fractions of its size: x0, y0, x1, y1. */
+  boardBox?: [number, number, number, number] | null
 }
 
 /** Read only the board from a photo, for the editor and the review step (PRD §22.3). */

@@ -47,6 +47,7 @@ class BoardView(Camel):
     low_confidence: list[str]
     flipped: bool
     side_known: bool
+    board_box: tuple[float, float, float, float] | None = None  # fractions: x0, y0, x1, y1
 
 
 class JobView(Camel):
@@ -126,6 +127,7 @@ async def board(
         low_confidence=result.low_confidence,
         flipped=result.flipped,
         side_known=result.side_known,
+        board_box=result.board_box,
     )
 
 
