@@ -5,13 +5,13 @@ import { useLesson } from '../store/lessonStore'
 export function StudyToolbar() {
   return (
     <>
-      <details className="border-b border-stone-200 lg:hidden">
-        <summary className="cursor-pointer px-4 py-1.5 text-sm text-stone-600">
+      <details className="border-b border-line-soft lg:hidden">
+        <summary className="cursor-pointer px-4 py-1.5 text-sm font-medium text-ink-soft">
           Study options
         </summary>
         <ToolbarItems />
       </details>
-      <div className="hidden border-b border-stone-200 lg:block">
+      <div className="hidden border-b border-line-soft lg:block">
         <ToolbarItems />
       </div>
     </>
@@ -28,7 +28,7 @@ function ToolbarItems() {
   const showIdeas = useLesson((s) => s.showIdeas)
   const setShowIdeas = useLesson((s) => s.setShowIdeas)
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-1.5 text-sm lg:py-2">
       <label className="flex items-center gap-1.5">
         <input
           type="checkbox"
@@ -40,7 +40,7 @@ function ToolbarItems() {
           aria-label="Side to guess"
           value={guess.side}
           onChange={(e) => setGuess({ side: e.target.value as 'white' | 'black' })}
-          className="rounded border border-stone-300 bg-white px-1"
+          className="rounded-lg border border-line bg-surface px-1.5 py-0.5"
         >
           <option value="white">White</option>
           <option value="black">Black</option>
@@ -49,7 +49,7 @@ function ToolbarItems() {
       <span className="flex items-center gap-1.5">
         <button
           onClick={() => setAutoplay({ running: !autoplay.running })}
-          className="rounded border border-stone-300 px-2 py-0.5 hover:bg-stone-100"
+          className="rounded-full border border-line px-3 py-0.5 font-medium hover:bg-hover aria-pressed:border-marker aria-pressed:bg-marker aria-pressed:text-on-marker"
           aria-pressed={autoplay.running}
         >
           {autoplay.running ? '❚❚ Pause' : '▶ Auto-play'}
@@ -58,14 +58,14 @@ function ToolbarItems() {
           aria-label="Auto-play speed"
           value={autoplay.delayMs}
           onChange={(e) => setAutoplay({ delayMs: Number(e.target.value) })}
-          className="rounded border border-stone-300 bg-white px-1"
+          className="rounded-lg border border-line bg-surface px-1.5 py-0.5"
         >
           <option value={800}>Fast</option>
           <option value={1500}>Normal</option>
           <option value={3000}>Slow</option>
         </select>
       </span>
-      <label className="ml-auto flex items-center gap-1.5 text-stone-600">
+      <label className="ml-auto flex items-center gap-1.5 text-ink-soft">
         <input
           type="checkbox"
           checked={showIdeas}
@@ -73,7 +73,7 @@ function ToolbarItems() {
         />
         Show author's ideas on the board
       </label>
-      <label className="flex items-center gap-1.5 text-stone-600">
+      <label className="flex items-center gap-1.5 text-ink-soft">
         <input
           type="checkbox"
           checked={revealAll}

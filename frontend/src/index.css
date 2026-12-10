@@ -1,12 +1,331 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 @import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/literata';
+@import './styles/board.css';
 
-/* Landing page theme (PRD §23.4): ink on a cool page, a highlighter for moves. */
+/*
+ * Theme: blue-black ink on cool paper by day, the same page under a reading lamp at night.
+ * The yellow highlighter marks what you are looking at (the current move, the piece in hand).
+ * Every colour below is a CSS variable, so light and dark only swap values.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+  --canvas: #eceff5;
+  --surface: #ffffff;
+  --sunken: #f4f6fa;
+  --hover: #e3e8f0;
+  --line-soft: #e3e8f0;
+  --line: #d0d8e4;
+  --line-strong: #a9b4c7;
+  --ink: #17213b;
+  --ink-soft: #4f5b77;
+  --ink-faint: #707b95;
+  --primary: #17213b;
+  --primary-hover: #2b3858;
+  --on-primary: #ffffff;
+  --marker: #ffd23f;
+  --on-marker: #1d1a0c;
+  --focus: #3d5cff;
+  --link: #2f4fd6;
+  --board-light: #e7ecf4;
+  --board-dark: #92a5c4;
+  --lift: 0 1px 0 var(--line), 0 18px 40px -20px rgb(23 33 59 / 0.45);
+  --float: 0 12px 32px -10px rgb(23 33 59 / 0.35), 0 0 0 1px var(--line);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0c111e;
+  --surface: #141b2c;
+  --sunken: #101727;
+  --hover: #222b42;
+  --line-soft: #1e2740;
+  --line: #2a3450;
+  --line-strong: #46527280;
+  --ink: #e7ebf5;
+  --ink-soft: #a9b2c8;
+  --ink-faint: #7f89a3;
+  --primary: #e7ebf5;
+  --primary-hover: #ffffff;
+  --on-primary: #101727;
+  --marker: #ffcf3a;
+  --on-marker: #1d1a0c;
+  --focus: #8ea2ff;
+  --link: #9db0ff;
+  --board-light: #c3cde0;
+  --board-dark: #6a7da2;
+  --lift: 0 1px 0 #ffffff0d inset, 0 24px 48px -24px rgb(0 0 0 / 0.7);
+  --float: 0 16px 40px -12px rgb(0 0 0 / 0.7), 0 0 0 1px var(--line);
+  --color-sky-50: color-mix(in oklab, oklch(74.6% 0.16 232.661) 12%, var(--surface));
+  --color-sky-100: color-mix(in oklab, oklch(74.6% 0.16 232.661) 18%, var(--surface));
+  --color-sky-200: color-mix(in oklab, oklch(74.6% 0.16 232.661) 28%, var(--surface));
+  --color-sky-300: color-mix(in oklab, oklch(74.6% 0.16 232.661) 45%, var(--surface));
+  --color-sky-500: oklch(74.6% 0.16 232.661);
+  --color-sky-600: oklch(74.6% 0.16 232.661);
+  --color-sky-700: oklch(82.8% 0.111 230.318);
+  --color-sky-800: oklch(90.1% 0.058 230.902);
+  --color-sky-900: oklch(95.1% 0.026 236.824);
+  --color-sky-950: oklch(97.7% 0.013 236.62);
+  --color-violet-50: color-mix(in oklab, oklch(70.2% 0.183 293.541) 12%, var(--surface));
+  --color-violet-100: color-mix(in oklab, oklch(70.2% 0.183 293.541) 18%, var(--surface));
+  --color-violet-200: color-mix(in oklab, oklch(70.2% 0.183 293.541) 28%, var(--surface));
+  --color-violet-300: color-mix(in oklab, oklch(70.2% 0.183 293.541) 45%, var(--surface));
+  --color-violet-500: oklch(70.2% 0.183 293.541);
+  --color-violet-600: oklch(70.2% 0.183 293.541);
+  --color-violet-700: oklch(81.1% 0.111 293.571);
+  --color-violet-800: oklch(89.4% 0.057 293.283);
+  --color-violet-900: oklch(94.3% 0.029 294.588);
+  --color-violet-950: oklch(96.9% 0.016 293.756);
+  --color-amber-50: color-mix(in oklab, oklch(82.8% 0.189 84.429) 12%, var(--surface));
+  --color-amber-100: color-mix(in oklab, oklch(82.8% 0.189 84.429) 18%, var(--surface));
+  --color-amber-200: color-mix(in oklab, oklch(82.8% 0.189 84.429) 28%, var(--surface));
+  --color-amber-300: color-mix(in oklab, oklch(82.8% 0.189 84.429) 45%, var(--surface));
+  --color-amber-500: oklch(82.8% 0.189 84.429);
+  --color-amber-600: oklch(82.8% 0.189 84.429);
+  --color-amber-700: oklch(87.9% 0.169 91.605);
+  --color-amber-800: oklch(92.4% 0.12 95.746);
+  --color-amber-900: oklch(96.2% 0.059 95.617);
+  --color-amber-950: oklch(98.7% 0.022 95.277);
+  --color-green-50: color-mix(in oklab, oklch(79.2% 0.209 151.711) 12%, var(--surface));
+  --color-green-100: color-mix(in oklab, oklch(79.2% 0.209 151.711) 18%, var(--surface));
+  --color-green-200: color-mix(in oklab, oklch(79.2% 0.209 151.711) 28%, var(--surface));
+  --color-green-300: color-mix(in oklab, oklch(79.2% 0.209 151.711) 45%, var(--surface));
+  --color-green-500: oklch(79.2% 0.209 151.711);
+  --color-green-600: oklch(79.2% 0.209 151.711);
+  --color-green-700: oklch(87.1% 0.15 154.449);
+  --color-green-800: oklch(92.5% 0.084 155.995);
+  --color-green-900: oklch(96.2% 0.044 156.743);
+  --color-green-950: oklch(98.2% 0.018 155.826);
+  --color-red-50: color-mix(in oklab, oklch(70.4% 0.191 22.216) 12%, var(--surface));
+  --color-red-100: color-mix(in oklab, oklch(70.4% 0.191 22.216) 18%, var(--surface));
+  --color-red-200: color-mix(in oklab, oklch(70.4% 0.191 22.216) 28%, var(--surface));
+  --color-red-300: color-mix(in oklab, oklch(70.4% 0.191 22.216) 45%, var(--surface));
+  --color-red-500: oklch(70.4% 0.191 22.216);
+  --color-red-600: oklch(70.4% 0.191 22.216);
+  --color-red-700: oklch(80.8% 0.114 19.571);
+  --color-red-800: oklch(88.5% 0.062 18.334);
+  --color-red-900: oklch(93.6% 0.032 17.717);
+  --color-red-950: oklch(97.1% 0.013 17.38);
+  --color-blue-50: color-mix(in oklab, oklch(70.7% 0.165 254.624) 12%, var(--surface));
+  --color-blue-100: color-mix(in oklab, oklch(70.7% 0.165 254.624) 18%, var(--surface));
+  --color-blue-200: color-mix(in oklab, oklch(70.7% 0.165 254.624) 28%, var(--surface));
+  --color-blue-300: color-mix(in oklab, oklch(70.7% 0.165 254.624) 45%, var(--surface));
+  --color-blue-500: oklch(70.7% 0.165 254.624);
+  --color-blue-600: oklch(70.7% 0.165 254.624);
+  --color-blue-700: oklch(80.9% 0.105 251.813);
+  --color-blue-800: oklch(88.2% 0.059 254.128);
+  --color-blue-900: oklch(93.2% 0.032 255.585);
+  --color-blue-950: oklch(97% 0.014 254.604);
+  --color-emerald-50: color-mix(in oklab, oklch(76.5% 0.177 163.223) 12%, var(--surface));
+  --color-emerald-100: color-mix(in oklab, oklch(76.5% 0.177 163.223) 18%, var(--surface));
+  --color-emerald-200: color-mix(in oklab, oklch(76.5% 0.177 163.223) 28%, var(--surface));
+  --color-emerald-300: color-mix(in oklab, oklch(76.5% 0.177 163.223) 45%, var(--surface));
+  --color-emerald-500: oklch(76.5% 0.177 163.223);
+  --color-emerald-600: oklch(76.5% 0.177 163.223);
+  --color-emerald-700: oklch(84.5% 0.143 164.978);
+  --color-emerald-800: oklch(90.5% 0.093 164.15);
+  --color-emerald-900: oklch(95% 0.052 163.051);
+  --color-emerald-950: oklch(97.9% 0.021 166.113);
+  --color-fuchsia-50: color-mix(in oklab, oklch(74% 0.238 322.16) 12%, var(--surface));
+  --color-fuchsia-100: color-mix(in oklab, oklch(74% 0.238 322.16) 18%, var(--surface));
+  --color-fuchsia-200: color-mix(in oklab, oklch(74% 0.238 322.16) 28%, var(--surface));
+  --color-fuchsia-300: color-mix(in oklab, oklch(74% 0.238 322.16) 45%, var(--surface));
+  --color-fuchsia-500: oklch(74% 0.238 322.16);
+  --color-fuchsia-600: oklch(74% 0.238 322.16);
+  --color-fuchsia-700: oklch(83.3% 0.145 321.434);
+  --color-fuchsia-800: oklch(90.3% 0.076 319.62);
+  --color-fuchsia-900: oklch(95.2% 0.037 318.852);
+  --color-fuchsia-950: oklch(97.7% 0.017 320.058);
+  --color-orange-50: color-mix(in oklab, oklch(75% 0.183 55.934) 12%, var(--surface));
+  --color-orange-100: color-mix(in oklab, oklch(75% 0.183 55.934) 18%, var(--surface));
+  --color-orange-200: color-mix(in oklab, oklch(75% 0.183 55.934) 28%, var(--surface));
+  --color-orange-300: color-mix(in oklab, oklch(75% 0.183 55.934) 45%, var(--surface));
+  --color-orange-500: oklch(75% 0.183 55.934);
+  --color-orange-600: oklch(75% 0.183 55.934);
+  --color-orange-700: oklch(83.7% 0.128 66.29);
+  --color-orange-800: oklch(90.1% 0.076 70.697);
+  --color-orange-900: oklch(95.4% 0.038 75.164);
+  --color-orange-950: oklch(98% 0.016 73.684);
+  --color-teal-50: color-mix(in oklab, oklch(77.7% 0.152 181.912) 12%, var(--surface));
+  --color-teal-100: color-mix(in oklab, oklch(77.7% 0.152 181.912) 18%, var(--surface));
+  --color-teal-200: color-mix(in oklab, oklch(77.7% 0.152 181.912) 28%, var(--surface));
+  --color-teal-300: color-mix(in oklab, oklch(77.7% 0.152 181.912) 45%, var(--surface));
+  --color-teal-500: oklch(77.7% 0.152 181.912);
+  --color-teal-600: oklch(77.7% 0.152 181.912);
+  --color-teal-700: oklch(85.5% 0.138 181.071);
+  --color-teal-800: oklch(91% 0.096 180.426);
+  --color-teal-900: oklch(95.3% 0.051 180.801);
+  --color-teal-950: oklch(98.4% 0.014 180.72);
+  --color-lime-50: color-mix(in oklab, oklch(84.1% 0.238 128.85) 12%, var(--surface));
+  --color-lime-100: color-mix(in oklab, oklch(84.1% 0.238 128.85) 18%, var(--surface));
+  --color-lime-200: color-mix(in oklab, oklch(84.1% 0.238 128.85) 28%, var(--surface));
+  --color-lime-300: color-mix(in oklab, oklch(84.1% 0.238 128.85) 45%, var(--surface));
+  --color-lime-500: oklch(84.1% 0.238 128.85);
+  --color-lime-600: oklch(84.1% 0.238 128.85);
+  --color-lime-700: oklch(89.7% 0.196 126.665);
+  --color-lime-800: oklch(93.8% 0.127 124.321);
+  --color-lime-900: oklch(96.7% 0.067 122.328);
+  --color-lime-950: oklch(98.6% 0.031 120.757);
+  --color-yellow-50: color-mix(in oklab, oklch(85.2% 0.199 91.936) 12%, var(--surface));
+  --color-yellow-100: color-mix(in oklab, oklch(85.2% 0.199 91.936) 18%, var(--surface));
+  --color-yellow-200: color-mix(in oklab, oklch(85.2% 0.199 91.936) 28%, var(--surface));
+  --color-yellow-300: color-mix(in oklab, oklch(85.2% 0.199 91.936) 45%, var(--surface));
+  --color-yellow-500: oklch(85.2% 0.199 91.936);
+  --color-yellow-600: oklch(85.2% 0.199 91.936);
+  --color-yellow-700: oklch(90.5% 0.182 98.111);
+  --color-yellow-800: oklch(94.5% 0.129 101.54);
+  --color-yellow-900: oklch(97.3% 0.071 103.193);
+  --color-yellow-950: oklch(98.7% 0.026 102.212);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-line-soft: var(--line-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-marker: var(--marker);
+  --color-on-marker: var(--on-marker);
+  --color-focus: var(--focus);
+  --color-link: var(--link);
+  /* Older names used by the landing page and editor. */
+  --color-page: var(--canvas);
+  --color-rule: var(--line);
+  --shadow-lift: var(--lift);
+  --shadow-float: var(--float);
+}
+
 @theme {
-  --color-ink: #1d2a45;
-  --color-ink-soft: #4f5c78;
-  --color-page: #eef2f7;
-  --color-rule: #c6cfdc;
-  --color-marker: #ffe066;
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   --font-book: 'Literata Variable', Georgia, 'Times New Roman', serif;
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--marker) 70%, transparent);
+    color: var(--on-marker);
+  }
+  select,
+  input,
+  textarea {
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--primary);
+  }
+  /* Buttons give a little under the finger. */
+  button:not(:disabled):active,
+  a[href]:active {
+    transform: translateY(0.5px) scale(0.985);
+  }
+  button,
+  a[href] {
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      transform 120ms ease;
+  }
+}
+
+/* Theme switch: the new theme spreads out from the toggle as a circle (see lib/theme.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal 520ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x, 100%) var(--reveal-y, 0));
+  }
+  to {
+    clip-path: circle(var(--reveal-r, 150vmax) at var(--reveal-x, 100%) var(--reveal-y, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+  button:not(:disabled):active,
+  a[href]:active {
+    transform: none;
+  }
+}
+
+/* Sun to moon. */
+.theme-toggle svg * {
+  transition:
+    transform 500ms var(--ease-snap),
+    r 500ms var(--ease-snap),
+    cx 500ms var(--ease-snap),
+    cy 500ms var(--ease-snap),
+    opacity 300ms ease;
+  transform-origin: 12px 12px;
+}
+.theme-toggle[data-dark='true'] .body {
+  r: 8.5px;
+}
+.theme-toggle[data-dark='true'] .bite {
+  cx: 17px;
+  cy: 7px;
+}
+.theme-toggle[data-dark='true'] .rays {
+  transform: rotate(45deg) scale(0.4);
+  opacity: 0;
+}
+
+/* Each screen fades in when you move to it. */
+.screen {
+  animation: screen-in 260ms ease-out;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The logo: a cburnett knight on an ink tile (a white knight by day, a black one at night). */
+.logo-knight {
+  background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjMDAwIi8+PC9nPjwvc3ZnPg==');
+  background-position: center;
+  background-size: 82%;
+  background-repeat: no-repeat;
+}
+[data-theme='dark'] .logo-knight {
+  background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iIzAwMCIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjZWNlY2VjIiBzdHJva2U9IiNlY2VjZWMiLz48cGF0aCBkPSJNMjQuNTUgMTAuNGwtLjQ1IDEuNDUuNS4xNWMzLjE1IDEgNS42NSAyLjQ5IDcuOSA2Ljc1UzM1Ljc1IDI5LjA2IDM1LjI1IDM5bC0uMDUuNWgyLjI1bC4wNS0uNWMuNS0xMC4wNi0uODgtMTYuODUtMy4yNS0yMS4zNC0yLjM3LTQuNDktNS43OS02LjY0LTkuMTktNy4xNmwtLjUxLS4xeiIgZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSJub25lIi8+PC9nPjwvc3ZnPg==');
 }

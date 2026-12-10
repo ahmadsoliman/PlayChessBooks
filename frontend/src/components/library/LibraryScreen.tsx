@@ -17,7 +17,8 @@ import type { Group, Lesson } from '../../types/lesson'
 import { Link, TopBar } from '../TopBar'
 import { LessonCard } from './LessonCard'
 
-const BUTTON = 'rounded-md border border-stone-300 bg-white px-3 py-2 text-sm hover:bg-stone-100'
+const BUTTON =
+  'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
 
 export function LibraryScreen() {
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
@@ -66,40 +67,48 @@ export function LibraryScreen() {
   ]
 
   return (
-    <div className="min-h-dvh bg-stone-100 text-stone-900">
+    <div className="min-h-dvh bg-canvas text-ink">
       <TopBar>
         {install && (
-          <button onClick={install} className="rounded-md px-3 py-2 hover:bg-stone-200">
+          <button
+            onClick={install}
+            className="rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
+          >
             Install app
           </button>
         )}
       </TopBar>
-      <main className="mx-auto max-w-6xl p-4">
+      <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-xl font-bold">Your lessons</h1>
+          <h1 className="mr-auto w-full font-book text-3xl font-semibold tracking-tight sm:w-auto">
+            Your lessons
+          </h1>
           <Link
             to="/import"
-            className="rounded-md bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700"
+            className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-lift hover:bg-primary-hover"
           >
             + Import a page
           </Link>
-          <Link to="/board" className={`${BUTTON} flex flex-col items-start !py-1 leading-tight`}>
+          <Link
+            to="/board"
+            className={`${BUTTON} flex flex-col items-start !py-1 leading-tight !rounded-2xl`}
+          >
             Set up a position
-            <span className="text-xs text-stone-500">or upload a board image</span>
+            <span className="text-xs text-ink-faint">or upload a board image</span>
           </Link>
           <NewGroup onCreate={addGroup} />
         </div>
 
         {message && (
-          <p role="status" className="mt-3 rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          <p role="status" className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
             {message}
           </p>
         )}
 
         {lessons?.length === 0 && (
-          <div className="mt-8 rounded-lg border border-dashed border-stone-300 bg-white p-8 text-center">
-            <p className="text-lg font-semibold">No lessons yet</p>
-            <p className="mt-1 text-stone-600">
+          <div className="mt-8 rounded-2xl border-2 border-dashed border-line bg-surface p-10 text-center">
+            <p className="font-book text-xl font-semibold">No lessons yet</p>
+            <p className="mt-1 text-ink-soft">
               Take a photo of a chess book page with one diagram and turn it into a lesson.
             </p>
             <div className="mt-4 flex justify-center gap-2">
@@ -125,7 +134,7 @@ export function LibraryScreen() {
           ) : null,
         )}
 
-        <footer className="mt-10 border-t border-stone-300 pt-4 text-sm text-stone-600">
+        <footer className="mt-10 border-t border-line pt-4 text-sm text-ink-soft">
           <p>
             Lessons are stored only in this browser. Clearing the site's data deletes them, so keep
             a backup.
@@ -182,7 +191,7 @@ function NewGroup({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
         placeholder="Group name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        className="rounded-md border border-stone-300 px-2 py-2 text-sm"
+        className="rounded-full border border-line px-3 py-2 text-sm"
       />
       <button className={BUTTON} type="submit">
         Create
@@ -210,7 +219,7 @@ function GroupSection({
   return (
     <section
       aria-label={title}
-      className={`mt-6 rounded-lg p-2 ${over ? 'bg-blue-50 ring-2 ring-blue-300' : ''}`}
+      className={`mt-8 rounded-2xl p-2 transition-colors ${over ? 'bg-blue-50 ring-2 ring-focus' : ''}`}
       onDragOver={(e) => {
         e.preventDefault()
         setOver(true)
@@ -242,18 +251,21 @@ function GroupSection({
               aria-label="New group name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-md border border-stone-300 px-2 py-1"
+              className="rounded-md border border-line px-2 py-1"
             />
             <button className={BUTTON}>Save</button>
           </form>
         ) : (
-          <h2 className="text-lg font-semibold">
-            {title} <span className="text-sm font-normal text-stone-500">({lessons.length})</span>
+          <h2 className="font-book text-xl font-semibold tracking-tight">
+            {title}{' '}
+            <span className="ml-1 rounded-full bg-hover px-2 py-0.5 align-middle font-sans text-xs font-semibold text-ink-soft">
+              {lessons.length}
+            </span>
           </h2>
         )}
         {group && !editing && (
           <>
-            <button className="text-sm text-stone-600 underline" onClick={() => setEditing(true)}>
+            <button className="text-sm text-ink-soft underline" onClick={() => setEditing(true)}>
               Rename
             </button>
             <button
@@ -270,7 +282,7 @@ function GroupSection({
         )}
       </div>
       {lessons.length === 0 ? (
-        <p className="text-sm text-stone-500">Empty. Drag lessons here or use "Move to".</p>
+        <p className="text-sm text-ink-faint">Empty. Drag lessons here or use "Move to".</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {lessons.map((l) => (

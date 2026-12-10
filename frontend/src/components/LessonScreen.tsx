@@ -25,6 +25,7 @@ import { LiveRegion } from './LiveRegion'
 import { Link } from './TopBar'
 import { StudyPanel } from './study/StudyPanel'
 import { StudyToolbar } from './StudyToolbar'
+import { ThemeToggle } from './ThemeToggle'
 
 const MODES: { id: Mode; label: string; disabled?: boolean }[] = [
   { id: 'study', label: 'Study' },
@@ -96,63 +97,93 @@ export function LessonScreen() {
     s.setMode(mode)
   }
 
+  const modeIndex = Math.max(
+    0,
+    modes.findIndex((m) => m.id === s.mode),
+  )
+
   return (
-    <div className="flex h-dvh flex-col bg-stone-100 text-stone-900">
-      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-stone-300 bg-white px-2 py-2 sm:gap-x-4 sm:px-4">
-        {positionOnly ? (
-          <Link
-            to={`/board?fen=${encodeURIComponent(lesson.startFen)}`}
-            aria-label="Back to set up"
-            className="rounded-md px-2 py-1.5 text-sm hover:bg-stone-200"
-          >
-            ←<span className="hidden sm:inline"> Set up</span>
-          </Link>
-        ) : (
-          <Link
-            to="/library"
-            aria-label="Library"
-            className="rounded-md px-2 py-1.5 text-sm hover:bg-stone-200"
-          >
-            ←<span className="hidden sm:inline"> Library</span>
-          </Link>
-        )}
-        <h1 className="min-w-0 truncate text-base font-bold lg:text-lg">{lesson.title}</h1>
-        {lesson.headers.Event && (
-          <span className="hidden text-sm text-stone-500 italic lg:inline">
-            {lesson.headers.Event}
-            {lesson.headers.Date ? ` ${lesson.headers.Date.slice(0, 4)}` : ''}
-          </span>
-        )}
-        <LessonMenu />
-        <nav role="tablist" aria-label="Mode" className="ml-auto flex gap-1">
-          {modes.map((m) => (
-            <button
-              key={m.id}
-              role="tab"
-              aria-selected={s.mode === m.id}
-              disabled={m.disabled}
-              title={m.disabled ? 'Coming in milestone M2' : undefined}
-              onClick={() => selectMode(m.id)}
-              className={`rounded-md px-3 py-1.5 text-sm ${
-                s.mode === m.id ? 'bg-stone-800 text-white' : 'hover:bg-stone-200'
-              } disabled:opacity-40 disabled:hover:bg-transparent`}
+    <div className="flex h-dvh flex-col bg-canvas text-ink">
+      <header className="z-30 border-b border-line-soft bg-canvas/85 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-2 py-1.5 sm:gap-x-3 sm:px-4 sm:py-2">
+          {positionOnly ? (
+            <Link
+              to={`/board?fen=${encodeURIComponent(lesson.startFen)}`}
+              aria-label="Back to set up"
+              className={BACK}
             >
-              {m.label}
-            </button>
-          ))}
-        </nav>
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Set up</span>
+            </Link>
+          ) : (
+            <Link to="/library" aria-label="Library" className={BACK}>
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Library</span>
+            </Link>
+          )}
+          <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:flex-initial">
+            <h1 className="min-w-0 truncate font-book text-base font-semibold tracking-tight lg:text-lg">
+              {lesson.title}
+            </h1>
+            {lesson.headers.Event && (
+              <span className="hidden truncate text-sm text-ink-faint lg:inline">
+                {lesson.headers.Event}
+                {lesson.headers.Date ? ` ${lesson.headers.Date.slice(0, 4)}` : ''}
+              </span>
+            )}
+          </div>
+          <LessonMenu />
+          <nav
+            role="tablist"
+            aria-label="Mode"
+            className="relative order-last grid w-full rounded-full border border-line bg-sunken p-1 sm:order-none sm:ml-auto sm:w-[27rem]"
+            style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-1 rounded-full bg-primary shadow-sm transition-transform duration-300 ease-[var(--ease-snap)]"
+              style={{
+                width: `calc((100% - 0.5rem) / ${modes.length})`,
+                transform: `translateX(${modeIndex * 100}%)`,
+              }}
+            />
+            {modes.map((m) => (
+              <button
+                key={m.id}
+                role="tab"
+                aria-selected={s.mode === m.id}
+                aria-label={m.label}
+                disabled={m.disabled}
+                onClick={() => selectMode(m.id)}
+                className={`relative z-10 rounded-full px-2 py-1 text-sm sm:py-1.5 font-semibold whitespace-nowrap transition-colors duration-300 ${
+                  s.mode === m.id ? 'text-on-primary' : 'text-ink-soft hover:text-ink'
+                } disabled:opacity-40`}
+              >
+                {m.id === 'play' ? (
+                  <>
+                    <span className="sm:hidden">Play</span>
+                    <span className="hidden sm:inline">{m.label}</span>
+                  </>
+                ) : (
+                  m.label
+                )}
+              </button>
+            ))}
+          </nav>
+          <ThemeToggle />
+        </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-4 lg:p-4">
+      <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-5 lg:p-5">
         <section
           aria-label="Board"
-          className={`mx-auto w-full shrink-0 lg:mx-0 lg:w-[min(calc(100dvh-9rem),58vw)] ${
-            textExpanded ? 'max-w-[38dvh]' : 'max-w-[min(100vw,55dvh)]'
+          className={`mx-auto w-full shrink-0 px-2 pt-2 transition-[max-width] duration-300 lg:mx-0 lg:w-[min(calc(100dvh-10rem),58vw)] lg:p-0 ${
+            textExpanded ? 'max-w-[38dvh]' : 'max-w-[min(100vw,50dvh)]'
           } lg:max-w-none`}
         >
           <div className="flex">
             <EvalBar orientation={s.orientation} fen={fen} />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 rounded-md shadow-lift">
               <Board
                 fen={fen}
                 orientation={s.orientation}
@@ -170,14 +201,15 @@ export function LessonScreen() {
           aria-label={
             s.mode === 'study' ? "Author's explanation" : playing ? 'Play vs computer' : 'Explore'
           }
-          className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-stone-300 bg-white lg:rounded-lg lg:border"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-lift lg:rounded-2xl lg:border"
         >
           <button
-            className="border-b border-stone-200 py-1 text-xs text-stone-500 lg:hidden"
+            className="flex items-center justify-center pt-1.5 pb-0.5 text-xs font-medium text-ink-faint lg:hidden"
             onClick={() => setTextExpanded((v) => !v)}
             aria-expanded={textExpanded}
           >
-            {textExpanded ? '▼ Bigger board' : '▲ More text'}
+            <span aria-hidden="true" className="mr-2 h-1 w-9 rounded-full bg-line" />
+            {textExpanded ? 'Bigger board' : 'More text'}
           </button>
           <EngineLines fen={fen} />
           {s.mode === 'study' && <StudyToolbar />}
@@ -190,3 +222,6 @@ export function LessonScreen() {
     </div>
   )
 }
+
+const BACK =
+  'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink'

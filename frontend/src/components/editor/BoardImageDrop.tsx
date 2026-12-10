@@ -71,7 +71,7 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
         data-testid="board-drop"
         data-over={over}
         aria-busy={busy}
-        className="drop-zone group relative flex cursor-pointer items-center gap-4 rounded-lg border-2 border-dashed border-rule bg-white p-4 transition-colors hover:border-ink-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+        className="drop-zone group relative flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed border-rule bg-surface p-4 transition-colors hover:border-ink-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
         onDragEnter={(e) => {
           e.preventDefault()
           depth.current++
@@ -94,7 +94,7 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
       >
         <span
           aria-hidden="true"
-          className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-page ring-1 ring-rule"
+          className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-page ring-1 ring-rule"
         >
           {preview ? (
             <img
@@ -171,7 +171,7 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
       {error && (
         <p
           role="status"
-          className="rounded-md border-l-4 border-red-500 bg-white px-3 py-2 text-red-800"
+          className="rounded-md border-l-4 border-red-500 bg-surface px-3 py-2 text-red-800"
         >
           {error}
         </p>

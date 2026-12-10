@@ -37,7 +37,8 @@ const toError = (e: unknown): JobError => {
   return { code: err.code, message: err.message, detail: {} }
 }
 
-const BUTTON = 'rounded-md border border-stone-300 bg-white px-4 py-2 text-sm hover:bg-stone-100'
+const BUTTON =
+  'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
 
 export function ImportScreen() {
   const [file, setFile] = useState<File | null>(null)
@@ -119,11 +120,13 @@ export function ImportScreen() {
   }
 
   return (
-    <div className="min-h-dvh bg-stone-100 text-stone-900">
+    <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
-      <main className={`mx-auto p-4 ${phase.kind === 'review' ? 'max-w-6xl' : 'max-w-2xl'}`}>
-        <h1 className="text-xl font-bold">Import a book page</h1>
-        <p className="mt-1 text-stone-600">
+      <main
+        className={`mx-auto px-4 pt-6 pb-10 sm:px-5 ${phase.kind === 'review' ? 'max-w-6xl' : 'max-w-2xl'}`}
+      >
+        <h1 className="font-book text-3xl font-semibold tracking-tight">Import a book page</h1>
+        <p className="mt-1 text-ink-soft">
           One diagram per photo. Take it straight on, in good light, with the diagram and its text
           in view.
         </p>
@@ -142,14 +145,18 @@ export function ImportScreen() {
                 setDragOver(false)
                 pick(e.dataTransfer.files?.[0])
               }}
-              className={`mt-4 flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center ${
-                dragOver ? 'border-blue-400 bg-blue-50' : 'border-stone-300 bg-white'
+              className={`mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
+                dragOver ? 'border-ink bg-marker/20' : 'border-line bg-surface'
               }`}
             >
               {preview ? (
-                <img src={preview} alt="Selected page" className="max-h-72 rounded shadow" />
+                <img
+                  src={preview}
+                  alt="Selected page"
+                  className="max-h-72 rounded-lg shadow-lift"
+                />
               ) : (
-                <p className="text-stone-500">Drop a photo here, or</p>
+                <p className="text-ink-faint">Drop a photo here, or</p>
               )}
               <div className="flex flex-wrap justify-center gap-2">
                 <label className={`${BUTTON} cursor-pointer`}>
@@ -181,7 +188,7 @@ export function ImportScreen() {
                 <select
                   value={groupId}
                   onChange={(e) => setGroupId(e.target.value)}
-                  className="rounded border border-stone-300 bg-white px-2 py-1.5"
+                  className="rounded-lg border border-line bg-surface px-2 py-1.5"
                 >
                   <option value="">No group</option>
                   {groups.map((g) => (
@@ -193,7 +200,7 @@ export function ImportScreen() {
               </label>
               <label className="flex items-center gap-2">
                 Book style
-                <select className="rounded border border-stone-300 bg-white px-2 py-1.5" disabled>
+                <select className="rounded-lg border border-line bg-surface px-2 py-1.5" disabled>
                   <option>Figurines, W/B marker, bold main line</option>
                 </select>
               </label>
@@ -202,11 +209,11 @@ export function ImportScreen() {
             <button
               disabled={!file || phase.kind === 'reading-board'}
               onClick={readFirst}
-              className="mt-4 w-full rounded-md bg-stone-800 px-4 py-3 font-semibold text-white hover:bg-stone-700 disabled:opacity-40"
+              className="mt-4 w-full rounded-full bg-primary font-semibold px-4 py-3 text-on-primary hover:bg-primary-hover disabled:opacity-40"
             >
               {phase.kind === 'reading-board' ? 'Reading the board…' : 'Read the page'}
             </button>
-            <p className="mt-2 text-xs text-stone-500">
+            <p className="mt-2 text-xs text-ink-faint">
               The photo is sent to the server, read, and deleted right after. It may be sent to
               Google Gemini when the local reader can't read the text.
             </p>
@@ -215,16 +222,20 @@ export function ImportScreen() {
 
         {phase.kind === 'review' && (
           <section aria-label="Check the board" className="mt-4">
-            <h2 className="text-lg font-semibold">Check the board</h2>
-            <p className="mb-3 text-stone-600">
+            <h2 className="font-book text-xl font-semibold">Check the board</h2>
+            <p className="mb-3 text-ink-soft">
               Compare it with the photo and fix anything that was misread
               {phase.sideKnown ? '' : ', including who is to move'}. The moves in the text are read
               from this position.
             </p>
             {preview && (
               <details className="mb-3" open>
-                <summary className="cursor-pointer text-sm text-stone-600">Photo</summary>
-                <img src={preview} alt="Your photo" className="mt-2 max-h-80 rounded shadow" />
+                <summary className="cursor-pointer text-sm text-ink-soft">Photo</summary>
+                <img
+                  src={preview}
+                  alt="Your photo"
+                  className="mt-2 max-h-80 rounded-lg shadow-lift"
+                />
               </details>
             )}
             <BoardEditor
@@ -235,7 +246,7 @@ export function ImportScreen() {
                 <>
                   <button
                     onClick={() => run(fen)}
-                    className="rounded-md bg-stone-800 px-4 py-2 font-semibold text-white hover:bg-stone-700"
+                    className="rounded-full bg-primary font-semibold px-4 py-2 text-on-primary hover:bg-primary-hover"
                   >
                     Looks right, read the text
                   </button>
@@ -255,7 +266,10 @@ export function ImportScreen() {
         )}
 
         {phase.kind === 'working' && (
-          <div className="mt-6 rounded-lg bg-white p-6 shadow-sm" aria-live="polite">
+          <div
+            className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-lift"
+            aria-live="polite"
+          >
             <ol className="space-y-2">
               {STEPS.map((s, i) => {
                 const current = STEPS.findIndex((x) => x.step === phase.step)
@@ -263,7 +277,7 @@ export function ImportScreen() {
                 return (
                   <li
                     key={s.step}
-                    className={state === 'todo' ? 'text-stone-400' : 'text-stone-900'}
+                    className={state === 'todo' ? 'text-ink-faint' : 'text-ink'}
                     aria-current={state === 'now' ? 'step' : undefined}
                   >
                     {state === 'done' ? '✓' : state === 'now' ? '…' : '○'} {s.label}
@@ -271,7 +285,7 @@ export function ImportScreen() {
                 )
               })}
             </ol>
-            <p className="mt-3 text-sm text-stone-500">This can take up to a minute.</p>
+            <p className="mt-3 text-sm text-ink-faint">This can take up to a minute.</p>
             <button className={`${BUTTON} mt-4`} onClick={cancel}>
               Cancel
             </button>
@@ -279,7 +293,7 @@ export function ImportScreen() {
         )}
 
         {phase.kind === 'error' && (
-          <div role="alert" className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4">
+          <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
             <p className="font-semibold text-red-900">{phase.error.message}</p>
             {ERROR_HELP[phase.error.code] && (
               <p className="mt-1 text-sm text-red-900">{ERROR_HELP[phase.error.code]}</p>

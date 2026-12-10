@@ -38,13 +38,13 @@ const CASTLES: [Color, [keyof Castling, string][]][] = [
 
 /** A quiet button for board-wide actions (flip, reset, clear). */
 const QUIET =
-  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm text-ink-soft hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-ink'
+  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm text-ink-soft hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-ink'
 /** One option of a two-way switch. */
 const segment = (active: boolean) =>
   `inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ink ${
-    active ? 'bg-ink text-white shadow-sm' : 'text-ink-soft hover:text-ink'
+    active ? 'bg-primary text-on-primary shadow-sm' : 'text-ink-soft hover:text-ink'
   }`
-const SWITCH = 'inline-flex rounded-md border border-rule bg-white p-0.5'
+const SWITCH = 'inline-flex rounded-md border border-rule bg-surface p-0.5'
 const LABEL = 'font-book text-[0.95rem] font-semibold text-ink'
 
 const cap = (c: Color) => (c === 'white' ? 'White' : 'Black')
@@ -106,7 +106,7 @@ export function BoardEditor({
             aria-label={`${color} ${role}`}
             aria-pressed={active}
             title={`Place a ${color} ${role}`}
-            className="tray-piece h-11 w-11 rounded-md p-1 lg:h-10 lg:w-10 ring-1 ring-transparent hover:bg-white hover:ring-rule focus-visible:outline-2 focus-visible:outline-ink aria-pressed:ring-ink"
+            className="tray-piece h-11 w-11 rounded-md p-1 lg:h-10 lg:w-10 ring-1 ring-transparent hover:bg-hover hover:ring-rule focus-visible:outline-2 focus-visible:outline-ink aria-pressed:ring-ink"
             onClick={() => pick({ role, color })}
           >
             <span className="cg-wrap" aria-hidden="true">
@@ -133,7 +133,7 @@ export function BoardEditor({
       {extra && <div className="lg:col-start-2 lg:row-start-1 lg:max-w-md">{extra}</div>}
       <div className="mx-auto flex w-full max-w-[min(100%,58dvh)] flex-col gap-2 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mx-0 lg:w-[max(22rem,min(calc(100dvh-21.5rem),52vw))] lg:max-w-none">
         {tray(orientation === 'white' ? 'black' : 'white')}
-        <div className="rounded-sm shadow-[0_1px_0_var(--color-rule),0_10px_30px_-12px_rgb(29_42_69/0.45)]">
+        <div className="rounded-md shadow-lift">
           <EditorBoard
             placement={value.placement}
             orientation={orientation}
@@ -199,7 +199,7 @@ export function BoardEditor({
       <div className="flex min-w-0 flex-col gap-5 text-sm text-ink lg:col-start-2 lg:row-start-2 lg:max-w-md">
         {unsure.length > 0 && (
           <p
-            className="rounded-md border-l-4 border-marker bg-white px-3 py-2 text-ink"
+            className="rounded-md border-l-4 border-marker bg-surface px-3 py-2 text-ink"
             data-testid="unsure-note"
           >
             {unsure.length === 1 ? '1 square was' : `${unsure.length} squares were`} hard to read.
@@ -225,7 +225,7 @@ export function BoardEditor({
                   />
                   <span
                     aria-hidden="true"
-                    className={`h-3 w-3 rounded-full ring-1 ${side === 'w' ? 'bg-white ring-ink/40' : 'bg-ink ring-white/80'}`}
+                    className={`h-3 w-3 rounded-full ring-1 ${side === 'w' ? 'bg-white ring-ink/40' : 'bg-[#1b2236] ring-ink/40'}`}
                   />
                   {side === 'w' ? 'White' : 'Black'}
                 </label>
@@ -246,7 +246,7 @@ export function BoardEditor({
                     }
                     className={`relative inline-flex min-w-20 items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-xs ${
                       allowed[key]
-                        ? 'cursor-pointer border-rule bg-white hover:border-ink-soft has-[:checked]:border-ink has-[:checked]:bg-ink/5'
+                        ? 'cursor-pointer border-rule bg-surface hover:border-ink-soft has-[:checked]:border-ink has-[:checked]:bg-ink/5'
                         : 'cursor-not-allowed border-dashed border-rule text-ink-soft/60'
                     } has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink`}
                   >
@@ -265,7 +265,7 @@ export function BoardEditor({
                     />
                     <span
                       aria-hidden="true"
-                      className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border border-current text-[10px] leading-none text-transparent peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white"
+                      className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border border-current text-[10px] leading-none text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary"
                     >
                       ✓
                     </span>
@@ -295,12 +295,12 @@ export function BoardEditor({
                   if (parsed) onChange(parsed)
                 }}
                 onBlur={() => setFenText(null)}
-                className={`min-w-0 flex-1 rounded-md border bg-white px-2.5 py-2 font-mono text-xs focus:outline-2 focus:outline-ink ${
+                className={`min-w-0 flex-1 rounded-md border bg-surface px-2.5 py-2 font-mono text-xs focus:outline-2 focus:outline-ink ${
                   badFen ? 'border-red-500' : 'border-rule'
                 }`}
               />
               <button
-                className="shrink-0 rounded-md border border-rule bg-white px-3 text-sm text-ink-soft hover:border-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
+                className="shrink-0 rounded-md border border-rule bg-surface px-3 text-sm text-ink-soft hover:border-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
                 onClick={async () => {
                   setCopied(await copyText(fen))
                   setTimeout(() => setCopied(false), 1500)
@@ -321,7 +321,7 @@ export function BoardEditor({
       </div>
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-rule bg-page/95 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:col-start-2 lg:row-start-3 lg:mx-0 lg:max-w-md lg:self-start lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">
         {issues.length > 0 && (
-          <div role="alert" className="rounded-md border-l-4 border-red-500 bg-white px-3 py-2">
+          <div role="alert" className="rounded-md border-l-4 border-red-500 bg-surface px-3 py-2">
             <p className="font-semibold text-red-800">Not a legal position yet</p>
             <ul className="mt-1 list-disc pl-5 text-ink">
               {issues.map((i) => (

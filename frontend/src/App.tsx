@@ -8,13 +8,21 @@ import { LessonScreen } from './components/LessonScreen'
 import { LibraryScreen } from './components/library/LibraryScreen'
 import { Link } from './components/TopBar'
 import { getLesson } from './lib/library'
-import { useRoute } from './lib/router'
+import { useRoute, type Route } from './lib/router'
 import { memoryLesson } from './lib/unsaved'
 import { useLesson, type Mode } from './store/lessonStore'
 import { usePlay } from './store/playStore'
 
 export default function App() {
   const route = useRoute()
+  return (
+    <div key={route.name === 'lesson' ? route.id : route.name} className="screen">
+      <Screen route={route} />
+    </div>
+  )
+}
+
+function Screen({ route }: { route: Route }) {
   if (route.name === 'import') return <ImportScreen />
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'board') return <BoardScreen />
@@ -47,7 +55,7 @@ function LessonLoader({ id }: { id: string }) {
   }, [id])
   if (state === 'missing')
     return (
-      <div className="p-8 text-center">
+      <div className="min-h-dvh bg-canvas p-8 text-center text-ink">
         <p className="text-lg">This lesson is not in this browser's library.</p>
         <Link to="/library" className="mt-4 inline-block underline">
           Back to the library

@@ -15,15 +15,17 @@ export function KeyMoments() {
   const shown = all.filter((n) => revealAll || anchorIndex(tree, n.id) <= revealedMain)
   if (!shown.length) return null
   return (
-    <div className="sticky top-0 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-white shadow-[0_4px_4px_-4px_rgba(0,0,0,0.15)] px-4 py-2 text-xs">
-      <span className="shrink-0 self-center font-semibold text-stone-500">Key moments</span>
+    <div className="sticky top-0 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-surface shadow-[0_6px_8px_-8px_rgb(0_0_0/0.3)] px-4 py-2 text-xs">
+      <span className="shrink-0 self-center font-sans font-semibold text-ink-faint">
+        Key moments
+      </span>
       {shown.map((n) => {
         const nag = moveNag(n.nags)!
         return (
           <button
             key={n.id}
             onClick={() => goTo(n.id)}
-            className="shrink-0 rounded-full border border-stone-300 px-2 py-0.5 hover:bg-stone-100"
+            className="shrink-0 rounded-full border border-line px-2.5 py-1 font-sans font-medium hover:bg-hover"
             title={nag.label}
             aria-label={`Key moment ${moveLabel(tree, n, true)}${nag.glyph}`}
           >

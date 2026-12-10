@@ -14,9 +14,9 @@ const START: EditorPosition = {
 }
 
 const PRIMARY =
-  'flex-1 rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
+  'flex-1 rounded-full bg-primary font-semibold px-4 py-2.5 text-sm text-on-primary shadow-lift hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
 const SECONDARY =
-  'flex-1 rounded-md border border-ink bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
+  'flex-1 rounded-full border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
 
 export function BoardScreen() {
   const [position, setPosition] = useState<EditorPosition>(() => {
@@ -33,9 +33,9 @@ export function BoardScreen() {
   }, [position])
 
   return (
-    <div className="min-h-dvh bg-page text-ink">
+    <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
-      <main className="mx-auto max-w-6xl px-4 pt-5 lg:pt-6 lg:pb-10">
+      <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-5 lg:pt-8 lg:pb-10">
         <header className="mb-5">
           <h1 className="font-book text-3xl font-semibold tracking-tight">Set up a position</h1>
           <p className="mt-1 max-w-prose text-ink-soft">

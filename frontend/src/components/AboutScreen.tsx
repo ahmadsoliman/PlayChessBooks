@@ -5,11 +5,11 @@ const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
 
 export function AboutScreen() {
   return (
-    <div className="min-h-dvh bg-stone-100 text-stone-900">
+    <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
-      <main className="mx-auto max-w-2xl space-y-6 p-4 leading-relaxed">
+      <main className="mx-auto max-w-2xl space-y-8 px-4 pt-8 pb-12 leading-relaxed text-ink-soft sm:px-5 [&_a]:text-link [&_h1]:text-ink [&_h2]:text-ink">
         <section>
-          <h1 className="text-xl font-bold">About PlayChessBooks</h1>
+          <h1 className="font-book text-3xl font-semibold tracking-tight">About PlayChessBooks</h1>
           <p className="mt-2">
             PlayChessBooks turns a photo of a chess book page into an interactive lesson: study the
             author's lines move by move, explore your own ideas and play the position against the
@@ -17,7 +17,7 @@ export function AboutScreen() {
           </p>
         </section>
         <section>
-          <h2 className="text-lg font-semibold">Privacy</h2>
+          <h2 className="font-book text-xl font-semibold">Privacy</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>No account. Your lessons are stored only in this browser.</li>
             <li>
@@ -31,7 +31,7 @@ export function AboutScreen() {
           </ul>
         </section>
         <section>
-          <h2 className="text-lg font-semibold">License and source</h2>
+          <h2 className="font-book text-xl font-semibold">License and source</h2>
           <p className="mt-2">
             PlayChessBooks is free software under the{' '}
             <a className="underline" href="https://www.gnu.org/licenses/gpl-3.0.html">
@@ -45,7 +45,7 @@ export function AboutScreen() {
           </p>
         </section>
         <section>
-          <h2 className="text-lg font-semibold">Third-party software</h2>
+          <h2 className="font-book text-xl font-semibold">Third-party software</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Stockfish chess engine (GPL-3.0), via the stockfish.js build.</li>
             <li>chessground board by Lichess (GPL-3.0) and chess.js (BSD-2-Clause).</li>

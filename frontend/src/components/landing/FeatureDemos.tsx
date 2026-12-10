@@ -108,11 +108,11 @@ export function PlayDemo() {
       <Demo frame={i} testId="play-demo" caption={f.caption}>
         <div className="flex gap-1.5">
           <div
-            className="flex w-3 shrink-0 flex-col overflow-hidden rounded-sm bg-stone-800"
+            className="flex w-3 shrink-0 flex-col overflow-hidden rounded-full bg-[#1b2236]"
             aria-hidden="true"
           >
             <div
-              className="shrink-0 bg-stone-100 transition-[flex-basis] duration-700"
+              className="shrink-0 bg-[#f1f3f8] transition-[flex-basis] duration-700"
               style={{ flexBasis: `${f.white * 100}%` }}
             />
           </div>

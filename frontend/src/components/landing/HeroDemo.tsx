@@ -56,7 +56,7 @@ export function HeroDemo() {
     <figure className="m-0" data-testid="hero-demo" data-frame={i}>
       <div
         ref={box}
-        className="rounded-sm bg-white p-5 shadow-[0_1px_0_#c6cfdc,0_18px_40px_-18px_rgba(29,42,69,0.45)] transition-transform duration-700 sm:p-7"
+        className="rounded-xl bg-surface p-5 shadow-lift transition-transform duration-700 sm:p-7"
         style={{ transform: frame.phase === 'alive' ? 'none' : 'rotate(-1.2deg)' }}
       >
         <div
@@ -88,7 +88,7 @@ export function HeroDemo() {
         <button
           type="button"
           onClick={() => setPaused((p) => !p)}
-          className="mt-3 rounded-md px-3 py-1.5 text-sm text-ink-soft hover:bg-white focus-visible:outline-2 focus-visible:outline-ink"
+          className="mt-3 rounded-md px-3 py-1.5 text-sm text-ink-soft hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink"
         >
           {paused ? '▶ Play animation' : '❚❚ Pause animation'}
         </button>

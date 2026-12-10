@@ -17,14 +17,14 @@ export const NAGS: Record<number, NagInfo> = {
   4: { glyph: '??', label: 'Blunder', text: 'text-red-700', color: '#b91c1c' },
   5: { glyph: '!?', label: 'Interesting', text: 'text-lime-700', color: '#4d7c0f' },
   6: { glyph: '?!', label: 'Dubious (inaccuracy)', text: 'text-yellow-700', color: '#a16207' },
-  10: { glyph: '=', label: 'Equal', text: 'text-stone-600', color: '#57534e' },
-  13: { glyph: '∞', label: 'Unclear', text: 'text-stone-600', color: '#57534e' },
-  14: { glyph: '⩲', label: 'White is slightly better', text: 'text-stone-600', color: '#57534e' },
-  15: { glyph: '⩱', label: 'Black is slightly better', text: 'text-stone-600', color: '#57534e' },
-  16: { glyph: '±', label: 'White is better', text: 'text-stone-600', color: '#57534e' },
-  17: { glyph: '∓', label: 'Black is better', text: 'text-stone-600', color: '#57534e' },
-  18: { glyph: '+−', label: 'White is winning', text: 'text-stone-600', color: '#57534e' },
-  19: { glyph: '−+', label: 'Black is winning', text: 'text-stone-600', color: '#57534e' },
+  10: { glyph: '=', label: 'Equal', text: 'text-ink-soft', color: '#57534e' },
+  13: { glyph: '∞', label: 'Unclear', text: 'text-ink-soft', color: '#57534e' },
+  14: { glyph: '⩲', label: 'White is slightly better', text: 'text-ink-soft', color: '#57534e' },
+  15: { glyph: '⩱', label: 'Black is slightly better', text: 'text-ink-soft', color: '#57534e' },
+  16: { glyph: '±', label: 'White is better', text: 'text-ink-soft', color: '#57534e' },
+  17: { glyph: '∓', label: 'Black is better', text: 'text-ink-soft', color: '#57534e' },
+  18: { glyph: '+−', label: 'White is winning', text: 'text-ink-soft', color: '#57534e' },
+  19: { glyph: '−+', label: 'Black is winning', text: 'text-ink-soft', color: '#57534e' },
 }
 
 /** The move-quality NAG (1-6) of a node, if any. */

@@ -29,5 +29,5 @@
 .drop-zone[data-over='true'] {
   border-style: solid;
   border-color: var(--color-ink);
-  background-color: color-mix(in srgb, var(--color-marker) 30%, white);
+  background-color: color-mix(in srgb, var(--color-marker) 22%, var(--surface));
 }

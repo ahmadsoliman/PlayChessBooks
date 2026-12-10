@@ -15,7 +15,7 @@ export function Breadcrumb() {
   return (
     <nav
       aria-label="Variation path"
-      className="flex flex-wrap items-center gap-1 border-b border-stone-200 bg-stone-50 px-4 py-2 text-sm"
+      className="flex flex-wrap items-center gap-1 border-b border-line-soft bg-sunken px-4 py-2 text-sm"
     >
       <button className="font-semibold hover:underline" onClick={() => goTo(tree.mainLine[0].id)}>
         Main
@@ -39,7 +39,7 @@ export function Breadcrumb() {
       )}
       <button
         onClick={backToSplit}
-        className="ml-auto rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-200"
+        className="ml-auto rounded-full border border-line px-2.5 py-1 text-xs font-medium hover:bg-hover"
         title="Back to where this variation started (↑)"
       >
         ↑ Back to split

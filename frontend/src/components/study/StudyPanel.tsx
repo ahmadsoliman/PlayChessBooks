@@ -26,7 +26,10 @@ export function StudyPanel() {
   return (
     <div className="flex h-full flex-col">
       <Breadcrumb />
-      <div className="flex-1 overflow-y-auto px-4 pb-4" data-testid="study-text">
+      <div
+        className="flex-1 overflow-y-auto px-4 pb-6 font-book text-[1.02rem] sm:px-5"
+        data-testid="study-text"
+      >
         <KeyMoments />
         {lesson.intro.length > 0 &&
           (introVisible ? (
@@ -34,13 +37,13 @@ export function StudyPanel() {
               <CommentBlocks blocks={lesson.intro} />
             </section>
           ) : (
-            <div className="my-4 rounded-lg border border-dashed border-stone-400 p-4 text-center">
-              <p className="mb-3 text-sm text-stone-600">
+            <div className="my-4 rounded-2xl border-2 border-dashed border-line p-5 text-center font-sans">
+              <p className="mb-3 text-sm text-ink-soft">
                 Look at the position first. What would you play?
               </p>
               <button
                 onClick={showIntro}
-                className="rounded bg-stone-800 px-3 py-1.5 text-sm text-white hover:bg-stone-700"
+                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
               >
                 Read the author's intro
               </button>
@@ -70,7 +73,10 @@ export function StudyPanel() {
           )
         })}
         {hiddenCount > 0 && (
-          <p className="mt-4 text-center text-xs text-stone-500" data-testid="hidden-note">
+          <p
+            className="mt-6 text-center font-sans text-xs text-ink-faint"
+            data-testid="hidden-note"
+          >
             The rest of the text appears as you play through the moves.
           </p>
         )}
