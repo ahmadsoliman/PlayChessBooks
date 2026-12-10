@@ -65,6 +65,9 @@ test('computer moves first when it has the move', async ({ page }) => {
 test('the promotion panel stays open until a piece is chosen', async ({ page }) => {
   await page.goto(`/board?fen=${encodeURIComponent('8/4P3/8/8/8/k7/8/K7 w - - 0 1')}`)
   await page.getByRole('button', { name: 'Analyse in Explore' }).click()
+  // Wait for the lesson screen's board: the editor's board is gone by then.
+  await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('cg-board')).toBeVisible()
   await clickSquare(page, 'e7')
   await clickSquare(page, 'e8')
   const panel = page.getByRole('dialog', { name: 'Choose promotion piece' })
