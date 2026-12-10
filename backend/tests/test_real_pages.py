@@ -15,6 +15,7 @@ import asyncio
 import io
 import json
 import os
+import re
 from pathlib import Path
 
 import chess
@@ -84,12 +85,15 @@ OCR_OUT = sorted(p.stem for p in (PAGES / "ocr-out").glob("*.md")) if ANSWERS el
 @pytest.mark.parametrize("name", OCR_OUT)
 def test_saved_ocr_output_gives_the_main_line(name: str) -> None:  # pragma: no cover
     """What the OCR model really read (ocr-out/, saved from a run), with its quirks: bold as
-    headings, curly quotes, kings read as bishops. The main line must still match the book."""
+    headings or lost, kings read as bishops, every piece as a LaTeX letter, NAGs set apart.
+    The whole tree must still match the book; only a lone piece in a sentence ("the ending
+    of Q vs R") can't be told from such a reading."""
     doc = STYLE.normalize(parse_markdown((PAGES / "ocr-out" / f"{name}.md").read_text()))
     got = parse_notation(start_fen(name), doc).game
     expected = golden(name)
     assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]
-    assert tree(got) == tree(expected)
+    lone_piece = re.compile(r"(?<!\w)[KQRBN](?!\w)")
+    assert lone_piece.sub("?", repr(tree(got))) == lone_piece.sub("?", repr(tree(expected)))
 
 
 @needs_fixtures

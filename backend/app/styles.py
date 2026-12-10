@@ -5,6 +5,7 @@ from typing import Literal, Protocol
 
 from PIL import Image
 
+from app.notation.main_line import infer_main_line
 from app.pipeline.layout import Layout, split_page
 from app.pipeline.side import Side, side_to_move
 from app.text.normalized import NormalizedText
@@ -39,7 +40,8 @@ class FigurineWB:
         return "bold"
 
     def normalize(self, text: NormalizedText) -> NormalizedText:
-        return text  # figurines etc. are already handled by parse_markdown
+        # Figurines etc. are already handled by parse_markdown.
+        return infer_main_line(text)
 
 
 STYLES: dict[str, BookStyle] = {"figurine-wb": FigurineWB()}

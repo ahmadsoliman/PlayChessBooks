@@ -34,6 +34,25 @@ What the first OCR run taught us (2026-12-10):
 - **Kings read as bishops:** the parser now repairs a misread piece letter when the move as printed is illegal and exactly one lookalike (B↔K, K↔Q) is legal. The prompt also describes the two icons.
 - **Headings instead of bold:** a markdown heading is now read as bold text, so the main line is kept.
 
+Second run, the other three pages (LightOnOCR-2-1B Q8_0, one page at a time): 45–75 s per
+page when the server has nothing else to do. Under load the same requests ran past the
+client timeout. What the model wrote, and what the parser does about it now:
+
+- **No bold at all** (two pages): the main line is found from the layout instead. A paragraph
+  that opens with the next move of the game is the main line, up to the first word that is
+  not a move or a move number that doesn't continue the game (`app/notation/main_line.py`).
+- **Kings read as bishops on pages that also have bishops:** often both readings are legal
+  for one move. The parser now reads the whole line (the main line, and each variation from
+  its anchor) with a backtracking search over the readings, so a later move decides. When
+  the reader never prints a king and some "bishop" move can only be a king's, a bishop move
+  that a king could also make towards the centre is tried as a king move first.
+- **Every piece as a LaTeX letter** (`$\mathfrak{K}g6$`, one page): the piece becomes unknown
+  and is found by legality, the check sign, and the same search. A lone piece in a sentence
+  ("the ending of Q vs R") can't be recovered.
+- **NAGs set apart** (`Rh8 ?`): joined back to the move.
+- **Long runs:** requests now cap the output at 2,048 tokens, so a reader that loops on a
+  line can't hold the server for minutes.
+
 Saved OCR output goes in `fixtures-private/pages/ocr-out/<name>.md`. `test_saved_ocr_output_gives_the_main_line`
 checks it without running the model.
 

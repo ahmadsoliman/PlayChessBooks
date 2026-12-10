@@ -57,6 +57,9 @@ class LocalOcrReader:
         body = {
             "model": self.model,
             "temperature": 0,
+            # A page is well under 1,500 tokens. The cap stops a reader that loops on a
+            # line from running for minutes and slowing every other request.
+            "max_tokens": 2048,
             "messages": [
                 {
                     "role": "user",

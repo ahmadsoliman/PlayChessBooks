@@ -7,10 +7,11 @@ from pathlib import Path
 import chess.pgn
 import pytest
 
+from app.notation.main_line import infer_main_line
 from app.notation.tokens import tokenize
-from app.notation.tree import parse_notation
+from app.notation.tree import parse_notation, resolve_lookalikes
 from app.pipeline.errors import PipelineError
-from app.text.normalized import parse_markdown
+from app.text.normalized import normalize_text, parse_markdown
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PRIVATE = Path(__file__).parents[2] / "fixtures-private"
@@ -215,3 +216,50 @@ def test_misread_piece_is_not_guessed_when_two_readings_fit() -> None:
     with pytest.raises(PipelineError) as e:
         parse("**1 Ke3**", "4k3/8/7Q/8/8/8/8/2B1K3 w - - 0 1")
     assert e.value.code == "ILLEGAL_MOVE"
+
+
+def test_main_line_is_found_when_the_reader_lost_the_bold() -> None:
+    md = (
+        "A king ending.\n\n1 Kd2 Ke7\n\n1...Kf8 is too passive.\n\n"
+        "2 Kd3 Ke6 2...Kd6 was also fine.\n\n3 Ke4"
+    )
+    game = parse_notation("4k3/8/8/8/8/8/8/4K3 w - - 0 1", infer_main_line(parse_markdown(md))).game
+    assert [game.board().variation_san(list(game.mainline_moves()))] == [
+        "1. Kd2 Ke7 2. Kd3 Ke6 3. Ke4"
+    ]
+    after_kd2 = game.variations[0]
+    assert [v.san() for v in after_kd2.variations] == ["Ke7", "Kf8"]
+    after_kd3 = after_kd2.variations[0].variations[0]
+    assert [v.san() for v in after_kd3.variations] == ["Ke6", "Kd6"]
+
+
+def test_bold_text_is_left_as_it_is() -> None:
+    doc = parse_markdown("**1 Kd2** Ke7\n\n2 Kd3")
+    assert infer_main_line(doc) is doc
+
+
+def test_king_read_as_bishop_is_found_from_the_moves_after() -> None:
+    # 1 Bb3 is legal as a bishop move too, but then 2 Bb2 is legal for neither piece:
+    # only Kb3 followed by Kb2 reads the whole line.
+    game = parse("**1 Bb3 Kg8 2 Bb2**", "7k/8/8/8/2K5/8/2B5/8 w - - 0 1")
+    assert [m.uci() for m in game.mainline_moves()] == ["c4b3", "h8g8", "b3b2"]
+
+
+def test_resolve_lookalikes_keeps_the_printed_letter_when_both_fit() -> None:
+    board = chess.Board("7k/8/8/8/2K5/8/2B5/8 w - - 0 1")
+    assert resolve_lookalikes(board, ["Bb3"]) == [chess.Move.from_uci("c2b3")]
+
+
+def test_latex_piece_is_found_by_legality() -> None:
+    # Every piece written as a fraktur K: Rh1+ is the only reading that gives check.
+    game = parse(r"**1 $\mathfrak{K}h1+$ $\mathfrak{K}g7$**", "7k/8/8/8/8/8/6K1/1R6 w - - 0 1")
+    assert [m.uci() for m in game.mainline_moves()] == ["b1h1", "h8g7"]
+
+
+def test_latex_promotion_is_found_by_legality() -> None:
+    game = parse(r"**1 d8 $\mathfrak{K}$**", "8/3P4/8/8/8/8/k7/4K3 w - - 0 1")
+    assert [m.uci() for m in game.mainline_moves()] == ["d7d8q"]
+
+
+def test_nag_set_apart_from_its_move() -> None:
+    assert normalize_text("7 Rg6 Rh8 ? and 8...Kd7 !") == "7 Rg6 Rh8? and 8...Kd7!"
