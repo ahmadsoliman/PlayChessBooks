@@ -85,9 +85,8 @@ export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove
     api.current?.setAutoShapes(shapes ?? [])
   }, [shapes])
 
-  const choosePromotion = (piece: string | null) => {
-    if (promotion && piece) onMoveRef.current?.(promotion.from + promotion.to + piece)
-    else api.current?.set({ fen }) // cancelled: put the pawn back
+  const choosePromotion = (piece: string) => {
+    if (promotion) onMoveRef.current?.(promotion.from + promotion.to + piece)
     setPromotion(null)
   }
 
@@ -97,20 +96,20 @@ export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove
       {promotion && (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="Choose promotion piece"
+          // The panel stays until a piece is chosen: closing it without one left the pawn
+          // stuck on the last rank with the board locked.
           className="absolute inset-0 z-10 flex items-center justify-center bg-[#0c111e]/50 backdrop-blur-[2px]"
-          onClick={() => choosePromotion(null)}
         >
           <div className="flex gap-2 rounded-xl bg-surface p-3 shadow-float">
-            {PROMOTIONS.map(([p, glyph, name]) => (
+            {PROMOTIONS.map(([p, glyph, name], i) => (
               <button
                 key={p}
                 aria-label={name}
-                className="h-14 w-14 rounded text-4xl hover:bg-hover"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  choosePromotion(p)
-                }}
+                autoFocus={i === 0}
+                className="h-14 w-14 rounded-lg text-4xl hover:bg-hover"
+                onClick={() => choosePromotion(p)}
               >
                 {glyph}
               </button>

@@ -61,3 +61,25 @@ test('computer moves first when it has the move', async ({ page }) => {
   })
   await expect(page.getByText('Your move.')).toBeVisible()
 })
+
+test('the promotion panel stays open until a piece is chosen', async ({ page }) => {
+  await page.goto(`/board?fen=${encodeURIComponent('8/4P3/8/8/8/k7/8/K7 w - - 0 1')}`)
+  await page.getByRole('button', { name: 'Analyse in Explore' }).click()
+  await clickSquare(page, 'e7')
+  await clickSquare(page, 'e8')
+  const panel = page.getByRole('dialog', { name: 'Choose promotion piece' })
+  await expect(panel).toBeVisible()
+
+  // Clicking the board around the panel does not close it.
+  await clickSquare(page, 'a8')
+  await expect(panel).toBeVisible()
+
+  await panel.getByRole('button', { name: 'Knight' }).click()
+  await expect(panel).toBeHidden()
+  await expect(page.locator('cg-board piece.white.knight')).toHaveCount(1)
+  // The board still answers: Black can move.
+  await clickSquare(page, 'a3')
+  await clickSquare(page, 'b3')
+  await expect(page.locator('cg-board piece.black.king')).toHaveCount(1)
+  await expect(page.locator('cg-board square.last-move')).toHaveCount(2)
+})
