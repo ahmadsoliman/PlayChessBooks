@@ -6,6 +6,10 @@ import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import type { PageStatus } from './useLessonFinder'
 
+/** Stable ref callback: brings the region menu into view once, when it opens. */
+function revealMenu(el: HTMLDivElement | null) {
+  el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
 export const MENU_BUTTON =
   'w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink'
 
@@ -204,8 +208,9 @@ export function PageView(p: Props) {
                 {p.selected === r.id && mine && i === 0 && (
                   <div
                     role="dialog"
+                    ref={revealMenu}
                     aria-label={r.kind === 'lesson' ? 'Lesson' : 'Position'}
-                    className="absolute top-2 right-2 z-20 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
+                    className="absolute top-2 right-2 z-20 w-60 scroll-mt-24 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
                   >
                     {isEditing ? (
                       <>
