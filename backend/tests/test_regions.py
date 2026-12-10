@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Lesson regions on book pages (M11-01, M11-11, M11-12)."""
+
+from PIL import Image
+
+from app.pipeline.image import to_gray
+from app.pipeline.layout import PAGE_MIN_AREA, find_board, find_boards
+from app.pipeline.regions import TextItem, crop_region, detect_regions, split_lesson
+from app.pipeline.synth import render_book_page, render_diagram
+
+F = "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1"
+G = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
+
+
+def near(a: tuple[int, ...], b: tuple[int, ...], tol: int = 6) -> bool:
+    return all(abs(x - y) <= tol for x, y in zip(a, b, strict=True))
+
+
+def test_find_boards_returns_every_board_in_reading_order() -> None:
+    page, boxes = render_book_page([F, G] * 3, columns=2, lines_per_lesson=1, square=40)
+    hits = find_boards(to_gray(page), PAGE_MIN_AREA)
+    assert len(hits) == 6
+    # Reading order of the rows: top to bottom, then left to right within a row.
+    want = sorted(boxes, key=lambda b: (b[1], b[0]))
+    assert all(near(h.box, b) for h, b in zip(hits, want, strict=True))
+
+
+def test_find_board_is_the_largest() -> None:
+    page = Image.new("RGB", (1000, 700), "white")
+    page.paste(render_diagram(F, square=20), (40, 40))
+    page.paste(render_diagram(G, square=60), (400, 100))
+    quad = find_board(to_gray(page))
+    assert quad[:, 0].min() > 390  # the big one
+
+
+def test_one_column_page() -> None:
+    page, boxes = render_book_page([F, G])
+    found = detect_regions(page)
+    assert len(found.columns) == 1
+    assert [r.kind for r in found.regions] == ["lesson", "lesson"]
+    r1, r2 = found.regions
+    assert near(r1.board_box, boxes[0]) and near(r2.board_box, boxes[1])
+    # The first lesson's text stops before the second diagram.
+    assert r1.boxes[0][3] < boxes[1][1]
+    assert r1.boxes[0][3] > boxes[0][3] + 4 * 32  # five lines of text below the diagram
+    assert not r1.continues and not r2.continues
+    assert found.lead is None
+
+
+def test_two_columns_and_text_that_moves_to_the_next_column() -> None:
+    page, boxes = render_book_page([F, G, F, G], columns=2, lines_per_lesson=8)
+    found = detect_regions(page)
+    assert len(found.columns) == 2
+    assert len(found.regions) == 4
+    third = found.regions[2]
+    assert len(third.boxes) == 2  # the rest of its text is at the top of the next column
+    assert third.boxes[1][0] > page.width / 2 and third.boxes[1][3] < boxes[3][1]
+    crop = crop_region(page, third)
+    assert crop.height == sum(b[3] - b[1] for b in third.boxes)
+
+
+def test_text_that_runs_off_the_page_continues() -> None:
+    page, _ = render_book_page([F, G], lines_per_lesson=40)
+    found = detect_regions(page)
+    assert found.regions[-1].continues
+
+
+def test_text_at_the_top_is_the_lead_and_headings_stop_it() -> None:
+    page, _ = render_book_page([F], lead_lines=3)
+    found = detect_regions(page)
+    assert found.lead is not None and found.lead[3] < found.regions[0].board_box[1]
+    page, _ = render_book_page([F], heading="Chapter 3")
+    assert detect_regions(page).lead is None
+
+
+def test_exercise_page_gives_positions() -> None:
+    page, _ = render_book_page([F, G] * 3, columns=2, lines_per_lesson=1, square=40)
+    found = detect_regions(page)
+    assert [r.kind for r in found.regions] == ["position"] * 6
+
+
+def test_text_layer_decides_lesson_or_position() -> None:
+    page, _ = render_book_page([F, G], lines_per_lesson=3)
+    found = detect_regions(page)
+    first = found.regions[0].boxes[0]
+    x0, y0, x1, y1 = first
+    items = [TextItem("1...Ke7 2 Kg5", (x0 + 5, y1 - 40, x0 + 200, y1 - 20), 20)]
+    with_moves = detect_regions(page, items)
+    assert [r.kind for r in with_moves.regions] == ["lesson", "position"]
+
+
+def test_split_lesson_reads_only_the_largest_lesson_of_a_photo() -> None:
+    page, boxes = render_book_page([F, G])
+    layout = split_lesson(page)
+    x0, y0, x1, y1 = layout.board_box
+    assert layout.text is not None
+    # The text is the first lesson's, not the whole page below the first diagram.
+    assert layout.text.height < boxes[1][1] - boxes[0][3]

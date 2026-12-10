@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     rate_limit_per_ip: str = "20/hour"
+    regions_rate_limit_per_ip: str = "600/hour"  # finding lessons on PDF pages (PRD §24.3)
     tmp_dir: str = "/tmp/playchessbooks"
     job_timeout_s: float = 240
     trust_proxy_headers: bool = False

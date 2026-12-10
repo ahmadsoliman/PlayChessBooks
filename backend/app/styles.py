@@ -6,7 +6,8 @@ from typing import Literal, Protocol
 from PIL import Image
 
 from app.notation.main_line import infer_main_line
-from app.pipeline.layout import Layout, split_page
+from app.pipeline.layout import Layout
+from app.pipeline.regions import PageRegions, TextItem, detect_regions, split_lesson
 from app.pipeline.side import Side, side_to_move
 from app.text.normalized import NormalizedText
 
@@ -14,7 +15,13 @@ from app.text.normalized import NormalizedText
 class BookStyle(Protocol):
     id: str
 
-    def locate_regions(self, img: Image.Image) -> Layout: ...
+    def locate_regions(self, img: Image.Image) -> Layout:
+        """One lesson's image (a photo or a region crop) → diagram, side marker, text."""
+        ...
+
+    def detect_regions(self, page: Image.Image, items: list[TextItem] | None) -> PageRegions:
+        """Every lesson on a book page (PRD §24.3)."""
+        ...
 
     def side_to_move(
         self, placement: str, marker: str | None, first_move: str | None, first_san: str | None
@@ -29,7 +36,10 @@ class FigurineWB:
     id = "figurine-wb"
 
     def locate_regions(self, img: Image.Image) -> Layout:
-        return split_page(img)
+        return split_lesson(img)
+
+    def detect_regions(self, page: Image.Image, items: list[TextItem] | None) -> PageRegions:
+        return detect_regions(page, items)
 
     def side_to_move(
         self, placement: str, marker: str | None, first_move: str | None, first_san: str | None

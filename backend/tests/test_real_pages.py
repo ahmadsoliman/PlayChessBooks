@@ -26,7 +26,7 @@ from PIL import Image
 from app.notation.tree import parse_notation
 from app.pipeline.board import ChessQReader
 from app.pipeline.layout import split_page
-from app.pipeline.run import Readers, analyze, first_bold_move
+from app.pipeline.run import LessonSource, Readers, analyze, first_bold_move
 from app.providers.text_readers import TextReader
 from app.settings import get_settings
 from app.styles import STYLES
@@ -120,7 +120,7 @@ def test_whole_page_is_read(name: str) -> None:  # pragma: no cover - needs a te
     """The full pipeline on the photo: the main line must match the book exactly."""
     readers = Readers(board=ChessQReader(MODEL), text=_text_reader())
     data = (PAGES / f"{name}.png").read_bytes()
-    result = asyncio.run(analyze(data, readers, STYLE))
+    result = asyncio.run(analyze(LessonSource(data), readers, STYLE))
     got = chess.pgn.read_game(io.StringIO(result.pgn))
     assert got is not None
     expected = golden(name)

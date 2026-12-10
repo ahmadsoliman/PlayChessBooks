@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import Request
 
@@ -21,6 +21,8 @@ class Services:
     jobs: JobStore
     limiter: RateLimiter
     readers: Callable[[], Readers]
+    # Finding lessons on a book page is cheap and done page by page, so it has its own bucket.
+    regions_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("600/hour"))
 
 
 def default_services(settings: Settings) -> Services:
@@ -37,6 +39,7 @@ def default_services(settings: Settings) -> Services:
         jobs=JobStore(settings.tmp_dir, settings.job_timeout_s),
         limiter=RateLimiter(settings.rate_limit_per_ip),
         readers=readers,
+        regions_limiter=RateLimiter(settings.regions_rate_limit_per_ip),
     )
 
 

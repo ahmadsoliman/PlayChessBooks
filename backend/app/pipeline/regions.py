@@ -1,0 +1,297 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Lesson regions on a book page (PRD §24.3): each diagram with the text that belongs to it.
+
+The same rules serve a whole PDF page (the book viewer draws the regions) and a photo with
+several diagrams (the photo is cut to the largest diagram's region before it is read), so the
+two imports can't drift apart.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from statistics import median
+from typing import Literal
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+from PIL import Image
+
+from app.pipeline.image import to_gray
+from app.pipeline.layout import PAGE_MIN_AREA, BoardHit, Layout, find_boards, split_page, stack
+
+Box = tuple[int, int, int, int]  # x0, y0, x1, y1 in page pixels
+
+
+@dataclass
+class TextItem:
+    """A run of text from a PDF's text layer, in page pixels."""
+
+    text: str
+    box: Box
+    size: float  # font height in pixels
+    bold: bool = False
+
+
+@dataclass
+class Line:
+    y0: int
+    y1: int
+    x0: int
+    x1: int
+    heading: bool = False
+
+
+@dataclass
+class Column:
+    x0: int
+    x1: int
+    lines: list[Line] = field(default_factory=list)
+
+
+@dataclass
+class LessonRegion:
+    id: str
+    boxes: list[Box]  # the first box holds the diagram; a second one is a continuation
+    board_box: Box
+    kind: Literal["lesson", "position"]
+    score: float
+    continues: bool  # the text runs on to the top of the next page
+
+
+@dataclass
+class PageRegions:
+    width: int
+    height: int
+    regions: list[LessonRegion]
+    columns: list[tuple[int, int]]
+    # Text at the top of the first column, before any diagram or heading: the end of a
+    # lesson that started on the previous page.
+    lead: Box | None
+
+
+# Move numbers as books print them: "1 Ne2", "12.Kf3", "1...Ke7", "5…h5".
+MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(\.{1,3}|…)?\s*[KQRBNO♔-♟a-h]")
+
+
+def _ink(gray: NDArray[np.uint8]) -> NDArray[np.uint8]:
+    _, binary = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    return np.asarray(binary, dtype=np.uint8)
+
+
+def _runs(mask: NDArray[np.bool_], max_gap: int = 0) -> list[tuple[int, int]]:
+    """Runs of True as (start, end) pairs, joining runs split by gaps up to `max_gap`."""
+    runs: list[tuple[int, int]] = []
+    start = None
+    for i, on in enumerate(mask.tolist()):
+        if on and start is None:
+            start = i
+        elif not on and start is not None:
+            runs.append((start, i))
+            start = None
+    if start is not None:
+        runs.append((start, len(mask)))
+    joined: list[tuple[int, int]] = []
+    for r in runs:
+        if joined and r[0] - joined[-1][1] <= max_gap:
+            joined[-1] = (joined[-1][0], r[1])
+        else:
+            joined.append(r)
+    return joined
+
+
+def find_columns(ink: NDArray[np.uint8], boards: list[BoardHit]) -> list[tuple[int, int]]:
+    """Text columns from the vertical white space between them."""
+    h, w = ink.shape
+    filled = ink.copy()
+    for b in boards:  # a board counts as ink, so blank squares don't open a gap
+        x0, y0, x1, y1 = b.box
+        filled[y0:y1, x0:x1] = 1
+    profile = filled.sum(axis=0)
+    has_ink = profile > max(1, int(0.002 * h))
+    runs = _runs(has_ink, max_gap=int(0.025 * w))
+    # Narrow runs (a diagram label beside the board, a page number) join their neighbour.
+    min_w = 0.15 * w
+    cols: list[list[int]] = []
+    for x0, x1 in runs:
+        if cols and (x1 - x0 < min_w or cols[-1][1] - cols[-1][0] < min_w):
+            cols[-1][1] = x1
+        else:
+            cols.append([x0, x1])
+    return [(c[0], c[1]) for c in cols]
+
+
+def find_lines(ink: NDArray[np.uint8], x0: int, x1: int, boards: list[BoardHit]) -> list[Line]:
+    """Text lines in one column (boards masked out), from the horizontal ink profile."""
+    part = ink[:, x0:x1].copy()
+    for b in boards:
+        bx0, by0, bx1, by1 = b.box
+        part[by0:by1, max(bx0 - x0, 0) : max(bx1 - x0, 0)] = 0
+    rows = part.sum(axis=1) > 0
+    lines = []
+    for y0, y1 in _runs(rows, max_gap=1):
+        if y1 - y0 < 3:  # specks
+            continue
+        xs = np.flatnonzero(part[y0:y1].any(axis=0))
+        lines.append(Line(y0, y1, x0 + int(xs[0]), x0 + int(xs[-1]) + 1))
+    return lines
+
+
+def _mark_headings(lines: list[Line], items: list[TextItem] | None, body_h: float) -> None:
+    """Headings: lines set clearly larger than the body text (sizes from the text layer when
+    there is one, else line heights)."""
+    if not items:
+        for line in lines:
+            line.heading = line.y1 - line.y0 > 1.5 * body_h
+        return
+    body = median(i.size for i in items)
+    for line in lines:
+        sizes = [i.size for i in items if line.y0 <= (i.box[1] + i.box[3]) / 2 < line.y1]
+        line.heading = bool(sizes) and max(sizes) > 1.3 * body
+
+
+def _text_in(items: list[TextItem] | None, box: Box) -> str:
+    if not items:
+        return ""
+    x0, y0, x1, y1 = box
+    return " ".join(
+        i.text
+        for i in items
+        if x0 <= (i.box[0] + i.box[2]) / 2 < x1 and y0 <= (i.box[1] + i.box[3]) / 2 < y1
+    )
+
+
+def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> PageRegions:
+    gray = to_gray(img)
+    h, w = gray.shape
+    ink = _ink(gray)
+    boards = find_boards(gray, PAGE_MIN_AREA)
+    columns = [Column(x0, x1) for x0, x1 in find_columns(ink, boards)]
+    for col in columns:
+        col.lines = find_lines(ink, col.x0, col.x1, boards)
+    all_lines = [ln for c in columns for ln in c.lines]
+    body_h = median([ln.y1 - ln.y0 for ln in all_lines]) if all_lines else 0.0
+    for col in columns:
+        _mark_headings(col.lines, items, body_h)
+    # Text that reaches this far down fills its column, so the lesson may go on elsewhere.
+    # Pages have about the same margin at the top and the bottom.
+    top_margin = min([ln.y0 for ln in all_lines] + [b.box[1] for b in boards], default=0)
+    content_end = h - top_margin - 3 * body_h
+
+    def column_of(b: BoardHit) -> int:
+        cx = (b.box[0] + b.box[2]) / 2
+        return min(
+            range(len(columns)),
+            key=lambda i: 0 if columns[i].x0 <= cx < columns[i].x1 else abs(cx - columns[i].x0),
+        )
+
+    by_col: dict[int, list[BoardHit]] = {}
+    for b in boards:
+        by_col.setdefault(column_of(b), []).append(b)
+
+    def stop_after(ci: int, y: int) -> int:
+        """Where text that starts at `y` in column `ci` ends: the next diagram or heading."""
+        col = columns[ci]
+        stops = [b.box[1] for b in by_col.get(ci, []) if b.box[1] > y]
+        stops += [ln.y0 for ln in col.lines if ln.heading and ln.y0 > y]
+        return min(stops, default=h)
+
+    def head_of(ci: int) -> Box | None:
+        """The text at the top of column `ci`, before its first diagram or heading."""
+        col = columns[ci]
+        if not col.lines:
+            return None
+        end = stop_after(ci, -1)
+        lines = [ln for ln in col.lines if ln.y1 <= end]
+        if not lines:
+            return None
+        return (col.x0, lines[0].y0, col.x1, lines[-1].y1)
+
+    regions: list[LessonRegion] = []
+    pad = max(2, int(0.004 * h))
+    xpad = max(2, int(0.008 * w))
+
+    def grow(b: Box) -> Box:
+        """A border just outside the text and the diagram, not on them."""
+        return (max(b[0] - xpad, 0), max(b[1] - pad, 0), min(b[2] + xpad, w), min(b[3] + pad, h))
+
+    for ci, col in enumerate(columns):
+        col_boards = sorted(by_col.get(ci, []), key=lambda b: (b.box[1], b.box[0]))
+        for b in col_boards:
+            bx0, by0, bx1, by1 = b.box
+            # Diagrams side by side share the column: split it half-way between them.
+            row = [o for o in col_boards if abs(o.box[1] - by0) < 0.5 * (by1 - by0)]
+            row.sort(key=lambda o: o.box[0])
+            k = row.index(b)
+            x0 = col.x0 if k == 0 else (row[k - 1].box[2] + bx0) // 2
+            x1 = col.x1 if k == len(row) - 1 else (bx1 + row[k + 1].box[0]) // 2
+            # Text below the diagram, up to the next diagram (in any row below) or heading.
+            stop = stop_after(ci, by1 - 1)
+            below = [ln for ln in col.lines if ln.y0 >= by1 - pad and ln.y1 <= stop]
+            if len(row) > 1:
+                below = [ln for ln in below if x0 <= (ln.x0 + ln.x1) / 2 < x1]
+            bottom = below[-1].y1 if below else by1
+            # The label and side marker beside the diagram may start a little above it.
+            beside = [ln for ln in col.lines if ln.y1 > by0 and ln.y0 < by1]
+            top = min([by0] + [ln.y0 for ln in beside])
+            boxes: list[Box] = [grow((x0, top, x1, bottom))]
+            reaches_end = stop == h and len(row) == 1 and bottom >= content_end
+            continues = False
+            if reaches_end and below:
+                nxt = ci + 1
+                cont = head_of(nxt) if nxt < len(columns) else None
+                if cont:
+                    boxes.append(grow(cont))
+                elif nxt >= len(columns):
+                    continues = True
+
+            text = " ".join(_text_in(items, box) for box in boxes)
+            n_lines = len(below) + (
+                sum(1 for ln in columns[ci + 1].lines if ln.y1 <= boxes[1][3])
+                if len(boxes) > 1
+                else 0
+            )
+            # A lesson has move numbers in its text (or, without a text layer, a few lines).
+            lesson = bool(MOVE_NUMBER.search(text)) if items else n_lines >= 3
+            kind: Literal["lesson", "position"] = "lesson" if lesson else "position"
+            if not lesson:
+                continues = False
+            regions.append(
+                LessonRegion(
+                    id=f"r{len(regions) + 1}",
+                    boxes=boxes,
+                    board_box=b.box,
+                    kind=kind,
+                    score=round(min(1.0, b.score * 1.6), 2),
+                    continues=continues,
+                )
+            )
+
+    head = head_of(0) if columns else None
+    lead = grow(head) if head else None
+    return PageRegions(w, h, regions, [(c.x0, c.x1) for c in columns], lead)
+
+
+def crop_region(img: Image.Image, region: LessonRegion) -> Image.Image:
+    """The region as one image: its boxes stacked top to bottom."""
+    return stack([img.crop(box) for box in region.boxes])
+
+
+def split_lesson(img: Image.Image) -> Layout:
+    """A photo or crop of one lesson → diagram, side marker and text (PRD §7.1).
+
+    When the photo holds several diagrams, only the largest one's region is read, so the
+    text of the other lessons on the page doesn't end up in this one.
+    """
+    if len(find_boards(to_gray(img))) <= 1:
+        return split_page(img)
+    regions = detect_regions(img).regions
+    if not regions:
+        return split_page(img)
+
+    def area(r: LessonRegion) -> int:
+        x0, y0, x1, y1 = r.board_box
+        return (x1 - x0) * (y1 - y0)
+
+    return split_page(crop_region(img, max(regions, key=area)))

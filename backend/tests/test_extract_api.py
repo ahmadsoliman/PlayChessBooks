@@ -291,3 +291,93 @@ def test_fen_problems_legal() -> None:
     from app.pipeline.board import fen_problems
 
     assert fen_problems(SAMPLE_FEN) == []
+
+
+def test_regions_endpoint(tmp_path: Path) -> None:
+    from app.pipeline.synth import render_book_page
+
+    page, boxes = render_book_page([SAMPLE_FEN, "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"])
+    buf = io.BytesIO()
+    page.save(buf, "PNG")
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    r = client.post("/api/v1/regions", files={"image": ("p.png", buf.getvalue(), "image/png")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [x["kind"] for x in body["regions"]] == ["lesson", "lesson"]
+    x0, y0, x1, y1 = body["regions"][0]["boardBox"]
+    assert abs(x0 - boxes[0][0] / page.width) < 0.01 and abs(y0 - boxes[0][1] / page.height) < 0.01
+    assert len(body["columns"]) == 1 and body["lead"] is None
+
+
+def test_regions_has_its_own_rate_limit(tmp_path: Path) -> None:
+    client, services = make_client(
+        tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)), rate="1/hour"
+    )
+    services.regions_limiter = RateLimiter("2/hour")
+    files = {"image": ("p.png", page_png(), "image/png")}
+    assert client.post("/api/v1/regions", files=files).status_code == 200
+    assert client.post("/api/v1/regions", files=files).status_code == 200
+    assert client.post("/api/v1/regions", files=files).status_code == 429
+    assert post(client, page_png()).status_code == 202  # reading still has its token
+
+
+def test_regions_rejects_bad_page_text(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    r = client.post(
+        "/api/v1/regions",
+        files={"image": ("p.png", page_png(), "image/png")},
+        data={"text": "not json"},
+    )
+    assert r.status_code == 400
+
+
+def _layer(md: str) -> str:
+    import json
+
+    from tests.test_text_layer import layout_markdown
+
+    return json.dumps([i.model_dump() for i in layout_markdown(md)])
+
+
+def test_text_layer_is_read_before_ocr(tmp_path: Path) -> None:
+    ocr = StubText("local_ocr", "nothing useful")
+    client, services = make_client(tmp_path, Readers(StubBoard(), ocr))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            files={"image": ("page.png", page_png(), "image/png")},
+            data={"startFen": SAMPLE_FEN, "textLayer": _layer(SAMPLE_MD)},
+        )
+        body = wait(client, r.json()["jobId"])
+        job = next(iter(services.jobs.jobs.values()))
+    assert body["status"] == "done", body
+    assert body["lesson"]["headers"]["White"] == "Nakamura"
+    assert body["lesson"]["readingNotes"] == []
+    assert ocr.calls == 0
+    assert job.analysis is not None and job.analysis.text_reader == "text_layer"
+
+
+def test_broken_text_layer_falls_back_to_ocr(tmp_path: Path) -> None:
+    ocr = StubText("local_ocr", SAMPLE_MD)
+    client, services = make_client(tmp_path, Readers(StubBoard(), ocr))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            files={"image": ("page.png", page_png(), "image/png")},
+            data={"startFen": SAMPLE_FEN, "textLayer": _layer("**1...Ke7 2 Kg5 Ke3**")},
+        )
+        body = wait(client, r.json()["jobId"])
+        job = next(iter(services.jobs.jobs.values()))
+    assert body["status"] == "done"
+    assert ocr.calls == 1
+    assert job.analysis is not None and job.analysis.text_reader == "local_ocr"
+
+
+def test_bad_text_layer_json_is_rejected(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    r = client.post(
+        "/api/v1/extract",
+        files={"image": ("page.png", page_png(), "image/png")},
+        data={"textLayer": '[{"text": 1}]'},
+    )
+    assert r.status_code == 400

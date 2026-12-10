@@ -33,18 +33,32 @@ def order_corners(pts: NDArray[np.float32]) -> Quad:
     )
 
 
-def find_board(gray: NDArray[np.uint8]) -> Quad:
-    """The largest near-square quadrilateral that looks like an 8x8 board."""
+@dataclass
+class BoardHit:
+    quad: Quad
+    box: tuple[int, int, int, int]  # x0, y0, x1, y1 in page pixels
+    area: float
+    score: float  # checker_score of the warped board, 0..1
+
+
+# A photo of one diagram: the board is large. A book page can hold 6-12 small diagrams.
+PHOTO_MIN_AREA = 0.03
+PAGE_MIN_AREA = 0.008
+
+
+def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> list[BoardHit]:
+    """Every near-square quadrilateral that looks like an 8x8 board, in reading order
+    (top to bottom, then left to right for boards side by side)."""
     h, w = gray.shape
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
     _, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
     # Close small gaps in the frame so it forms one contour.
     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    best: tuple[float, Quad] | None = None
+    hits: list[BoardHit] = []
     for c in contours:
         area = cv2.contourArea(c)
-        if area < 0.03 * h * w:
+        if area < min_area * h * w:
             continue
         approx = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
         if len(approx) != 4 or not cv2.isContourConvex(approx):
@@ -57,11 +71,27 @@ def find_board(gray: NDArray[np.uint8]) -> Quad:
         score = checker_score(warp(gray, quad, 256))
         if score < 0.15:
             continue
-        if best is None or area > best[0]:
-            best = (area, quad)
-    if best is None:
+        x0, y0 = np.floor(quad.min(axis=0)).astype(int)
+        x1, y1 = np.ceil(quad.max(axis=0)).astype(int)
+        box = (max(int(x0), 0), max(int(y0), 0), min(int(x1), w), min(int(y1), h))
+        hits.append(BoardHit(quad, box, float(area), score))
+    # Rows of boards: boards whose tops are within half a board height share a row.
+    hits.sort(key=lambda b: b.box[1])
+    rows: list[list[BoardHit]] = []
+    for b in hits:
+        if rows and b.box[1] - rows[-1][0].box[1] < 0.5 * (b.box[3] - b.box[1]):
+            rows[-1].append(b)
+        else:
+            rows.append([b])
+    return [b for row in rows for b in sorted(row, key=lambda b: b.box[0])]
+
+
+def find_board(gray: NDArray[np.uint8]) -> Quad:
+    """The largest board in the image."""
+    hits = find_boards(gray)
+    if not hits:
         raise PipelineError("BOARD_NOT_FOUND", "No chess diagram was found in the image.")
-    return best[1]
+    return max(hits, key=lambda b: b.area).quad
 
 
 def warp(gray_or_rgb: NDArray[np.uint8], quad: Quad, size: int) -> NDArray[np.uint8]:
@@ -116,11 +146,11 @@ def split_page(img: Image.Image) -> Layout:
         parts.append(img.crop((0, y1, w, h)))
     if y0 > 0.15 * h:
         parts.insert(0, img.crop((0, 0, w, y0)))
-    text = _stack(parts) if parts else None
+    text = stack(parts) if parts else None
     return Layout(quad, board, side_marker, text, (int(x0), int(y0), int(x1), int(y1)))
 
 
-def _stack(parts: list[Image.Image]) -> Image.Image:
+def stack(parts: list[Image.Image]) -> Image.Image:
     width = max(p.width for p in parts)
     out = Image.new("RGB", (width, sum(p.height for p in parts)), "white")
     y = 0
