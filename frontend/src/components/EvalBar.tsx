@@ -12,7 +12,7 @@ export function EvalBar({ orientation, fen }: { orientation: Color; fen: string 
   const whitePct = `${(share * 100).toFixed(1)}%`
   return (
     <div
-      className={`relative mr-1.5 flex w-4 shrink-0 overflow-hidden rounded-sm bg-stone-800 lg:w-5 ${
+      className={`relative mr-1.5 flex w-4 shrink-0 overflow-hidden rounded-full bg-[#1b2236] shadow-[inset_0_0_0_1px_var(--line)] lg:w-5 ${
         orientation === 'white' ? 'flex-col-reverse' : 'flex-col'
       }`}
       role="meter"
@@ -23,11 +23,14 @@ export function EvalBar({ orientation, fen }: { orientation: Color; fen: string 
       aria-valuetext={line ? formatScore(line.score) : 'Thinking'}
       data-testid="eval-bar"
     >
-      <div className="bg-stone-100 transition-[height] duration-500" style={{ height: whitePct }} />
+      <div
+        className="bg-[#f1f3f8] transition-[height] duration-700 ease-[var(--ease-snap)]"
+        style={{ height: whitePct }}
+      />
       {line && (
         <span
           className={`absolute left-0 w-full text-center text-[9px] font-bold ${
-            share >= 0.5 ? 'text-stone-800' : 'text-stone-100'
+            share >= 0.5 ? 'text-[#1b2236]' : 'text-[#f1f3f8]'
           } ${share >= 0.5 === (orientation === 'white') ? 'bottom-1' : 'top-1'}`}
         >
           {formatScore(line.score).replace('+', '')}

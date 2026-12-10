@@ -32,18 +32,18 @@ export function MoveChip({
       data-node-id={n.id}
       aria-current={current ? 'step' : undefined}
       onClick={() => goTo(n.id)}
-      className={`mx-0.5 rounded px-1 py-0.5 whitespace-nowrap transition-colors hover:bg-stone-200 ${
+      className={`mx-0.5 rounded px-1 py-0.5 whitespace-nowrap transition-colors hover:bg-hover ${
         bold ? 'font-bold' : ''
-      } ${current ? 'bg-amber-200 ring-2 ring-amber-500 hover:bg-amber-200' : ''}`}
+      } ${current ? 'bg-marker text-on-marker shadow-[0_0_0_2px_var(--marker)] hover:bg-marker' : ''}`}
     >
       {moveLabel(tree, n, forceNumber)}
       {nag && (
-        <span className={`ml-0.5 font-bold ${nag.text}`} title={nag.label}>
+        <span className={`ml-0.5 font-bold ${current ? '' : nag.text}`} title={nag.label}>
           {nag.glyph}
         </span>
       )}
       {evals.map((e) => (
-        <span key={e.glyph} className="ml-1 text-xs text-stone-600" title={e.label}>
+        <span key={e.glyph} className="ml-1 text-xs text-ink-soft" title={e.label}>
           {e.glyph}
         </span>
       ))}
@@ -55,7 +55,7 @@ export function CommentBlocks({ blocks, inline }: { blocks: TextBlock[]; inline?
   if (!blocks.length) return null
   if (inline) {
     return (
-      <span className="text-stone-700">
+      <span className="text-ink-soft">
         {' '}
         {blocks.map((b, i) => (
           <Segments key={i} block={b} />
@@ -66,7 +66,7 @@ export function CommentBlocks({ blocks, inline }: { blocks: TextBlock[]; inline?
   return (
     <>
       {blocks.map((b, i) => (
-        <p key={i} className="my-2 leading-relaxed text-stone-800">
+        <p key={i} className="my-2 leading-relaxed text-ink">
           <Segments block={b} />
         </p>
       ))}
@@ -87,7 +87,7 @@ function Segments({ block }: { block: TextBlock }) {
           return (
             <button
               key={i}
-              className="font-semibold text-blue-700 underline decoration-dotted"
+              className="font-semibold text-link underline decoration-dotted underline-offset-2"
               onClick={() => setRef({ kind: 'square', square: seg.square })}
             >
               {seg.text}
@@ -99,7 +99,7 @@ function Segments({ block }: { block: TextBlock }) {
         return (
           <button
             key={i}
-            className="font-semibold text-blue-700 underline decoration-dotted"
+            className="font-semibold text-link underline decoration-dotted underline-offset-2"
             title={`Show ${seg.san} on the board; tap again to play it`}
             onClick={() => {
               const s = useLesson.getState()

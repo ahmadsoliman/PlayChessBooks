@@ -19,7 +19,7 @@ export function GuessBar() {
         </span>
         <button
           onClick={skip}
-          className="rounded border border-stone-400 px-2 py-1 text-sm hover:bg-white"
+          className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover"
         >
           Show the move
         </button>
@@ -37,7 +37,7 @@ export function GuessBar() {
     <div
       role="status"
       className={`border-t px-4 py-3 text-sm ${
-        feedback.kind === 'match' ? 'border-green-300 bg-green-50' : 'border-stone-300 bg-stone-50'
+        feedback.kind === 'match' ? 'border-green-300 bg-green-50' : 'border-line bg-sunken'
       }`}
     >
       {feedback.kind === 'match' ? '✓ ' : ''}

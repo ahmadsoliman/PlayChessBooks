@@ -37,7 +37,7 @@ export function Controls() {
 
   return (
     <div
-      className="flex touch-pan-y items-center justify-center gap-1 py-2 select-none"
+      className="flex touch-pan-y items-center justify-center gap-0 py-2 select-none sm:gap-1"
       onPointerDown={(e) => {
         if (e.pointerType !== 'mouse') swipeX.current = e.clientX
       }}
@@ -75,7 +75,7 @@ export function Controls() {
       <NavButton label="End of line (End)" onClick={s.end} disabled={atEnd}>
         ⇥
       </NavButton>
-      <span className="mx-1 h-6 w-px bg-stone-300" />
+      <span className="mx-0.5 h-6 w-px bg-line sm:mx-1" />
       <NavButton label="Flip board (F)" onClick={s.flip}>
         ⇅
       </NavButton>
@@ -85,10 +85,12 @@ export function Controls() {
           usePlay.getState().openSetup(currentFen(s), s.temp ? null : s.currentId)
           s.setMode('play')
         }}
-        className="ml-1 rounded-md border border-stone-300 px-2 py-1.5 text-sm hover:bg-stone-200"
+        className="ml-1 shrink-0 rounded-full border border-line-strong px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-hover"
         title="Play this position against the computer"
+        aria-label="Play from here"
       >
-        Play from here
+        <span className="sm:hidden">Play</span>
+        <span className="hidden sm:inline">Play from here</span>
       </button>
     </div>
   )
@@ -124,7 +126,7 @@ function NavButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-11 w-11 items-center justify-center rounded-md text-2xl text-stone-700 hover:bg-stone-200 disabled:opacity-30 disabled:hover:bg-transparent aria-pressed:bg-green-100 aria-pressed:text-green-800"
+      className="flex h-11 w-9 items-center justify-center rounded-full text-2xl text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:w-11"
     >
       {children}
     </button>

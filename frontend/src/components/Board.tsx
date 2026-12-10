@@ -5,7 +5,7 @@ import type { Api } from '@lichess-org/chessground/api'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
 import '@lichess-org/chessground/assets/chessground.base.css'
-import '@lichess-org/chessground/assets/chessground.brown.css'
+import '../styles/board.css'
 import '@lichess-org/chessground/assets/chessground.cburnett.css'
 import { useEffect, useRef, useState } from 'react'
 import { BRUSHES } from '../lib/brushes'
@@ -98,15 +98,15 @@ export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove
         <div
           role="dialog"
           aria-label="Choose promotion piece"
-          className="absolute inset-0 z-10 flex items-center justify-center bg-black/40"
+          className="absolute inset-0 z-10 flex items-center justify-center bg-[#0c111e]/50 backdrop-blur-[2px]"
           onClick={() => choosePromotion(null)}
         >
-          <div className="flex gap-2 rounded-lg bg-white p-3 shadow-xl">
+          <div className="flex gap-2 rounded-xl bg-surface p-3 shadow-float">
             {PROMOTIONS.map(([p, glyph, name]) => (
               <button
                 key={p}
                 aria-label={name}
-                className="h-14 w-14 rounded text-4xl hover:bg-stone-200"
+                className="h-14 w-14 rounded text-4xl hover:bg-hover"
                 onClick={(e) => {
                   e.stopPropagation()
                   choosePromotion(p)

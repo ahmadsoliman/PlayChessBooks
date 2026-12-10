@@ -43,7 +43,7 @@ export function NavCard() {
     }
     return (
       <Card tone="sky" testId="fork-card">
-        <span className="w-full text-xs font-semibold text-stone-500 uppercase">Choose a line</span>
+        <span className="w-full text-xs font-semibold text-ink-soft">Choose a line</span>
         {cur.children.map((c, i) => {
           const nag = moveNag(c.nags)
           return (
@@ -86,7 +86,7 @@ function Card({
 }) {
   const tones = {
     sky: 'border-sky-300 bg-sky-50',
-    stone: 'border-stone-300 bg-stone-50',
+    stone: 'border-line bg-sunken',
     violet: 'border-violet-300 bg-violet-50',
   }
   return (
@@ -111,10 +111,10 @@ function Btn({
   return (
     <button
       onClick={onClick}
-      className={`rounded px-2.5 py-1 ${
+      className={`rounded-full px-3 py-1.5 font-medium ${
         primary
-          ? 'bg-stone-800 text-white hover:bg-stone-700'
-          : 'border border-stone-400 bg-white hover:bg-stone-100'
+          ? 'bg-primary text-on-primary hover:bg-primary-hover'
+          : 'border border-line bg-surface hover:bg-hover'
       }`}
     >
       {children}

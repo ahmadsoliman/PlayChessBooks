@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { ReactNode } from 'react'
 import { navigate } from '../lib/router'
+import { ThemeToggle } from './ThemeToggle'
 
 export function Link({
   to,
@@ -29,22 +30,43 @@ export function Link({
   )
 }
 
-/** Header of the library, import and about screens. */
+/** The knight mark and name, used in every header. */
+export function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      to="/"
+      aria-label="PlayChessBooks home"
+      className="group inline-flex items-center gap-2 rounded-md font-book text-lg font-semibold tracking-tight text-ink"
+    >
+      <span
+        aria-hidden="true"
+        className="logo-knight h-8 w-8 rounded-lg bg-primary transition-transform duration-300 ease-[var(--ease-snap)] group-hover:-rotate-12"
+      />
+      <span className={compact ? 'hidden sm:inline' : ''}>PlayChessBooks</span>
+    </Link>
+  )
+}
+
+export const NAV_LINK =
+  'rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink'
+
+/** Header of the library, import, set up and about screens. */
 export function TopBar({ children }: { children?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-stone-300 bg-white px-4 py-2">
-      <Link to="/" className="text-lg font-bold tracking-tight">
-        ♞ PlayChessBooks
-      </Link>
-      <nav className="ml-auto flex items-center gap-1 text-sm">
-        {children}
-        <Link to="/library" className="rounded-md px-3 py-2 hover:bg-stone-200">
-          Library
-        </Link>
-        <Link to="/about" className="rounded-md px-3 py-2 hover:bg-stone-200">
-          About
-        </Link>
-      </nav>
+    <header className="sticky top-0 z-30 border-b border-line-soft bg-canvas/80 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center gap-x-1 px-3 py-2 sm:px-5">
+        <Logo compact />
+        <nav className="ml-auto flex items-center gap-0.5">
+          {children}
+          <Link to="/library" className={NAV_LINK}>
+            Library
+          </Link>
+          <Link to="/about" className={NAV_LINK}>
+            About
+          </Link>
+          <ThemeToggle />
+        </nav>
+      </div>
     </header>
   )
 }

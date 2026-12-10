@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The landing page at / (PRD §23).
-import '@fontsource-variable/literata'
 import { useEffect, useState, type ReactNode } from 'react'
 import { listLessons } from '../../lib/library'
 import { SAMPLE_ID } from '../../lib/unsaved'
-import { Link } from '../TopBar'
+import { Link, TopBar } from '../TopBar'
 import { EditorDemo, PlayDemo, StudyDemo } from './FeatureDemos'
 import { HeroDemo } from './HeroDemo'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
-const PRIMARY = `inline-block rounded-md bg-ink px-5 py-3 font-medium text-white hover:bg-ink/85 ${FOCUS}`
-const SECONDARY = `inline-block rounded-md border border-ink/40 bg-white px-5 py-3 font-medium text-ink hover:border-ink ${FOCUS}`
-const QUIET = `font-medium text-ink underline decoration-rule decoration-2 underline-offset-4 hover:decoration-ink ${FOCUS}`
+const FOCUS = ''
+const PRIMARY = `inline-flex items-center rounded-full bg-primary px-6 py-3 font-semibold text-on-primary shadow-lift hover:bg-primary-hover ${FOCUS}`
+const SECONDARY = `inline-flex items-center rounded-full border border-line bg-surface px-6 py-3 font-semibold text-ink hover:border-ink-soft ${FOCUS}`
+const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3px] underline-offset-[5px] hover:decoration-ink ${FOCUS}`
 
 const STEPS = [
   {
@@ -61,24 +60,12 @@ export function LandingScreen() {
 
   return (
     <div className="min-h-dvh bg-page text-ink">
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
-        <Link to="/" className={`font-book text-xl font-semibold tracking-tight ${FOCUS}`}>
-          ♞ PlayChessBooks
-        </Link>
-        <nav className="ml-auto flex items-center gap-1 text-sm">
-          <Link to="/library" className={`rounded-md px-3 py-2 hover:bg-white ${FOCUS}`}>
-            Library
-          </Link>
-          <Link to="/about" className={`rounded-md px-3 py-2 hover:bg-white ${FOCUS}`}>
-            About
-          </Link>
-        </nav>
-      </header>
+      <TopBar />
 
       <main className="mx-auto max-w-6xl px-5">
         <section className="grid items-center gap-10 pt-6 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:gap-16 lg:pt-12">
           <div>
-            <h1 className="font-book text-[clamp(2.6rem,6.5vw,4.6rem)] leading-[1.02] font-semibold tracking-tight">
+            <h1 className="font-book text-[clamp(2.7rem,7vw,5rem)] leading-[0.98] font-semibold tracking-[-0.03em]">
               Play through your chess books.
             </h1>
             <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-ink-soft">
@@ -114,7 +101,7 @@ export function LandingScreen() {
             {STEPS.map((s, k) => (
               <li key={s.title} className="flex gap-4">
                 <span
-                  className="font-book text-5xl leading-none font-light text-ink/35"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface font-book text-xl font-semibold text-ink"
                   aria-hidden="true"
                 >
                   {k + 1}

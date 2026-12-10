@@ -6,7 +6,7 @@ import { InlineLine } from '../study/BookText'
 export function MoveTree() {
   const tree = useLesson((s) => s.tree)!
   const first = tree.root.children
-  if (!first.length) return <p className="text-stone-500">No moves.</p>
+  if (!first.length) return <p className="text-ink-faint">No moves.</p>
   return (
     <div className="leading-loose" data-testid="move-tree">
       <InlineLine start={first[0]} depth={-1} />

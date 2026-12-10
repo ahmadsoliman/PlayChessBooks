@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Chessground board colours, drawn from the theme (replaces chessground.brown.css). */
+
+.cg-wrap cg-board {
+  background-color: var(--board-light);
+  /* a8 is a light square; one conic tile covers 2x2 squares. */
+  background-image: repeating-conic-gradient(var(--board-dark) 0 25%, transparent 0 50%);
+  background-size: 25% 25%;
+  border-radius: 6px;
+}
+.cg-wrap {
+  border-radius: 6px;
+}
+
+cg-board square.move-dest {
+  background: radial-gradient(rgb(23 33 59 / 0.45) 19%, rgb(23 33 59 / 0) calc(19% + 1px));
+}
+cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 78%, rgb(23 33 59 / 0.32) 79%);
+}
+cg-board square.move-dest:hover,
+cg-board square.move-dest.hover {
+  background: rgb(255 210 63 / 0.55);
+}
+cg-board square.premove-dest {
+  background: radial-gradient(rgb(20 30 85 / 0.5) 22%, transparent 0);
+}
+/* The last move is marked with the highlighter. */
+cg-board square.last-move {
+  background-color: rgb(255 207 58 / 0.5);
+}
+cg-board square.selected {
+  background-color: rgb(255 207 58 / 0.75);
+}
+cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgb(255 64 64 / 1) 0%,
+    rgb(231 30 30 / 0.9) 25%,
+    rgb(169 0 0 / 0) 89%
+  );
+}
+cg-board square.current-premove {
+  background-color: rgb(20 30 85 / 0.5);
+}
+
+/* Coordinates: one muted ink colour that reads on both square colours. */
+.cg-wrap coords.ranks,
+.cg-wrap coords.files {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  text-transform: lowercase;
+}
+.cg-wrap coords coord {
+  color: rgb(23 33 59 / 0.6) !important;
+}
+
+/* Keep the labels inside the board: rank numbers in the top-left of the a-file squares,
+   file letters in the bottom-right of the first-rank squares. */
+.cg-wrap coords.files {
+  left: 0;
+  bottom: 1px;
+  height: auto;
+  font-size: clamp(9px, 1.6cqw, 11px);
+}
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  text-align: right;
+  padding-right: 3px;
+}
+.cg-wrap coords.ranks {
+  top: 0;
+  left: 3px;
+  font-size: clamp(9px, 1.6cqw, 11px);
+}
+.cg-wrap coords.ranks coord {
+  flex: 1 1 0;
+  transform: none;
+  padding-top: 2px;
+}
+.cg-wrap {
+  container-type: inline-size;
+}

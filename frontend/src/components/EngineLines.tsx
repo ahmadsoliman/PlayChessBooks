@@ -11,17 +11,17 @@ export function EngineLines({ fen }: { fen: string }) {
   if (!enabled) return null
   return (
     <div
-      className="border-b border-stone-200 bg-stone-50 px-4 py-2 text-sm"
+      className="border-b border-line-soft bg-sunken px-4 py-2 text-sm"
       data-testid="engine-lines"
     >
-      <div className="mb-1 flex justify-between text-xs text-stone-500">
+      <div className="mb-1 flex justify-between text-xs text-ink-faint">
         <span>Stockfish 19</span>
         <span>{lines[0] ? `depth ${lines[0].depth}` : 'thinking…'}</span>
       </div>
       {lines.slice(0, 2).map((l) => (
         <div key={l.multipv} className="truncate">
           <span className="mr-2 inline-block w-12 font-mono font-bold">{formatScore(l.score)}</span>
-          <span className="text-stone-700">{pvToSan(fen, l.pv, 8)}</span>
+          <span className="text-ink-soft">{pvToSan(fen, l.pv, 8)}</span>
         </div>
       ))}
     </div>

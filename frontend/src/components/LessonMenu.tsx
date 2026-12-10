@@ -16,29 +16,29 @@ export function LessonMenu() {
     <details className="relative text-sm">
       <summary
         aria-label="Lesson menu"
-        className="cursor-pointer list-none rounded-md px-2 py-1.5 text-lg leading-none hover:bg-stone-200"
+        className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-lg leading-none text-ink-soft hover:bg-hover hover:text-ink"
       >
         ⋯
       </summary>
-      <div className="absolute left-0 z-20 mt-1 flex w-52 flex-col items-stretch rounded-md border border-stone-300 bg-white p-1 shadow-lg">
+      <div className="absolute right-0 z-40 mt-1 flex w-56 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 shadow-float">
         <button
-          className="rounded-md px-2 py-1.5 text-left hover:bg-stone-200"
+          className="rounded-lg px-2.5 py-2 text-left hover:bg-hover"
           onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
         >
           {copied ? 'PGN copied' : 'Copy PGN'}
         </button>
         <button
-          className="flex flex-col rounded-md px-2 py-1.5 text-left leading-tight hover:bg-stone-200"
+          className="flex flex-col rounded-lg px-2.5 py-2 text-left leading-tight hover:bg-hover"
           onClick={() =>
             navigate(`/board?fen=${encodeURIComponent(currentFen(useLesson.getState()))}`)
           }
         >
           Edit this position
-          <span className="text-xs text-stone-500">or upload a board image</span>
+          <span className="text-xs text-ink-faint">or upload a board image</span>
         </button>
         {inMemory && (
           <button
-            className="rounded-md px-2 py-1.5 text-left hover:bg-stone-200"
+            className="rounded-lg px-2.5 py-2 text-left hover:bg-hover"
             onClick={async () => {
               const saved = await saveLesson({ ...lesson, id: crypto.randomUUID() })
               navigate(`/lesson/${saved.id}`, true)

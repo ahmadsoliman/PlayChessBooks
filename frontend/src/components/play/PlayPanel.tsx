@@ -21,7 +21,7 @@ function Setup() {
   const toMove = turnOf(setup.startFen) === 'white' ? 'White' : 'Black'
   return (
     <div className="space-y-4" data-testid="play-setup">
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-ink-soft">
         Play this position against Stockfish. There is no score: turn the engine on during or after
         the game to judge your moves yourself. {toMove} is to move.
       </p>
@@ -31,8 +31,10 @@ function Setup() {
           {(['white', 'black'] as const).map((c) => (
             <label
               key={c}
-              className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 ${
-                setup.userColor === c ? 'border-stone-800 bg-stone-100' : 'border-stone-300'
+              className={`flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 transition-colors ${
+                setup.userColor === c
+                  ? 'border-marker bg-marker text-on-marker'
+                  : 'border-line hover:bg-hover'
               }`}
             >
               <input
@@ -65,7 +67,7 @@ function Setup() {
           useLesson.setState({ orientation: setup.userColor })
           start()
         }}
-        className="rounded bg-stone-800 px-4 py-2 text-white hover:bg-stone-700"
+        className="rounded-full bg-primary font-semibold px-4 py-2 text-on-primary hover:bg-primary-hover"
       >
         Start game
       </button>
@@ -132,7 +134,7 @@ function GameView() {
           return (
             <li key={i} className="flex items-center">
               {(white || i === 0) && (
-                <span className="mr-1 text-stone-500">
+                <span className="mr-1 text-ink-faint">
                   {num}
                   {white ? '.' : '...'}
                 </span>
@@ -152,24 +154,21 @@ function GameView() {
           <button
             onClick={takeBack}
             disabled={!game.moves.length}
-            className="rounded border border-stone-400 px-3 py-1 text-sm hover:bg-stone-100 disabled:opacity-40"
+            className="rounded-full border border-line px-3 py-1 text-sm disabled:opacity-40"
           >
             Take back
           </button>
-          <button
-            onClick={resign}
-            className="rounded border border-stone-400 px-3 py-1 text-sm hover:bg-stone-100"
-          >
+          <button onClick={resign} className="rounded-full border border-line px-3 py-1 text-sm">
             Resign
           </button>
         </div>
       )}
       {game.result && (
-        <div className="rounded-lg border border-stone-300 bg-stone-50 p-4" data-testid="end-card">
+        <div className="rounded-2xl border border-line bg-sunken p-4" data-testid="end-card">
           <div className="text-2xl font-bold">{game.result.score}</div>
           <p className="mb-2 text-sm">{game.result.reason}</p>
           {engineOn && finalEval && (
-            <p className="mb-2 text-sm text-stone-600">
+            <p className="mb-2 text-sm text-ink-soft">
               Final evaluation:{' '}
               {'mate' in finalEval.score
                 ? `#${finalEval.score.mate}`
@@ -177,12 +176,15 @@ function GameView() {
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button onClick={copyPgn} className="rounded bg-stone-800 px-3 py-1 text-sm text-white">
+            <button
+              onClick={copyPgn}
+              className="rounded-full bg-primary font-semibold px-3 py-1 text-sm text-on-primary"
+            >
               {copied ? 'Copied!' : 'Copy game PGN'}
             </button>
             <button
               onClick={playAgain}
-              className="rounded border border-stone-400 px-3 py-1 text-sm"
+              className="rounded-full border border-line hover:bg-hover px-3 py-1 text-sm"
             >
               Play again
             </button>
@@ -191,7 +193,7 @@ function GameView() {
                 useLesson.setState({ orientation: game.userColor === 'white' ? 'black' : 'white' })
                 switchSides()
               }}
-              className="rounded border border-stone-400 px-3 py-1 text-sm"
+              className="rounded-full border border-line hover:bg-hover px-3 py-1 text-sm"
             >
               Switch sides
             </button>
@@ -200,7 +202,7 @@ function GameView() {
                 close()
                 useLesson.getState().setMode('study') // Explore for a position without a book
               }}
-              className="rounded border border-stone-400 px-3 py-1 text-sm"
+              className="rounded-full border border-line hover:bg-hover px-3 py-1 text-sm"
             >
               {lesson && isPositionOnly(lesson) ? 'Back to analysis' : 'Back to lesson'}
             </button>
@@ -208,7 +210,7 @@ function GameView() {
         </div>
       )}
       {!game.result && (
-        <button onClick={close} className="text-sm text-stone-500 underline">
+        <button onClick={close} className="text-sm text-ink-faint underline">
           New game setup
         </button>
       )}
