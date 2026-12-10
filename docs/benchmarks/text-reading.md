@@ -48,7 +48,8 @@ client timeout. What the model wrote, and what the parser does about it now:
   that a king could also make towards the centre is tried as a king move first.
 - **Every piece as a LaTeX letter** (`$\mathfrak{K}g6$`, one page): the piece becomes unknown
   and is found by legality, the check sign, and the same search. A lone piece in a sentence
-  ("the ending of Q vs R") can't be recovered.
+  ("the ending of Q vs R") can't be recovered. A promotion whose piece was dropped ("17 d8")
+  is read as a queen unless the moves after say otherwise.
 - **NAGs set apart** (`Rh8 ?`): joined back to the move.
 - **Long runs:** requests now cap the output at 2,048 tokens, so a reader that loops on a
   line can't hold the server for minutes.

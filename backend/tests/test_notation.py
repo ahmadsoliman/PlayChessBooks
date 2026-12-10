@@ -263,3 +263,8 @@ def test_latex_promotion_is_found_by_legality() -> None:
 
 def test_nag_set_apart_from_its_move() -> None:
     assert normalize_text("7 Rg6 Rh8 ? and 8...Kd7 !") == "7 Rg6 Rh8? and 8...Kd7!"
+
+
+def test_promotion_with_its_piece_lost_is_a_queen() -> None:
+    game = parse("**1 d8 Kb3**", "8/3P4/8/8/8/8/k7/4K3 w - - 0 1")
+    assert [m.uci() for m in game.mainline_moves()] == ["d7d8q", "a2b3"]

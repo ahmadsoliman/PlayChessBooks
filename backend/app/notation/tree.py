@@ -477,6 +477,10 @@ def _readings(san: str) -> list[str]:
         heads, body = [san[0], *_LOOKALIKES.get(san[0], "")], san[1:]
     else:
         heads, body = [""], san
+        # A pawn reaching the last rank with its new piece lost ("d8" for "d8♕").
+        if re.fullmatch(r"[a-h](?:x[a-h])?[18][+#]?", san):
+            square_end = 3 if "x" in san else 2
+            body = san[:square_end] + "=X" + san[square_end:]
     out: list[str] = []
     for head in heads:
         reading = head + body
@@ -526,9 +530,9 @@ def _candidates(
         # Both a bishop and the king can go there. Endgame kings head for the centre, so a
         # king move towards it is tried first; otherwise the bishop.
         return king[0], [printed]
-    if "X" in san and others:
+    if others and ("X" in san or san[0] in "abcdefgh"):
         # No letter to go by: the same rule, then the other pieces, then the king. A
-        # promotion to an unknown piece is a queen unless the moves after say otherwise.
+        # promotion to an unknown or lost piece is a queen unless the moves after say otherwise.
         rest = [m for m in others if m not in king]
         order = king + rest if centralizing else rest + king
         return order[0], order[1:]
