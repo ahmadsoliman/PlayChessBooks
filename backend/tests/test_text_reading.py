@@ -90,6 +90,17 @@ def test_local_ocr_reader_errors() -> None:
     assert e.value.code == "PROVIDER_ERROR"
 
 
+def test_local_ocr_reader_unreachable() -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused", request=request)
+
+    reader = LocalOcrReader("http://localhost:8080", "m", transport=httpx.MockTransport(refuse))
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(reader.read_markdown(Image.new("RGB", (8, 8))))
+    assert e.value.code == "PROVIDER_ERROR"
+    assert "not reachable" in e.value.message
+
+
 def test_gemini_reader_with_fake_client() -> None:
     reader = GeminiReader("key", "gemini-test", DailyCap(1))
     calls: list[dict[str, Any]] = []

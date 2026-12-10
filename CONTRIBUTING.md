@@ -17,7 +17,9 @@ Thanks for helping! Please read this first.
 cd backend && uv sync && uv run uvicorn app.main:app --reload
 # frontend
 cd frontend && npm install && npm run dev
-# or both
+# the local text reader (OCR model) the backend calls at http://localhost:8080
+docker compose up ocr
+# or all of it
 docker compose up
 ```
 

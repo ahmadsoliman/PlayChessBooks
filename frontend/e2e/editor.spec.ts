@@ -4,11 +4,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Click the centre of a square on the editor board (White at the bottom). */
 async function clickSquare(page: Page, square: string) {
-  const box = (await page.getByTestId('editor-board').boundingBox())!
+  // Click relative to the board, not the page: Playwright scrolls it into view
+  // and measures it at click time, so a layout shift can't send the click elsewhere.
+  const board = page.getByTestId('editor-board')
+  const box = (await board.boundingBox())!
   const file = square.charCodeAt(0) - 97
   const rank = Number(square[1]) - 1
   const size = box.width / 8
-  await page.mouse.click(box.x + (file + 0.5) * size, box.y + (7.5 - rank) * size)
+  await board.click({ position: { x: (file + 0.5) * size, y: (7.5 - rank) * size } })
 }
 
 const fen = (page: Page) => page.getByLabel('FEN')

@@ -17,8 +17,13 @@ services:
     command: >
       -hf ${OCR_HF_MODEL:-noctrex/LightOnOCR-2-1B-GGUF:Q8_0}
       --host 0.0.0.0 --port 8080 --ctx-size 8192 --temp 0
+    # Published on localhost only, so a backend run on the host (uvicorn, the
+    # default OCR_URL http://localhost:8080) can reach it. No API key is set.
+    ports: ["127.0.0.1:8080:8080"]
     volumes:
-      - ocr-models:/root/.cache/llama.cpp
+      # llama.cpp now downloads -hf models into the Hugging Face cache, so mount
+      # all of ~/.cache to keep the model across container recreates.
+      - ocr-models:/root/.cache
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
       interval: 15s

@@ -18,6 +18,7 @@ Or without Docker:
 ```sh
 cd backend && uv sync && uv run uvicorn app.main:app --reload
 cd frontend && npm install && npm run dev
+docker compose up ocr   # the local text reader, on http://localhost:8080
 ```
 
 `make check` runs every linter and test. `make schema` regenerates the JSON Schema, TypeScript types and fixtures after a change to `backend/app/models/lesson.py`.
