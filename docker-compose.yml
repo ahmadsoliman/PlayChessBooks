@@ -21,7 +21,9 @@ services:
     # default OCR_URL http://localhost:8080) can reach it. No API key is set.
     ports: ["127.0.0.1:8080:8080"]
     volumes:
-      - ocr-models:/root/.cache/llama.cpp
+      # llama.cpp now downloads -hf models into the Hugging Face cache, so mount
+      # all of ~/.cache to keep the model across container recreates.
+      - ocr-models:/root/.cache
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
       interval: 15s
