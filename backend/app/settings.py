@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     text_reader: Literal["local_ocr", "gemini"] = "local_ocr"
     text_reader_model: str = "lightonocr-2-1b"
     ocr_url: str = "http://localhost:8080"
+    # A full page takes the local OCR model about 50 s on a laptop CPU (measured 2026-12-10).
+    ocr_timeout_s: float = 150
     gemini_daily_cap: int = 2000
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
@@ -23,7 +25,7 @@ class Settings(BaseSettings):
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     rate_limit_per_ip: str = "20/hour"
     tmp_dir: str = "/tmp/playchessbooks"
-    job_timeout_s: float = 120
+    job_timeout_s: float = 240
     trust_proxy_headers: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
 

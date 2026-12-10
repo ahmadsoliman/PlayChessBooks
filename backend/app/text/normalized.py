@@ -62,13 +62,19 @@ def _join_lines(paragraph: str) -> str:
     return re.sub(r"\s*\n\s*", " ", paragraph).strip()
 
 
+def _heading_to_bold(m: re.Match[str]) -> str:
+    text = m.group(1)
+    return text if not text or "**" in text else f"**{text}**"
+
+
 _BOLD_RE = re.compile(r"\*\*(.+?)\*\*|__(.+?)__", re.DOTALL)
 
 
 def parse_markdown(md: str) -> NormalizedText:
     md = normalize_text(md.replace("\r\n", "\n"))
-    # Drop markdown headings markers and stray list bullets that OCR models add.
-    md = re.sub(r"^#{1,6}\s*", "", md, flags=re.MULTILINE)
+    # OCR models often write bold lines (the moves played, the game's caption) as markdown
+    # headings. A heading is bold text; keep it bold.
+    md = re.sub(r"^#{1,6}[ \t]*(.*?)[ \t]*$", _heading_to_bold, md, flags=re.MULTILINE)
     paragraphs = []
     for block in re.split(r"\n\s*\n", md):
         block = _join_lines(block)

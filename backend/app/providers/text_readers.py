@@ -151,7 +151,7 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
         gemini = GeminiReader(
             settings.gemini_api_key.get_secret_value(), settings.gemini_model, _cap
         )
-    local = LocalOcrReader(settings.ocr_url, settings.text_reader_model)
+    local = LocalOcrReader(settings.ocr_url, settings.text_reader_model, settings.ocr_timeout_s)
     if settings.text_reader == "gemini":
         if not gemini:
             raise PipelineError("PROVIDER_ERROR", "TEXT_READER=gemini needs GEMINI_API_KEY.")

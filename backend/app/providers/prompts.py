@@ -8,6 +8,8 @@ Rules:
   printed in bold; keep that bold exactly.
 - Chess pieces are often printed as small figurine icons. Write them as English letters:
   king K, queen Q, rook R, bishop B, knight N. Write nothing for a pawn icon.
+  Look closely at kings and bishops: the king icon is a crown with a small cross on top,
+  the bishop icon is a tall pointed hat.
 - Keep move numbers, "..." before Black's moves, and symbols like ! ? !! ?? !? ?! + # = ± ∓ +- -+.
 - Keep parentheses and brackets exactly as printed.
 - Do not add, explain, summarize or correct anything. Output only the transcription."""
