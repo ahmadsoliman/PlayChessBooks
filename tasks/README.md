@@ -14,6 +14,7 @@ These files are the build plan for the [PRD](../docs/PRD.md). There is one file 
 | [M7-library-and-release.md](M7-library-and-release.md) | Import flow, library, groups, export, PWA, deploy | M1–M6 |
 | [M9-board-editor.md](M9-board-editor.md) | Board editor page and position review in the import flow | M3, M7 |
 | [M10-landing-page.md](M10-landing-page.md) | Landing page with animated feature demos | M7, M9 |
+| [M11-pdf-book-import.md](M11-pdf-book-import.md) | Whole-book PDF viewer with lesson outlines; shared import pipeline for photos and PDF regions | M9, M10 |
 
 ## Conventions
 
@@ -42,8 +43,9 @@ These files are the build plan for the [PRD](../docs/PRD.md). There is one file 
 | Styling | tailwindcss | 4.3 | MIT |
 | PWA | vite-plugin-pwa | 2.0 | MIT |
 | Tests | vitest / @playwright/test | 5.1 / 1.65 | MIT / Apache-2.0 |
+| PDF (M11, checked 2026-12-10) | pdfjs-dist | 6.5.438 | Apache-2.0 |
 
-Do **not** use `@lichess-org/stockfish-web` or `lila-stockfish-web`: they are AGPL-3.0, which would force publishing server code.
+Do **not** use `@lichess-org/stockfish-web` or `lila-stockfish-web`: they are AGPL-3.0, which would force publishing server code. For the same reason do not use PyMuPDF (AGPL-3.0); use `pypdfium2` (Apache-2.0 / BSD-3) if PDFs ever need to be read on the server.
 
 ## Copyright rule for fixtures
 

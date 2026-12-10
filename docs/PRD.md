@@ -29,6 +29,8 @@ The frontend turns that into a **lesson** with three modes:
 - **Study**: the page "read by the author". The book's own text appears beside the board at the right moment, and the user can step in and out of variations.
 - **Play vs computer**: a training ground. The user plays the position against Stockfish with either side, until the game ends.
 
+A whole book can also be opened as a PDF (§24, M11): the app outlines every lesson on its pages, and each one goes through the same import as a photo.
+
 It is open source. Anyone can self-host it with their own AI keys, and the maintainer will run a hosted instance with a shared key that may be monetized later.
 
 ## 2. Goals and non-goals
@@ -105,6 +107,9 @@ A **Copy PGN** button in the lesson menu copies the full PGN (headers, FEN, vari
 
 ### 5.4 Set up a position
 From the library, **Set up a position** opens the board editor (§22) on its own: type or paste a FEN, start from an empty board or the starting position, or upload a photo of a board. When the position is legal, open it in **Explore** (with the engine) or **Play vs computer**.
+
+### 5.5 Import from a PDF book
+From the library or the landing page, **Open a PDF book** shows the whole book in a viewer with every lesson outlined. Clicking one turns it into a lesson (through the position review, then Study) or just loads its position (through the position review, then Explore). See §24.
 
 ## 6. Architecture
 
@@ -598,8 +603,9 @@ v1 ships one style. Contributors add more with a fixture page and its expected P
 | M7 | Library, groups, export, mobile polish, PWA | v1 release |
 | M9 | Board editor and position review (§22) | A position can be set up by hand, from a FEN or from a board photo, and opened in Explore or Play; every import is reviewed in the editor before the text is read |
 | M10 | Landing page (§23) | `/` explains the app with animated demos built from the real board and sample lesson, and every call to action opens a working part of the app; the library moves to `/library` |
+| M11 | Whole-book PDF import (§24) | A PDF opens in the book viewer with every lesson outlined; one click turns a region into a Study lesson or loads its position in Explore, both through the position review; photos and PDF regions share one import pipeline |
 
-Detailed tasks for each milestone are in `tasks/M0-…M10-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
+Detailed tasks for each milestone are in `tasks/M0-…M11-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
 
 ## 21. Decisions log and remaining questions
 
@@ -676,6 +682,7 @@ Added 2026-12-09. A first-time visitor lands on `/` and should understand in a f
 | Study | Author's text stays hidden until the move is reached; guess the move first. Animated: a wrong guess is rejected, the right one is played, then the author's comment appears. | **Try the sample lesson** |
 | Play vs computer | Play the position against Stockfish from either side, with the eval bar and best-move arrows. Animated: moves played, eval bar moves, engine arrows. | **Play the sample position** |
 | Set up a position | Board editor: pieces placed one by one until the position is legal. | **Set up a position** |
+| Read a whole book (M11, §24) | A PDF page scrolls by and lesson borders are drawn around each diagram and its notes, one is clicked, its board lifts out into the position review, then the Study lesson. | **Open a PDF book** |
 | Private and open source | Lessons stay in the browser, photos are deleted after reading, GPL-3.0 source on GitHub. | **View the source** |
 
 ### 23.3 Animation rules
@@ -691,3 +698,139 @@ Added 2026-12-09. A first-time visitor lands on `/` and should understand in a f
 
 ### 23.5 Not in M10
 Screenshots or video of the import flow, testimonials, pricing (comes with the hosted version), translations.
+
+## 24. Whole-book PDF import (M11)
+
+Added 2026-12-10. A user opens a whole chess book as a PDF, sees its pages in a viewer, and the app outlines every lesson on each page. One click on a lesson turns it into an interactive lesson. It is the same import as a photo of one page (§5.1), only the page and the crop come from the PDF.
+
+### 24.1 What counts as a lesson on a page
+A **lesson region** is one diagram plus the text that belongs to it: the label and W/B marker beside the diagram, the caption, and the explanation with moves below it, down to the next diagram or heading in the same column. This matches the reference style (§4).
+
+| Case | Region |
+|---|---|
+| One diagram with text below | Diagram top to the next diagram (or the end of the column) |
+| Text continues in the next column or on the next page | The region has two boxes; the crop is the two parts stacked (§24.4). At most one continuation in v1 |
+| Exercise pages (several diagrams, short captions, answers elsewhere) | One region per diagram, marked **position only** |
+| Intro text, chapter titles, pages without diagrams | No region |
+| Two diagrams that belong to one game (a diagram in the middle of the notes) | Two regions in v1. Merging them is the multi-diagram lesson in §19 "Later" |
+
+### 24.2 User flow
+1. **Library → Open a PDF book** (and on the landing page). The user picks or drops a PDF. The PDF is opened **in the browser** with pdf.js; the whole file is never uploaded.
+2. The **book viewer** (`/book/:bookId`) shows the pages in a scrolling, virtualized list (only visible pages are drawn), with a page jump field, zoom, and thumbnails on desktop.
+3. As pages come into view, lessons are found (§24.3) and outlined with a **rectangular border**. A small badge counts lessons per page; the thumbnail strip shows which pages have lessons. Already imported regions get a check mark and open the saved lesson.
+4. Hover (desktop) or tap (mobile) highlights a region. Clicking it opens a small menu next to it:
+   - **Turn into a lesson**: the full import. Read the board → **position review** (§22.3, the same screen as a photo import, with the region crop next to the editor) → read the text → the lesson is saved in the book's group and opens in **Study**.
+   - **Just load the position**: read the board → **position review** → the position opens in **Explore** (with the engine and Play vs computer), not saved unless the user saves it. Position-only regions offer only this.
+   - **Adjust the border**: drag the corners when the region is wrong (missed text, two lessons merged). The new box is remembered for this book.
+5. After a lesson is made, **Back to the book** returns to the same page and scroll position.
+6. A user can also draw a region by hand (drag a rectangle) where nothing was found.
+
+**Landing page (§23):** the hero gets a second call to action, **Open a PDF book**, next to **Import a book page**; "How it works" step 1 becomes "Photograph a page or open a PDF"; a new **Read a whole book** section (see the §23.2 table) shows the outlining with a `ScriptedBoard`-style animation over a page drawn from the public sample lesson (no real book page, for copyright). The landing page detects nothing itself.
+
+Reading of the request (2026-12-10): both choices go through the position review page; only "Turn into a lesson" reads the text and ends in Study, "Just load the position" ends in Explore. See §24.10 for the open question.
+
+### 24.3 Finding lesson regions
+Detection runs **per page, lazily**: the pages on screen first, then a few pages ahead. Results are cached in the browser by the PDF's fingerprint, so a book is never scanned twice.
+
+Steps for one page:
+1. **Render** the page in the browser with pdf.js at a detection size (long side ~1600 px, grey JPEG, ~150–250 KB).
+2. **Text layer** (born-digital PDFs only): `page.getTextContent()` gives text runs with font names and positions. This is free and exact, and is used three ways: text block boxes for grouping, a "has bold moves" signal (position only vs lesson), and the text itself (§24.5).
+3. **Find diagrams** on the server: `POST /api/v1/regions` with the page image. It uses the M3 board finder, generalized to return **every** board on the page (`find_boards`), each with its box and checker score. This is classical OpenCV, ~0.1–0.3 s per page on one CPU core, no model.
+4. **Group text with diagrams** (deterministic, in the backend so photos and PDFs share it):
+   - find columns with a vertical white-space projection;
+   - in reading order (column by column, top to bottom) each diagram starts a region that takes the side marker and label beside it, the caption, and every text block below it until the next diagram, a heading (larger or centered line, from the text layer when present) or the end of the column;
+   - a region that reaches the end of the last column continues at the top of the next page, until the first diagram or heading there (needs the next page's result, so the viewer asks for it);
+   - text blocks come from the text layer when present, otherwise from a morphological line/block segmentation of the image (dilate, connected components), the same way §7.1 finds the text part today.
+5. **Score** each region: high (diagram + text with move numbers), position only (diagram + a short caption), low (unusual layout). Low regions are drawn with a dashed border and the menu says "Check the border first".
+
+**Option for later, not v1:** a document layout model (e.g. PP-DocLayout, Apache-2.0, ONNX builds exist) for books where rule-based grouping fails. It would sit behind a `RegionDetector` interface like `BoardReader`. Avoid DocLayout-YOLO class models with AGPL code or weights.
+
+**Option for later, not v1:** run detection in the browser (it is only thresholds and contours) so no page image leaves the device until the user picks a lesson. v1 keeps it in Python so there is one implementation of the board finder.
+
+### 24.4 From a region to a lesson: the same pipeline as a photo
+When the user picks a region, the browser renders **only that region** at reading resolution (~300 dpi equivalent, long side ≤ 2500 px, the same `MAX_SIDE` as photos), stacks continuation boxes into one image, and hands it to the **existing import flow**:
+
+```
+photo ──────────────────────────────┐
+                                    ├─► ImportSource ─► POST /board ─► review (§22.3) ─┬─► POST /extract ─► Study
+PDF region crop (+ text layer) ─────┘                                                   └─► Explore (position only)
+```
+
+Nothing after the crop knows whether it came from a camera or a PDF. That is the main design rule of this milestone (§24.7).
+
+### 24.5 Text layer as a text source
+A born-digital PDF already contains the text, so OCR (≤ 45 s per lesson on the reference server) can be skipped:
+- The browser sends the region's text runs (`textLayer`: text, font name, bold flag, box) with the crop to `/extract`.
+- The backend turns them into the same **normalized markdown** as OCR (§7.4): bold from the font name/weight, paragraphs from line gaps, figurines through a **font map**. Chess books often draw figurines with a special font whose characters are plain letters or private-use code points; each book style keeps a table of known figurine fonts (e.g. fonts whose name contains "Chess", "Figurine", "Merida", "Diagram") and their character → K/Q/R/B/N mapping.
+- The normal parser and validation run. If the text-layer reading fails (`ILLEGAL_MOVE`, `VARIATION_UNANCHORED`, `TEXT_UNREADABLE`) the pipeline falls back to OCR, then Gemini, with the same retry rule as today. So a bad text layer costs time, never correctness.
+- Scanned PDFs (no text layer, or only an OCR layer of poor quality) use OCR as today. An OCR text layer from a scanner is **not** trusted for moves; it is only used for block boxes.
+
+Diagrams drawn with a diagram font (the board is text in the PDF) could be read exactly from the text layer as well. That is a later step; v1 always reads the rendered board with the board reader, then the user reviews it.
+
+### 24.6 Storage, library and privacy
+- **The PDF stays in the browser.** Only page images (for detection) and region crops (for reading) are sent, under the same rules as photos (§13): memory or tmpfs only, deleted after the response or job.
+- A **book** record is kept in IndexedDB: `{ id, fingerprint, title, pageCount, groupId, regions (cached per page), lessonByRegion, lastPage, file? }`. The PDF file itself is stored only if the user ticks **Keep this PDF in this browser** (books can be hundreds of MB; the UI shows the size). Otherwise reopening asks for the file again and checks the fingerprint.
+- Each book gets its own **group** (§14) named after the book; lessons made from it land there. The library shows book groups with an **Open book** button.
+- Lessons get an optional `source.book = { bookId, title, page, regionId }` so the lesson menu can say "From *Title*, page 112" and link back.
+- Limits: PDF up to 500 MB opened locally; password-protected PDFs ask for the password (pdf.js); DRM e-books (Kindle, Adobe DRM ePub) are not supported. Copyright note as in §13.
+
+### 24.7 Architecture: one pipeline for photos and PDF regions
+Today the photo import works, but it was built for exactly one image with one diagram. These are the places that must change so the PDF feature reuses it instead of copying it.
+
+**Backend**
+
+| Today | Problem for PDFs | Change |
+|---|---|---|
+| `layout.find_board` returns the largest board | A page has many boards | `find_boards(gray) -> list[BoardHit]`; `find_board` becomes "the largest of `find_boards`" |
+| `layout.split_page` guesses marker and text boxes from the whole image | Needs to work on a region, and the region grouping needs the same rules | Split into `detect_regions(page) -> list[LessonRegion]` (§24.3) and `split_region(img, region) -> Layout`. A photo is a page with one region, so `split_page(img) = split_region(img, detect_regions(img)[0])` |
+| `BookStyle.locate_regions` returns one `Layout` | | `BookStyle.detect_regions` + `BookStyle.split_region`, plus `font_map` for text layers |
+| `analyze(data, readers, style, progress, start_fen)` reads text with one hard-coded fallback | A third text source (the text layer) would add another branch | `analyze(source: LessonSource, ...)` where `LessonSource = {image, start_fen?, text_layer?}`, and an ordered list of **text sources** (`TextLayerSource`, `LocalOcrReader`, `GeminiReader`) tried by one loop with the `RETRYABLE` rule |
+| Routes: `/board` and `/extract` | | Add `/regions`. `/extract` accepts an optional `textLayer` JSON field. Upload checks stay in `_read_upload` |
+| One rate limiter (20/hour) | Detection is cheap and called per page | Separate buckets: `RATE_LIMIT_PER_IP` for reading, `REGIONS_RATE_LIMIT_PER_IP` (e.g. 600/hour) for detection |
+
+**Frontend**
+
+| Today | Problem for PDFs | Change |
+|---|---|---|
+| `ImportScreen` (320 lines) holds the file picker, board reading, review, job polling and errors in one component | The book viewer needs the review, progress and error parts without the picker | Move the flow into `lib/importFlow.ts` (a small state machine: `readingBoard → review → reading → done | error`) and `useImportFlow(source)`. UI parts become `ReviewStep`, `ImportProgress`, `ImportError`. `ImportScreen` keeps only the picker |
+| The import state lives inside `ImportScreen` | The PDF viewer must hand a crop to the review page | An `ImportSource = { image: Blob, preview: string, textLayer?, origin: {kind:'photo'} | {kind:'pdf', bookId, page, regionId} }` kept in memory (like `lib/unsaved.ts`), and a route `/import/review` that runs `useImportFlow` on it. Photo and PDF both navigate there |
+| Two drop zones (`ImportScreen`, `BoardImageDrop`) with their own drag, paste and file checks | A third one for PDFs | One `FileDrop` component (drag, click, paste, camera, `accept`, size limit); the three screens configure it |
+| `startExtract` and `readBoard` repeat the `FormData` + error handling | `detectRegions` would repeat it again | One `postForm(path, fields)` helper in `lib/api.ts` |
+| `openPosition` saves an unsaved board-only lesson | "Just load the position" needs it with a return link | `openPosition(fen, mode, { title, backTo })` |
+| After import, `navigate('/lesson/:id')` | Must open Study and remember the book | Flow result decides: Study for a lesson, Explore for a position, with `?back=/book/:id#page-112` |
+| `Lesson.source` has `bookStyle` and `diagramLabel` | | Add optional `book` (additive, `schemaVersion` stays 1; Pydantic model is the source of truth, regenerate TS types) |
+| Dexie v1: `lessons`, `groups`, `settings` | | Dexie v2 adds `books` (and `bookFiles` for kept PDFs) |
+
+Shared rule: the region grouping lives in the backend only; the frontend only draws boxes it gets back, so the photo path (which also calls `detect_regions`) and the PDF path can't drift apart.
+
+### 24.8 API additions
+```
+POST /api/v1/regions                multipart: image (one page), style, textBlocks? (JSON: boxes from the text layer)
+  → 200 { regions: [ { id, boxes: [ {x0,y0,x1,y1} ], boardBox, markerBox?, kind: "lesson"|"position", score,
+                       continues: "next-page"|null } ],
+          columns: [ {x0,x1} ] }      # coordinates in 0..1 of the page, so any render size works
+
+POST /api/v1/extract                + textLayer? (JSON: [{text, font, bold, box}]) from a PDF region
+```
+The `/regions` image is never stored, like `/board`. Cross-page continuation is resolved in the browser: when a region of page N says `continues: "next-page"`, the viewer takes the first text boxes of page N+1 above its first diagram.
+
+### 24.9 Cost and performance
+| Step | Where | Cost |
+|---|---|---|
+| Open and render pages | Browser (pdf.js in a worker) | Free for the server. pdfjs-dist is Apache-2.0, loaded only on the book route (~1.5 MB with its worker) |
+| Find regions | Server, OpenCV | ~0.1–0.3 s CPU and ~200 KB upload per page. A 300-page book scanned fully: ~1–1.5 CPU-minutes, ~60 MB upload. Lazy scanning means most users scan far less |
+| Read the board | Server, ChessQ ONNX | Same as a photo: < 3 s |
+| Read the text, born-digital PDF | Server, text layer | < 0.1 s, no model, no Gemini cost |
+| Read the text, scanned PDF | Server, local OCR or Gemini | Same as a photo: ≤ 45 s local, or one Gemini Flash-Lite call |
+
+So a PDF import is usually **cheaper** than a photo import, because text layers skip OCR. The work is only done for lessons the user picks; there is no "convert the whole book" in v1 (it would be hours of OCR on a scanned book and a large Gemini bill on the hosted instance).
+
+Mobile: pdf.js renders one page at a time at screen size, pages off screen are released. Big scanned books (300 dpi images) can still be slow on old phones; the viewer shows a spinner per page rather than blocking.
+
+### 24.10 Open questions
+1. "Just load the position": Explore (as planned here) or Study with the board only? Study needs book text, so the plan uses Explore, like the board-only lessons from M9.
+2. Keep the PDF in the browser by default, or ask each time? The plan asks, unchecked by default, because of size.
+3. A "Turn every lesson on this page into lessons" button: useful for born-digital books (cheap), expensive for scanned ones. Proposed for after M11.
+
+### 24.11 Not in M11
+Whole-book batch conversion, EPUB, lessons that span two diagrams, reading diagram fonts from the text layer, a layout model, detection in the browser, other book styles (the region rules are tuned for the reference style; two-column books are handled, but unusual layouts may need manual borders).
