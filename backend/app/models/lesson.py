@@ -96,9 +96,20 @@ class MoveNode(CamelModel):
     is_main_line: bool = Field(description="Printed in bold in the book (the game's main line)")
 
 
+class BookRef(CamelModel):
+    """Where in a PDF book the lesson came from (PRD §24.6). The book itself stays in the
+    browser; this only lets the lesson link back to its page."""
+
+    book_id: str
+    title: str
+    page: int  # 1-based
+    region_id: str
+
+
 class LessonSource(CamelModel):
     diagram_label: str | None = None
     book_style: Literal["figurine-wb"] = "figurine-wb"
+    book: BookRef | None = None
 
 
 class ReadingNote(CamelModel):

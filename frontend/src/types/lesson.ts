@@ -29,6 +29,17 @@ export interface Lesson {
 export interface LessonSource {
   diagramLabel: string | null
   bookStyle: 'figurine-wb'
+  book: BookRef | null
+}
+/**
+ * Where in a PDF book the lesson came from (PRD §24.6). The book itself stays in the
+ * browser; this only lets the lesson link back to its page.
+ */
+export interface BookRef {
+  bookId: string
+  title: string
+  page: number
+  regionId: string
 }
 /**
  * One paragraph of the author's text.

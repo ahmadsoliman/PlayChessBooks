@@ -705,6 +705,8 @@ Screenshots or video of the import flow, testimonials, pricing (comes with the h
 
 Added 2026-12-10. A user opens a whole chess book as a PDF, sees its pages in a viewer, and the app outlines every lesson on each page. One click on a lesson turns it into an interactive lesson. It is the same import as a photo of one page (§5.1), only the page and the crop come from the PDF.
 
+Status 2026-12-10: implemented (tasks M11-01 to M11-25 and M11-27). Still open: the real-book benchmark (M11-26) and the 300-page phone performance check (M11-28).
+
 ### 24.1 What counts as a lesson on a page
 A **lesson region** is one diagram plus the text that belongs to it: the label and W/B marker beside the diagram, the caption, and the explanation with moves below it, down to the next diagram or heading in the same column. This matches the reference style (§4).
 

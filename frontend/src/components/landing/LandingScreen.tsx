@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { listLessons } from '../../lib/library'
 import { SAMPLE_ID } from '../../lib/unsaved'
 import { Link, TopBar } from '../TopBar'
-import { EditorDemo, PlayDemo, StudyDemo } from './FeatureDemos'
+import { BookDemo, EditorDemo, PlayDemo, StudyDemo } from './FeatureDemos'
 import { HeroDemo } from './HeroDemo'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
@@ -15,8 +15,8 @@ const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3p
 
 const STEPS = [
   {
-    title: 'Photograph a page',
-    body: 'Take a photo of a book page with one diagram and the moves that follow it, or pick one from your gallery.',
+    title: 'Photograph a page or open a PDF',
+    body: 'Take a photo of a book page with one diagram and the moves that follow it, or open the whole book as a PDF and pick a lesson.',
   },
   {
     title: 'Check the board',
@@ -80,6 +80,9 @@ export function LandingScreen() {
               <Link to="/import" className={SECONDARY}>
                 Import a book page
               </Link>
+              <Link to="/book" className={SECONDARY}>
+                Open a PDF book
+              </Link>
               {hasLessons && (
                 <Link to="/library" className={SECONDARY}>
                   Open your library
@@ -114,6 +117,23 @@ export function LandingScreen() {
             ))}
           </ol>
         </section>
+
+        <Feature title="Read a whole book" demo={<BookDemo />} flip>
+          <p>
+            Open a chess book as a PDF. Every lesson on its pages, a diagram with the moves and
+            notes below it, gets a border as you scroll.
+          </p>
+          <p>
+            Pick one to turn it into a lesson, or just load its position. Either way you check the
+            board first. The PDF stays on your device, and books with their own text skip the slow
+            reading step.
+          </p>
+          <p>
+            <Link to="/book" className={QUIET}>
+              Open a PDF book
+            </Link>
+          </p>
+        </Feature>
 
         <Feature title="Guess the move before you read" demo={<StudyDemo />}>
           <p>

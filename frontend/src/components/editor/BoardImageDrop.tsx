@@ -1,40 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Start from a board image: drop it, click to choose one, or paste it (PRD §22).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { isImage, useFileDrop } from '../../hooks/useFileDrop'
 import { ApiError, downscale, ERROR_HELP, readBoard, type BoardRead } from '../../lib/api'
-
-const imageIn = (items: DataTransferItemList | FileList | undefined | null): File | undefined => {
-  if (!items) return undefined
-  for (const item of Array.from<DataTransferItem | File>(items)) {
-    const file = item instanceof File ? item : item.kind === 'file' ? item.getAsFile() : null
-    if (file && file.type.startsWith('image/')) return file
-  }
-  return undefined
-}
 
 /** A drop zone that reads a board image and hands the position to the editor. */
 export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
   const [busy, setBusy] = useState(false)
-  const [over, setOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const depth = useRef(0) // dragenter/leave also fire for children
-  const onReadRef = useRef(onRead)
-  useEffect(() => {
-    onReadRef.current = onRead
-  })
 
-  const read = async (file: File | undefined) => {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setError('That file is not an image. Use a JPG, PNG or a screenshot.')
-      return
-    }
+  const read = async (file: File) => {
     setBusy(true)
     setError(null)
     setPreview(URL.createObjectURL(file))
     try {
-      onReadRef.current(await readBoard(await downscale(file)))
+      onRead(await readBoard(await downscale(file)))
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError('NETWORK', 'Could not reach the server.')
       setError(ERROR_HELP[err.code] ?? err.message)
@@ -42,25 +23,11 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
       setBusy(false)
     }
   }
-  const readRef = useRef(read)
-  useEffect(() => {
-    readRef.current = read
+  const { dropProps, onInputChange } = useFileDrop((f) => void read(f), {
+    accept: isImage,
+    paste: true,
+    onReject: () => setError('That file is not an image. Use a JPG, PNG or a screenshot.'),
   })
-
-  // Paste an image anywhere on the page, unless the user is pasting into a text field.
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return
-      const file = imageIn(e.clipboardData?.items)
-      if (file) {
-        e.preventDefault()
-        void readRef.current(file)
-      }
-    }
-    document.addEventListener('paste', onPaste)
-    return () => document.removeEventListener('paste', onPaste)
-  }, [])
 
   // Free the previous preview when a new one replaces it, and on unmount.
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
@@ -69,28 +36,9 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
     <div className="flex flex-col gap-2">
       <label
         data-testid="board-drop"
-        data-over={over}
         aria-busy={busy}
         className="drop-zone group relative flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed border-rule bg-surface p-4 transition-colors hover:border-ink-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
-        onDragEnter={(e) => {
-          e.preventDefault()
-          depth.current++
-          setOver(true)
-        }}
-        onDragOver={(e) => {
-          e.preventDefault()
-          e.dataTransfer.dropEffect = 'copy'
-        }}
-        onDragLeave={() => {
-          depth.current = Math.max(0, depth.current - 1)
-          if (!depth.current) setOver(false)
-        }}
-        onDrop={(e) => {
-          e.preventDefault()
-          depth.current = 0
-          setOver(false)
-          void read(imageIn(e.dataTransfer.files) ?? e.dataTransfer.files[0])
-        }}
+        {...dropProps}
       >
         <span
           aria-hidden="true"
@@ -162,10 +110,7 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
           aria-label="Board image"
           className="sr-only"
           disabled={busy}
-          onChange={(e) => {
-            void read(e.target.files?.[0])
-            e.target.value = '' // choosing the same file again still reads it
-          }}
+          onChange={onInputChange}
         />
       </label>
       {error && (

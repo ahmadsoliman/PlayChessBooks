@@ -25,6 +25,7 @@
     "@lichess-org/chessground": "^10.1.1",
     "chess.js": "^1.4.0",
     "dexie": "^4.4.7",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stockfish": "^19.0.1",

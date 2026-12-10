@@ -6,7 +6,8 @@
  "createdAt": "2026-12-09T00:00:00+00:00",
  "source": {
   "diagramLabel": null,
-  "bookStyle": "figurine-wb"
+  "bookStyle": "figurine-wb",
+  "book": null
  },
  "headers": {
   "Event": "Malmö/Copenhagen",

@@ -13,6 +13,8 @@ import {
   renameGroup,
 } from '../../lib/library'
 import { SAMPLE_ID } from '../../lib/unsaved'
+import { listBooks, type Book } from '../../lib/books'
+import { bookPath } from '../../lib/importSource'
 import type { Group, Lesson } from '../../types/lesson'
 import { Link, TopBar } from '../TopBar'
 import { LessonCard } from './LessonCard'
@@ -23,6 +25,7 @@ const BUTTON =
 export function LibraryScreen() {
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
+  const [books, setBooks] = useState<Book[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const install = useInstallPrompt()
   const backupInput = useRef<HTMLInputElement>(null)
@@ -33,9 +36,10 @@ export function LibraryScreen() {
     setGroups(g)
   }, [])
   useEffect(() => {
-    void Promise.all([listLessons(), listGroups()]).then(([l, g]) => {
+    void Promise.all([listLessons(), listGroups(), listBooks()]).then(([l, g, b]) => {
       setLessons(l)
       setGroups(g)
+      setBooks(b)
     })
   }, [])
 
@@ -89,6 +93,9 @@ export function LibraryScreen() {
           >
             + Import a page
           </Link>
+          <Link to="/book" className={BUTTON}>
+            Open a PDF book
+          </Link>
           <Link
             to="/board"
             className={`${BUTTON} flex flex-col items-start !py-1 leading-tight !rounded-2xl`}
@@ -115,6 +122,9 @@ export function LibraryScreen() {
               <Link to="/import" className={BUTTON}>
                 Import a page
               </Link>
+              <Link to="/book" className={BUTTON}>
+                Open a PDF book
+              </Link>
               <Link to={`/lesson/${SAMPLE_ID}`} className={BUTTON}>
                 Try the sample lesson
               </Link>
@@ -127,6 +137,7 @@ export function LibraryScreen() {
             <GroupSection
               key={group?.id ?? 'ungrouped'}
               group={group}
+              book={books.find((b) => b.groupId === group?.id)}
               lessons={items}
               groups={groups}
               onChange={refresh}
@@ -202,11 +213,13 @@ function NewGroup({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
 
 function GroupSection({
   group,
+  book,
   lessons,
   groups,
   onChange,
 }: {
   group: Group | null
+  book?: Book
   lessons: Lesson[]
   groups: Group[]
   onChange: () => Promise<void>
@@ -263,6 +276,14 @@ function GroupSection({
             </span>
           </h2>
         )}
+        {book && !editing && (
+          <Link
+            to={bookPath(book.id, book.lastPage)}
+            className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Open book
+          </Link>
+        )}
         {group && !editing && (
           <>
             <button className="text-sm text-ink-soft underline" onClick={() => setEditing(true)}>
@@ -282,7 +303,11 @@ function GroupSection({
         )}
       </div>
       {lessons.length === 0 ? (
-        <p className="text-sm text-ink-faint">Empty. Drag lessons here or use "Move to".</p>
+        <p className="text-sm text-ink-faint">
+          {book
+            ? 'No lessons yet. Open the book and pick one.'
+            : 'Empty. Drag lessons here or use "Move to".'}
+        </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {lessons.map((l) => (

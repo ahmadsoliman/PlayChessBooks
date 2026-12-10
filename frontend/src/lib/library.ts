@@ -103,7 +103,7 @@ export function boardOnlyLesson(startFen: string, title = 'Board from photo'): L
     groupId: null,
     title,
     createdAt: now(),
-    source: { diagramLabel: null, bookStyle: 'figurine-wb' },
+    source: { diagramLabel: null, bookStyle: 'figurine-wb', book: null },
     headers: {},
     startFen,
     intro: [],

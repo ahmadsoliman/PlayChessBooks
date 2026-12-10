@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { AboutScreen } from './components/AboutScreen'
 import { BoardScreen } from './components/editor/BoardScreen'
 import { ImportScreen } from './components/import/ImportScreen'
+import { ReviewScreen } from './components/import/ReviewScreen'
+import { BookScreen } from './components/book/BookScreen'
 import { LandingScreen } from './components/landing/LandingScreen'
 import { LessonScreen } from './components/LessonScreen'
 import { LibraryScreen } from './components/library/LibraryScreen'
@@ -24,6 +26,8 @@ export default function App() {
 
 function Screen({ route }: { route: Route }) {
   if (route.name === 'import') return <ImportScreen />
+  if (route.name === 'review') return <ReviewScreen />
+  if (route.name === 'book') return <BookScreen key={route.id ?? ''} id={route.id} />
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonLoader key={route.id} id={route.id} />

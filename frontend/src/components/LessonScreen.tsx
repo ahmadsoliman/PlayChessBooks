@@ -9,6 +9,8 @@ import { useUrlSync } from '../hooks/useUrlSync'
 import { annotationShapes } from '../lib/brushes'
 import { moveNag } from '../lib/nag'
 import { isPositionOnly } from '../lib/positionOnly'
+import { bookPath } from '../lib/importSource'
+import { safeBack } from '../lib/openPosition'
 import { node } from '../lib/tree'
 import { currentFen, useLesson, type Mode } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
@@ -42,6 +44,11 @@ export function LessonScreen() {
   const lesson = s.lesson!
   const tree = s.tree!
   const positionOnly = isPositionOnly(lesson)
+  // A lesson from a PDF book, or a position opened from one, links back to its page.
+  const book = lesson.source.book
+  const back =
+    safeBack(new URLSearchParams(window.location.search).get('back')) ??
+    (book ? bookPath(book.bookId, book.page) : null)
   const modes = positionOnly ? MODES.filter((m) => m.id !== 'study') : MODES
   const cur = node(tree, s.currentId)
   const game = usePlay((p) => p.game)
@@ -107,7 +114,12 @@ export function LessonScreen() {
     <div className="flex h-dvh flex-col bg-canvas text-ink">
       <header className="z-30 border-b border-line-soft bg-canvas/85 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-2 py-1.5 sm:gap-x-3 sm:px-4 sm:py-2">
-          {positionOnly ? (
+          {back ? (
+            <Link to={back} aria-label="Back to the book" className={BACK}>
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Book</span>
+            </Link>
+          ) : positionOnly ? (
             <Link
               to={`/board?fen=${encodeURIComponent(lesson.startFen)}`}
               aria-label="Back to set up"

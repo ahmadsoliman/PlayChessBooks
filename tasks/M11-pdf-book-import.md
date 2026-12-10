@@ -20,45 +20,45 @@
 Goal: the photo import keeps working exactly as today, but every part the PDF feature needs is reusable. Tests stay green after each task.
 
 Backend
-- [ ] **M11-01** `layout.find_boards(gray, min_area_frac) -> list[BoardHit]` (quad, box, score, area), sorted in reading order; `find_board` = largest hit. Tests: existing fixtures unchanged, a synthetic page with 2 and 6 diagrams.
-- [ ] **M11-02** Split `split_page` into `detect_regions(img, text_blocks=None) -> list[LessonRegion]` and `split_region(img, region) -> Layout`; `split_page(img)` = largest-board region. `BookStyle.locate_regions` → `detect_regions` + `split_region`. Real-diagram and real-page tests must give the same crops as before.
-- [ ] **M11-03** `LessonSource = {image, start_fen?, text_layer?}` and `analyze(source, readers, style, progress)`. Replace the inline Gemini retry with an ordered list of `TextSource`s tried by one loop with the `RETRYABLE` rule; job metadata records which one won. No behavior change for photos.
-- [ ] **M11-04** Separate rate-limit buckets: reading (`RATE_LIMIT_PER_IP`) and detection (`REGIONS_RATE_LIMIT_PER_IP`, default 600/hour). `_read_upload` takes the limiter to use.
+- [x] **M11-01** `layout.find_boards(gray, min_area_frac) -> list[BoardHit]` (quad, box, score, area), sorted in reading order; `find_board` = largest hit. Tests: existing fixtures unchanged, a synthetic page with 2 and 6 diagrams.
+- [x] **M11-02** Split `split_page` into `detect_regions(img, text_blocks=None) -> list[LessonRegion]` and `split_region(img, region) -> Layout`; `split_page(img)` = largest-board region. `BookStyle.locate_regions` → `detect_regions` + `split_region`. Real-diagram and real-page tests must give the same crops as before.
+- [x] **M11-03** `LessonSource = {image, start_fen?, text_layer?}` and `analyze(source, readers, style, progress)`. Replace the inline Gemini retry with an ordered list of `TextSource`s tried by one loop with the `RETRYABLE` rule; job metadata records which one won. No behavior change for photos.
+- [x] **M11-04** Separate rate-limit buckets: reading (`RATE_LIMIT_PER_IP`) and detection (`REGIONS_RATE_LIMIT_PER_IP`, default 600/hour). `_read_upload` takes the limiter to use.
 
 Frontend
-- [ ] **M11-05** `lib/api.ts`: one `postForm(path, fields)` with shared error handling; `startExtract`, `readBoard` use it.
-- [ ] **M11-06** `FileDrop` component (drag with depth counter, click, paste, optional camera, `accept`, size limit, error text) replacing the drop code in `ImportScreen` and `BoardImageDrop`. e2e for import and `/board` unchanged.
-- [ ] **M11-07** `lib/importFlow.ts` state machine (`readingBoard → review → reading → done | error`, with cancel and retry from `partial.startFen`) and `useImportFlow(source)`. Unit tests for every transition with a mocked API.
-- [ ] **M11-08** Split `ImportScreen` into `ReviewStep`, `ImportProgress`, `ImportError`; add `ImportSource` (image, preview, textLayer?, origin) held in memory like `lib/unsaved.ts`, and a `/import/review` route that runs the flow on it. The photo picker hands its file over and navigates there.
-- [ ] **M11-09** Flow results: lesson → saved (in the origin's group) and opened in **Study** (`?mode=study`); position only → `openPosition(fen, 'explore', { title, backTo })`. `backTo` adds a "Back to the book" link in the lesson top bar.
-- [ ] **M11-10** Schema: optional `source.book = {bookId, title, page, regionId}` on the Pydantic `LessonSource`, regenerate `lesson.schema.json` and TS types; Dexie v2 adds `books` and `bookFiles` stores (no migration of lessons needed, the field is optional).
+- [x] **M11-05** `lib/api.ts`: one `postForm(path, fields)` with shared error handling; `startExtract`, `readBoard` use it.
+- [x] **M11-06** `FileDrop` component (drag with depth counter, click, paste, optional camera, `accept`, size limit, error text) replacing the drop code in `ImportScreen` and `BoardImageDrop`. e2e for import and `/board` unchanged.
+- [x] **M11-07** `lib/importFlow.ts` state machine (`readingBoard → review → reading → done | error`, with cancel and retry from `partial.startFen`) and `useImportFlow(source)`. Unit tests for every transition with a mocked API.
+- [x] **M11-08** Split `ImportScreen` into `ReviewStep`, `ImportProgress`, `ImportError`; add `ImportSource` (image, preview, textLayer?, origin) held in memory like `lib/unsaved.ts`, and a `/import/review` route that runs the flow on it. The photo picker hands its file over and navigates there.
+- [x] **M11-09** Flow results: lesson → saved (in the origin's group) and opened in **Study** (`?mode=study`); position only → `openPosition(fen, 'explore', { title, backTo })`. `backTo` adds a "Back to the book" link in the lesson top bar.
+- [x] **M11-10** Schema: optional `source.book = {bookId, title, page, regionId}` on the Pydantic `LessonSource`, regenerate `lesson.schema.json` and TS types; Dexie v2 adds `books` and `bookFiles` stores (no migration of lessons needed, the field is optional).
 
 ### B. Region detection (backend)
-- [ ] **M11-11** Column finder and text-block segmentation (image only), with tests on synthetic one- and two-column pages.
-- [ ] **M11-12** Region grouping (PRD §24.3): diagram + marker + caption + text until next diagram/heading/column end; `kind` lesson vs position (move numbers present in the text layer, or text height under the diagram); `score`; `continues: "next-page"`. Use text-layer blocks when sent.
-- [ ] **M11-13** `POST /api/v1/regions` (page image + optional `textBlocks` JSON) → regions and columns in 0..1 page coordinates; image in memory only; < 0.5 s on the reference server for a 1600 px page.
-- [ ] **M11-14** Synthetic book generator: extend `pipeline/synth.py` to lay out multi-diagram, one- and two-column pages (with our own text), and render them to a PDF for e2e (public fixture).
+- [x] **M11-11** Column finder and text-block segmentation (image only), with tests on synthetic one- and two-column pages.
+- [x] **M11-12** Region grouping (PRD §24.3): diagram + marker + caption + text until next diagram/heading/column end; `kind` lesson vs position (move numbers present in the text layer, or text height under the diagram); `score`; `continues: "next-page"`. Use text-layer blocks when sent.
+- [x] **M11-13** `POST /api/v1/regions` (page image + optional `textBlocks` JSON) → regions and columns in 0..1 page coordinates; image in memory only; < 0.5 s on the reference server for a 1600 px page.
+- [x] **M11-14** Synthetic book generator: extend `pipeline/synth.py` to lay out multi-diagram, one- and two-column pages (with our own text), and render them to a PDF for e2e (public fixture).
 
 ### C. Text layer as a text source (backend)
-- [ ] **M11-15** `TextLayerSource`: text runs → normalized markdown (paragraphs from line gaps, bold from font name/weight, `…`/`..` → `...`); figurine font map per book style (`styles.py`), starting with common figurine fonts. Unit tests with recorded text-layer JSON.
-- [ ] **M11-16** `/extract` accepts `textLayer`; it is tried first, then OCR, then Gemini (M11-03 loop). Test: a broken text layer falls back to OCR and still gives the right lesson.
+- [x] **M11-15** `TextLayerSource`: text runs → normalized markdown (paragraphs from line gaps, bold from font name/weight, `…`/`..` → `...`); figurine font map per book style (`styles.py`), starting with common figurine fonts. Unit tests with recorded text-layer JSON.
+- [x] **M11-16** `/extract` accepts `textLayer`; it is tried first, then OCR, then Gemini (M11-03 loop). Test: a broken text layer falls back to OCR and still gives the right lesson.
 
 ### D. Book viewer (frontend)
-- [ ] **M11-17** `/book/:bookId` and **Open a PDF book** (FileDrop with `application/pdf`): load pdfjs-dist lazily with its worker; fingerprint; create or reopen the `books` record and its group; password prompt; clear errors for broken or DRM files.
-- [ ] **M11-18** Virtualized page list (only visible pages rendered, others released), zoom, page jump, thumbnails on desktop, remembers the last page.
-- [ ] **M11-19** Lazy detection queue: visible pages first, then 3 ahead, at most 2 requests at a time; render at detection size; send text-layer boxes; cache regions per page in the book record; resolve `continues` with the next page.
-- [ ] **M11-20** Region overlay: bordered rectangles (solid for lesson, thin for position only, dashed for low score), hover/tap highlight, lessons-per-page badge, check mark and "Open lesson" for imported regions. Keyboard: Tab through regions, Enter opens the menu.
-- [ ] **M11-21** Region menu: **Turn into a lesson**, **Just load the position**, **Adjust the border** (drag corners, saved per book), and **Draw a region** by hand on any page.
-- [ ] **M11-22** Region crop: render the region's boxes at reading resolution (long side ≤ `MAX_SIDE`), stack continuation boxes, collect its text layer, build an `ImportSource` with `origin: pdf`, navigate to `/import/review`. After the flow, record `lessonByRegion` and return to the same page.
-- [ ] **M11-23** Library: book groups show **Open book** (or "Choose the PDF again" when the file was not kept), **Keep this PDF in this browser** setting with its size, delete book (keeps or deletes its lessons, user's choice).
+- [x] **M11-17** `/book/:bookId` and **Open a PDF book** (FileDrop with `application/pdf`): load pdfjs-dist lazily with its worker; fingerprint; create or reopen the `books` record and its group; password prompt; clear errors for broken or DRM files.
+- [x] **M11-18** Virtualized page list (only visible pages rendered, others released), zoom, page jump, thumbnails on desktop, remembers the last page.
+- [x] **M11-19** Lazy detection queue: visible pages first, then 3 ahead, at most 2 requests at a time; render at detection size; send text-layer boxes; cache regions per page in the book record; resolve `continues` with the next page.
+- [x] **M11-20** Region overlay: bordered rectangles (solid for lesson, thin for position only, dashed for low score), hover/tap highlight, lessons-per-page badge, check mark and "Open lesson" for imported regions. Keyboard: Tab through regions, Enter opens the menu.
+- [x] **M11-21** Region menu: **Turn into a lesson**, **Just load the position**, **Adjust the border** (drag corners, saved per book), and **Draw a region** by hand on any page.
+- [x] **M11-22** Region crop: render the region's boxes at reading resolution (long side ≤ `MAX_SIDE`), stack continuation boxes, collect its text layer, build an `ImportSource` with `origin: pdf`, navigate to `/import/review`. After the flow, record `lessonByRegion` and return to the same page.
+- [x] **M11-23** Library: book groups show **Open book** (or "Choose the PDF again" when the file was not kept), **Keep this PDF in this browser** setting with its size, delete book (keeps or deletes its lessons, user's choice).
 
 ### E. Landing page and docs
-- [ ] **M11-24** Landing page (PRD §23.2, §24.2): **Open a PDF book** call to action in the hero, "How it works" step 1 wording, **Read a whole book** section with an animated page (drawn from the public sample lesson) where borders appear and one lesson lifts out. Reduced motion shows the last frame. Coordinate with the current frontend redesign so the section uses its components.
-- [ ] **M11-25** README, CHANGELOG, PRD §24 status notes.
+- [x] **M11-24** Landing page (PRD §23.2, §24.2): **Open a PDF book** call to action in the hero, "How it works" step 1 wording, **Read a whole book** section with an animated page (drawn from the public sample lesson) where borders appear and one lesson lifts out. Reduced motion shows the last frame. Coordinate with the current frontend redesign so the section uses its components.
+- [x] **M11-25** README, CHANGELOG, PRD §24 status notes.
 
 ### F. Tests and benchmark
 - [ ] **M11-26** Backend: region detection on the synthetic book; real-book benchmark like `docs/benchmarks/board-reading.md`: the user sends a PDF (or page images), Claude makes `fixtures-private/books/<name>/` with page PNGs, expected region boxes (`regions.json`) and, for 3–5 regions, expected PGN. Metric: region recall and IoU ≥ 0.8 per region, plus lesson PGN equality.
-- [ ] **M11-27** e2e: open the synthetic PDF, borders appear, Turn into a lesson → review → Study opens with the text, Back to the book returns to the page; Just load the position → review → Explore; adjust a border; reopen the book from the library; photo import e2e still passes.
+- [x] **M11-27** e2e: open the synthetic PDF, borders appear, Turn into a lesson → review → Study opens with the text, Back to the book returns to the page; Just load the position → review → Explore; adjust a border; reopen the book from the library; photo import e2e still passes.
 - [ ] **M11-28** Performance check on a phone-sized viewport with a 300-page PDF: scrolling stays smooth, memory stays bounded, no page rendered twice.
 
 ## Order

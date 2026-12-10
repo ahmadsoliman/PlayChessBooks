@@ -2,6 +2,7 @@
 // Browser storage for the library (PRD §14): IndexedDB through Dexie. Nothing leaves
 // the device; clearing the browser's site data deletes the lessons.
 import Dexie, { type EntityTable } from 'dexie'
+import type { Book, BookFile } from './books'
 import type { Group, Lesson } from '../types/lesson'
 
 export interface Setting {
@@ -13,6 +14,8 @@ export class LibraryDb extends Dexie {
   lessons!: EntityTable<Lesson, 'id'>
   groups!: EntityTable<Group, 'id'>
   settings!: EntityTable<Setting, 'key'>
+  books!: EntityTable<Book, 'id'>
+  bookFiles!: EntityTable<BookFile, 'id'>
 
   constructor(name = 'playchessbooks') {
     super(name)
@@ -22,6 +25,12 @@ export class LibraryDb extends Dexie {
       lessons: 'id, groupId, createdAt, title',
       groups: 'id, order',
       settings: 'key',
+    })
+    // Version 2 adds PDF books (PRD §24.6): what was found on their pages, and the PDF
+    // itself only when the user chose to keep it here.
+    this.version(2).stores({
+      books: 'id, fingerprint, groupId',
+      bookFiles: 'id',
     })
   }
 }
