@@ -5,7 +5,7 @@ import { buildFen, parseFen, START_PLACEMENT, type EditorPosition } from '../../
 import { openPosition } from '../../lib/openPosition'
 import { TopBar } from '../TopBar'
 import { BoardEditor } from './BoardEditor'
-import { BoardPhotoButton } from './BoardPhotoButton'
+import { BoardImageDrop } from './BoardImageDrop'
 
 const START: EditorPosition = {
   placement: START_PLACEMENT,
@@ -13,8 +13,10 @@ const START: EditorPosition = {
   castling: { K: true, Q: true, k: true, q: true },
 }
 
-const ACTION =
-  'rounded-md bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700'
+const PRIMARY =
+  'flex-1 rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
+const SECONDARY =
+  'flex-1 rounded-md border border-ink bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
 
 export function BoardScreen() {
   const [position, setPosition] = useState<EditorPosition>(() => {
@@ -31,16 +33,22 @@ export function BoardScreen() {
   }, [position])
 
   return (
-    <div className="min-h-dvh bg-stone-100 text-stone-900">
+    <div className="min-h-dvh bg-page text-ink">
       <TopBar />
-      <main className="mx-auto max-w-6xl p-4">
-        <h1 className="mb-3 text-xl font-bold">Set up a position</h1>
+      <main className="mx-auto max-w-6xl px-4 pt-5 lg:pt-6 lg:pb-10">
+        <header className="mb-5">
+          <h1 className="font-book text-3xl font-semibold tracking-tight">Set up a position</h1>
+          <p className="mt-1 max-w-prose text-ink-soft">
+            Place the pieces by hand, paste a FEN, or start from a photo or screenshot of a board.
+          </p>
+        </header>
         <BoardEditor
           value={position}
           onChange={setPosition}
           unsure={unsure}
+          onReset={() => setUnsure([])}
           extra={
-            <BoardPhotoButton
+            <BoardImageDrop
               onRead={(r) => {
                 const parsed = parseFen(r.fen)
                 if (parsed) setPosition(parsed)
@@ -50,10 +58,10 @@ export function BoardScreen() {
           }
           actions={(fen) => (
             <>
-              <button className={ACTION} onClick={() => openPosition(fen, 'explore')}>
+              <button className={PRIMARY} onClick={() => openPosition(fen, 'explore')}>
                 Analyse in Explore
               </button>
-              <button className={ACTION} onClick={() => openPosition(fen, 'play')}>
+              <button className={SECONDARY} onClick={() => openPosition(fen, 'play')}>
                 Play vs computer
               </button>
             </>

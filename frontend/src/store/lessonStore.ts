@@ -11,6 +11,7 @@ import {
   type TreeIndex,
 } from '../lib/tree'
 import { playUci, turnOf, type Color, type PlayedMove } from '../lib/position'
+import { isPositionOnly } from '../lib/positionOnly'
 import type { Lesson, MoveNode } from '../types/lesson'
 
 export type Mode = 'study' | 'play' | 'explore'
@@ -112,6 +113,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         ...initial,
         lesson,
         tree,
+        mode: isPositionOnly(lesson) ? 'explore' : 'study',
         currentId: lesson.root.id,
         guess: { enabled: false, side: turnOf(lesson.startFen) },
       })
@@ -191,7 +193,12 @@ export const useLesson = create<LessonState>()((set, get) => {
     },
 
     flip: () => set((s) => ({ orientation: s.orientation === 'white' ? 'black' : 'white' })),
-    setMode: (mode) => set({ mode, autoplay: { ...get().autoplay, running: false } }),
+    setMode: (mode) => {
+      // A position with no book has nothing to study: Explore stands in for it.
+      const lesson = get().lesson
+      if (mode === 'study' && lesson && isPositionOnly(lesson)) mode = 'explore'
+      set({ mode, autoplay: { ...get().autoplay, running: false } })
+    },
     showIntro: () => set({ introShown: true }),
     setRevealAll: (revealAll) => set({ revealAll, introShown: get().introShown || revealAll }),
 

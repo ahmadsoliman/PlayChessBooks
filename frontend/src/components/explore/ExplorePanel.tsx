@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { turnOf } from '../../lib/position'
+import { isPositionOnly } from '../../lib/positionOnly'
 import { node } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import { MoveTree } from './MoveTree'
@@ -10,12 +11,14 @@ export function ExplorePanel() {
   const currentId = useLesson((s) => s.currentId)
   const temp = useLesson((s) => s.temp)
   const clearTemp = useLesson((s) => s.clearTemp)
+  const positionOnly = useLesson((s) => isPositionOnly(s.lesson!))
   const base = node(tree, temp?.baseId ?? currentId)
   return (
     <div className="h-full overflow-y-auto p-4">
       <p className="mb-3 text-sm text-stone-600">
-        Move any piece to try your own ideas. Moves that leave the book appear in purple and are not
-        saved.
+        {positionOnly
+          ? 'Move any piece to try your own ideas from this position. Your moves are not saved.'
+          : 'Move any piece to try your own ideas. Moves that leave the book appear in purple and are not saved.'}
       </p>
       {temp && (
         <div
@@ -40,12 +43,22 @@ export function ExplorePanel() {
             onClick={clearTemp}
             className="mt-2 rounded bg-stone-800 px-2.5 py-1 text-sm text-white hover:bg-stone-700"
           >
-            Back to book
+            {positionOnly ? 'Back to the start' : 'Back to book'}
           </button>
         </div>
       )}
-      <h2 className="mb-1 text-xs font-semibold text-stone-500 uppercase">Book moves</h2>
-      <MoveTree />
+      {positionOnly ? (
+        !temp && (
+          <p className="text-sm text-stone-500" data-testid="no-moves-yet">
+            Play a move on the board to start a line.
+          </p>
+        )
+      ) : (
+        <>
+          <h2 className="mb-1 text-xs font-semibold text-stone-500 uppercase">Book moves</h2>
+          <MoveTree />
+        </>
+      )}
     </div>
   )
 }

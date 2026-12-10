@@ -173,6 +173,7 @@ export function LandingScreen() {
             <Link to="/board" className={QUIET}>
               Set up a position
             </Link>
+            <span className="ml-2 text-sm text-ink-soft">or upload a board image there</span>
           </p>
         </Feature>
 

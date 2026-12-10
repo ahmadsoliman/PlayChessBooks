@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { LEVELS } from '../../lib/engine/uci'
 import { gamePgn } from '../../lib/game'
 import { turnOf } from '../../lib/position'
+import { isPositionOnly } from '../../lib/positionOnly'
 import { useEngine } from '../../store/engineStore'
 import { useLesson } from '../../store/lessonStore'
 import { gameFen, usePlay } from '../../store/playStore'
@@ -197,11 +198,11 @@ function GameView() {
             <button
               onClick={() => {
                 close()
-                useLesson.getState().setMode('study')
+                useLesson.getState().setMode('study') // Explore for a position without a book
               }}
               className="rounded border border-stone-400 px-3 py-1 text-sm"
             >
-              Back to lesson
+              {lesson && isPositionOnly(lesson) ? 'Back to analysis' : 'Back to lesson'}
             </button>
           </div>
         </div>

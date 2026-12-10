@@ -4,7 +4,7 @@ import { navigate } from './router'
 import { setUnsaved, UNSAVED_ID } from './unsaved'
 
 /** Open a position (not saved) in Explore or Play vs computer. */
-export function openPosition(fen: string, mode: 'explore' | 'play', title = 'Position') {
+export function openPosition(fen: string, mode: 'explore' | 'play', title = 'Your position') {
   setUnsaved(boardOnlyLesson(fen, title))
   navigate(`/lesson/${UNSAVED_ID}?mode=${mode}`)
 }

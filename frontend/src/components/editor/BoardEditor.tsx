@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The board editor (PRD §22): used on /board and as the position review in the import flow.
 import type { Piece, Role } from '@lichess-org/chessground/types'
-import { useMemo, useState, type ReactNode } from 'react'
+import { createElement, useMemo, useState, type ReactNode } from 'react'
 import {
   buildFen,
   castlingAllowed,
@@ -14,47 +14,70 @@ import {
   type EditorPosition,
 } from '../../lib/boardEdit'
 import type { Color } from '../../lib/position'
+import { copyText } from '../../lib/clipboard'
 import { EditorBoard, type Tool } from './EditorBoard'
+import './editor.css'
 
-const ROLES: [Role, string][] = [
-  ['king', 'king'],
-  ['queen', 'queen'],
-  ['rook', 'rook'],
-  ['bishop', 'bishop'],
-  ['knight', 'knight'],
-  ['pawn', 'pawn'],
-]
-const GLYPHS: Record<Color, Record<Role, string>> = {
-  white: { king: '♔', queen: '♕', rook: '♖', bishop: '♗', knight: '♘', pawn: '♙' },
-  black: { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' },
-}
-const CASTLING_LABELS: [keyof Castling, string][] = [
-  ['K', 'White O-O'],
-  ['Q', 'White O-O-O'],
-  ['k', 'Black O-O'],
-  ['q', 'Black O-O-O'],
+const ROLES: Role[] = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn']
+const CASTLES: [Color, [keyof Castling, string][]][] = [
+  [
+    'white',
+    [
+      ['K', 'O-O'],
+      ['Q', 'O-O-O'],
+    ],
+  ],
+  [
+    'black',
+    [
+      ['k', 'O-O'],
+      ['q', 'O-O-O'],
+    ],
+  ],
 ]
 
-const BUTTON = 'rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm hover:bg-stone-100'
+/** A quiet button for board-wide actions (flip, reset, clear). */
+const QUIET =
+  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-sm text-ink-soft hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-ink'
+/** One option of a two-way switch. */
+const segment = (active: boolean) =>
+  `inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ink ${
+    active ? 'bg-ink text-white shadow-sm' : 'text-ink-soft hover:text-ink'
+  }`
+const SWITCH = 'inline-flex rounded-md border border-rule bg-white p-0.5'
+const LABEL = 'font-book text-[0.95rem] font-semibold text-ink'
+
+const cap = (c: Color) => (c === 'white' ? 'White' : 'Black')
 
 export interface BoardEditorProps {
   value: EditorPosition
   onChange: (p: EditorPosition) => void
   /** Squares the board reader was unsure about; ringed in yellow. */
   unsure?: string[]
-  /** Buttons that use the position, e.g. Explore / Play; rendered only when it is legal. */
+  /** Buttons that use the position, e.g. Explore / Play; disabled while it is not legal. */
   actions: (fen: string) => ReactNode
-  /** Extra controls, e.g. "Read a board photo". */
+  /** Shown first in the side panel, e.g. the board photo drop zone. */
   extra?: ReactNode
+  /** Called when the board is cleared or reset to the starting position. */
+  onReset?: () => void
 }
 
-export function BoardEditor({ value, onChange, unsure = [], actions, extra }: BoardEditorProps) {
+export function BoardEditor({
+  value,
+  onChange,
+  unsure = [],
+  actions,
+  extra,
+  onReset,
+}: BoardEditorProps) {
   const [tool, setTool] = useState<Tool>({ kind: 'move' })
   const [orientation, setOrientation] = useState<Color>('white')
   const [fenText, setFenText] = useState<string | null>(null) // null: show the current FEN
+  const [copied, setCopied] = useState(false)
   const fen = buildFen(value)
   const issues = useMemo(() => problems(value), [value])
   const allowed = castlingAllowed(value.placement)
+  const badFen = fenText !== null && !parseFen(fenText)
 
   // Castling rights the new placement no longer allows are dropped, so they don't
   // silently come back when a king or rook returns to its square.
@@ -68,174 +91,252 @@ export function BoardEditor({ value, onChange, unsure = [], actions, extra }: Bo
         : { kind: 'place', piece },
     )
 
-  const toolButton = (active: boolean) =>
-    `flex h-11 w-11 items-center justify-center rounded-md border text-3xl leading-none ${
-      active ? 'border-blue-600 bg-blue-100' : 'border-stone-300 bg-white hover:bg-stone-100'
-    }`
-
-  const palette = (color: Color) => (
-    <div className="flex flex-wrap gap-1" role="group" aria-label={`${color} pieces`}>
-      {ROLES.map(([role, name]) => {
+  const tray = (color: Color) => (
+    <div
+      className="piece-tray flex justify-between gap-1 sm:justify-start"
+      role="group"
+      aria-label={`${color} pieces`}
+    >
+      {ROLES.map((role) => {
         const active =
           tool.kind === 'place' && tool.piece.role === role && tool.piece.color === color
         return (
           <button
             key={role}
-            aria-label={`${color} ${name}`}
+            aria-label={`${color} ${role}`}
             aria-pressed={active}
-            className={toolButton(active)}
+            title={`Place a ${color} ${role}`}
+            className="tray-piece h-11 w-11 rounded-md p-1 lg:h-10 lg:w-10 ring-1 ring-transparent hover:bg-white hover:ring-rule focus-visible:outline-2 focus-visible:outline-ink aria-pressed:ring-ink"
             onClick={() => pick({ role, color })}
           >
-            {GLYPHS[color][role]}
+            <span className="cg-wrap" aria-hidden="true">
+              {createElement('piece', { className: `${color} ${role}` })}
+            </span>
           </button>
         )
       })}
     </div>
   )
 
+  const hint =
+    tool.kind === 'place'
+      ? `Tap squares to place the ${tool.piece.color} ${tool.piece.role}. Tap it in the tray again to stop.`
+      : tool.kind === 'erase'
+        ? 'Tap pieces to remove them.'
+        : 'Drag pieces to move them, or drag one off the board to remove it. Tap a piece in a tray to add it.'
+
   return (
-    <div className="flex flex-col gap-4 lg:flex-row" data-testid="board-editor">
-      <div className="mx-auto w-full max-w-[min(100vw,60dvh)] lg:mx-0 lg:w-[min(calc(100dvh-10rem),52vw)] lg:max-w-none">
-        <div className="mb-2">{palette(orientation === 'white' ? 'black' : 'white')}</div>
-        <EditorBoard
-          placement={value.placement}
-          orientation={orientation}
-          tool={tool}
-          unsure={unsure}
-          onChange={setPlacement}
-        />
-        <div className="mt-2">{palette(orientation)}</div>
+    <div
+      className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10"
+      data-testid="board-editor"
+    >
+      {extra && <div className="lg:col-start-2 lg:row-start-1 lg:max-w-md">{extra}</div>}
+      <div className="mx-auto flex w-full max-w-[min(100%,58dvh)] flex-col gap-2 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mx-0 lg:w-[max(22rem,min(calc(100dvh-21.5rem),52vw))] lg:max-w-none">
+        {tray(orientation === 'white' ? 'black' : 'white')}
+        <div className="rounded-sm shadow-[0_1px_0_var(--color-rule),0_10px_30px_-12px_rgb(29_42_69/0.45)]">
+          <EditorBoard
+            placement={value.placement}
+            orientation={orientation}
+            tool={tool}
+            unsure={unsure}
+            onChange={setPlacement}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <div className="w-full lg:w-auto">{tray(orientation)}</div>
+          <div className={`${SWITCH} lg:ml-auto`} role="group" aria-label="Tool">
+            <button
+              className={segment(tool.kind !== 'erase')}
+              aria-pressed={tool.kind === 'move'}
+              onClick={() => setTool({ kind: 'move' })}
+            >
+              <span aria-hidden="true">✋</span> Move
+            </button>
+            <button
+              className={segment(tool.kind === 'erase')}
+              aria-pressed={tool.kind === 'erase'}
+              onClick={() => setTool({ kind: 'erase' })}
+            >
+              <span aria-hidden="true">⌫</span> Erase
+            </button>
+          </div>
+          <div className="-mx-2.5 flex w-[calc(100%+1.25rem)] items-center justify-between sm:justify-start">
+            <button
+              className={QUIET}
+              onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+            >
+              <span aria-hidden="true">⇅</span> Flip board
+            </button>
+            <button
+              className={QUIET}
+              onClick={() => {
+                onChange({
+                  placement: START_PLACEMENT,
+                  turn: 'w',
+                  castling: { K: true, Q: true, k: true, q: true },
+                })
+                onReset?.()
+              }}
+            >
+              <span aria-hidden="true">↺</span> Start position
+            </button>
+            <button
+              className={QUIET}
+              onClick={() => {
+                setPlacement(EMPTY_PLACEMENT)
+                onReset?.()
+              }}
+            >
+              <span aria-hidden="true">∅</span> Clear board
+            </button>
+          </div>
+        </div>
+        <p className="text-sm leading-snug text-ink-soft" aria-live="polite">
+          {hint}
+        </p>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3 text-sm">
-        <div className="flex flex-wrap gap-2">
-          <button
-            className={`${BUTTON} ${tool.kind === 'move' ? 'border-blue-600 bg-blue-100' : ''}`}
-            aria-pressed={tool.kind === 'move'}
-            onClick={() => setTool({ kind: 'move' })}
-          >
-            ✋ Move pieces
-          </button>
-          <button
-            className={`${BUTTON} ${tool.kind === 'erase' ? 'border-blue-600 bg-blue-100' : ''}`}
-            aria-pressed={tool.kind === 'erase'}
-            onClick={() => setTool({ kind: 'erase' })}
-          >
-            ⌫ Eraser
-          </button>
-          <button className={BUTTON} onClick={() => setPlacement(EMPTY_PLACEMENT)}>
-            Clear board
-          </button>
-          <button
-            className={BUTTON}
-            onClick={() =>
-              onChange({
-                placement: START_PLACEMENT,
-                turn: 'w',
-                castling: { K: true, Q: true, k: true, q: true },
-              })
-            }
-          >
-            Starting position
-          </button>
-          <button
-            className={BUTTON}
-            onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-          >
-            Flip board
-          </button>
-        </div>
-        <p className="text-stone-500">
-          {tool.kind === 'place'
-            ? 'Tap squares to place the piece. Tap the piece again to stop.'
-            : tool.kind === 'erase'
-              ? 'Tap pieces to remove them.'
-              : 'Drag pieces to move them; drag a piece off the board to remove it.'}
-        </p>
-
-        <fieldset className="flex flex-wrap items-center gap-3">
-          <legend className="mb-1 font-semibold">Who is to move</legend>
-          {(['w', 'b'] as const).map((side) => (
-            <label key={side} className="flex items-center gap-1.5">
-              <input
-                type="radio"
-                name="turn"
-                checked={value.turn === side}
-                onChange={() => onChange({ ...value, turn: side })}
-              />
-              {side === 'w' ? 'White' : 'Black'}
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="flex flex-wrap items-center gap-3">
-          <legend className="mb-1 font-semibold">Castling</legend>
-          {CASTLING_LABELS.map(([key, label]) => (
-            <label
-              key={key}
-              className={`flex items-center gap-1.5 ${allowed[key] ? '' : 'text-stone-400'}`}
-              title={allowed[key] ? undefined : 'The king or rook is not on its starting square'}
-            >
-              <input
-                type="checkbox"
-                disabled={!allowed[key]}
-                checked={value.castling[key] && allowed[key]}
-                onChange={(e) =>
-                  onChange({ ...value, castling: { ...value.castling, [key]: e.target.checked } })
-                }
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">FEN</span>
-          <input
-            aria-label="FEN"
-            spellCheck={false}
-            value={fenText ?? fen}
-            onChange={(e) => {
-              setFenText(e.target.value)
-              const parsed = parseFen(e.target.value)
-              if (parsed) onChange(parsed)
-            }}
-            onBlur={() => setFenText(null)}
-            className={`rounded-md border px-2 py-1.5 font-mono text-xs ${
-              fenText !== null && !parseFen(fenText) ? 'border-red-400' : 'border-stone-300'
-            }`}
-          />
-          {fenText !== null && !parseFen(fenText) && (
-            <span className="text-red-700">This is not a valid FEN yet.</span>
-          )}
-        </label>
-
-        {extra}
-
+      <div className="flex min-w-0 flex-col gap-5 text-sm text-ink lg:col-start-2 lg:row-start-2 lg:max-w-md">
         {unsure.length > 0 && (
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-900" data-testid="unsure-note">
-            {unsure.length === 1 ? '1 square was' : `${unsure.length} squares were`} hard to read:
-            check {unsure.join(', ')} (ringed in yellow).
+          <p
+            className="rounded-md border-l-4 border-marker bg-white px-3 py-2 text-ink"
+            data-testid="unsure-note"
+          >
+            {unsure.length === 1 ? '1 square was' : `${unsure.length} squares were`} hard to read.
+            Check {unsure.join(', ')}, ringed in yellow on the board.
           </p>
         )}
 
-        {issues.length > 0 ? (
-          <div
-            role="alert"
-            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-900"
-          >
-            <p className="font-semibold">This position is not legal yet:</p>
-            <ul className="mt-1 list-disc pl-5">
+        <div className="flex flex-col gap-4 lg:border-t lg:border-rule lg:pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={LABEL}>To move</span>
+            <div className={SWITCH} role="radiogroup" aria-label="Who is to move">
+              {(['w', 'b'] as const).map((side) => (
+                <label
+                  key={side}
+                  className={`${segment(value.turn === side)} relative cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink`}
+                >
+                  <input
+                    type="radio"
+                    name="turn"
+                    className="absolute inset-0 cursor-pointer appearance-none rounded-[5px] opacity-0"
+                    checked={value.turn === side}
+                    onChange={() => onChange({ ...value, turn: side })}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`h-3 w-3 rounded-full ring-1 ${side === 'w' ? 'bg-white ring-ink/40' : 'bg-ink ring-white/80'}`}
+                  />
+                  {side === 'w' ? 'White' : 'Black'}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <fieldset className="flex flex-col gap-2">
+            <legend className={`${LABEL} mb-2`}>Castling rights</legend>
+            {CASTLES.map(([color, sides]) => (
+              <div key={color} className="flex items-center gap-2">
+                <span className="w-12 text-ink-soft">{cap(color)}</span>
+                {sides.map(([key, label]) => (
+                  <label
+                    key={key}
+                    title={
+                      allowed[key] ? undefined : 'The king or rook is not on its starting square'
+                    }
+                    className={`relative inline-flex min-w-20 items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-xs ${
+                      allowed[key]
+                        ? 'cursor-pointer border-rule bg-white hover:border-ink-soft has-[:checked]:border-ink has-[:checked]:bg-ink/5'
+                        : 'cursor-not-allowed border-dashed border-rule text-ink-soft/60'
+                    } has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink`}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={`${cap(color)} ${label}`}
+                      className="peer absolute inset-0 cursor-[inherit] appearance-none rounded-md opacity-0"
+                      disabled={!allowed[key]}
+                      checked={value.castling[key] && allowed[key]}
+                      onChange={(e) =>
+                        onChange({
+                          ...value,
+                          castling: { ...value.castling, [key]: e.target.checked },
+                        })
+                      }
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border border-current text-[10px] leading-none text-transparent peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white"
+                    >
+                      ✓
+                    </span>
+                    {label}
+                  </label>
+                ))}
+              </div>
+            ))}
+          </fieldset>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="editor-fen" className={LABEL}>
+              FEN
+            </label>
+            <div className="flex gap-1.5">
+              <input
+                id="editor-fen"
+                aria-label="FEN"
+                aria-invalid={badFen}
+                aria-describedby={badFen ? 'editor-fen-error' : undefined}
+                spellCheck={false}
+                value={fenText ?? fen}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  setFenText(e.target.value)
+                  const parsed = parseFen(e.target.value)
+                  if (parsed) onChange(parsed)
+                }}
+                onBlur={() => setFenText(null)}
+                className={`min-w-0 flex-1 rounded-md border bg-white px-2.5 py-2 font-mono text-xs focus:outline-2 focus:outline-ink ${
+                  badFen ? 'border-red-500' : 'border-rule'
+                }`}
+              />
+              <button
+                className="shrink-0 rounded-md border border-rule bg-white px-3 text-sm text-ink-soft hover:border-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
+                onClick={async () => {
+                  setCopied(await copyText(fen))
+                  setTimeout(() => setCopied(false), 1500)
+                }}
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            {badFen ? (
+              <span id="editor-fen-error" className="text-red-700">
+                This is not a valid FEN yet.
+              </span>
+            ) : (
+              <span className="text-xs text-ink-soft">Paste a FEN here to load it.</span>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-rule bg-page/95 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:col-start-2 lg:row-start-3 lg:mx-0 lg:max-w-md lg:self-start lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">
+        {issues.length > 0 && (
+          <div role="alert" className="rounded-md border-l-4 border-red-500 bg-white px-3 py-2">
+            <p className="font-semibold text-red-800">Not a legal position yet</p>
+            <ul className="mt-1 list-disc pl-5 text-ink">
               {issues.map((i) => (
                 <li key={i}>{i}</li>
               ))}
             </ul>
           </div>
-        ) : (
-          <div className="flex flex-wrap gap-2" data-testid="editor-actions">
-            {actions(fen)}
-          </div>
         )}
+        <fieldset
+          disabled={issues.length > 0}
+          className="editor-actions flex flex-wrap gap-2"
+          data-testid="editor-actions"
+        >
+          {actions(fen)}
+        </fieldset>
       </div>
     </div>
   )
