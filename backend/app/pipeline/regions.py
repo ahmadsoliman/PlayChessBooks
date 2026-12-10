@@ -210,6 +210,12 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
 
     regions: list[LessonRegion] = []
     pad = max(2, int(0.004 * h))
+    xpad = max(2, int(0.008 * w))
+
+    def grow(b: Box) -> Box:
+        """A border just outside the text and the diagram, not on them."""
+        return (max(b[0] - xpad, 0), max(b[1] - pad, 0), min(b[2] + xpad, w), min(b[3] + pad, h))
+
     for ci, col in enumerate(columns):
         col_boards = sorted(by_col.get(ci, []), key=lambda b: (b.box[1], b.box[0]))
         for b in col_boards:
@@ -229,14 +235,14 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
             # The label and side marker beside the diagram may start a little above it.
             beside = [ln for ln in col.lines if ln.y1 > by0 and ln.y0 < by1]
             top = min([by0] + [ln.y0 for ln in beside])
-            boxes: list[Box] = [(max(x0, 0), max(top - pad, 0), min(x1, w), min(bottom + pad, h))]
+            boxes: list[Box] = [grow((x0, top, x1, bottom))]
             reaches_end = stop == h and len(row) == 1 and bottom >= content_end
             continues = False
             if reaches_end and below:
                 nxt = ci + 1
                 cont = head_of(nxt) if nxt < len(columns) else None
                 if cont:
-                    boxes.append((cont[0], max(cont[1] - pad, 0), cont[2], min(cont[3] + pad, h)))
+                    boxes.append(grow(cont))
                 elif nxt >= len(columns):
                     continues = True
 
@@ -262,7 +268,8 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
                 )
             )
 
-    lead = head_of(0) if columns else None
+    head = head_of(0) if columns else None
+    lead = grow(head) if head else None
     return PageRegions(w, h, regions, [(c.x0, c.x1) for c in columns], lead)
 
 
