@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Text reading on real book pages (fixtures-private/pages, not in the public repo).
+
+Each page has `name.png` (the full page), `name.md` (the text below the diagram, typed by
+hand: bold as printed, figurines kept) and `name.pgn` (the move tree it must give, checked by
+hand). `answers.json` maps each page to its starting FEN. Book pages are copyrighted, so the
+tests skip where the folder is missing (CI).
+
+The last test reads the page with a real text reader. It runs only when one is set up:
+`READ_PAGES=local_ocr` (llama.cpp at OCR_URL, `docker compose up -d ocr`) or
+`READ_PAGES=gemini` (GEMINI_API_KEY).
+"""
+
+import asyncio
+import io
+import json
+import os
+from pathlib import Path
+
+import chess
+import chess.pgn
+import pytest
+from PIL import Image
+
+from app.notation.tree import parse_notation
+from app.pipeline.board import ChessQReader
+from app.pipeline.layout import split_page
+from app.pipeline.run import Readers, analyze, first_bold_move
+from app.providers.text_readers import TextReader
+from app.settings import get_settings
+from app.styles import STYLES
+from app.text.normalized import parse_markdown
+from tests.test_notation import tree
+
+PAGES = Path(__file__).parents[2] / "fixtures-private" / "pages"
+ANSWERS: dict[str, str] = (
+    json.loads((PAGES / "answers.json").read_text()) if (PAGES / "answers.json").exists() else {}
+)
+MODEL = Path(get_settings().chessq_model_path)
+READER = os.environ.get("READ_PAGES", "")
+STYLE = STYLES["figurine-wb"]
+
+needs_fixtures = pytest.mark.skipif(not ANSWERS, reason="fixtures-private/pages missing")
+cases = pytest.mark.parametrize("name", sorted(Path(n).stem for n in ANSWERS))
+
+
+def golden(name: str) -> chess.pgn.Game:
+    game = chess.pgn.read_game(io.StringIO((PAGES / f"{name}.pgn").read_text()))
+    assert game is not None
+    return game
+
+
+def start_fen(name: str) -> str:
+    return ANSWERS[f"{name}.png"]
+
+
+@needs_fixtures
+@cases
+def test_transcription_gives_the_expected_tree(name: str) -> None:  # pragma: no cover
+    """The parser turns a perfect reading of the page into the hand-checked tree."""
+    doc = STYLE.normalize(parse_markdown((PAGES / f"{name}.md").read_text()))
+    result = parse_notation(start_fen(name), doc)
+    expected = golden(name)
+    assert tree(result.game) == tree(expected)
+    assert result.game.comments == expected.comments
+    for key in ("White", "Black", "Event", "Date", "Result"):
+        assert result.game.headers[key] == expected.headers[key]
+
+
+@needs_fixtures
+@cases
+def test_side_to_move_from_the_first_move(name: str) -> None:  # pragma: no cover
+    """Without the W/B marker, the first bold move must still give the side to move."""
+    doc = STYLE.normalize(parse_markdown((PAGES / f"{name}.md").read_text()))
+    placement, side = start_fen(name).split()[:2]
+    first_move, first_san = first_bold_move(doc)
+    assert STYLE.side_to_move(placement, None, first_move, first_san) == side
+
+
+@needs_fixtures
+@pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
+@cases
+def test_chessq_reads_the_page_diagram(name: str) -> None:  # pragma: no cover
+    layout = split_page(Image.open(PAGES / f"{name}.png"))
+    assert layout.text is not None
+    got = ChessQReader(MODEL).read(layout.board).placement
+    assert got == start_fen(name).split()[0]
+
+
+def _text_reader() -> TextReader:  # pragma: no cover
+    from scripts.bench_text import make_reader
+
+    return make_reader(READER)
+
+
+@needs_fixtures
+@pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
+@pytest.mark.skipif(not READER, reason="set READ_PAGES=local_ocr or gemini to read pages")
+@cases
+def test_whole_page_is_read(name: str) -> None:  # pragma: no cover - needs a text reader
+    """The full pipeline on the photo: the main line must match the book exactly."""
+    readers = Readers(board=ChessQReader(MODEL), text=_text_reader())
+    data = (PAGES / f"{name}.png").read_bytes()
+    result = asyncio.run(analyze(data, readers, STYLE))
+    got = chess.pgn.read_game(io.StringIO(result.pgn))
+    assert got is not None
+    expected = golden(name)
+    assert got.headers["FEN"] == expected.headers["FEN"]
+    assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]

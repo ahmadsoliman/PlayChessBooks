@@ -180,3 +180,17 @@ def test_castling_promotion_and_captures() -> None:
     fen = "r3k2r/1P6/8/8/8/8/8/R3K2R w KQkq - 0 1"
     g = parse("**1 O-O-O O-O 2 bxa8=Q**", fen)
     assert [n.san() for n in g.mainline()] == ["O-O-O", "O-O", "bxa8=Q"]
+
+
+def test_bracket_without_moves_stays_in_the_sentence() -> None:
+    g = parse(
+        "**1 e4 e5**\n\nInstead 1...c5 leads to the Sicilian (see Chapter 3), which is sharp."
+    )
+    c5 = g.next().variations[1]  # type: ignore[union-attr]
+    assert c5.comments == ["leads to the Sicilian (see Chapter 3), which is sharp."]
+
+
+def test_comment_does_not_start_with_joining_punctuation() -> None:
+    g = parse("**1 e4 e5**\n\nAlso 1...c5; for example, 2 Nf3 d6.")
+    c5 = g.next().variations[1]  # type: ignore[union-attr]
+    assert c5.comments == ["for example,"]

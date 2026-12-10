@@ -13,8 +13,28 @@ uv run python -m scripts.bench_text ../fixtures-private/text --reader local_ocr
 GEMINI_API_KEY=... uv run python -m scripts.bench_text ../fixtures-private/text --reader gemini
 ```
 
-Each page is a `name.png` (the text crop) plus `name.md` (expected markdown,
-bold kept, pieces as K Q R B N).
+Each page is a `name.png` (a full page, or just its text) plus `name.md` (the expected
+markdown of the text below the diagram, bold kept, figurines or K Q R B N).
+
+## Real pages (fixtures-private/pages)
+
+Four full book pages, transcribed and checked by hand. Each page also has a `name.pgn` with the
+move tree it must give, and `answers.json` holds the starting FENs. Measured 2026-12-10:
+
+| Check | Result |
+|---|---|
+| ChessQ reads the page diagram | 4 / 4 |
+| Side to move from the first bold move (no marker) | 4 / 4 |
+| Parser: hand transcription → expected tree | 4 / 4 (after fixing brackets without moves and leading punctuation) |
+| Whole page with the OCR model | not run yet |
+
+`backend/tests/test_real_pages.py` runs these checks. The whole-page test needs a text reader:
+
+```sh
+docker compose up -d ocr
+cd backend
+READ_PAGES=local_ocr uv run pytest tests/test_real_pages.py
+```
 
 ## Candidates
 
