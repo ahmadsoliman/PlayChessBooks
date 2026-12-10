@@ -541,6 +541,8 @@ GET  /api/v1/styles                  → supported book styles
 
 Error codes: `BOARD_NOT_FOUND`, `BOARD_INVALID` (e.g. two white kings), `SIDE_TO_MOVE_UNKNOWN`, `TEXT_UNREADABLE`, `ILLEGAL_MOVE`, `VARIATION_UNANCHORED`, `RATE_LIMITED`, `PROVIDER_ERROR`.
 
+Reading is lenient (2026-12-10): `ILLEGAL_MOVE`, `VARIATION_UNANCHORED` and a page with no moves (`TEXT_UNREADABLE`) no longer fail the job. The lesson keeps everything read up to that point, keeps the unread text as a comment on the last move read, and lists the problem in `Lesson.readingNotes`. The app shows a notice with a link to each spot and a mark next to the move. If a fallback reader is configured, it is tried and the reading with fewer notes is kept. The strict parser (`parse_notation(strict=True)`) is still used by the tests.
+
 Job results are kept in memory for 10 minutes, then dropped. They contain no image.
 
 ## 17. Book style plugins

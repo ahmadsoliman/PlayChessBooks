@@ -101,6 +101,17 @@ class LessonSource(CamelModel):
     book_style: Literal["figurine-wb"] = "figurine-wb"
 
 
+class ReadingNote(CamelModel):
+    """A part of the page that could not be turned into moves. The lesson keeps the text
+    as a comment on `node_id`, the last move read before it, and the app flags it."""
+
+    kind: Literal["illegalMove", "unanchoredLine", "noMainLine"]
+    node_id: str
+    message: str
+    move: str | None = None
+    sentence: str | None = None
+
+
 class Lesson(CamelModel):
     schema_version: Literal[1] = SCHEMA_VERSION
     id: str
@@ -112,6 +123,9 @@ class Lesson(CamelModel):
     start_fen: str
     intro: list[TextBlock] = []
     root: MoveNode
+    reading_notes: list[ReadingNote] = Field(
+        default=[], description="What could not be read on the page; empty when all was read"
+    )
 
 
 class Group(CamelModel):

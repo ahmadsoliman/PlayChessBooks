@@ -69,7 +69,10 @@ def game_to_lesson(
     lesson_id: str | None = None,
     created_at: str | None = None,
     diagram_label: str | None = None,
+    node_ids: dict[int, str] | None = None,
 ) -> Lesson:
+    """`node_ids`, if given, is filled with the lesson node id of each game node
+    (keyed by `id(game_node)`)."""
     ids = (f"n{i}" for i in itertools.count())
     start_board = game.board()
     root = MoveNode(
@@ -80,7 +83,9 @@ def game_to_lesson(
         fen_after=start_board.fen(),
         is_main_line=True,
     )
-    _add_children(game, root, ids)
+    node_ids = node_ids if node_ids is not None else {}
+    node_ids[id(game)] = root.id
+    _add_children(game, root, ids, node_ids)
 
     headers = {
         k: v
@@ -102,11 +107,14 @@ def game_to_lesson(
     )
 
 
-def _add_children(gnode: chess.pgn.GameNode, lnode: MoveNode, ids: Iterator[str]) -> None:
+def _add_children(
+    gnode: chess.pgn.GameNode, lnode: MoveNode, ids: Iterator[str], node_ids: dict[int, str]
+) -> None:
     parent_board = gnode.board()
     for child in gnode.variations:
         board_after = child.board()
         node_id = next(ids)
+        node_ids[id(child)] = node_id
         lchild = MoveNode(
             id=node_id,
             ply=lnode.ply + 1,
@@ -122,7 +130,7 @@ def _add_children(gnode: chess.pgn.GameNode, lnode: MoveNode, ids: Iterator[str]
             is_main_line=child.is_mainline(),
         )
         lnode.children.append(lchild)
-        _add_children(child, lchild, ids)
+        _add_children(child, lchild, ids, node_ids)
 
 
 def _join(comments: list[str]) -> str:

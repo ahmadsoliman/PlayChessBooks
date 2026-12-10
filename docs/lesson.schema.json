@@ -135,6 +135,14 @@
         },
         "root": {
           "$ref": "#/$defs/MoveNode"
+        },
+        "readingNotes": {
+          "default": [],
+          "description": "What could not be read on the page; empty when all was read",
+          "items": {
+            "$ref": "#/$defs/ReadingNote"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -147,7 +155,8 @@
         "headers",
         "startFen",
         "intro",
-        "root"
+        "root",
+        "readingNotes"
       ],
       "title": "Lesson",
       "type": "object"
@@ -311,6 +320,57 @@
         "legal"
       ],
       "title": "MoveRefSegment",
+      "type": "object"
+    },
+    "ReadingNote": {
+      "additionalProperties": false,
+      "description": "A part of the page that could not be turned into moves. The lesson keeps the text\nas a comment on `node_id`, the last move read before it, and the app flags it.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "illegalMove",
+            "unanchoredLine",
+            "noMainLine"
+          ],
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "move": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sentence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "nodeId",
+        "message",
+        "move",
+        "sentence"
+      ],
+      "title": "ReadingNote",
       "type": "object"
     },
     "SquareAnnotation": {

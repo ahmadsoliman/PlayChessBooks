@@ -107,6 +107,7 @@ export function boardOnlyLesson(startFen: string, title = 'Board from photo'): L
     headers: {},
     startFen,
     intro: [],
+    readingNotes: [],
     root: {
       id: 'n0',
       ply: 0,

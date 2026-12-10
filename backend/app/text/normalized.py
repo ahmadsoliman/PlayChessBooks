@@ -33,8 +33,27 @@ class NormalizedText:
         )
 
 
+# A piece the reader wrote as a LaTeX letter ("$\\mathfrak{K}g6$"): the letter is a guess (one
+# model writes every piece as a fraktur K), so the move gets the unknown piece "X" and the tree
+# builder finds the piece that makes the moves legal.
+UNKNOWN_PIECE = "X"
+_LATEX_PIECE = re.compile(r"\$\s*\\math\w+\s*\{\s*([KQRBNP])\s*\}\s*([^$]*?)\s*\$")
+_LATEX_PROMOTION = re.compile(r"(?<=[a-h][18])\s*\$\s*\\math\w+\s*\{\s*[KQRBN]\s*\}\s*\$")
+# "Kh8 ?" -> "Kh8?": a move's NAG written apart from it.
+_SPACED_NAG = re.compile(r"(?<=[a-h][1-8])([+#]?)[ \t]+(\?\?|!!|\?!|!\?|\?|!)(?=\s|$|[),;.])")
+
+
+def _latex_piece(m: re.Match[str]) -> str:
+    letter, rest = m.group(1), m.group(2)
+    if re.match(r"x?[a-h][1-8]", rest) or re.match(r"[a-h1-8]x?[a-h][1-8]", rest):
+        return UNKNOWN_PIECE + rest
+    return letter + rest
+
+
 def normalize_text(s: str) -> str:
     """Character-level cleanup of OCR output."""
+    s = _LATEX_PROMOTION.sub("=" + UNKNOWN_PIECE, s)
+    s = _LATEX_PIECE.sub(_latex_piece, s)
     for glyph, letter in FIGURINES.items():
         s = s.replace(glyph, letter)
     s = s.replace(" ", " ").replace(" ", " ")
@@ -53,6 +72,7 @@ def normalize_text(s: str) -> str:
     s = re.sub(r"\b0-0\b", "O-O", s)
     # Unify the minus sign used in evaluation symbols
     s = s.replace("−", "-")
+    s = _SPACED_NAG.sub(r"\1\2", s)
     return s
 
 

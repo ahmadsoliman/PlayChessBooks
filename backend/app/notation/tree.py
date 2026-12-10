@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Literal
 
 import chess
 import chess.pgn
@@ -54,16 +55,39 @@ class Context:
     run: Line | None = None  # the run being read at this level
     text: list[str] = field(default_factory=list)  # text not yet placed
     first_in_paragraph: bool = True  # no run read yet in this paragraph/parenthesis
+    broken: bool = False  # the run hit a move that could not be read: the rest is text
+
+
+NoteKind = Literal["illegalMove", "unanchoredLine", "noMainLine"]
+
+
+@dataclass
+class ReadingNote:
+    """A part of the page that could not be turned into moves (lenient mode).
+
+    The text is kept as a comment on `node`, the last move that was read before it."""
+
+    kind: NoteKind
+    node: chess.pgn.GameNode
+    message: str
+    move: str | None = None
+    sentence: str | None = None
 
 
 @dataclass
 class ParseResult:
     game: chess.pgn.Game
     diagram_label: str | None
+    notes: list[ReadingNote] = field(default_factory=list)
 
 
 class TreeBuilder:
-    def __init__(self, start_fen: str, doc: NormalizedText) -> None:
+    def __init__(self, start_fen: str, doc: NormalizedText, strict: bool = True) -> None:
+        """`strict` raises on the first move that can't be read. Otherwise the problem is
+        noted, the text is kept as a comment, and reading goes on (what users get)."""
+        self.strict = strict
+        self.notes: list[ReadingNote] = []
+        self.main_broken_at: int | None = None  # depth where the main line stopped
         self.doc = doc
         self.tokens = tokenize(doc)
         self.board0 = chess.Board(start_fen)
@@ -71,6 +95,7 @@ class TreeBuilder:
         self.lines: list[Line] = []  # every line built so far, oldest first
         self.label: str | None = None
         self.first_number = self.board0.fullmove_number
+        self.kings_as_bishops = False
 
     # --- move numbers ---------------------------------------------------------------
 
@@ -89,9 +114,16 @@ class TreeBuilder:
     def build(self) -> ParseResult:
         bold_moves = [i for i, t in enumerate(self.tokens) if t.kind == "SAN" and t.bold]
         if not bold_moves:
-            raise PipelineError(
+            error = PipelineError(
                 "TEXT_UNREADABLE", "No moves in bold were found in the text of the page."
             )
+            if self.strict:
+                raise error
+            # Keep the page as text on the start position: still worth reading and exploring.
+            self.game.setup(self.board0)
+            self._read_caption(self.tokens)
+            self.notes.append(ReadingNote("noMainLine", self.game, error.message))
+            return ParseResult(self.game, self.label, self.notes)
         first = bold_moves[0]
         if first > 0 and self.tokens[first - 1].kind == "NUMBER":
             num = self.tokens[first - 1]
@@ -100,10 +132,57 @@ class TreeBuilder:
         self.board0.fullmove_number = self.first_number
         self.game.setup(self.board0)
         self._read_caption(self.tokens[:first])
+        self._resolve_main_line(self.tokens[first:])
         main = Line([self.game], is_main=True)
         self.lines.append(main)
         self._walk(self.tokens[first:], main)
-        return ParseResult(self.game, self.label)
+        return ParseResult(self.game, self.label, self.notes)
+
+    def _note(self, kind: NoteKind, node: chess.pgn.GameNode, error: PipelineError) -> None:
+        if self.strict:
+            raise error
+        self.notes.append(
+            ReadingNote(
+                kind,
+                node,
+                error.message,
+                move=error.detail.get("move"),
+                sentence=error.detail.get("sentence"),
+            )
+        )
+
+    # --- misread piece letters ----------------------------------------------------
+
+    def _resolve_main_line(self, tokens: list[Token]) -> None:
+        """Repair misread piece letters on the main line, using the whole line (see
+        `resolve_lookalikes`). The walk then plays the repaired SAN."""
+        moves_at = [
+            i
+            for i, t in enumerate(tokens)
+            if t.kind == "SAN" and t.bold and self._starts_main_move(tokens, i)
+        ]
+        sans = [tokens[i] for i in moves_at]
+        # A reader that prints no king anywhere, and a "bishop" move that only a king can
+        # make, writes every king as a bishop. Then a bishop move that a king could also make
+        # is more likely a king move: legality alone can't tell them apart.
+        printed = [t.text for t in sans]
+        moves = resolve_lookalikes(self.board0.copy(), printed)
+        board = self.board0.copy()
+        for text, move in zip(printed, moves, strict=False):
+            if text[0] == "B" and board.piece_type_at(move.from_square) == chess.KING:
+                self.kings_as_bishops = not any(
+                    t.kind == "SAN" and t.text[0] == "K" for t in self.tokens
+                )
+                break
+            board.push(move)
+        self._rewrite(self.board0.copy(), sans)
+
+    def _rewrite(self, board: chess.Board, sans: list[Token]) -> list[chess.Move]:
+        moves = resolve_lookalikes(board, [t.text for t in sans], self.kings_as_bishops)
+        for t, move in zip(sans, moves, strict=False):
+            t.text = board.san(move)
+            board.push(move)
+        return moves
 
     # --- caption and intro ----------------------------------------------------------
 
@@ -151,7 +230,15 @@ class TreeBuilder:
                 if stack:
                     self._close_all(stack)
                     stack = []
-                i = self._read_main_move(tokens, i, main)
+                try:
+                    i = self._read_main_move(tokens, i, main)
+                except PipelineError as e:
+                    self._note("illegalMove", main.last, e)
+                    # The rest of the game can't be played from here: read it as commentary
+                    # on the last move that was read, so no text is lost.
+                    self.main_broken_at = len(main.nodes) - 1
+                    for tok in tokens[i:]:
+                        tok.bold = False
                 continue
             if not stack:
                 if t.kind == "NAG":
@@ -167,6 +254,7 @@ class TreeBuilder:
                 self._flush_text(ctx)
                 ctx.first_in_paragraph = True
                 ctx.run = None
+                ctx.broken = False
                 if len(stack) > 1:  # unclosed parenthesis: close it at the paragraph end
                     self._close_all(stack[1:])
                     del stack[1:]
@@ -187,9 +275,19 @@ class TreeBuilder:
                 i += 1
             elif t.kind == "NUMBER":
                 i = self._read_numbered(tokens, i, ctx)
-            elif t.kind == "SAN" and ctx.run and self._directly_after_move(tokens, i):
+            elif (
+                t.kind == "SAN"
+                and ctx.run
+                and not ctx.broken
+                and self._directly_after_move(tokens, i)
+            ):
                 i = self._continue_run(tokens, i, ctx)
-            elif t.kind == "NAG" and ctx.run and self._directly_after_move(tokens, i):
+            elif (
+                t.kind == "NAG"
+                and ctx.run
+                and not ctx.broken
+                and self._directly_after_move(tokens, i)
+            ):
                 self._add_nag(ctx.run.last, t)
                 i += 1
             else:
@@ -250,17 +348,31 @@ class TreeBuilder:
         assert num.number is not None
         depth = self._depth_for(num.number, num.black)
         # Continuation of the run being read ("4...Be2? is too slow: 5 h6 ...").
-        if ctx.run and depth == len(ctx.run.nodes) - 1:
+        if ctx.run and not ctx.broken and depth == len(ctx.run.nodes) - 1:
             self._place_between(ctx)
+            self._rewrite(ctx.run.last.board(), self._run_tokens(tokens, i + 1, depth))
             return self._continue_run(tokens, i + 1, ctx)
-        anchor = self._anchor(ctx, depth, san)
+        # Moves after a point that could not be read (on the main line, or on the run
+        # this paragraph broke off) follow from it: kept as text, without another note.
+        after_break = (self.main_broken_at is not None and depth >= self.main_broken_at) or (
+            ctx.broken and ctx.run is not None and depth >= len(ctx.run.nodes) - 1
+        )
+        if after_break:
+            anchor = None
+        else:
+            anchor = self._anchor(ctx, depth, self._run_tokens(tokens, i + 1, depth))
         if anchor is None:
-            raise PipelineError(
+            error = PipelineError(
                 "VARIATION_UNANCHORED",
                 f"Could not tell which move {num.text.strip()} {san.text} is an alternative to.",
                 move=f"{num.text.strip()} {san.text}",
                 sentence=self._sentence(tokens, i),
             )
+            if not after_break:
+                self._note("unanchoredLine", (ctx.run or ctx.discussed).last, error)
+            ctx.text.extend([num.text, san.text])
+            ctx.broken = True
+            return i + 2
         parent_line, move = anchor
         pre = self._place_leading_text(ctx)
         node = parent_line.last.variation(move) if parent_line.last.has_variation(move) else None
@@ -271,6 +383,7 @@ class TreeBuilder:
         run = Line(parent_line.nodes + [node])
         self.lines.append(run)
         ctx.run = run
+        ctx.broken = False
         ctx.first_in_paragraph = False
         i += 2
         while i < len(tokens) and tokens[i].kind == "NAG":
@@ -280,7 +393,13 @@ class TreeBuilder:
 
     def _continue_run(self, tokens: list[Token], i: int, ctx: Context) -> int:
         assert ctx.run is not None
-        node = self._play(ctx.run, tokens[i], sentence=self._sentence(tokens, i))
+        try:
+            node = self._play(ctx.run, tokens[i], sentence=self._sentence(tokens, i))
+        except PipelineError as e:
+            self._note("illegalMove", ctx.run.last, e)
+            ctx.text.append(tokens[i].text)
+            ctx.broken = True
+            return i + 1
         node_line_append(ctx.run, node)
         i += 1
         while i < len(tokens) and tokens[i].kind == "NAG":
@@ -288,13 +407,49 @@ class TreeBuilder:
             i += 1
         return i
 
-    def _anchor(self, ctx: Context, depth: int, san: Token) -> tuple[Line, chess.Move] | None:
+    def _run_tokens(self, tokens: list[Token], i: int, depth: int) -> list[Token]:
+        """The SANs of the run starting at `i`, as far as the walk will read them in one go:
+        moves right after moves, and move numbers that continue the run."""
+        run = [tokens[i]]
+        depth += 1
+        j = i + 1
+        while j < len(tokens):
+            t = tokens[j]
+            if t.bold or t.kind not in ("NAG", "SAN", "NUMBER", "TEXT"):
+                break
+            if t.kind == "TEXT" and t.text.strip():
+                break
+            if t.kind == "NUMBER":
+                assert t.number is not None
+                if self._depth_for(t.number, t.black) != depth:
+                    break
+            if t.kind == "SAN":
+                run.append(t)
+                depth += 1
+            j += 1
+        return run
+
+    def _anchor(self, ctx: Context, depth: int, run: list[Token]) -> tuple[Line, chess.Move] | None:
         if depth < 0:
             return None
+        san = run[0]
         candidates = [ctx.discussed] + [
             ln for ln in reversed(self.lines) if ln is not ctx.discussed
         ]
         lines = [ln for ln in candidates if depth < len(ln.nodes)]
+        # The whole run must be legal; misread piece letters are repaired along the run.
+        resolved = [
+            resolve_lookalikes(
+                ln.nodes[depth].board(), [t.text for t in run], self.kings_as_bishops
+            )
+            for ln in lines
+        ]
+        fits = [k for k, moves in enumerate(resolved) if len(moves) == len(run)]
+        exact = [k for k in fits if _parse(lines[k].nodes[depth].board(), san.text)]
+        if fits:
+            k = (exact or fits)[0]
+            moves = self._rewrite(lines[k].nodes[depth].board(), run)
+            return Line(lines[k].nodes[: depth + 1]), moves[0]
         for line in lines:
             try:
                 move = line.nodes[depth].board().parse_san(san.text)
@@ -394,7 +549,132 @@ def line_san(line: Line) -> str:
 
 # Figurines that text readers confuse: the king and bishop icons look alike at small sizes
 # (LightOnOCR reads every king as a bishop on some books), and so do the king and queen.
-_LOOKALIKES = {"B": "K", "K": "BQ", "Q": "K"}
+# X is a piece the reader could not tell at all (`normalized.UNKNOWN_PIECE`).
+_LOOKALIKES = {"B": "K", "K": "BQ", "Q": "K", "X": "KQRBN"}
+_RESOLVE_BUDGET = 50_000  # positions tried by `resolve_lookalikes` before it gives up
+
+
+def _readings(san: str) -> list[str]:
+    """The SAN as printed first, then each lookalike reading of its piece letters."""
+    if san[0] in "KQRBNX":
+        heads, body = [san[0], *_LOOKALIKES.get(san[0], "")], san[1:]
+    else:
+        heads, body = [""], san
+        # A pawn reaching the last rank with its new piece lost ("d8" for "d8♕").
+        if re.fullmatch(r"[a-h](?:x[a-h])?[18][+#]?", san):
+            square_end = 3 if "x" in san else 2
+            body = san[:square_end] + "=X" + san[square_end:]
+    out: list[str] = []
+    for head in heads:
+        reading = head + body
+        if "=X" in reading:
+            out += [reading.replace("=X", "=" + p) for p in "QRBN"]
+        else:
+            out.append(reading)
+    return [r for r in out if not r.startswith("X")]
+
+
+def _parse(board: chess.Board, san: str) -> chess.Move | None:
+    try:
+        return board.parse_san(san)
+    except ValueError:
+        return None
+
+
+def _keep_checks(board: chess.Board, san: str, moves: list[chess.Move]) -> list[chess.Move]:
+    """Readings of a move printed with "+" that give check, if any does."""
+    if not san.endswith(("+", "#")):
+        return moves
+    checks = [m for m in moves if board.gives_check(m)]
+    return checks or moves
+
+
+def _centre_distance(square: chess.Square) -> float:
+    return abs(chess.square_file(square) - 3.5) + abs(chess.square_rank(square) - 3.5)
+
+
+def _candidates(
+    board: chess.Board, san: str, kings_as_bishops: bool
+) -> tuple[chess.Move | None, list[chess.Move]]:
+    """The move as printed (if legal) and the legal lookalike readings, in the order to try."""
+    readings = _readings(san)
+    printed = _parse(board, readings[0]) if readings and readings[0] == san else None
+    others: list[chess.Move] = []
+    for r in readings:
+        move = _parse(board, r)
+        if move is not None and move != printed and move not in others:
+            others.append(move)
+    others = _keep_checks(board, san, others)
+    king = [m for m in others if board.piece_type_at(m.from_square) == chess.KING]
+    centralizing = bool(king) and _centre_distance(king[0].to_square) < _centre_distance(
+        king[0].from_square
+    )
+    if printed is not None and kings_as_bishops and san[0] == "B" and centralizing:
+        # Both a bishop and the king can go there. Endgame kings head for the centre, so a
+        # king move towards it is tried first; otherwise the bishop.
+        return king[0], [printed]
+    if others and ("X" in san or san[0] in "abcdefgh"):
+        # No letter to go by: the same rule, then the other pieces, then the king. A
+        # promotion to an unknown or lost piece is a queen unless the moves after say otherwise.
+        rest = [m for m in others if m not in king]
+        order = king + rest if centralizing else rest + king
+        return order[0], order[1:]
+    return printed, others
+
+
+def resolve_lookalikes(
+    board: chess.Board, sans: list[str], kings_as_bishops: bool = False
+) -> list[chess.Move]:
+    """The moves meant by a sequence of SANs whose piece letters may be misread.
+
+    One move can't tell a king from a bishop when both can go there ("Bb3" with a bishop on
+    c2 and the king on c4), but the moves after it usually can. A depth-first search over the
+    readings of each move, the printed one first, returns the longest sequence that is legal.
+    Where a misread is never contradicted, the printed letter wins (but see `_candidates` for
+    a reader known to write kings as bishops). A move that is illegal as printed and has two
+    readings that both lead to a legal sequence is not guessed: the sequence stops there.
+    """
+    best: list[chess.Move] = []
+    budget = _RESOLVE_BUDGET
+    path: list[chess.Move] = []
+
+    def play(move: chess.Move, i: int) -> bool:
+        board.push(move)
+        path.append(move)
+        done = search(i + 1)
+        path.pop()
+        board.pop()
+        return done
+
+    def search(i: int) -> bool:
+        """True when the search is over: the sequence was read to the end, or it can't be."""
+        nonlocal best, budget
+        if len(path) > len(best):
+            best = list(path)
+        if i == len(sans):
+            return True
+        budget -= 1
+        if budget < 0:
+            return True  # give up: keep the longest sequence found so far
+        first, others = _candidates(board, sans[i], kings_as_bishops)
+        if first is not None:
+            if play(first, i):
+                return True
+            return any(play(m, i) for m in others)
+        before = list(best)
+        complete = 0
+        for move in others:
+            if play(move, i):
+                complete += 1
+                if len(best) < len(sans):
+                    return True  # out of budget
+        if complete > 1:
+            best = before if len(before) > len(path) else list(path)
+            return True
+        return complete == 1
+
+    search(0)
+    return best
 
 
 def _misread_piece(board: chess.Board, san: str) -> chess.Move | None:
@@ -403,15 +683,9 @@ def _misread_piece(board: chess.Board, san: str) -> chess.Move | None:
     "Be7" with no bishop able to reach e7 but a king that can is read as "Ke7". If no
     lookalike, or more than one, gives a legal move, the move stays illegal.
     """
-    if not san or san[0] not in _LOOKALIKES:
-        return None
-    found = []
-    for piece in _LOOKALIKES[san[0]]:
-        try:
-            found.append(board.parse_san(piece + san[1:]))
-        except ValueError:
-            continue
-    return found[0] if len(found) == 1 else None
+    found = {m for r in _readings(san) if r != san and (m := _parse(board, r))}
+    found = set(_keep_checks(board, san, list(found)))
+    return found.pop() if len(found) == 1 else None
 
 
 def _clean(text: str) -> str:
@@ -431,5 +705,5 @@ def _comment(node: chess.pgn.GameNode, text: str) -> None:
         node.comments.append(text)
 
 
-def parse_notation(start_fen: str, doc: NormalizedText) -> ParseResult:
-    return TreeBuilder(start_fen, doc).build()
+def parse_notation(start_fen: str, doc: NormalizedText, strict: bool = True) -> ParseResult:
+    return TreeBuilder(start_fen, doc, strict).build()

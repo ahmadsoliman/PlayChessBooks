@@ -20,7 +20,8 @@ NAG_CODES = {
     "±": 16, "∓": 17, "+-": 18, "-+": 19,
 }  # fmt: skip
 
-SAN_RE = r"(?:O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=?[QRBN])?)[+#]?"
+# X: a piece the text reader could not tell (see `normalized.UNKNOWN_PIECE`).
+SAN_RE = r"(?:O-O-O|O-O|[KQRBNX][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=?[QRBNX])?)[+#]?"
 _MOVE_NAG = r"!!|\?\?|!\?|\?!|!|\?"
 _POS_NAG = r"\+-|-\+|\+=|=\+|±|∓|⩲|⩱|∞|="
 

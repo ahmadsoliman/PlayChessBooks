@@ -94,7 +94,7 @@ def test_extract_end_to_end(tmp_path: Path) -> None:
     assert list(tmp_path.iterdir()) == []  # the upload is gone
 
 
-def test_fallback_reader_used_on_parse_failure(tmp_path: Path) -> None:
+def test_fallback_reader_used_when_the_first_reading_has_notes(tmp_path: Path) -> None:
     bad = StubText("local_ocr", "**1...Ke7 2 Kg5 Ke3**")
     good = StubText("gemini", SAMPLE_MD)
     client, services = make_client(tmp_path, Readers(StubBoard(), bad, good))
@@ -106,16 +106,36 @@ def test_fallback_reader_used_on_parse_failure(tmp_path: Path) -> None:
     assert job.analysis is not None and job.analysis.text_reader == "gemini"
 
 
-def test_parse_error_returns_detail_and_partial(tmp_path: Path) -> None:
-    text = StubText("local_ocr", "**1...Ke7 2 Kg5 Ke3**")
+def test_unreadable_move_gives_a_lesson_with_a_note(tmp_path: Path) -> None:
+    text = StubText("local_ocr", "**1...Ke7 2 Kg5 Ke3**\n\nWhite wins.")
     client, _ = make_client(tmp_path, Readers(StubBoard(), text))
     with client:
         body = wait(client, post(client, page_png()).json()["jobId"])
-    assert body["status"] == "error"
-    assert body["error"]["code"] == "ILLEGAL_MOVE"
-    assert body["error"]["detail"]["move"] == "2...Ke3"
-    assert body["partial"]["startFen"] == SAMPLE_FEN
+    assert body["status"] == "done", body
+    lesson = body["lesson"]
+    assert lesson["startFen"] == SAMPLE_FEN
+    [note] = lesson["readingNotes"]
+    assert note["kind"] == "illegalMove"
+    assert note["move"] == "2...Ke3"
+    # The game stops after 2 Kg5, and the unread move stays in the text there.
+    kg5 = lesson["root"]["children"][0]["children"][0]
+    assert kg5["san"] == "Kg5" and note["nodeId"] == kg5["id"]
+    assert kg5["children"] == []
+    text_after = " ".join(s["text"] for b in kg5["comment"] for s in b["segments"])
+    assert "Ke3" in text_after and "White wins." in text_after
     assert list(tmp_path.iterdir()) == []
+
+
+def test_text_without_moves_gives_the_position_with_the_text(tmp_path: Path) -> None:
+    text = StubText("local_ocr", "A quiet position. Nothing in bold here.")
+    client, _ = make_client(tmp_path, Readers(StubBoard(), text))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+    assert body["status"] == "done", body
+    lesson = body["lesson"]
+    assert lesson["root"]["children"] == []
+    assert lesson["intro"]
+    assert [n["kind"] for n in lesson["readingNotes"]] == ["noMainLine"]
 
 
 def test_bad_board_has_no_partial(tmp_path: Path) -> None:
