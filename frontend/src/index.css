@@ -22,7 +22,7 @@
   --line-strong: #a9b4c7;
   --ink: #17213b;
   --ink-soft: #4f5b77;
-  --ink-faint: #707b95;
+  --ink-faint: #5f6a84; /* 4.7:1 on canvas, WCAG AA for small text */
   --primary: #17213b;
   --primary-hover: #2b3858;
   --on-primary: #ffffff;

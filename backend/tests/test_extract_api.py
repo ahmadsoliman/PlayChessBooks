@@ -321,6 +321,20 @@ def test_regions_has_its_own_rate_limit(tmp_path: Path) -> None:
     assert post(client, page_png()).status_code == 202  # reading still has its token
 
 
+def test_board_read_does_not_use_the_lesson_budget(tmp_path: Path) -> None:
+    # The review step reads the board first: a lesson must cost one token, not two.
+    client, services = make_client(
+        tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)), rate="1/hour"
+    )
+    services.board_limiter = RateLimiter("2/hour")
+    files = {"image": ("p.png", page_png(), "image/png")}
+    with client:
+        assert client.post("/api/v1/board", files=files).status_code == 200
+        assert client.post("/api/v1/board", files=files).status_code == 200
+        assert client.post("/api/v1/board", files=files).status_code == 429
+        assert post(client, page_png()).status_code == 202
+
+
 def test_regions_rejects_bad_page_text(tmp_path: Path) -> None:
     client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
     r = client.post(

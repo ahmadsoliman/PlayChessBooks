@@ -8,6 +8,8 @@ const current = (page: Page) => page.locator('[aria-current="step"]')
 
 /** On phones the study options are folded away. */
 async function openOptions(page: Page) {
+  // Screens load lazily: wait for the lesson before checking whether the options are folded.
+  await expect(page.getByTestId('board')).toBeVisible()
   const summary = page.getByText('Study options')
   if (await summary.isVisible()) await summary.click()
 }

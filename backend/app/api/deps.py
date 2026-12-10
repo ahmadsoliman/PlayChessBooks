@@ -23,6 +23,8 @@ class Services:
     readers: Callable[[], Readers]
     # Finding lessons on a book page is cheap and done page by page, so it has its own bucket.
     regions_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("600/hour"))
+    # Reading the board for the review step: separate from the lesson budget.
+    board_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("60/hour"))
 
 
 def default_services(settings: Settings) -> Services:
@@ -40,6 +42,7 @@ def default_services(settings: Settings) -> Services:
         limiter=RateLimiter(settings.rate_limit_per_ip),
         readers=readers,
         regions_limiter=RateLimiter(settings.regions_rate_limit_per_ip),
+        board_limiter=RateLimiter(settings.board_rate_limit_per_ip),
     )
 
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { db } from './db'
+import { keepStorage } from './storage'
 import type { Group, Lesson } from '../types/lesson'
 
 export const BACKUP_FORMAT = 'playchessbooks-backup'
@@ -17,6 +18,7 @@ const newId = () => crypto.randomUUID()
 
 export async function saveLesson(lesson: Lesson): Promise<Lesson> {
   await db.lessons.put(lesson)
+  void keepStorage()
   return lesson
 }
 

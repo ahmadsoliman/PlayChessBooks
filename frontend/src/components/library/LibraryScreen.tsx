@@ -12,6 +12,7 @@ import {
   moveLesson,
   renameGroup,
 } from '../../lib/library'
+import { isIosBrowserTab, keepStorage } from '../../lib/storage'
 import { SAMPLE_ID } from '../../lib/unsaved'
 import { listBooks, type Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
@@ -29,6 +30,10 @@ export function LibraryScreen() {
   const [message, setMessage] = useState<string | null>(null)
   const install = useInstallPrompt()
   const backupInput = useRef<HTMLInputElement>(null)
+  const [kept, setKept] = useState(true)
+  useEffect(() => {
+    void keepStorage().then(setKept)
+  }, [])
 
   const refresh = useCallback(async () => {
     const [l, g] = await Promise.all([listLessons(), listGroups()])
@@ -83,6 +88,16 @@ export function LibraryScreen() {
         )}
       </TopBar>
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-5">
+        {!kept && isIosBrowserTab() && lessons && lessons.length > 0 && (
+          <p
+            role="note"
+            data-testid="storage-hint"
+            className="mb-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-soft"
+          >
+            Safari may delete lessons from a site you haven't opened for 7 days. To keep them, add
+            this app to your Home Screen (Share, then Add to Home Screen), or export a backup below.
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto w-full font-book text-3xl font-semibold tracking-tight sm:w-auto">
             Your lessons

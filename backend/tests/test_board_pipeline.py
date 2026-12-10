@@ -45,6 +45,15 @@ def test_load_image_strips_metadata() -> None:
     assert not loaded.getexif()
 
 
+def test_load_image_reads_iphone_heic() -> None:
+    # Browsers other than Safari can't decode HEIC, so the server must (pillow-heif).
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 48), (200, 10, 10)).save(buf, "HEIF")
+    img = load_image(buf.getvalue())
+    assert img.size == (64, 48)
+    assert img.mode == "RGB"
+
+
 def test_layout_finds_board_marker_and_text() -> None:
     page = render_page(f"{SAMPLE} b - - 0 1")
     layout = split_page(load_image(png(page)))

@@ -224,7 +224,8 @@ LLM_FALLBACK=gemini | none
 GEMINI_API_KEY=...                          # shared key for a hosted instance
 GEMINI_MODEL=gemini-3.5-flash-lite
 MAX_UPLOAD_MB=10
-RATE_LIMIT_PER_IP=20/hour
+RATE_LIMIT_PER_IP=20/hour                    # lessons read (/extract)
+BOARD_RATE_LIMIT_PER_IP=60/hour              # board checks for the review step (/board)
 ```
 
 Users of a hosted instance never see or enter a key in v1. A "bring your own key" option can come with monetization.

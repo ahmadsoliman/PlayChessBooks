@@ -23,7 +23,10 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     max_upload_mb: int = Field(default=10, ge=1, le=50)
-    rate_limit_per_ip: str = "20/hour"
+    rate_limit_per_ip: str = "20/hour"  # lessons read (POST /extract)
+    # Reading only the board for the review step (POST /board). Its own bucket, so a lesson
+    # costs one token of RATE_LIMIT_PER_IP, not two.
+    board_rate_limit_per_ip: str = "60/hour"
     regions_rate_limit_per_ip: str = "600/hour"  # finding lessons on PDF pages (PRD §24.3)
     tmp_dir: str = "/tmp/playchessbooks"
     job_timeout_s: float = 240
