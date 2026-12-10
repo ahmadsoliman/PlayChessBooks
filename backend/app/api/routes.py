@@ -151,7 +151,7 @@ async def board(
     style: Annotated[str, Form()] = "figurine-wb",
 ) -> BoardView | JSONResponse:
     """Read only the board, for the position review (PRD §22.3). The image stays in memory."""
-    data = await _read_upload(request, services, image, style)
+    data = await _read_upload(request, services, image, style, services.board_limiter)
     if isinstance(data, JSONResponse):
         return data
     try:

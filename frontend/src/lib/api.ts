@@ -83,20 +83,57 @@ export async function getJob(id: string): Promise<JobView> {
   return (await r.json()) as JobView
 }
 
-/** Poll a job until it ends. `signal` cancels it. */
+/** How long polling keeps retrying when the network or the server fails for a moment. */
+export const POLL_GRACE_MS = 30_000
+
+/** Poll a job until it ends. `signal` cancels it. A failed poll (a network blip on a phone,
+ * a proxy restart) is retried with backoff for up to POLL_GRACE_MS; only an expired job or a
+ * longer outage ends the wait with an error. */
 export async function waitForJob(
   id: string,
   onUpdate: (job: JobView) => void,
   signal?: AbortSignal,
   intervalMs = 1000,
+  graceMs = POLL_GRACE_MS,
 ): Promise<JobView> {
+  let failingSince: number | null = null
+  let delay = intervalMs
   for (;;) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
-    const job = await getJob(id)
-    onUpdate(job)
-    if (job.status === 'done' || job.status === 'error') return job
-    await new Promise((r) => setTimeout(r, intervalMs))
+    let job: JobView | null = null
+    try {
+      job = await getJob(id)
+      failingSince = null
+      delay = intervalMs
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'NOT_FOUND') throw e
+      const now = Date.now()
+      failingSince ??= now
+      if (now - failingSince >= graceMs) {
+        throw e instanceof ApiError
+          ? e
+          : new ApiError('NETWORK', 'Lost the connection to the server. Please try again.')
+      }
+      delay = Math.min(delay * 2, 8000)
+    }
+    if (job) {
+      onUpdate(job)
+      if (job.status === 'done' || job.status === 'error') return job
+    }
+    await sleep(delay, signal)
   }
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(done, ms)
+    function done() {
+      clearTimeout(t)
+      signal?.removeEventListener('abort', done)
+      resolve()
+    }
+    signal?.addEventListener('abort', done, { once: true })
+  })
 }
 
 /** Scale a photo down to at most MAX_SIDE px on its long side before upload. */

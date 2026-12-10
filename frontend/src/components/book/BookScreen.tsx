@@ -79,7 +79,8 @@ function PdfPicker({
           {busy ? 'Opening the book…' : 'Drop a PDF here, or choose one'}
         </span>
         <span className="text-sm text-ink-soft">
-          The PDF stays on this device. Only the lessons you pick are sent to be read.
+          The PDF file stays on this device. Pages you look at are sent to find their lessons, and
+          the lessons you pick are sent to be read. The server deletes them right after.
         </span>
         <input
           type="file"

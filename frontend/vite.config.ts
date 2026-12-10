@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'PlayChessBooks',
         short_name: 'ChessBooks',
         description: 'Turn chess book pages into interactive lessons.',
-        theme_color: '#292524',
-        background_color: '#f5f5f4',
+        theme_color: '#eceff5',
+        background_color: '#eceff5',
         display: 'standalone',
         start_url: '/library',
         icons: [
@@ -35,7 +35,16 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
         // The PDF viewer (pdf.js, its worker and decoders) loads only when a book is opened.
-        globIgnores: ['pdfjs/**', 'assets/pdf*.js', 'assets/pdf*.mjs'],
+        // Stockfish (about 1.9 MB) is not precached either, so a first visit to the landing
+        // page stays light; it is cached the first time a lesson starts the engine.
+        globIgnores: ['pdfjs/**', 'assets/pdf*.js', 'assets/pdf*.mjs', 'engine/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/engine/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'engine', expiration: { maxEntries: 8 } },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
       },

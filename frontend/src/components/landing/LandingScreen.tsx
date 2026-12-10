@@ -125,8 +125,8 @@ export function LandingScreen() {
           </p>
           <p>
             Pick one to turn it into a lesson, or just load its position. Either way you check the
-            board first. The PDF stays on your device, and books with their own text skip the slow
-            reading step.
+            board first. The PDF file stays on your device, and books with their own text skip the
+            slow reading step.
           </p>
           <p>
             <Link to="/book" className={QUIET}>

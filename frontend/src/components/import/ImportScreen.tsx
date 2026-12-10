@@ -89,12 +89,7 @@ export function ImportScreen() {
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2">
-            Book style
-            <select className="rounded-lg border border-line bg-surface px-2 py-1.5" disabled>
-              <option>Figurines, W/B marker, bold main line</option>
-            </select>
-          </label>
+          {/* A "Book style" choice comes back here once the server has a second style. */}
         </div>
 
         <button
