@@ -3,6 +3,7 @@
 
 import base64
 import io
+import logging
 import threading
 from datetime import UTC, datetime
 from typing import Protocol
@@ -14,6 +15,8 @@ from app.pipeline.errors import PipelineError
 from app.providers.prompts import TRANSCRIBE_PAGE
 from app.settings import Settings
 from app.text.normalized import NormalizedText, parse_markdown
+
+log = logging.getLogger(__name__)
 
 
 class TextReader(Protocol):
@@ -71,6 +74,13 @@ class LocalOcrReader:
                 r = await client.post(f"{self.base_url}/v1/chat/completions", json=body)
                 r.raise_for_status()
                 return str(r.json()["choices"][0]["message"]["content"])
+        except httpx.ConnectError as e:
+            log.error(
+                "Local text reader unreachable at %s (start it with `docker compose up ocr` "
+                "or set OCR_URL)",
+                self.base_url,
+            )
+            raise PipelineError("PROVIDER_ERROR", "The local text reader is not reachable.") from e
         except (httpx.HTTPError, KeyError, IndexError) as e:
             raise PipelineError("PROVIDER_ERROR", "The local text reader failed.") from e
 
