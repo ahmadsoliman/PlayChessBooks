@@ -99,3 +99,37 @@ test('a reading error explains itself and can open the board in Explore', async 
   await page.getByRole('button', { name: 'Save to library' }).click()
   await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}/)
 })
+
+test('the review shows only the board part of the photo, or the whole photo', async ({ page }) => {
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({
+      json: {
+        fen: START_FEN,
+        lowConfidence: [],
+        flipped: false,
+        sideKnown: true,
+        boardBox: [0.25, 0.1, 0.75, 0.9], // 200 x 160 px of a 400 x 200 photo
+      },
+    }),
+  )
+  await page.goto('/import')
+  await page.getByLabel('Page image').setInputFiles({
+    name: 'page.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAZAAAADICAIAAABJdyC1AAACAElEQVR42u3UMQ0AAAgEMcC/50cFA0kr4YbrJAXwwUgAGBaAYQGGBWBYAIYFGBaAYQEYFmBYAIYFYFiAYQEYFoBhAYYFYFgAhgUYFoBhARgWYFgAhgVgWIBhARgWgGEBhgVgWIBhARgWgGEBhgVgWACGBRgWgGEBGBZgWACGBWBYgGEBGBaAYQGGBWBYAIYFGBaAYQEYFmBYAIYFYFiAYQEYFoBhAYYFYFiAYQEYFoBhAYYFYFgAhgUYFoBhARgWYFgAhgVgWIBhARgWgGEBhgVgWACGBRgWgGEBGBZgWACGBWBYgGEBGBaAYQGGBWBYgGEBGBaAYQGGBWBYAIYFGBaAYQEYFmBYAIYFYFiAYQEYFoBhAYYFYFgAhgUYFoBhARgWYFgAhgVgWIBhARgWgGEBhgVgWIBhARgWgGEBhgVgWACGBRgWgGEBGBZgWACGBWBYgGEBGBaAYQGGBWBYAIYFGBaAYQEYFmBYAIYFYFiAYQEYFoBhAYYFYFiAYQEYFoBhAYYFYFgAhgUYFoBhARgWYFgAhgVgWIBhARgWgGEBhgVgWACGBRgWgGEBGBZgWACGBWBYgGEBGBaAYQGGBWBYgGEBGBaAYQGGBWBYAIYFGBaAYQEYFmBYAIYFYFiAYQEYFoBhAYYFYFgAhgUYFoBhARgWYFgAhgVgWIBhAdxZVTEEjVPcQrEAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  })
+  await page.getByRole('button', { name: 'Read the page' }).click()
+  const review = page.getByRole('region', { name: 'Check the board' })
+  const crop = review.getByTestId('board-photo-crop')
+  await expect(crop).toBeVisible()
+  const { width, height } = (await crop.boundingBox())!
+  expect(width / height).toBeCloseTo(200 / 160, 1)
+  await review.getByRole('button', { name: 'Show the whole photo' }).click()
+  await expect(crop).toHaveCount(0)
+  await expect(review.getByAltText('Your photo')).toBeVisible()
+  await review.getByRole('button', { name: 'Show only the board' }).click()
+  await expect(crop).toBeVisible()
+})

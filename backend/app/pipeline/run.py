@@ -52,6 +52,9 @@ class BoardRead:
     low_confidence: list[str]
     flipped: bool
     side_known: bool  # False when the side to move is only a guess
+    # Where the diagram is in the photo, as fractions of its width and height (x0, y0, x1, y1),
+    # so the review can show just that part of the photo.
+    board_box: tuple[float, float, float, float] | None = None
 
 
 @dataclass
@@ -109,14 +112,17 @@ async def read_board(data: bytes, readers: Readers, style: BookStyle) -> BoardRe
     placement, low, flipped = await _read_placement(readers, layout)
     marker = await _read_marker(readers, layout)
     side = side_from_marker(marker)
+    w, h = img.size
+    x0, y0, x1, y1 = layout.board_box
+    box = (round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4))
     candidates = [side] if side else ["w", "b"]
     for s in candidates:
         try:
-            return BoardRead(full_fen(placement, s), low, flipped, side is not None)
+            return BoardRead(full_fen(placement, s), low, flipped, side is not None, box)
         except PipelineError:
             continue
     # Not legal for either side: return it anyway so the user can fix it in the editor.
-    return BoardRead(f"{placement} {side or 'w'} - - 0 1", low, flipped, False)
+    return BoardRead(f"{placement} {side or 'w'} - - 0 1", low, flipped, False, box)
 
 
 async def analyze(

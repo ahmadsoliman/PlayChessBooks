@@ -12,6 +12,8 @@ import {
 } from '../../lib/api'
 import { parseFen, type EditorPosition } from '../../lib/boardEdit'
 import { openPosition } from '../../lib/openPosition'
+import { BoardPhoto } from './BoardPhoto'
+import type { Box } from '../../lib/boardPhoto'
 import { BoardEditor } from '../editor/BoardEditor'
 import { listGroups, saveLesson } from '../../lib/library'
 import { navigate } from '../../lib/router'
@@ -28,7 +30,13 @@ const STEPS: { step: JobStep; label: string }[] = [
 type Phase =
   | { kind: 'pick' }
   | { kind: 'reading-board' }
-  | { kind: 'review'; position: EditorPosition; unsure: string[]; sideKnown: boolean }
+  | {
+      kind: 'review'
+      position: EditorPosition
+      unsure: string[]
+      sideKnown: boolean
+      boardBox?: Box | null
+    }
   | { kind: 'working'; step: JobStep | null }
   | { kind: 'error'; error: JobError; startFen?: string }
 
@@ -78,6 +86,7 @@ export function ImportScreen() {
         position,
         unsure: board.lowConfidence,
         sideKnown: board.sideKnown,
+        boardBox: board.boardBox,
       })
     } catch (e) {
       setPhase({ kind: 'error', error: toError(e) })
@@ -228,20 +237,11 @@ export function ImportScreen() {
               {phase.sideKnown ? '' : ', including who is to move'}. The moves in the text are read
               from this position.
             </p>
-            {preview && (
-              <details className="mb-3" open>
-                <summary className="cursor-pointer text-sm text-ink-soft">Photo</summary>
-                <img
-                  src={preview}
-                  alt="Your photo"
-                  className="mt-2 max-h-80 rounded-lg shadow-lift"
-                />
-              </details>
-            )}
             <BoardEditor
               value={phase.position}
               unsure={phase.unsure}
               onChange={(position) => setPhase({ ...phase, position })}
+              extra={preview && <BoardPhoto src={preview} box={phase.boardBox} />}
               actions={(fen) => (
                 <>
                   <button
