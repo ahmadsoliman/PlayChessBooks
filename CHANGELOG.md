@@ -12,4 +12,5 @@ First feature-complete version (milestones M0 to M7 of the [PRD](docs/PRD.md)).
 - **Landing page** at `/` with animated demos of a book page coming alive, guess the move, play vs computer and the board editor. The library moved to `/library`, and the installed app opens there.
 - **Library** in the browser: groups, rename, move, delete, Copy PGN, backup export and import.
 - **PWA:** installable, mobile friendly.
+- **PDF books** (`/book/:id`): open a whole PDF in the browser, lessons on each page get a border (diagram + the text under it, across columns and pages), then **Turn into a lesson** (review the board, then Study) or **Just load the position** (review, then Explore). Text comes from the PDF's own text layer when it has one, so OCR is skipped. Borders can be adjusted, removed or drawn by hand; books live in the library as groups.
 - **Self-hosting:** production Docker Compose with Caddy (HTTPS), the backend and the OCR model.

@@ -34,6 +34,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
+        // The PDF viewer (pdf.js, its worker and decoders) loads only when a book is opened.
+        globIgnores: ['pdfjs/**', 'assets/pdf*.js', 'assets/pdf*.mjs'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api\//],
       },

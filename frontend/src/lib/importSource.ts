@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the import flow reads (PRD §24.4): a photo, or a lesson region cut out of a PDF page.
+// The review page doesn't know or care which; only where it returns to differs.
+import type { TextRun } from './api'
+import type { BookRef } from '../types/lesson'
+
+export type ImportOrigin = { kind: 'photo' } | ({ kind: 'pdf' } & BookRef)
+
+export interface ImportSource {
+  image: Blob
+  /** Object URL of `image` for the review; revoked when the source is replaced. */
+  preview: string
+  /** The PDF's own text for the region, read before any OCR. */
+  textLayer?: TextRun[]
+  groupId: string | null
+  origin: ImportOrigin
+  /** Who is to move, from the PDF's own text beside the diagram ("W" / "B"). */
+  sideHint?: 'w' | 'b'
+  /** "Just load the position": skip the text and open the board in Explore. */
+  positionOnly?: boolean
+}
+
+let pending: ImportSource | null = null
+
+/** Hand a source to the review page (`/import/review`). */
+export function setPendingImport(source: ImportSource) {
+  if (pending && pending.preview !== source.preview) URL.revokeObjectURL(pending.preview)
+  pending = source
+}
+
+export const pendingImport = () => pending
+
+/** Where "back" goes from the review and from the lesson it makes. */
+export function returnPath(origin: ImportOrigin): string {
+  return origin.kind === 'pdf' ? bookPath(origin.bookId, origin.page) : '/import'
+}
+
+export const bookPath = (bookId: string, page?: number) =>
+  `/book/${encodeURIComponent(bookId)}${page ? `?page=${page}` : ''}`
+
+/** The lesson's link back to its book page, if it came from one. */
+export function bookRef(origin: ImportOrigin): BookRef | null {
+  if (origin.kind !== 'pdf') return null
+  const { bookId, title, page, regionId } = origin
+  return { bookId, title, page, regionId }
+}

@@ -30,23 +30,50 @@ export class ApiError extends Error {
 const BASE = '/api/v1'
 export const MAX_SIDE = 2500
 
-export async function startExtract(
-  image: Blob,
-  style = 'figurine-wb',
-  startFen?: string,
-): Promise<string> {
+/** POST a form to the API; an error answer becomes an ApiError with the server's code. */
+async function postForm<T>(path: string, fields: Record<string, string | Blob | undefined>) {
   const form = new FormData()
-  form.append('image', image, 'page')
-  form.append('style', style)
-  // A position confirmed in the review step: the server skips reading the board.
-  if (startFen) form.append('startFen', startFen)
-  const r = await fetch(`${BASE}/extract`, { method: 'POST', body: form })
+  for (const [k, v] of Object.entries(fields)) {
+    if (v === undefined) continue
+    if (v instanceof Blob) form.append(k, v, 'page')
+    else form.append(k, v)
+  }
+  const r = await fetch(`${BASE}${path}`, { method: 'POST', body: form })
   const body = await r.json().catch(() => ({}))
   if (!r.ok) {
     const e = body.error ?? {}
     throw new ApiError(e.code ?? 'NETWORK', e.message ?? `The server answered ${r.status}.`)
   }
-  return body.jobId as string
+  return body as T
+}
+
+/** A run of the PDF's own text inside a lesson region (PRD §24.5). */
+export interface TextRun {
+  text: string
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  size: number
+  bold: boolean
+  font: string
+  part: number
+}
+
+export async function startExtract(
+  image: Blob,
+  style = 'figurine-wb',
+  startFen?: string,
+  textLayer?: TextRun[],
+): Promise<string> {
+  // A position confirmed in the review step: the server skips reading the board.
+  const body = await postForm<{ jobId: string }>('/extract', {
+    image,
+    style,
+    startFen,
+    textLayer: textLayer?.length ? JSON.stringify(textLayer) : undefined,
+  })
+  return body.jobId
 }
 
 export async function getJob(id: string): Promise<JobView> {
@@ -73,7 +100,7 @@ export async function waitForJob(
 }
 
 /** Scale a photo down to at most MAX_SIDE px on its long side before upload. */
-export async function downscale(file: File): Promise<Blob> {
+export async function downscale(file: Blob): Promise<Blob> {
   if (typeof createImageBitmap !== 'function') return file
   let bitmap: ImageBitmap
   try {
@@ -121,15 +148,42 @@ export interface BoardRead {
 }
 
 /** Read only the board from a photo, for the editor and the review step (PRD §22.3). */
-export async function readBoard(image: Blob, style = 'figurine-wb'): Promise<BoardRead> {
-  const form = new FormData()
-  form.append('image', image, 'page')
-  form.append('style', style)
-  const r = await fetch(`${BASE}/board`, { method: 'POST', body: form })
-  const body = await r.json().catch(() => ({}))
-  if (!r.ok) {
-    const e = body.error ?? {}
-    throw new ApiError(e.code ?? 'NETWORK', e.message ?? `The server answered ${r.status}.`)
-  }
-  return body as BoardRead
+export const readBoard = (image: Blob, style = 'figurine-wb') =>
+  postForm<BoardRead>('/board', { image, style })
+
+/** Box on a page as fractions of its width and height: x0, y0, x1, y1. */
+export type PageBox = [number, number, number, number]
+
+export interface FoundRegion {
+  id: string
+  boxes: PageBox[]
+  boardBox: PageBox
+  kind: 'lesson' | 'position'
+  score: number
+  continues: boolean
 }
+
+export interface PageRegions {
+  regions: FoundRegion[]
+  columns: [number, number][]
+  lead: PageBox | null
+}
+
+/** Text on a page for finding lessons, in page fractions (PRD §24.8). */
+export interface PageText {
+  text: string
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  size: number
+  bold: boolean
+}
+
+/** Find the lessons on one book page (PRD §24.3). */
+export const detectRegions = (image: Blob, text?: PageText[], style = 'figurine-wb') =>
+  postForm<PageRegions>('/regions', {
+    image,
+    style,
+    text: text?.length ? JSON.stringify(text) : undefined,
+  })

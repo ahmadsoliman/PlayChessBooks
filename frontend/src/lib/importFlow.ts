@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The import flow as a small state machine (PRD §5.1, §22.3, §24.4): read the board, let the
+// user review it, then read the text from the confirmed position. Photos and PDF regions
+// both go through it.
+import type { BoardRead, JobError, JobStep } from './api'
+import { parseFen, type EditorPosition } from './boardEdit'
+import type { Box } from './boardPhoto'
+
+export type ImportPhase =
+  | { kind: 'reading-board' }
+  | {
+      kind: 'review'
+      position: EditorPosition
+      unsure: string[]
+      sideKnown: boolean
+      boardBox?: Box | null
+    }
+  | { kind: 'working'; step: JobStep | null }
+  | { kind: 'error'; error: JobError; startFen?: string }
+
+export type ImportEvent =
+  | { type: 'readBoard' }
+  | { type: 'boardRead'; read: BoardRead; sideHint?: 'w' | 'b' }
+  | { type: 'edit'; position: EditorPosition }
+  | { type: 'readText' }
+  | { type: 'step'; step: JobStep | null }
+  | { type: 'failed'; error: JobError; startFen?: string }
+  | { type: 'restore'; phase: ImportPhase }
+
+export const START: ImportPhase = { kind: 'reading-board' }
+
+export function importReducer(phase: ImportPhase, event: ImportEvent): ImportPhase {
+  switch (event.type) {
+    case 'readBoard':
+      return START
+    case 'boardRead': {
+      const position = parseFen(event.read.fen)
+      if (!position)
+        return {
+          kind: 'error',
+          error: { code: 'BOARD_INVALID', message: 'The board could not be read.', detail: {} },
+        }
+      // The W/B marker printed beside a PDF diagram, when the server couldn't read it.
+      const hint = !event.read.sideKnown && event.sideHint
+      return {
+        kind: 'review',
+        position: hint ? { ...position, turn: hint } : position,
+        unsure: event.read.lowConfidence,
+        sideKnown: event.read.sideKnown || Boolean(hint),
+        boardBox: event.read.boardBox,
+      }
+    }
+    case 'edit':
+      return phase.kind === 'review' ? { ...phase, position: event.position } : phase
+    case 'readText':
+      return { kind: 'working', step: null }
+    case 'step':
+      return phase.kind === 'working' ? { kind: 'working', step: event.step } : phase
+    case 'failed':
+      return { kind: 'error', error: event.error, startFen: event.startFen }
+    case 'restore':
+      return event.phase
+  }
+}

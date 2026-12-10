@@ -11,3 +11,4 @@ frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo
 backend/models/
+frontend/public/pdfjs/

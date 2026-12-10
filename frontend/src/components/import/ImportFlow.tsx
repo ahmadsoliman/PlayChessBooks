@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The parts of the import flow (PRD §22.3, §24.4): position review, progress and errors.
+// The review page shows them for photos and for lessons cut out of a PDF alike.
+import { ERROR_HELP, type JobError, type JobStep } from '../../lib/api'
+import type { ImportPhase } from '../../lib/importFlow'
+import type { EditorPosition } from '../../lib/boardEdit'
+import { BoardEditor } from '../editor/BoardEditor'
+import { BoardPhoto } from './BoardPhoto'
+
+export const BUTTON =
+  'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
+export const PRIMARY_BUTTON =
+  'rounded-full bg-primary font-semibold px-4 py-2 text-on-primary hover:bg-primary-hover'
+
+// The board is read and reviewed first, so the job only reads the text.
+const STEPS: { step: JobStep; label: string }[] = [
+  { step: 'layout', label: 'Finding the text' },
+  { step: 'text', label: 'Reading the text' },
+  { step: 'tree', label: 'Building the move tree' },
+]
+
+export function ReviewStep({
+  phase,
+  preview,
+  positionOnly,
+  onEdit,
+  onReadText,
+  onOpen,
+}: {
+  phase: Extract<ImportPhase, { kind: 'review' }>
+  preview: string
+  positionOnly?: boolean
+  onEdit: (p: EditorPosition) => void
+  onReadText: (fen: string) => void
+  onOpen: (fen: string, mode: 'explore' | 'play') => void
+}) {
+  return (
+    <section aria-label="Check the board" className="mt-4">
+      <h2 className="font-book text-xl font-semibold">Check the board</h2>
+      <p className="mb-3 text-ink-soft">
+        Compare it with the {positionOnly ? 'page' : 'photo'} and fix anything that was misread
+        {phase.sideKnown ? '' : ', including who is to move'}.
+        {positionOnly ? '' : ' The moves in the text are read from this position.'}
+      </p>
+      <BoardEditor
+        value={phase.position}
+        unsure={phase.unsure}
+        onChange={onEdit}
+        extra={<BoardPhoto src={preview} box={phase.boardBox} />}
+        actions={(fen) =>
+          positionOnly ? (
+            <>
+              <button onClick={() => onOpen(fen, 'explore')} className={PRIMARY_BUTTON}>
+                Open in Explore
+              </button>
+              <button className={BUTTON} onClick={() => onOpen(fen, 'play')}>
+                Play vs computer
+              </button>
+              <button className={BUTTON} onClick={() => onReadText(fen)}>
+                Read the text too
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => onReadText(fen)} className={PRIMARY_BUTTON}>
+                Looks right, read the text
+              </button>
+              <button className={BUTTON} onClick={() => onOpen(fen, 'explore')}>
+                Just explore it
+              </button>
+              <button className={BUTTON} onClick={() => onOpen(fen, 'play')}>
+                Play vs computer
+              </button>
+            </>
+          )
+        }
+      />
+    </section>
+  )
+}
+
+export function ImportProgress({ step, onCancel }: { step: JobStep | null; onCancel: () => void }) {
+  const current = STEPS.findIndex((x) => x.step === step)
+  return (
+    <div
+      className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-lift"
+      aria-live="polite"
+    >
+      <ol className="space-y-2">
+        {STEPS.map((s, i) => {
+          const state = i < current ? 'done' : i === current ? 'now' : 'todo'
+          return (
+            <li
+              key={s.step}
+              className={state === 'todo' ? 'text-ink-faint' : 'text-ink'}
+              aria-current={state === 'now' ? 'step' : undefined}
+            >
+              {state === 'done' ? '✓' : state === 'now' ? '…' : '○'} {s.label}
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-3 text-sm text-ink-faint">This can take up to a minute.</p>
+      <button className={`${BUTTON} mt-4`} onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  )
+}
+
+export function ImportError({
+  error,
+  startFen,
+  onRetry,
+  onOpen,
+}: {
+  error: JobError
+  startFen?: string
+  onRetry: () => void
+  onOpen: (fen: string) => void
+}) {
+  return (
+    <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4">
+      <p className="font-semibold text-red-900">{error.message}</p>
+      {ERROR_HELP[error.code] && (
+        <p className="mt-1 text-sm text-red-900">{ERROR_HELP[error.code]}</p>
+      )}
+      {(error.detail.line || error.detail.sentence) && (
+        <dl className="mt-2 text-sm text-red-950">
+          {error.detail.line && (
+            <>
+              <dt className="font-semibold">Line</dt>
+              <dd className="font-mono">{error.detail.line}</dd>
+            </>
+          )}
+          {error.detail.sentence && (
+            <>
+              <dt className="font-semibold">Text</dt>
+              <dd>{error.detail.sentence}</dd>
+            </>
+          )}
+        </dl>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className={BUTTON} onClick={onRetry}>
+          Try again
+        </button>
+        {startFen && (
+          <button className={BUTTON} onClick={() => onOpen(startFen)}>
+            Open the board in Explore
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

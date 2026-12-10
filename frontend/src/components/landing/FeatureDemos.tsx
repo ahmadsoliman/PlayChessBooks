@@ -5,6 +5,7 @@ import type { Key } from '@lichess-org/chessground/types'
 import { useRef, type ReactNode } from 'react'
 import { useFrames, useInView } from '../../hooks/useMotion'
 import { parseFen, problems } from '../../lib/boardEdit'
+import { MiniBoard } from '../MiniBoard'
 import { DemoBoard } from './DemoBoard'
 import { MAIN, START_FEN, fenBefore } from './sample'
 import './landing.css'
@@ -187,6 +188,68 @@ export function EditorDemo() {
     <div ref={box}>
       <Demo frame={i} testId="editor-demo" caption={f.caption}>
         <DemoBoard fen={f.fen} />
+      </Demo>
+    </div>
+  )
+}
+
+// A whole book: a PDF page scrolls into view, lessons get borders, one is picked and its
+// board comes out into the review (PRD §24.2). Drawn from the sample lesson, not a real book.
+const BOOK = [
+  { ms: 1400, outlined: 0, picked: false, caption: 'A page of your PDF book.' },
+  { ms: 900, outlined: 1, picked: false, caption: 'Each lesson gets a border…' },
+  { ms: 1600, outlined: 2, picked: false, caption: '…a diagram with its moves and notes.' },
+  { ms: 3400, outlined: 2, picked: true, caption: 'Pick one: check the board, then study it.' },
+]
+
+function PageLines({ n, short }: { n: number; short?: boolean }) {
+  return (
+    <span className="mt-1.5 flex flex-col gap-1" aria-hidden="true">
+      {Array.from({ length: n }, (_, k) => (
+        <span
+          key={k}
+          className={`block h-1 rounded-full bg-stone-300 ${k === 1 ? 'w-1/2 bg-stone-500' : k === n - 1 && short ? 'w-2/3' : 'w-full'}`}
+        />
+      ))}
+    </span>
+  )
+}
+
+export function BookDemo() {
+  const box = useRef<HTMLDivElement>(null)
+  const i = useFrames(
+    BOOK.map((f) => f.ms),
+    useInView(box),
+    BOOK.length - 1,
+  )
+  const f = BOOK[i]
+  const lessons = [START_FEN, fenBefore(6)]
+  return (
+    <div ref={box}>
+      <Demo testId="book-demo" frame={i} caption={f.caption}>
+        <div
+          className="relative aspect-[1/1.3] rounded-md bg-white p-4 shadow-lift"
+          aria-hidden="true"
+        >
+          {lessons.map((fen, k) => (
+            <div
+              key={k}
+              className={`book-demo-lesson relative mb-3 rounded-md p-1.5 ${k < f.outlined ? 'is-outlined' : ''} ${
+                f.picked && k === 0 ? 'is-picked' : ''
+              }`}
+            >
+              <div className="mx-auto w-[46%]">
+                <MiniBoard fen={fen} />
+              </div>
+              <PageLines n={4} short />
+            </div>
+          ))}
+          {f.picked && (
+            <span className="book-demo-menu absolute top-[38%] left-[12%] rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-lift">
+              Turn into a lesson
+            </span>
+          )}
+        </div>
       </Demo>
     </div>
   )

@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// /book: open a PDF book; /book/:id: the book viewer (PRD §24.2).
+import { useEffect, useState } from 'react'
+import { isPdf, useFileDrop } from '../../hooks/useFileDrop'
+import {
+  bookByFingerprint,
+  bookFile,
+  createBook,
+  findBook,
+  openBooks,
+  type Book,
+} from '../../lib/books'
+import { openPdf, PasswordNeeded } from '../../lib/pdf'
+import { navigate } from '../../lib/router'
+import { Link, TopBar } from '../TopBar'
+import { BookViewer } from './BookViewer'
+
+const MAX_PDF_MB = 500
+
+/** Open a PDF: a book seen before (same fingerprint) is reopened with what was found. */
+async function openFile(file: File, password?: string, expect?: Book): Promise<Book> {
+  if (file.size > MAX_PDF_MB * 1024 * 1024)
+    throw new Error(`This PDF is larger than ${MAX_PDF_MB} MB.`)
+  const open = await openPdf(file, file.name, password)
+  if (expect && expect.fingerprint !== open.fingerprint)
+    throw new Error(`This is not “${expect.title}”. Choose the same PDF as before.`)
+  const book =
+    expect ?? (await bookByFingerprint(open.fingerprint)) ?? (await createBook(open, file.size))
+  openBooks.set(book.id, { ...open, file })
+  return book
+}
+
+function PdfPicker({
+  title,
+  hint,
+  onOpen,
+  expect,
+}: {
+  title: string
+  hint: string
+  onOpen: (book: Book) => void
+  expect?: Book
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [locked, setLocked] = useState<{ file: File; wrong: boolean } | null>(null)
+  const [password, setPassword] = useState('')
+
+  const open = async (file: File, pw?: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      onOpen(await openFile(file, pw, expect))
+    } catch (e) {
+      if (e instanceof PasswordNeeded) setLocked({ file, wrong: e.wrong })
+      else setError(e instanceof Error ? e.message : 'This file could not be opened.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const { over, dropProps, onInputChange } = useFileDrop((f) => void open(f), {
+    accept: isPdf,
+    onReject: () => setError('That file is not a PDF.'),
+  })
+
+  return (
+    <main className="mx-auto max-w-2xl px-4 pt-6 pb-10 sm:px-5">
+      <h1 className="font-book text-3xl font-semibold tracking-tight">{title}</h1>
+      <p className="mt-1 text-ink-soft">{hint}</p>
+      <label
+        data-testid="pdf-drop"
+        aria-busy={busy}
+        {...dropProps}
+        className={`mt-4 flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${
+          over ? 'border-ink bg-marker/20' : 'border-line bg-surface'
+        }`}
+      >
+        <span className="font-book text-lg font-semibold">
+          {busy ? 'Opening the book…' : 'Drop a PDF here, or choose one'}
+        </span>
+        <span className="text-sm text-ink-soft">
+          The PDF stays on this device. Only the lessons you pick are sent to be read.
+        </span>
+        <input
+          type="file"
+          accept="application/pdf,.pdf"
+          aria-label="PDF book"
+          className="sr-only"
+          disabled={busy}
+          onChange={onInputChange}
+        />
+      </label>
+      {locked && (
+        <form
+          className="mt-4 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void open(locked.file, password)
+          }}
+        >
+          <label className="flex flex-col text-sm">
+            {locked.wrong ? 'That password is not right. Try again' : 'This PDF needs a password'}
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1 rounded-lg border border-line bg-surface px-2 py-1.5"
+              autoFocus
+            />
+          </label>
+          <button className="rounded-full bg-primary px-4 py-2 font-semibold text-on-primary">
+            Open
+          </button>
+        </form>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="mt-3 rounded-xl border-l-4 border-red-500 bg-surface px-3 py-2 text-red-800"
+        >
+          {error}
+        </p>
+      )}
+      <p className="mt-6 text-xs text-ink-faint">
+        Books in DRM formats (Kindle, Adobe Digital Editions) can't be opened. Use books you own,
+        for your own study.
+      </p>
+    </main>
+  )
+}
+
+export function BookScreen({ id }: { id: string | null }) {
+  const [book, setBook] = useState<Book | null | 'missing'>(null)
+  const [ready, setReady] = useState(() => Boolean(id && openBooks.has(id)))
+
+  useEffect(() => {
+    if (!id) return
+    let live = true
+    void (async () => {
+      const b = await findBook(id)
+      if (!live) return
+      if (!b) return setBook('missing')
+      setBook(b)
+      if (openBooks.has(id)) return setReady(true)
+      // A PDF the user kept in this browser opens without asking for it again.
+      const file = await bookFile(id)
+      if (file && live) {
+        try {
+          await openFile(
+            new File([file], `${b.title}.pdf`, { type: 'application/pdf' }),
+            undefined,
+            b,
+          )
+          if (live) setReady(true)
+        } catch {
+          // fall through to asking for the file
+        }
+      }
+    })()
+    return () => {
+      live = false
+    }
+  }, [id])
+
+  if (!id)
+    return (
+      <div className="min-h-dvh bg-canvas text-ink">
+        <TopBar />
+        <PdfPicker
+          title="Open a PDF book"
+          hint="Every lesson on its pages, a diagram with the moves and notes below it, gets a border. Pick one to turn it into a lesson."
+          onOpen={(b) => navigate(`/book/${encodeURIComponent(b.id)}?page=${b.lastPage}`)}
+        />
+      </div>
+    )
+  if (book === 'missing')
+    return (
+      <div className="min-h-dvh bg-canvas p-8 text-center text-ink">
+        <p className="text-lg">This book is not in this browser's library.</p>
+        <Link to="/book" className="mt-4 inline-block underline">
+          Open a PDF book
+        </Link>
+      </div>
+    )
+  if (!book) return null
+  if (!ready)
+    return (
+      <div className="min-h-dvh bg-canvas text-ink">
+        <TopBar />
+        <PdfPicker
+          title={book.title}
+          hint="Choose this book's PDF again to keep reading. It wasn't kept in this browser."
+          expect={book}
+          onOpen={() => setReady(true)}
+        />
+      </div>
+    )
+  return <BookViewer initial={book} />
+}

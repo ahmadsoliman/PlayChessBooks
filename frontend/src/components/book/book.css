@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Lesson borders on PDF pages (PRD §24.2). */
+.region-border {
+  border: 2.5px solid var(--primary);
+  background: color-mix(in oklab, var(--marker) 0%, transparent);
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+  cursor: pointer;
+}
+.region-border:hover,
+.region-border:focus-visible,
+.region-selected {
+  background: color-mix(in oklab, var(--marker) 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);
+  outline: none;
+}
+.region-position {
+  border-width: 1.5px;
+  border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+}
+.region-low,
+.region-continued {
+  border-style: dashed;
+}
+.region-border:disabled {
+  cursor: crosshair;
+  pointer-events: none;
+}

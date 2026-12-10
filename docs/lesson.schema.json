@@ -56,6 +56,32 @@
       "title": "ArrowAnnotation",
       "type": "object"
     },
+    "BookRef": {
+      "additionalProperties": false,
+      "description": "Where in a PDF book the lesson came from (PRD §24.6). The book itself stays in the\nbrowser; this only lets the lesson link back to its page.",
+      "properties": {
+        "bookId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "regionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bookId",
+        "title",
+        "page",
+        "regionId"
+      ],
+      "title": "BookRef",
+      "type": "object"
+    },
     "Group": {
       "additionalProperties": false,
       "properties": {
@@ -113,7 +139,8 @@
           "$ref": "#/$defs/LessonSource",
           "default": {
             "diagramLabel": null,
-            "bookStyle": "figurine-wb"
+            "bookStyle": "figurine-wb",
+            "book": null
           }
         },
         "headers": {
@@ -179,11 +206,23 @@
           "const": "figurine-wb",
           "default": "figurine-wb",
           "type": "string"
+        },
+        "book": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BookRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "diagramLabel",
-        "bookStyle"
+        "bookStyle",
+        "book"
       ],
       "title": "LessonSource",
       "type": "object"

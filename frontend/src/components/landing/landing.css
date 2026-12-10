@@ -88,3 +88,35 @@
     transition: none;
   }
 }
+
+/* Whole-book demo (PRD §24.2): lesson borders appear, one is picked. */
+.book-demo-lesson {
+  outline: 2.5px solid transparent;
+  outline-offset: 2px;
+  transition:
+    outline-color 0.4s,
+    background-color 0.4s;
+}
+.book-demo-lesson.is-outlined {
+  outline-color: var(--primary);
+}
+.book-demo-lesson.is-picked {
+  background: color-mix(in oklab, var(--marker) 25%, transparent);
+}
+.book-demo-menu {
+  animation: book-demo-pop 0.3s ease-out;
+}
+@keyframes book-demo-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-demo-lesson {
+    transition: none;
+  }
+  .book-demo-menu {
+    animation: none;
+  }
+}

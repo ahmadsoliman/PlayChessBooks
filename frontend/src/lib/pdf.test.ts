@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest'
+import { looksScanned, regionText, sideFromText, type PageRun, type PageTextLayer } from './pdf'
+
+const run = (text: string, x0: number, y0: number, bold = false): PageRun => ({
+  text,
+  x0,
+  y0,
+  x1: x0 + 0.2,
+  y1: y0 + 0.02,
+  size: 0.02,
+  font: bold ? 'Times-Bold' : 'Times-Roman',
+  bold,
+})
+
+describe('region text', () => {
+  const page3: PageTextLayer = {
+    width: 500,
+    height: 800,
+    runs: [
+      run('39d', 0.05, 0.12), // the label beside the diagram
+      run('Bacrot – Chabanon', 0.3, 0.42, true),
+      run('1 Ne2', 0.1, 0.5, true),
+      run('Next lesson', 0.1, 0.9),
+    ],
+  }
+  const page4: PageTextLayer = { width: 500, height: 800, runs: [run('and wins.', 0.1, 0.06)] }
+  const pages = new Map([
+    [3, page3],
+    [4, page4],
+  ])
+  const parts = [
+    { page: 3, box: [0, 0.1, 1, 0.8] as [number, number, number, number] },
+    { page: 4, box: [0, 0.05, 1, 0.1] as [number, number, number, number] },
+  ]
+
+  it('keeps the text below the diagram and in the continuation, in page points', () => {
+    const text = regionText(pages, parts, [0.3, 0.1, 0.7, 0.4])
+    expect(text.map((t) => [t.text, t.part])).toEqual([
+      ['Bacrot – Chabanon', 0],
+      ['1 Ne2', 0],
+      ['and wins.', 1],
+    ])
+    expect(text[1]).toMatchObject({ x0: 50, y0: 400, size: 16, bold: true })
+  })
+
+  it('keeps everything inside a border the user drew', () => {
+    expect(regionText(pages, parts.slice(0, 1), null).map((t) => t.text)).toContain('39d')
+  })
+
+  it('a scan has (almost) no text layer', () => {
+    expect(looksScanned([run('12', 0, 0)])).toBe(true)
+    expect(looksScanned(page3.runs.concat(page3.runs, page3.runs))).toBe(false)
+  })
+})
+
+describe('side marker', () => {
+  it('is a lone W or B beside the top half of the diagram', () => {
+    const board: [number, number, number, number] = [0.3, 0.1, 0.7, 0.4]
+    const layer = (text: string, x: number, y: number): PageTextLayer => ({
+      width: 500,
+      height: 800,
+      runs: [{ ...run(text, x, y), x1: x + 0.02 }],
+    })
+    expect(sideFromText(layer('B', 0.2, 0.15), board)).toBe('b')
+    expect(sideFromText(layer('W', 0.72, 0.12), board)).toBe('w')
+    expect(sideFromText(layer('B', 0.2, 0.35), board)).toBeUndefined() // bottom half
+    expect(sideFromText(layer('Black', 0.2, 0.15), board)).toBeUndefined()
+    expect(sideFromText(layer('B', 0.2, 0.15), null)).toBeUndefined()
+  })
+})

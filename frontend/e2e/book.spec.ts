@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Whole-book PDF import (PRD §24) with a mocked API: open a PDF, lessons get borders, one
+// becomes a Study lesson through the position review, another opens in Explore.
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+const PDF = new URL('./fixtures/book.pdf', import.meta.url).pathname
+const lesson = JSON.parse(
+  readFileSync(new URL('../src/fixtures/bishop-vs-pawns.lesson.json', import.meta.url), 'utf8'),
+)
+const START_FEN = '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1'
+const EXERCISE_FEN = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'
+
+// What the backend finds on the fixture's two pages (made by scripts/make_book_pdf.py).
+const PAGE_1 = {
+  regions: [
+    {
+      id: 'r1',
+      boxes: [[0.1016, 0.3719, 0.8896, 0.9156]],
+      boardBox: [0.3304, 0.3756, 0.6687, 0.6144],
+      kind: 'lesson',
+      score: 1,
+      continues: true,
+    },
+  ],
+  columns: [[0.1016, 0.8896]],
+  lead: null,
+}
+const PAGE_2 = {
+  regions: [
+    {
+      id: 'r1',
+      boxes: [[0.1007, 0.2281, 0.894, 0.5094]],
+      boardBox: [0.3304, 0.2319, 0.6687, 0.4706],
+      kind: 'position',
+      score: 1,
+      continues: false,
+    },
+  ],
+  columns: [[0.1007, 0.894]],
+  lead: [0.1007, 0.0806, 0.894, 0.1956],
+}
+
+async function mockApi(page: Page) {
+  const seen = { regions: 0, extract: '' }
+  await page.route('**/api/v1/regions', (route) => {
+    seen.regions++
+    // The page's own text goes along, so the server can tell lessons from positions.
+    const body = route.request().postData() ?? ''
+    if (body.includes('Chapter 2')) return route.fulfill({ json: PAGE_1 })
+    if (body.includes('White to play and win')) return route.fulfill({ json: PAGE_2 })
+    return route.fulfill({ status: 500, json: {} })
+  })
+  await page.route('**/api/v1/board', (route) => {
+    const body = route.request().postDataBuffer()
+    // Both crops are JPEG images cut out of the page.
+    expect(body?.includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true)
+    return route.fulfill({
+      json: {
+        fen: seen.extract ? EXERCISE_FEN : START_FEN,
+        lowConfidence: [],
+        flipped: false,
+        sideKnown: true,
+      },
+    })
+  })
+  await page.route('**/api/v1/extract', (route) => {
+    seen.extract = route.request().postData() ?? ''
+    return route.fulfill({ status: 202, json: { jobId: 'job1' } })
+  })
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'from-pdf' } } }),
+  )
+  return seen
+}
+
+test('open a PDF book, turn a lesson into a Study lesson, load a position', async ({ page }) => {
+  const seen = await mockApi(page)
+  await page.goto('/library')
+  await page.getByRole('link', { name: 'Open a PDF book' }).first().click()
+  await expect(page).toHaveURL(/\/book$/)
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+
+  // The viewer: the book's title, its pages, and a border around each lesson.
+  await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
+  await expect(page).toHaveURL(/\/book\/[0-9a-f-]{36}\?page=1/)
+  const lessonBorder = page.getByRole('button', { name: 'Lesson on page 1' }).first()
+  await expect(lessonBorder).toBeVisible()
+  // Its text runs on to the top of page 2: the same lesson, drawn there too.
+  await expect(
+    page.getByTestId('page-2').getByRole('button', { name: 'Lesson on page 1' }),
+  ).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Position on page 2' })).toHaveCount(1)
+
+  // Turn into a lesson → position review → Study.
+  await lessonBorder.click()
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await menu.getByRole('button', { name: 'Turn into a lesson' }).click()
+  await expect(page).toHaveURL(/\/import\/review$/)
+  await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
+  const review = page.getByRole('region', { name: 'Check the board' })
+  await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
+  await review.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+  // The PDF's own text went with the crop, so the server can skip OCR.
+  expect(seen.extract).toContain('textLayer')
+  expect(seen.extract).toContain('Kg5')
+  expect(seen.extract).toContain(START_FEN)
+
+  // Back to the book: the lesson has a check mark and opens from its menu.
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  await expect(page).toHaveURL(/\/book\/.*page=1/)
+  const done = page.getByRole('button', { name: 'Lesson on page 1, already a lesson' }).first()
+  await expect(done).toBeVisible()
+
+  // Just load the position → review → Explore, with a way back to the book.
+  const position = page.getByRole('button', { name: 'Position on page 2' })
+  await position.scrollIntoViewIfNeeded()
+  await position.click()
+  const pmenu = page.getByRole('dialog', { name: 'Position' })
+  await expect(pmenu.getByRole('button', { name: 'Turn into a lesson' })).toHaveCount(0)
+  await pmenu.getByRole('button', { name: 'Just load the position' }).click()
+  await expect(page).toHaveURL(/\/import\/review$/)
+  await page.getByRole('button', { name: 'Open in Explore' }).click()
+  await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/back=%2Fbook%2F/)
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  await expect(page).toHaveURL(/\/book\/.*page=2/)
+
+  // The library shows the book as a group with its lesson.
+  await page.getByRole('link', { name: 'Library' }).click()
+  const group = page.getByRole('region', { name: 'Endgame Studies (sample)' })
+  await expect(group.getByRole('listitem')).toHaveCount(1)
+  await expect(group.getByRole('link', { name: 'Open book' })).toBeVisible()
+  expect(seen.regions).toBe(2) // each page was looked at once
+})
+
+test('a border can be drawn by hand and removed', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Draw a border' }).click()
+  const p1 = page.getByTestId('page-1')
+  await p1.scrollIntoViewIfNeeded()
+  const box = (await p1.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.32, { steps: 5 })
+  await page.mouse.up()
+  // The new border is selected, with its menu open.
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await expect(menu).toBeVisible()
+  await expect(p1.getByTestId('region')).toHaveCount(2)
+  await menu.getByRole('button', { name: 'Remove this border' }).click()
+  await expect(p1.getByTestId('region')).toHaveCount(1)
+
+  // Reopening the book (same PDF) keeps what was found: no new requests for page 1.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await expect(p1.getByTestId('region')).toHaveCount(1)
+})
