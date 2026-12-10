@@ -56,8 +56,9 @@ export function HeroDemo() {
     <figure className="m-0" data-testid="hero-demo" data-frame={i}>
       <div
         ref={box}
-        className="rounded-xl bg-surface p-5 shadow-lift transition-transform duration-700 sm:p-7"
-        style={{ transform: frame.phase === 'alive' ? 'none' : 'rotate(-1.2deg)' }}
+        // No tilt or other transform here: chessground measures the board with
+        // getBoundingClientRect, so a rotated parent would shift every piece off its square.
+        className="rounded-xl bg-surface p-5 shadow-lift sm:p-7"
       >
         <div
           className="book-diagram relative mx-auto w-full max-w-[22rem]"
