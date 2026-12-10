@@ -4,7 +4,8 @@
 Usage:
     uv run python -m scripts.bench_text DIR [--reader local_ocr|gemini]
 
-DIR holds pairs ``name.png`` + ``name.md`` (the expected markdown). Prints SAN
+DIR holds pairs ``name.png`` (a full page or just its text) + ``name.md`` (the expected
+markdown of the text below the diagram). Prints SAN
 token accuracy, bold-run F1 and seconds per page. Real book pages are
 copyrighted: keep them outside the repository (fixtures-private/).
 """
@@ -19,6 +20,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from app.pipeline.errors import PipelineError
+from app.pipeline.layout import split_page
 from app.providers.text_readers import DailyCap, GeminiReader, LocalOcrReader, TextReader
 from app.settings import get_settings
 from app.text.normalized import NormalizedText, normalize_text, parse_markdown
@@ -63,13 +66,21 @@ def make_reader(kind: str) -> TextReader:
     return LocalOcrReader(s.ocr_url, s.text_reader_model)
 
 
+def text_crop(img: Image.Image) -> Image.Image:
+    """The text below the diagram for a full page; the image itself for a text crop."""
+    try:
+        return split_page(img).text or img
+    except PipelineError:
+        return img
+
+
 async def run(directory: Path, kind: str) -> None:
     reader = make_reader(kind)
     rows = []
     for png in sorted(directory.glob("*.png")):
         truth = png.with_suffix(".md").read_text(encoding="utf-8")
         start = time.perf_counter()
-        got = await reader.read_markdown(Image.open(png))
+        got = await reader.read_markdown(text_crop(Image.open(png)))
         seconds = time.perf_counter() - start
         exp_t, got_t = san_tokens(truth), san_tokens(got)
         acc = lcs(exp_t, got_t) / max(len(exp_t), 1)

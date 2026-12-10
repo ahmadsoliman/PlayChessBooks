@@ -171,6 +171,10 @@ class TreeBuilder:
                     self._close_all(stack[1:])
                     del stack[1:]
                 i += 1
+            elif t.kind == "OPEN" and (end := self._plain_parenthesis(tokens, i)) is not None:
+                # "(see Section 86)": no moves inside, so it is just part of the sentence.
+                ctx.text.extend(tok.text for tok in tokens[i : end + 1])
+                i = end + 1
             elif t.kind == "OPEN":
                 enclosing = ctx.run or ctx.discussed
                 stack.append(Context(discussed=enclosing))
@@ -199,6 +203,17 @@ class TreeBuilder:
         if t.kind == "SAN":
             return not (i > 0 and tokens[i - 1].kind == "REF")
         return i + 1 < len(tokens) and tokens[i + 1].kind == "SAN"
+
+    @staticmethod
+    def _plain_parenthesis(tokens: list[Token], i: int) -> int | None:
+        """Index of the closing bracket when the bracket at `i` holds text only."""
+        for j in range(i + 1, len(tokens)):
+            kind = tokens[j].kind
+            if kind == "CLOSE":
+                return j
+            if kind != "TEXT":
+                return None
+        return None
 
     @staticmethod
     def _directly_after_move(tokens: list[Token], i: int) -> bool:
@@ -373,7 +388,9 @@ def line_san(line: Line) -> str:
 
 
 def _clean(text: str) -> str:
-    return " ".join(text.split())
+    # A comment never starts with the punctuation that joined it to the move before
+    # ("6...Rd7+; for example," -> "for example,").
+    return " ".join(text.split()).lstrip(",;: ")
 
 
 def _comment(node: chess.pgn.GameNode, text: str) -> None:
