@@ -727,7 +727,7 @@ A **lesson region** is one diagram plus the text that belongs to it: the label a
 
 **Landing page (§23):** the hero gets a second call to action, **Open a PDF book**, next to **Import a book page**; "How it works" step 1 becomes "Photograph a page or open a PDF"; a new **Read a whole book** section (see the §23.2 table) shows the outlining with a `ScriptedBoard`-style animation over a page drawn from the public sample lesson (no real book page, for copyright). The landing page detects nothing itself.
 
-Reading of the request (2026-12-10): both choices go through the position review page; only "Turn into a lesson" reads the text and ends in Study, "Just load the position" ends in Explore. See §24.10 for the open question.
+Decided 2026-12-10: both choices go through the position review page; only "Turn into a lesson" reads the text and ends in Study, "Just load the position" ends in Explore (board, engine and Play vs computer, like board-only lessons from M9).
 
 ### 24.3 Finding lesson regions
 Detection runs **per page, lazily**: the pages on screen first, then a few pages ahead. Results are cached in the browser by the PDF's fingerprint, so a book is never scanned twice.
@@ -828,9 +828,8 @@ So a PDF import is usually **cheaper** than a photo import, because text layers 
 Mobile: pdf.js renders one page at a time at screen size, pages off screen are released. Big scanned books (300 dpi images) can still be slow on old phones; the viewer shows a spinner per page rather than blocking.
 
 ### 24.10 Open questions
-1. "Just load the position": Explore (as planned here) or Study with the board only? Study needs book text, so the plan uses Explore, like the board-only lessons from M9.
-2. Keep the PDF in the browser by default, or ask each time? The plan asks, unchecked by default, because of size.
-3. A "Turn every lesson on this page into lessons" button: useful for born-digital books (cheap), expensive for scanned ones. Proposed for after M11.
+1. Keep the PDF in the browser by default, or ask each time? The plan asks, unchecked by default, because of size.
+2. A "Turn every lesson on this page into lessons" button: useful for born-digital books (cheap), expensive for scanned ones. Proposed for after M11.
 
 ### 24.11 Not in M11
 Whole-book batch conversion, EPUB, lessons that span two diagrams, reading diagram fonts from the text layer, a layout model, detection in the browser, other book styles (the region rules are tuned for the reference style; two-column books are handled, but unusual layouts may need manual borders).

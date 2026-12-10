@@ -64,7 +64,9 @@ Frontend
 ## Order
 Part A first (it is a pure refactor and keeps the current flow working), then B and C in parallel with D, then E and F. A first PR can ship the viewer with hand-drawn regions only (M11-17, 18, 21, 22) so the shared flow is proven before detection exists.
 
+## Decided
+- 2026-12-10: "Just load the position" opens Explore after the review.
+
 ## Open questions (PRD §24.10)
-1. "Just load the position" opens Explore (planned) or a Study screen with only the board?
-2. Keep the PDF in the browser by default?
-3. A "make lessons from every region on this page" button after M11?
+1. Keep the PDF in the browser by default?
+2. A "make lessons from every region on this page" button after M11?
