@@ -86,3 +86,22 @@ test('the promotion panel stays open until a piece is chosen', async ({ page }) 
   await expect(page.locator('cg-board piece.black.king')).toHaveCount(1)
   await expect(page.locator('cg-board square.last-move')).toHaveCount(2)
 })
+
+test('a finished game shows its result on the board, the eval bar and the engine line', async ({
+  page,
+}) => {
+  await page.goto(`/board?fen=${encodeURIComponent('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1')}`)
+  await page.getByRole('button', { name: 'Analyse in Explore' }).click()
+  await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: 'Engine on (E)' }).click()
+  // The eval bar narrows the board: wait for it before clicking squares.
+  await expect(page.getByTestId('eval-bar')).toBeVisible()
+  await expect(page.locator('cg-board')).toBeVisible()
+  await clickSquare(page, 'a1')
+  await clickSquare(page, 'a8')
+  await expect(page.getByTestId('game-end')).toContainText('Checkmate')
+  await expect(page.getByTestId('game-end')).toContainText('White wins.')
+  await expect(page.getByTestId('engine-lines')).toContainText('game over')
+  await expect(page.getByTestId('engine-result')).toContainText('Checkmate')
+  await expect(page.getByTestId('eval-bar')).toHaveAttribute('aria-valuenow', '100')
+})

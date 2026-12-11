@@ -16,11 +16,14 @@ function getAnalysis(): { engine: EngineWorker; ready: Promise<void> } {
   return { engine: analysis, ready: configured! }
 }
 
-/** Analyse `fen` whenever the engine is on (PRD §9, Engine). */
-export function useAnalysis(fen: string) {
+/**
+ * Analyse `fen` whenever the engine is on (PRD §9, Engine). A finished game (`over`) is not
+ * searched: Stockfish has no move to give there, and the result is shown instead.
+ */
+export function useAnalysis(fen: string, over = false) {
   const enabled = useEngine((s) => s.enabled)
   useEffect(() => {
-    if (!enabled || !fen) {
+    if (!enabled || !fen || over) {
       analysis?.stop()
       return
     }
@@ -39,5 +42,5 @@ export function useAnalysis(fen: string) {
     return () => {
       cancelled = true
     }
-  }, [fen, enabled])
+  }, [fen, enabled, over])
 }

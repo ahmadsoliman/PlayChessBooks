@@ -4,9 +4,11 @@ import type { Key } from '@lichess-org/chessground/types'
 import { useMemo, useState } from 'react'
 import { useAnalysis } from '../hooks/useAnalysis'
 import { useAutoplay } from '../hooks/useAutoplay'
+import { useGameEnd } from '../hooks/useGameEnd'
 import { useKeyboard } from '../hooks/useKeyboard'
 import { useUrlSync } from '../hooks/useUrlSync'
 import { annotationShapes } from '../lib/brushes'
+import { resultShapes } from '../lib/resultMarks'
 import { moveNag } from '../lib/nag'
 import { isPositionOnly } from '../lib/positionOnly'
 import { bookPath } from '../lib/importSource'
@@ -19,6 +21,7 @@ import { turnOf } from '../lib/position'
 import { Board } from './Board'
 import { EngineLines } from './EngineLines'
 import { EvalBar } from './EvalBar'
+import { GameEndNotice } from './GameEndNotice'
 import { PlayPanel } from './play/PlayPanel'
 import { ReadingNotes } from './ReadingNotes'
 import { Controls } from './Controls'
@@ -66,8 +69,9 @@ export function LessonScreen() {
       ? game.userColor
       : null
     : 'both'
-  useAnalysis(fen)
-  const engineLines = useEngine((e) => (e.enabled && e.fen === fen ? e.lines : null))
+  const result = useGameEnd()
+  useAnalysis(fen, !!result)
+  const engineLines = useEngine((e) => (e.enabled && e.fen === fen && !result ? e.lines : null))
   const [textExpanded, setTextExpanded] = useState(false)
 
   const shapes = useMemo<DrawShape[]>(() => {
@@ -81,9 +85,12 @@ export function LessonScreen() {
           brush: i ? 'engine2' : 'engine1',
         })
     })
+    const marks = resultShapes(fen, result)
+    out.push(...marks)
     if (playing) return out // a clean board while playing (PRD §12.2)
     const nag = !s.temp && moveNag(cur.nags)
-    if (nag && cur.uci) {
+    // A result badge takes the corner a move glyph would use, so the glyph gives way.
+    if (nag && cur.uci && !marks.some((m) => m.orig === cur.uci.slice(2, 4))) {
       out.push({
         orig: cur.uci.slice(2, 4) as Key,
         customSvg: {
@@ -96,7 +103,7 @@ export function LessonScreen() {
     if (h?.kind === 'arrow') out.push({ orig: h.from as Key, dest: h.to as Key, brush: 'ref' })
     if (h?.kind === 'square') out.push({ orig: h.square as Key, brush: 'refSquare' })
     return out
-  }, [cur, s.temp, s.refHighlight, s.mode, s.showIdeas, engineLines, playing])
+  }, [cur, s.temp, s.refHighlight, s.mode, s.showIdeas, engineLines, playing, fen, result])
 
   const selectMode = (mode: Mode) => {
     if (mode === 'play' && s.mode !== 'play' && !usePlay.getState().game) {
@@ -195,7 +202,7 @@ export function LessonScreen() {
           } lg:max-w-none`}
         >
           <div className="flex">
-            <EvalBar orientation={s.orientation} fen={fen} />
+            <EvalBar orientation={s.orientation} fen={fen} result={result} />
             <div className="min-w-0 flex-1 rounded-md shadow-lift">
               <Board
                 fen={fen}
@@ -224,7 +231,8 @@ export function LessonScreen() {
             <span aria-hidden="true" className="mr-2 h-1 w-9 rounded-full bg-line" />
             {textExpanded ? 'Bigger board' : 'More text'}
           </button>
-          <EngineLines fen={fen} />
+          {result && !playing && <GameEndNotice result={result} fen={fen} />}
+          <EngineLines fen={fen} result={result} />
           {!playing && <ReadingNotes />}
           {s.mode === 'study' && <StudyToolbar />}
           <div className="min-h-0 flex-1">
