@@ -217,7 +217,7 @@ class BoardReader(Protocol):
 
 Configuration (env vars):
 ```
-BOARD_READER=chessq_nano | cnn
+BOARD_READER=chessq_nano                    # the only board reader so far
 TEXT_READER=local_ocr | gemini
 TEXT_READER_MODEL=...                       # local model id
 LLM_FALLBACK=gemini | none
@@ -226,6 +226,8 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 MAX_UPLOAD_MB=10
 RATE_LIMIT_PER_IP=20/hour                    # lessons read (/extract)
 BOARD_RATE_LIMIT_PER_IP=60/hour              # board checks for the review step (/board)
+GEMINI_DAILY_CAP_PER_IP=100                  # Gemini calls per client per day
+METRICS_TOKEN=...                            # enables GET /api/v1/metrics (counts only)
 ```
 
 Users of a hosted instance never see or enter a key in v1. A "bring your own key" option can come with monetization.

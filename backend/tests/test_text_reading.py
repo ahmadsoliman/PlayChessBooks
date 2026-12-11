@@ -155,3 +155,41 @@ def test_build_readers_from_settings() -> None:
     assert main.name == "gemini" and fallback is None
     with pytest.raises(PipelineError):
         build_readers(Settings(gemini_api_key=None, text_reader="gemini"))
+
+
+def test_gemini_is_capped_per_client() -> None:
+    from app.providers.text_readers import CappedReader, DailyCapPerKey
+
+    class Fake:
+        name = "gemini"
+
+        async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+            return "ok"
+
+    cap = DailyCapPerKey(2)
+    img = Image.new("RGB", (4, 4))
+    alice, bob = CappedReader(Fake(), cap, "1.1.1.1"), CappedReader(Fake(), cap, "2.2.2.2")
+    assert asyncio.run(alice.read_markdown(img)) == "ok"
+    assert asyncio.run(alice.read_markdown(img)) == "ok"
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(alice.read_markdown(img))
+    assert e.value.code == "RATE_LIMITED"
+    assert asyncio.run(bob.read_markdown(img)) == "ok"  # another client has its own budget
+
+
+def test_requests_get_gemini_capped_and_the_local_reader_untouched(tmp_path: Any) -> None:
+    from app.api.deps import Services
+    from app.jobs import JobStore, RateLimiter
+    from app.pipeline.run import Readers
+    from app.providers.text_readers import CappedReader
+
+    local, gemini = SimpleNamespace(name="local_ocr"), SimpleNamespace(name="gemini")
+    services = Services(
+        Settings(tmp_dir=str(tmp_path)),
+        JobStore(str(tmp_path), 5),
+        RateLimiter("5/hour"),
+        lambda: Readers(SimpleNamespace(), local, gemini),  # type: ignore[arg-type]
+    )
+    readers = services.readers_for("1.1.1.1")
+    assert readers.text is local
+    assert isinstance(readers.fallback, CappedReader)

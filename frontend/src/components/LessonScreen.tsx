@@ -221,7 +221,7 @@ export function LessonScreen() {
           aria-label={
             s.mode === 'study' ? "Author's explanation" : playing ? 'Play vs computer' : 'Explore'
           }
-          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-lift lg:rounded-2xl lg:border"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-t-2xl border-t border-line bg-surface shadow-lift lg:overflow-hidden lg:rounded-2xl lg:border"
         >
           <button
             className="flex items-center justify-center pt-1.5 pb-0.5 text-xs font-medium text-ink-faint lg:hidden"
@@ -235,7 +235,9 @@ export function LessonScreen() {
           <EngineLines fen={fen} result={result} />
           {!playing && <ReadingNotes />}
           {s.mode === 'study' && <StudyToolbar />}
-          <div className="min-h-0 flex-1">
+          {/* On a short phone the toolbars above can fill the sheet; the text keeps room for a
+              few lines and the sheet scrolls instead. */}
+          <div className="min-h-36 flex-1 lg:min-h-0">
             {s.mode === 'study' ? <StudyPanel /> : playing ? <PlayPanel /> : <ExplorePanel />}
           </div>
         </section>

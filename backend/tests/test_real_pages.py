@@ -126,3 +126,13 @@ def test_whole_page_is_read(name: str) -> None:  # pragma: no cover - needs a te
     expected = golden(name)
     assert got.headers["FEN"] == expected.headers["FEN"]
     assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]
+
+
+@needs_fixtures
+@cases
+def test_side_marker_read_from_its_shape(name: str) -> None:
+    from app.pipeline.marker import read_marker_glyph
+
+    layout = split_page(Image.open(PAGES / f"{name}.png").convert("RGB"))
+    assert layout.side_marker is not None
+    assert read_marker_glyph(layout.side_marker) == ANSWERS[f"{name}.png"].split()[1]

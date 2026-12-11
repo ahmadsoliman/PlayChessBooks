@@ -11,14 +11,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    board_reader: Literal["chessq_nano", "cnn"] = "chessq_nano"
+    # The only board reader so far; another one plugs in behind BoardReader (pipeline/board.py).
+    board_reader: Literal["chessq_nano"] = "chessq_nano"
     chessq_model_path: str = "models/chessq-nano.onnx"
     text_reader: Literal["local_ocr", "gemini"] = "local_ocr"
     text_reader_model: str = "lightonocr-2-1b"
     ocr_url: str = "http://localhost:8080"
     # A full page takes the local OCR model about 50 s on a laptop CPU (measured 2026-12-10).
     ocr_timeout_s: float = 150
-    gemini_daily_cap: int = 2000
+    gemini_daily_cap: int = 2000  # Gemini calls per day for the whole instance
+    gemini_daily_cap_per_ip: int = 100  # and for one client (IP address)
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
@@ -32,6 +34,8 @@ class Settings(BaseSettings):
     job_timeout_s: float = 240
     trust_proxy_headers: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
+    # GET /api/v1/metrics needs `Authorization: Bearer <token>`; unset = no metrics endpoint.
+    metrics_token: SecretStr | None = None
 
 
 @lru_cache

@@ -3,6 +3,8 @@
 // Its own module so the lesson screen, the stores and the chess code load only when needed.
 import { useEffect, useState } from 'react'
 import { getLesson } from '../lib/library'
+import { getResume } from '../lib/resume'
+import { decodeShare, SHARED_ID } from '../lib/share'
 import { memoryLesson } from '../lib/unsaved'
 import { useLesson, type Mode } from '../store/lessonStore'
 import { usePlay } from '../store/playStore'
@@ -14,12 +16,19 @@ export function LessonRoute({ id }: { id: string }) {
   useEffect(() => {
     let live = true
     void (async () => {
-      const lesson = memoryLesson(id) ?? (await getLesson(id).catch(() => undefined))
+      const lesson =
+        memoryLesson(id) ??
+        (id === SHARED_ID
+          ? await decodeShare(window.location.hash.slice(1))
+          : await getLesson(id).catch(() => undefined))
       if (!live) return
       if (!lesson) return setState('missing')
       const params = new URLSearchParams(window.location.search)
-      useLesson.getState().load(lesson, params.get('node') ?? undefined)
-      const mode = params.get('mode') as Mode | null
+      // Without a position in the URL, continue where this lesson was left.
+      const resume = params.has('node') ? null : await getResume(id).catch(() => null)
+      if (!live) return
+      useLesson.getState().load(lesson, params.get('node') ?? resume?.nodeId)
+      const mode = (params.get('mode') ?? resume?.mode ?? null) as Mode | null
       if (mode === 'study' || mode === 'explore') useLesson.getState().setMode(mode)
       if (mode === 'play') {
         usePlay.getState().openSetup(lesson.startFen, null)
@@ -34,7 +43,11 @@ export function LessonRoute({ id }: { id: string }) {
   if (state === 'missing')
     return (
       <div className="min-h-dvh bg-canvas p-8 text-center text-ink">
-        <p className="text-lg">This lesson is not in this browser's library.</p>
+        <p className="text-lg">
+          {id === SHARED_ID
+            ? 'This share link is broken or incomplete.'
+            : "This lesson is not in this browser's library."}
+        </p>
         <Link to="/library" className="mt-4 inline-block underline">
           Back to the library
         </Link>

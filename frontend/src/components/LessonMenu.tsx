@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
 import { navigate } from '../lib/router'
+import { SHARED_ID, shareUrl } from '../lib/share'
 import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
 import { currentFen, useLesson } from '../store/lessonStore'
 
@@ -11,7 +12,17 @@ import { currentFen, useLesson } from '../store/lessonStore'
 export function LessonMenu() {
   const lesson = useLesson((s) => s.lesson)!
   const [copied, setCopied] = useState(false)
-  const inMemory = lesson.id === SAMPLE_ID || lesson.id === UNSAVED_ID
+  const [linkCopied, setLinkCopied] = useState(false)
+  // Made ahead of the click: Safari only lets a page copy right after the tap.
+  const [link, setLink] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    void shareUrl(lesson).then((url) => live && setLink(url))
+    return () => {
+      live = false
+    }
+  }, [lesson])
+  const inMemory = lesson.id === SAMPLE_ID || lesson.id === UNSAVED_ID || lesson.id === SHARED_ID
   return (
     <details className="relative text-sm">
       <summary
@@ -26,6 +37,14 @@ export function LessonMenu() {
           onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
         >
           {copied ? 'PGN copied' : 'Copy PGN'}
+        </button>
+        <button
+          className="flex flex-col rounded-lg px-2.5 py-2 text-left leading-tight hover:bg-hover"
+          disabled={!link}
+          onClick={async () => link && setLinkCopied(await copyText(link))}
+        >
+          {linkCopied ? 'Link copied' : 'Copy share link'}
+          <span className="text-xs text-ink-faint">Moves only, without the author's text</span>
         </button>
         <button
           className="flex flex-col rounded-lg px-2.5 py-2 text-left leading-tight hover:bg-hover"

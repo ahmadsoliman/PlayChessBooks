@@ -2,11 +2,45 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import type { HtmlTagDescriptor, Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { CSP } from './csp.config.ts'
+
+// Link previews (Open Graph, X/Twitter). Most sites need an absolute image URL, so the build
+// takes the public address from SITE_URL (e.g. https://chess.example.com); without it the
+// image path is relative, which some sites still show.
+function linkPreview(): Plugin {
+  const site = (process.env.SITE_URL ?? '').replace(/\/$/, '')
+  const meta = (attrs: Record<string, string>): HtmlTagDescriptor => ({
+    tag: 'meta',
+    attrs,
+    injectTo: 'head',
+  })
+  const title = 'PlayChessBooks: play through your chess books'
+  const description =
+    'Photograph a chess book page and turn it into an interactive lesson: step through the ' +
+    "author's variations, guess the moves, and play the position against the computer."
+  return {
+    name: 'link-preview',
+    transformIndexHtml: () => [
+      meta({ property: 'og:type', content: 'website' }),
+      meta({ property: 'og:site_name', content: 'PlayChessBooks' }),
+      meta({ property: 'og:title', content: title }),
+      meta({ property: 'og:description', content: description }),
+      meta({ property: 'og:image', content: `${site}/og-image.png` }),
+      meta({ property: 'og:image:width', content: '1200' }),
+      meta({ property: 'og:image:height', content: '630' }),
+      meta({ property: 'og:image:alt', content: 'A chess lesson from a book page on the board' }),
+      ...(site ? [meta({ property: 'og:url', content: `${site}/` })] : []),
+      meta({ name: 'twitter:card', content: 'summary_large_image' }),
+    ],
+  }
+}
 
 export default defineConfig({
   plugins: [
     react(),
+    linkPreview(),
     tailwindcss(),
     // Installable app (PRD: PWA from the start, no offline requirement). The service worker
     // caches the app shell and the engine for speed; the API is never cached.
@@ -37,7 +71,7 @@ export default defineConfig({
         // The PDF viewer (pdf.js, its worker and decoders) loads only when a book is opened.
         // Stockfish (about 1.9 MB) is not precached either, so a first visit to the landing
         // page stays light; it is cached the first time a lesson starts the engine.
-        globIgnores: ['pdfjs/**', 'assets/pdf*.js', 'assets/pdf*.mjs', 'engine/**'],
+        globIgnores: ['pdfjs/**', 'assets/pdf*.js', 'assets/pdf*.mjs', 'engine/**', 'og-image.png'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/engine/'),
@@ -50,6 +84,9 @@ export default defineConfig({
       },
     }),
   ],
+  preview: {
+    headers: { 'Content-Security-Policy': CSP },
+  },
   server: {
     host: true,
     proxy: {

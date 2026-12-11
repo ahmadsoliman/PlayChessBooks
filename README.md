@@ -4,7 +4,7 @@ Turn a photo of a chess book page into an interactive lesson: the diagram become
 
 Features: a landing page at `/`, import a book page (with a check of the board before the text is read), Study, Explore, Play vs computer, a board editor to set up any position, and a library in the browser (`/library`).
 
-Status: v1 feature complete; the reading models still need benchmarking on real pages. See the [PRD](docs/PRD.md), the [implementation tasks](tasks/README.md) and the [changelog](CHANGELOG.md).
+Status: v1 feature complete; the reading models still need benchmarking on real pages. What is left before v1.0.0 is in the [release checklist](docs/release-checklist.md). See the [PRD](docs/PRD.md), the [implementation tasks](tasks/README.md) and the [changelog](CHANGELOG.md).
 
 ## Run it locally
 
@@ -48,10 +48,12 @@ docker compose -f docker-compose.prod.yml up -d
 
 - **Web:** Caddy serves the app, proxies `/api` and gets HTTPS certificates when `DOMAIN` is a real host name.
 - **OCR:** the `ocr` service runs a small OCR vision model with llama.cpp; the first start downloads it (`OCR_HF_MODEL`).
-- **Gemini:** optional. With `GEMINI_API_KEY` set and `LLM_FALLBACK=gemini`, a page whose text can't be parsed is read again with Gemini. Use a paid API key. Set `LLM_FALLBACK=none` to never send images to Google. `GEMINI_DAILY_CAP` limits calls per day.
+- **Gemini:** optional. With `GEMINI_API_KEY` set and `LLM_FALLBACK=gemini`, a page whose text can't be parsed is read again with Gemini. Use a paid API key. Set `LLM_FALLBACK=none` to never send images to Google. `GEMINI_DAILY_CAP` limits calls per day for the instance, `GEMINI_DAILY_CAP_PER_IP` (default 100) for each client.
+- **A public instance:** one CPU server reads about one page a minute with the local OCR model, which is fine for a few users but not for a public site. Set `TEXT_READER=gemini` to read pages with Gemini Flash-Lite in a few seconds for a fraction of a cent each, and leave `COMPOSE_PROFILES` empty so the OCR model isn't started. PDFs with their own text layer skip the text reader either way. Say in your privacy policy that page images go to Google.
+- **Monitoring:** set `METRICS_TOKEN` and scrape `GET /api/v1/metrics` with `Authorization: Bearer <token>` (Prometheus text): reads by text source, reading notes per lesson, seconds per step, error codes, how the W/B marker was read. Each read is also logged as one JSON line (`docker compose logs backend`). No images, text or IP addresses are recorded.
 - **Limits:** `RATE_LIMIT_PER_IP` (lessons read, default 20 per hour), `BOARD_RATE_LIMIT_PER_IP` (board checks before a lesson is read, default 60 per hour), `REGIONS_RATE_LIMIT_PER_IP` (finding lessons on PDF book pages, default 600 pages per hour), `MAX_UPLOAD_MB`, `JOB_TIMEOUT_S`.
 - **Privacy:** uploads live in a RAM-only `tmpfs` and are deleted as soon as a page is read. PDF books never leave the browser: the server only gets page images to find lessons and the crop of the lesson being read. Lessons are stored in each user's browser only.
-- **Benchmarks:** `backend/scripts/bench_board.py` and `bench_text.py` measure the models on your own pages; see `docs/benchmarks/`.
+- **Benchmarks:** `backend/scripts/bench_pages.py` measures the whole reading (board, side to move, main line, whole tree, seconds per page) on your own pages; `bench_board.py` and `bench_text.py` measure one model each. See `docs/benchmarks/`.
 
 The ChessQ models are licensed for **non-commercial use only**. A commercial instance needs another board model (the `BoardReader` interface in `backend/app/pipeline/board.py` makes it swappable).
 

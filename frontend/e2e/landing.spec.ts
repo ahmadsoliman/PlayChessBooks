@@ -9,6 +9,8 @@ test('landing page explains the app and its calls to action open the app', async
 
   // The hero animation moves on by itself, and can be paused.
   const hero = page.getByTestId('hero-demo')
+  // It plays only while on screen; on a short phone screen it starts below the fold.
+  await hero.scrollIntoViewIfNeeded()
   await expect(hero).not.toHaveAttribute('data-frame', '0', { timeout: 5000 })
   await page.getByRole('button', { name: 'Pause animation' }).click()
   const frame = await hero.getAttribute('data-frame')

@@ -35,6 +35,15 @@ def test_load_image_rejects_non_images() -> None:
     assert e.value.code == "BAD_IMAGE"
 
 
+@pytest.mark.parametrize("fmt", ["TIFF", "BMP", "GIF"])
+def test_load_image_refuses_other_formats_before_decoding(fmt: str) -> None:
+    buf = io.BytesIO()
+    Image.new("RGB", (20, 20)).save(buf, fmt)
+    with pytest.raises(PipelineError) as e:
+        load_image(buf.getvalue())
+    assert e.value.code == "BAD_IMAGE"
+
+
 def test_load_image_strips_metadata() -> None:
     img = Image.new("RGB", (10, 10))
     exif = Image.Exif()

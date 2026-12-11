@@ -3,6 +3,7 @@
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
@@ -13,7 +14,19 @@ from app.api.routes import router
 from app.settings import get_settings
 
 
+def _log_to_stderr() -> None:
+    """INFO logs of the app (job lines, reader fallbacks) next to uvicorn's own."""
+    app_log = logging.getLogger("app")
+    if not app_log.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+        app_log.addHandler(handler)
+        app_log.setLevel(logging.INFO)
+        app_log.propagate = False
+
+
 def create_app(services: Services | None = None) -> FastAPI:
+    _log_to_stderr()
     settings = get_settings()
     svc = services or default_services(settings)
 
