@@ -39,13 +39,15 @@ export function useLessonFinder(
   useEffect(() => {
     latest.current = onScan
   })
+  // Set again on every mount: React's StrictMode (in development) unmounts and mounts once
+  // more, and a flag left true would stop the finder for good.
   const stopped = useRef(false)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    stopped.current = false
+    return () => {
       stopped.current = true
-    },
-    [],
-  )
+    }
+  }, [])
 
   /** The page's own text, read once and kept in memory. */
   const textOf = useCallback(
