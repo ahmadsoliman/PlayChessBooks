@@ -33,27 +33,54 @@ class NormalizedText:
         )
 
 
-# A piece the reader wrote as a LaTeX letter ("$\\mathfrak{K}g6$"): the letter is a guess (one
-# model writes every piece as a fraktur K), so the move gets the unknown piece "X" and the tree
-# builder finds the piece that makes the moves legal.
+# A piece the reader wrote in LaTeX: "$\\mathfrak{K}g6$", "$\\mathbf{\\text{K}}$ g6",
+# "\\(\\mathrm{B}\\)d5". Any commands and braces around one piece letter (or figurine) are
+# dropped. A fraktur letter is a guess (one model writes every piece as a fraktur K), so that
+# move gets the unknown piece "X" and the tree builder finds the piece that makes the moves
+# legal; any other wrapped letter is kept, and the lookalike search still checks it.
 UNKNOWN_PIECE = "X"
-_LATEX_PIECE = re.compile(r"\$\s*\\math\w+\s*\{\s*([KQRBNP])\s*\}\s*([^$]*?)\s*\$")
-_LATEX_PROMOTION = re.compile(r"(?<=[a-h][18])\s*\$\s*\\math\w+\s*\{\s*[KQRBN]\s*\}\s*\$")
+_SQUARE_AHEAD = r"(?=[a-h1-8]?x?[a-h][1-8])"
+# A math span, with the spaces after it when a square follows ("$...$ g6" -> "Kg6").
+_MATH = re.compile(rf"\$([^$\n]{{1,120}}?)\$(?:[ \t]+{_SQUARE_AHEAD})?")
+_MATH_PAREN = re.compile(r"\\\((.{1,120}?)\\\)", re.DOTALL)
+_PIECE = "KQRBNP♔♕♖♗♘♙♚♛♜♝♞♟"
+_FLAT_MOVE = re.compile(rf"([{_PIECE}])((?:[a-h1-8]?x?[a-h][1-8])?[+#]?)")
+_LATEX_PROMOTION = re.compile(r"(?<=[a-h][18])[ \t]*=?[ \t]*\$([^$\n]{1,120}?)\$")
 # "Kh8 ?" -> "Kh8?": a move's NAG written apart from it.
 _SPACED_NAG = re.compile(r"(?<=[a-h][1-8])([+#]?)[ \t]+(\?\?|!!|\?!|!\?|\?|!)(?=\s|$|[),;.])")
 
 
+def _flatten(inner: str) -> str:
+    """The text of a math span without its commands, braces and spaces."""
+    return re.sub(r"\\[A-Za-z]+|[{}\s]", "", inner)
+
+
 def _latex_piece(m: re.Match[str]) -> str:
-    letter, rest = m.group(1), m.group(2)
-    if re.match(r"x?[a-h][1-8]", rest) or re.match(r"[a-h1-8]x?[a-h][1-8]", rest):
+    inner = m.group(1)
+    flat = _FLAT_MOVE.fullmatch(_flatten(inner))
+    if not flat:
+        return m.group(0)
+    letter, rest = flat.group(1), flat.group(2)
+    is_move = bool(re.match(_SQUARE_AHEAD, rest or m.string[m.end() :]))
+    if is_move and "mathfrak" in inner:
         return UNKNOWN_PIECE + rest
+    if is_move and letter in "P♙♟":
+        return rest  # pawn moves have no letter
     return letter + rest
+
+
+def _latex_promotion(m: re.Match[str]) -> str:
+    flat = _flatten(m.group(1))
+    if not re.fullmatch(r"[QRBN♕♖♗♘♛♜♝♞]", flat):
+        return m.group(0)
+    return "=" + (UNKNOWN_PIECE if "mathfrak" in m.group(1) else flat)
 
 
 def normalize_text(s: str) -> str:
     """Character-level cleanup of OCR output."""
-    s = _LATEX_PROMOTION.sub("=" + UNKNOWN_PIECE, s)
-    s = _LATEX_PIECE.sub(_latex_piece, s)
+    s = _MATH_PAREN.sub(lambda m: f"${m.group(1)}$", s)
+    s = _LATEX_PROMOTION.sub(_latex_promotion, s)
+    s = _MATH.sub(_latex_piece, s)
     for glyph, letter in FIGURINES.items():
         s = s.replace(glyph, letter)
     s = s.replace(" ", " ").replace(" ", " ")
