@@ -71,6 +71,9 @@ class PageRegions:
     lead: Box | None
 
 
+# Text at the top of a column counts as the end of a lesson from this many lines.
+MIN_HEAD_LINES = 3
+
 # Move numbers as books print them: "1 Ne2", "12.Kf3", "1...Ke7", "5…h5".
 MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(\.{1,3}|…)?\s*[KQRBNO♔-♟a-h]")
 
@@ -109,13 +112,35 @@ def find_columns(ink: NDArray[np.uint8], boards: list[BoardHit]) -> list[tuple[i
         x0, y0, x1, y1 = b.box
         filled[y0:y1, x0:x1] = 1
     profile = filled.sum(axis=0)
-    has_ink = profile > max(1, int(0.002 * h))
-    runs = _runs(has_ink, max_gap=int(0.025 * w))
-    # Narrow runs (a diagram label beside the board, a page number) join their neighbour.
+    # A gutter is not always blank: a heading, a running head or a long line can cross it.
+    # It still has far less ink than the columns beside it.
+    inked = profile[profile > 0]
+    floor = 0.05 * float(np.median(inked)) if inked.size else 0.0
+    has_ink = profile > max(1, int(0.002 * h), floor)
+    # Gutters can be narrow (about 1% of the page in two-column books).
+    runs = _runs(has_ink, max_gap=int(0.006 * w))
+    # Text with the diagrams left out: a column holds text, not only diagrams.
+    text = ink.copy()
+    for b in boards:
+        x0, y0, x1, y1 = b.box
+        text[y0:y1, x0:x1] = 0
+    text_profile = text.sum(axis=0)
+
+    def has_text(x0: int, x1: int) -> bool:
+        part = text_profile[x0:x1]
+        return float(part.sum()) > 0.1 * float(profile[x0:x1].sum()) and float(part.mean()) > floor
+
+    # Narrow runs (a diagram label beside the board, a page number) and runs that are only a
+    # diagram (short lines of text beside a wide one) join their neighbour.
     min_w = 0.15 * w
     cols: list[list[int]] = []
     for x0, x1 in runs:
-        if cols and (x1 - x0 < min_w or cols[-1][1] - cols[-1][0] < min_w):
+        if cols and (
+            x1 - x0 < min_w
+            or cols[-1][1] - cols[-1][0] < min_w
+            or not has_text(x0, x1)
+            or not has_text(cols[-1][0], cols[-1][1])
+        ):
             cols[-1][1] = x1
         else:
             cols.append([x0, x1])
@@ -204,7 +229,8 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
             return None
         end = stop_after(ci, -1)
         lines = [ln for ln in col.lines if ln.y1 <= end]
-        if not lines:
+        # A running head and a section title are a line or two: not the end of a lesson.
+        if len(lines) < MIN_HEAD_LINES:
             return None
         return (col.x0, lines[0].y0, col.x1, lines[-1].y1)
 

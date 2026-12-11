@@ -33,7 +33,7 @@ def order_corners(pts: NDArray[np.float32]) -> Quad:
     )
 
 
-@dataclass
+@dataclass(eq=False)  # compared by identity: a numpy field can't be compared with ==
 class BoardHit:
     quad: Quad
     box: tuple[int, int, int, int]  # x0, y0, x1, y1 in page pixels
