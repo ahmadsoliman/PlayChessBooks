@@ -74,9 +74,9 @@ async function mockApi(page: Page) {
   })
   await page.route('**/api/v1/board', (route) => {
     const body = route.request().postDataBuffer()
-    // Both crops are JPEG images cut out of the page. (WebKit doesn't show Playwright the
-    // body of a form with a file, so the check runs where the body is there.)
-    if (body) expect(body.includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true)
+    // Both crops are JPEG images cut out of the page. (Checked by the part's content type:
+    // WebKit doesn't hand Playwright the file's bytes.)
+    if (body) expect(body.includes('Content-Type: image/jpeg')).toBe(true)
     return route.fulfill({
       json: {
         fen: seen.extract ? EXERCISE_FEN : START_FEN,

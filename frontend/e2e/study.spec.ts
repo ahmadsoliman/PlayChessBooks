@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test'
 
-const chip = (page: Page, label: string) =>
-  page.getByTestId('study-text').getByRole('button', { name: label, exact: true })
+/** A move in the book text, scrolled to the middle so the sticky breadcrumb bar can't cover it. */
+const chip = (page: Page, label: string) => {
+  const button = page.getByTestId('study-text').getByRole('button', { name: label, exact: true })
+  return {
+    click: async () => {
+      await button.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await button.click()
+    },
+  }
+}
 
 const current = (page: Page) => page.locator('[aria-current="step"]')
 
@@ -101,17 +109,14 @@ test('explore off-book moves and come back', async ({ page }) => {
   await page.goto('/lesson/sample?mode=explore')
   await expect(page.getByTestId('move-tree')).toBeVisible()
   // Play 1...Kc7 by clicking the king, then c7.
-  const board = page.locator('cg-board')
-  await expect(board).toBeVisible()
+  // Through the board's wrapper: chessground can rebuild cg-board when the board resizes.
+  const board = page.getByTestId('board')
   const box = (await board.boundingBox())!
   const sq = (file: number, rank: number) => ({
-    x: box.x + (file + 0.5) * (box.width / 8),
-    y: box.y + (8 - rank + 0.5) * (box.height / 8),
+    position: { x: (file + 0.5) * (box.width / 8), y: (8 - rank + 0.5) * (box.height / 8) },
   })
-  const d7 = sq(3, 7)
-  const c7 = sq(2, 7)
-  await page.mouse.click(d7.x, d7.y)
-  await page.mouse.click(c7.x, c7.y)
+  await board.click(sq(3, 7)) // d7
+  await board.click(sq(2, 7)) // c7
   await expect(page.getByTestId('your-line')).toContainText('1... Kc7')
   await page.getByTestId('your-line').getByRole('button', { name: 'Back to book' }).click()
   await expect(page.getByTestId('your-line')).toHaveCount(0)
