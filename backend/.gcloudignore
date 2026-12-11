@@ -1,5 +1,6 @@
 # Files `gcloud builds submit backend` leaves out of the upload (deploy/cloudbuild.yaml).
-# The model is downloaded inside the build (FETCH_CHESSQ=1), so models/ is not uploaded.
+# The model is downloaded inside the build (FETCH_CHESSQ=1), so backend/models is not uploaded.
+# A leading slash anchors a pattern to this folder: plain `models/` would also drop app/models.
 .gcloudignore
 .git
 .venv
@@ -8,5 +9,5 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 .env
-models/
-tests/
+/models/
+/tests/
