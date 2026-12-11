@@ -109,13 +109,35 @@ def find_columns(ink: NDArray[np.uint8], boards: list[BoardHit]) -> list[tuple[i
         x0, y0, x1, y1 = b.box
         filled[y0:y1, x0:x1] = 1
     profile = filled.sum(axis=0)
-    has_ink = profile > max(1, int(0.002 * h))
-    runs = _runs(has_ink, max_gap=int(0.025 * w))
-    # Narrow runs (a diagram label beside the board, a page number) join their neighbour.
+    # A gutter is not always blank: a heading, a running head or a long line can cross it.
+    # It still has far less ink than the columns beside it.
+    inked = profile[profile > 0]
+    floor = 0.05 * float(np.median(inked)) if inked.size else 0.0
+    has_ink = profile > max(1, int(0.002 * h), floor)
+    # Gutters can be narrow (about 1% of the page in two-column books).
+    runs = _runs(has_ink, max_gap=int(0.006 * w))
+    # Text with the diagrams left out: a column holds text, not only diagrams.
+    text = ink.copy()
+    for b in boards:
+        x0, y0, x1, y1 = b.box
+        text[y0:y1, x0:x1] = 0
+    text_profile = text.sum(axis=0)
+
+    def has_text(x0: int, x1: int) -> bool:
+        part = text_profile[x0:x1]
+        return float(part.sum()) > 0.1 * float(profile[x0:x1].sum()) and float(part.mean()) > floor
+
+    # Narrow runs (a diagram label beside the board, a page number) and runs that are only a
+    # diagram (short lines of text beside a wide one) join their neighbour.
     min_w = 0.15 * w
     cols: list[list[int]] = []
     for x0, x1 in runs:
-        if cols and (x1 - x0 < min_w or cols[-1][1] - cols[-1][0] < min_w):
+        if cols and (
+            x1 - x0 < min_w
+            or cols[-1][1] - cols[-1][0] < min_w
+            or not has_text(x0, x1)
+            or not has_text(cols[-1][0], cols[-1][1])
+        ):
             cols[-1][1] = x1
         else:
             cols.append([x0, x1])
