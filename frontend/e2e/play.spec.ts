@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test'
 
-/** Click a square by file (0-7) and rank (1-8), for a board with White at the bottom. */
+/**
+ * Click a square, for a board with White at the bottom unless `orientation` says otherwise.
+ * Clicks through the board's own wrapper: chessground rebuilds its cg-board element when the
+ * board is resized (the eval bar appearing), so a box measured on it can go stale.
+ */
 async function clickSquare(page: Page, square: string, orientation: 'white' | 'black' = 'white') {
-  const box = (await page.locator('cg-board').boundingBox())!
+  const board = page.getByTestId('board')
+  const box = (await board.boundingBox())!
   let file = square.charCodeAt(0) - 97
   let rank = Number(square[1])
   if (orientation === 'black') {
     file = 7 - file
     rank = 9 - rank
   }
-  await page.mouse.click(
-    box.x + (file + 0.5) * (box.width / 8),
-    box.y + (8 - rank + 0.5) * (box.height / 8),
-  )
+  await board.click({
+    position: { x: (file + 0.5) * (box.width / 8), y: (8 - rank + 0.5) * (box.height / 8) },
+  })
 }
 
 test('engine shows an evaluation and lines', async ({ page }) => {
