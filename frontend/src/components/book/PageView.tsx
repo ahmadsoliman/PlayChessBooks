@@ -20,6 +20,9 @@ interface Props {
   page: number
   width: number
   aspect: number // height / width
+  bookmarked: boolean
+  /** The region of the lesson the reader just came back from, marked for a moment. */
+  returned: string | null
   regions: BookRegion[] // every region with a part on this page
   status?: PageStatus
   lessons: Record<string, string>
@@ -137,6 +140,16 @@ export function PageView(p: Props) {
       style={{ width: p.width, height: Math.round(p.width * p.aspect) }}
     >
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+      {p.bookmarked && (
+        <svg
+          data-testid="bookmark-ribbon"
+          aria-hidden="true"
+          viewBox="0 0 20 32"
+          className="pointer-events-none absolute -top-1 left-5 z-10 h-10 w-6 drop-shadow"
+        >
+          <path d="M0 0h20v32l-10-7-10 7z" fill="var(--marker)" />
+        </svg>
+      )}
       {!drawn && (
         <span className="absolute inset-0 m-auto h-fit w-fit text-sm text-stone-400">
           Page {page}
@@ -165,6 +178,7 @@ export function PageView(p: Props) {
             return (
               <div
                 key={`${r.id}-${i}`}
+                data-region={mine && i === 0 ? r.id : undefined}
                 className="absolute"
                 style={{ left: pct(x0), top: pct(y0), width: pct(x1 - x0), height: pct(y1 - y0) }}
               >
@@ -180,7 +194,7 @@ export function PageView(p: Props) {
                     r.kind === 'lesson' ? 'region-lesson' : 'region-position'
                   } ${low ? 'region-low' : ''} ${p.selected === r.id ? 'region-selected' : ''} ${
                     mine ? '' : 'region-continued'
-                  }`}
+                  } ${p.returned === r.id ? 'region-returned' : ''}`}
                 />
                 {done && mine && i === 0 && (
                   <span

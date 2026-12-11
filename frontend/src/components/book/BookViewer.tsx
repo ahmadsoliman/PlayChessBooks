@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The book viewer (PRD §24.2): the PDF's pages with every lesson outlined. A lesson goes
 // through the same review and reading as a photo (§24.4).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PageBox } from '../../lib/api'
 import {
   deleteBook,
@@ -11,6 +11,8 @@ import {
   regionsTouching,
   saveEdit,
   saveLastPage,
+  setBookmark,
+  withBookmark,
   type Book,
   type BookRegion,
   type PageScan,
@@ -27,8 +29,10 @@ import { navigate } from '../../lib/router'
 import { Link } from '../TopBar'
 import { ThemeToggle } from '../ThemeToggle'
 import './book.css'
+import { BookmarkList, BookmarkToggle, BookmarksMenu } from './Bookmarks'
 import { PageView, type RegionAction } from './PageView'
 import { useLessonFinder } from './useLessonFinder'
+import { usePageScroll } from './usePageScroll'
 
 const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2]
 const QUIET =
@@ -39,20 +43,23 @@ const startPage = (book: Book) => {
   return p >= 1 && p <= book.pageCount ? p : book.lastPage
 }
 
+/** The lesson the reader came back from, whose border is shown and marked on opening. */
+const returnedFrom = () => new URLSearchParams(window.location.search).get('region')
+
 export function BookViewer({ initial }: { initial: Book }) {
   const [book, setBook] = useState(initial)
   const open = openBooks.get(book.id)!
-  const [aspect, setAspect] = useState(1.414)
+  const [aspect, setAspect] = useState<number | null>(null)
   const [zoom, setZoom] = useState(2)
   const [avail, setAvail] = useState(() => Math.min(window.innerWidth - 24, 900))
-  const [current, setCurrent] = useState(() => startPage(initial))
   const [selected, setSelected] = useState<string | null>(null)
   const [drawing, setDrawing] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<'book' | 'bookmarks' | null>(null)
+  const [returned, setReturned] = useState<string | null>(null)
   const column = useRef<HTMLDivElement>(null)
-  const ratios = useRef(new Map<number, number>())
+  const header = useRef<HTMLElement>(null)
 
   const onScan = useCallback((page: number, scan: PageScan) => {
     setBook((b) => ({ ...b, pages: { ...b.pages, [page]: scan } }))
@@ -60,40 +67,52 @@ export function BookViewer({ initial }: { initial: Book }) {
   const finder = useLessonFinder(book, open, onScan)
   const { want } = finder
 
-  // Page size from page 1 (books keep one size); the column decides the width.
+  // Page size from page 1 (books keep one size); the column decides the width. Pages are
+  // laid out only once both are known, so opening at a page lands on it.
   useEffect(() => {
     void open.doc.getPage(1).then((pg) => {
       const v = pg.getViewport({ scale: 1 })
       setAspect(v.height / v.width)
     })
   }, [open])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = column.current
     if (!el) return
+    setAvail(Math.min(el.clientWidth, 900))
     const ro = new ResizeObserver(([e]) => setAvail(Math.min(e.contentRect.width, 900)))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
   const width = Math.round(avail * ZOOMS[zoom])
 
-  // Open at the page in the URL (or where the reader left off).
-  const jumped = useRef(false)
+  // The page counter follows the scroll; the book opens at the page in the URL (where the
+  // reader left off, or the page of the lesson they came back from).
+  const { current, goTo } = usePageScroll({
+    count: book.pageCount,
+    ready: aspect !== null,
+    start: startPage(initial),
+    size: width,
+    header,
+    onOpened: () => {
+      const id = returnedFrom()
+      const el = id && document.querySelector(`[data-region="${CSS.escape(id)}"]`)
+      if (!el) return
+      // Bring the whole lesson into view, then mark it for a moment so it's easy to spot.
+      const r = el.getBoundingClientRect()
+      const top = header.current?.getBoundingClientRect().bottom ?? 0
+      if (r.top < top || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' })
+      setReturned(id)
+    },
+  })
   useEffect(() => {
-    if (jumped.current) return
-    jumped.current = true
-    const p = startPage(initial)
-    requestAnimationFrame(() => document.getElementById(`page-${p}`)?.scrollIntoView())
-  }, [initial])
+    if (!returned) return
+    const t = setTimeout(() => setReturned(null), 2400)
+    return () => clearTimeout(t)
+  }, [returned])
 
   const onVisible = useCallback(
     (page: number, ratio: number) => {
       if (ratio > 0) want(page)
-      ratios.current.set(page, ratio)
-      let best = 0
-      let bestRatio = 0
-      for (const [p, r] of ratios.current)
-        if (r > bestRatio || (r === bestRatio && p < best)) [best, bestRatio] = [p, r]
-      if (best) setCurrent(best)
     },
     [want],
   )
@@ -103,15 +122,23 @@ export function BookViewer({ initial }: { initial: Book }) {
     const t = setTimeout(() => {
       const url = new URL(window.location.href)
       url.searchParams.set('page', String(current))
+      url.searchParams.delete('region')
       window.history.replaceState(null, '', url)
       void saveLastPage(book.id, current)
     }, 400)
     return () => clearTimeout(t)
   }, [current, book.id])
 
-  const goTo = (page: number) => {
-    const p = Math.min(Math.max(1, page), book.pageCount)
-    document.getElementById(`page-${p}`)?.scrollIntoView({ behavior: 'smooth' })
+  const bookmarks = book.bookmarks ?? []
+  const toggleBookmark = (page: number) => {
+    const on = !bookmarks.includes(page)
+    setBook((b) => ({ ...b, bookmarks: withBookmark(b.bookmarks, page, on) }))
+    void setBookmark(book.id, page, on)
+  }
+  const jump = (page: number) => {
+    setMenu(null)
+    // A far jump is instant: a smooth one would draw every page on the way.
+    goTo(page, Math.abs(page - current) <= 3)
   }
 
   const updateRegion = async (region: BookRegion, removed = false) => {
@@ -203,12 +230,15 @@ export function BookViewer({ initial }: { initial: Book }) {
 
   return (
     <div className="min-h-dvh bg-sunken text-ink">
-      <header className="sticky top-0 z-30 border-b border-line-soft bg-canvas/90 backdrop-blur-md">
+      <header
+        ref={header}
+        className="sticky top-0 z-30 border-b border-line-soft bg-canvas/90 backdrop-blur-md"
+      >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 sm:px-4">
           <Link to="/library" aria-label="Library" className={QUIET}>
             ←<span className="hidden sm:inline"> Library</span>
           </Link>
-          <h1 className="min-w-0 flex-1 truncate font-book text-base font-semibold lg:text-lg">
+          <h1 className="sr-only min-w-0 flex-1 truncate font-book text-base font-semibold sm:not-sr-only lg:text-lg">
             {book.title}
           </h1>
           <form
@@ -216,7 +246,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             onSubmit={(e) => {
               e.preventDefault()
               const input = e.currentTarget.elements.namedItem('page') as HTMLInputElement
-              goTo(Number(input.value))
+              jump(Number(input.value))
             }}
           >
             <label className="sr-only" htmlFor="page-jump">
@@ -234,6 +264,20 @@ export function BookViewer({ initial }: { initial: Book }) {
             />
             <span className="text-ink-faint">/ {book.pageCount}</span>
           </form>
+          <BookmarkToggle
+            page={current}
+            on={bookmarks.includes(current)}
+            onToggle={() => toggleBookmark(current)}
+          />
+          <BookmarksMenu
+            open={menu === 'bookmarks'}
+            onOpen={(o) => setMenu(o ? 'bookmarks' : null)}
+            pages={bookmarks}
+            current={current}
+            lessonCount={(p) => lessonCount(book, p)}
+            onJump={jump}
+            onRemove={(p) => toggleBookmark(p)}
+          />
           <button
             className={QUIET}
             aria-label="Zoom out"
@@ -261,10 +305,14 @@ export function BookViewer({ initial }: { initial: Book }) {
             Draw a border
           </button>
           <div className="relative">
-            <button className={QUIET} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <button
+              className={QUIET}
+              aria-expanded={menu === 'book'}
+              onClick={() => setMenu(menu === 'book' ? null : 'book')}
+            >
               Book ▾
             </button>
-            {menu && (
+            {menu === 'book' && (
               <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-line bg-surface p-3 text-sm shadow-lift">
                 <label className="flex items-start gap-2">
                   <input
@@ -305,9 +353,22 @@ export function BookViewer({ initial }: { initial: Book }) {
 
       <div className="flex gap-4 px-3 py-4 sm:px-5">
         <nav
-          aria-label="Pages with lessons"
+          aria-label="Bookmarks and pages with lessons"
           className="sticky top-16 hidden max-h-[calc(100dvh-5rem)] w-40 shrink-0 overflow-y-auto lg:block"
         >
+          {bookmarks.length > 0 && (
+            <div className="mb-5">
+              <p className="mb-2 text-xs font-semibold tracking-wide text-ink-faint uppercase">
+                Bookmarks
+              </p>
+              <BookmarkList
+                pages={bookmarks}
+                current={current}
+                lessonCount={(p) => lessonCount(book, p)}
+                onJump={jump}
+              />
+            </div>
+          )}
           <p className="mb-2 text-xs font-semibold tracking-wide text-ink-faint uppercase">
             Lessons found
           </p>
@@ -318,7 +379,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             {withLessons.map((p) => (
               <li key={p}>
                 <button
-                  onClick={() => goTo(p)}
+                  onClick={() => jump(p)}
                   aria-current={p === current ? 'page' : undefined}
                   className={`w-full rounded-lg px-2 py-1 text-left hover:bg-hover ${p === current ? 'bg-surface font-semibold' : ''}`}
                 >
@@ -333,26 +394,29 @@ export function BookViewer({ initial }: { initial: Book }) {
           ref={column}
           className="flex min-w-0 flex-1 flex-col items-center gap-4 overflow-x-auto"
         >
-          {pages.map((p) => (
-            <PageView
-              key={p}
-              open={open}
-              page={p}
-              width={width}
-              aspect={aspect}
-              regions={regionsTouching(book, p)}
-              status={finder.status[p]}
-              lessons={book.lessons}
-              selected={selected}
-              drawing={drawing}
-              onVisible={onVisible}
-              onSelect={setSelected}
-              onAction={onAction}
-              onDraw={onDraw}
-              onAdjust={onAdjust}
-              onRetry={finder.retry}
-            />
-          ))}
+          {aspect !== null &&
+            pages.map((p) => (
+              <PageView
+                key={p}
+                open={open}
+                page={p}
+                width={width}
+                aspect={aspect}
+                bookmarked={bookmarks.includes(p)}
+                returned={returned}
+                regions={regionsTouching(book, p)}
+                status={finder.status[p]}
+                lessons={book.lessons}
+                selected={selected}
+                drawing={drawing}
+                onVisible={onVisible}
+                onSelect={setSelected}
+                onAction={onAction}
+                onDraw={onDraw}
+                onAdjust={onAdjust}
+                onRetry={finder.retry}
+              />
+            ))}
         </div>
       </div>
       {busy && (

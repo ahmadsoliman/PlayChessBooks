@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useDatabase } from './db'
+import { db, useDatabase } from './db'
 import { listGroups } from './library'
 import type { FoundRegion } from './api'
 import {
@@ -17,10 +17,13 @@ import {
   regionsTouching,
   saveEdit,
   saveScan,
+  setBookmark,
+  withBookmark,
   type Book,
   type BookRegion,
 } from './books'
 import type { OpenBook } from './pdf'
+import { bookPath } from './importSource'
 
 const found = (id: string, extra: Partial<FoundRegion> = {}): FoundRegion => ({
   id,
@@ -124,6 +127,18 @@ describe('books in the library', () => {
     expect(saved.lessons).toEqual({ 'p12-r1': 'lesson-1' })
   })
 
+  it('keeps bookmarks, also for a book saved before there were any', async () => {
+    const b = await createBook(open, 1234)
+    await setBookmark(b.id, 40, true)
+    await setBookmark(b.id, 12, true)
+    expect((await findBook(b.id))!.bookmarks).toEqual([12, 40])
+    await setBookmark(b.id, 40, false)
+    expect((await findBook(b.id))!.bookmarks).toEqual([12])
+    await db.books.update(b.id, { bookmarks: undefined })
+    await setBookmark(b.id, 5, true)
+    expect((await findBook(b.id))!.bookmarks).toEqual([5])
+  })
+
   it('keeps the PDF only when asked, and removing the book keeps its group', async () => {
     const b = await createBook(open, 1234)
     await keepFile(b.id, new Blob(['%PDF']))
@@ -134,5 +149,22 @@ describe('books in the library', () => {
     await deleteBook(b.id)
     expect(await findBook(b.id)).toBeUndefined()
     expect(await listGroups()).toHaveLength(1)
+  })
+})
+
+describe('bookmarks', () => {
+  it('keeps pages in order, once each, and takes them away', () => {
+    expect(withBookmark(undefined, 7, true)).toEqual([7])
+    expect(withBookmark([3, 9], 7, true)).toEqual([3, 7, 9])
+    expect(withBookmark([3, 7, 9], 7, true)).toEqual([3, 7, 9])
+    expect(withBookmark([3, 7, 9], 7, false)).toEqual([3, 9])
+  })
+})
+
+describe('bookPath', () => {
+  it('opens the book at a page, and at a lesson on it', () => {
+    expect(bookPath('b 1')).toBe('/book/b%201')
+    expect(bookPath('b1', 12)).toBe('/book/b1?page=12')
+    expect(bookPath('b1', 12, 'p12-r2')).toBe('/book/b1?page=12&region=p12-r2')
   })
 })

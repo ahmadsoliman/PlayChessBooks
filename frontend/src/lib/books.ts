@@ -40,6 +40,8 @@ export interface Book {
   drawn: Record<number, BookRegion[]>
   /** Lessons made from regions, by region id. */
   lessons: Record<string, string>
+  /** Pages the reader bookmarked, in page order. Books opened before bookmarks have none. */
+  bookmarks?: number[]
 }
 
 export interface BookFile {
@@ -109,6 +111,7 @@ export async function createBook(open: OpenBook, size: number): Promise<Book> {
     edits: {},
     drawn: {},
     lessons: {},
+    bookmarks: [],
   }
   await db.books.add(book)
   return book
@@ -140,6 +143,17 @@ export const saveEdit = (id: string, region: BookRegion, removed = false) =>
 export const recordLesson = (id: string, regionId: string, lessonId: string) =>
   change(id, (b) => {
     b.lessons[regionId] = lessonId
+  })
+
+/** The book's bookmarks with `page` added (or taken away), in page order. */
+export function withBookmark(marks: number[] | undefined, page: number, on: boolean): number[] {
+  const rest = (marks ?? []).filter((p) => p !== page)
+  return on ? [...rest, page].sort((a, b) => a - b) : rest
+}
+
+export const setBookmark = (id: string, page: number, on: boolean) =>
+  change(id, (b) => {
+    b.bookmarks = withBookmark(b.bookmarks, page, on)
   })
 
 /** Keep the PDF in this browser (or stop keeping it). */

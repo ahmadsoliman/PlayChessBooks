@@ -27,3 +27,19 @@
   cursor: crosshair;
   pointer-events: none;
 }
+/* The lesson the reader just came back from: a short highlighter pulse. */
+.region-returned {
+  animation: region-returned 1.2s ease-in-out 2;
+}
+@keyframes region-returned {
+  50% {
+    background: color-mix(in oklab, var(--marker) 38%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--marker) 70%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .region-returned {
+    animation: none;
+    background: color-mix(in oklab, var(--marker) 30%, transparent);
+  }
+}

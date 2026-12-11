@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 const PDF = new URL('./fixtures/book.pdf', import.meta.url).pathname
+// The same two pages, then ten pages of plain notes ("Notes, page 3" ... "Notes, page 12").
+const LONG_PDF = new URL('./fixtures/book-long.pdf', import.meta.url).pathname
 const lesson = JSON.parse(
   readFileSync(new URL('../src/fixtures/bishop-vs-pawns.lesson.json', import.meta.url), 'utf8'),
 )
@@ -41,6 +43,23 @@ const PAGE_2 = {
   lead: [0.1007, 0.0806, 0.894, 0.1956],
 }
 
+// In the long book, a position half way down page 9.
+const PAGE_9 = {
+  regions: [
+    {
+      id: 'r1',
+      boxes: [[0.1, 0.55, 0.9, 0.85]],
+      boardBox: [0.33, 0.56, 0.67, 0.8],
+      kind: 'position',
+      score: 1,
+      continues: false,
+    },
+  ],
+  columns: [[0.1, 0.9]],
+  lead: null,
+}
+const NOTHING = { regions: [], columns: [[0.1, 0.9]], lead: null }
+
 async function mockApi(page: Page) {
   const seen = { regions: 0, extract: '' }
   await page.route('**/api/v1/regions', (route) => {
@@ -49,6 +68,8 @@ async function mockApi(page: Page) {
     const body = route.request().postData() ?? ''
     if (body.includes('Chapter 2')) return route.fulfill({ json: PAGE_1 })
     if (body.includes('White to play and win')) return route.fulfill({ json: PAGE_2 })
+    if (body.includes('Notes, page 9')) return route.fulfill({ json: PAGE_9 })
+    if (body.includes('Notes, page')) return route.fulfill({ json: NOTHING })
     return route.fulfill({ status: 500, json: {} })
   })
   await page.route('**/api/v1/board', (route) => {
@@ -161,4 +182,79 @@ test('a border can be drawn by hand and removed', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
   await page.getByLabel('PDF book').setInputFiles(PDF)
   await expect(p1.getByTestId('region')).toHaveCount(1)
+})
+
+const inView = async (page: Page, testId: string) => {
+  const box = (await page.getByTestId(testId).boundingBox())!
+  const vh = page.viewportSize()!.height
+  return box.y < vh * 0.6 && box.y + box.height > vh * 0.3
+}
+
+test('the page counter follows the scroll; bookmarks; back from a lesson to its page', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(LONG_PDF)
+  const counter = page.getByLabel('Page', { exact: true })
+  await expect(counter).toHaveValue('1')
+
+  // Scrolling through the book moves the counter, both ways.
+  await page.getByTestId('page-7').evaluate((el) => el.scrollIntoView())
+  await expect(counter).toHaveValue('7')
+  await page.evaluate('scrollBy(0, -400)')
+  await expect(counter).toHaveValue('6')
+  await expect(page).toHaveURL(/page=6/)
+
+  // Typing a page number goes there.
+  await counter.fill('4')
+  await counter.press('Enter')
+  await expect(counter).toHaveValue('4')
+  await expect.poll(() => inView(page, 'page-4')).toBe(true)
+
+  // Bookmark page 4 and page 11, then jump back to them from the list.
+  await page.getByRole('button', { name: 'Bookmark page 4' }).click()
+  await expect(page.getByRole('button', { name: 'Bookmark page 4' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByTestId('page-4').getByTestId('bookmark-ribbon')).toBeVisible()
+  await page.getByTestId('page-11').evaluate((el) => el.scrollIntoView())
+  await expect(counter).toHaveValue('11')
+  await page.getByRole('button', { name: 'Bookmark page 11' }).click()
+  await page.getByRole('button', { name: /Bookmarks|Marks/ }).click()
+  const list = page.getByRole('dialog', { name: 'Bookmarks' })
+  await expect(list.getByRole('button', { name: /^Page/ })).toHaveText(['Page 4', 'Page 11'])
+  await list.getByRole('button', { name: 'Page 4', exact: true }).click()
+  await expect(counter).toHaveValue('4')
+  await expect(list).toBeHidden()
+
+  // Bookmarks are kept with the book.
+  await expect(page).toHaveURL(/page=4/)
+  await page.reload()
+  await page.getByLabel('PDF book').setInputFiles(LONG_PDF)
+  await expect(counter).toHaveValue('4')
+  await page.getByRole('button', { name: /Bookmarks|Marks/ }).click()
+  await expect(list.getByRole('button', { name: /^Page/ })).toHaveText(['Page 4', 'Page 11'])
+  await list.getByRole('button', { name: 'Remove the bookmark on page 11' }).click()
+  await expect(list.getByRole('button', { name: /^Page/ })).toHaveText(['Page 4'])
+  await page.keyboard.press('Escape')
+
+  // Load the position on page 9, then come back: the book opens at page 9 with it in view.
+  await counter.fill('9')
+  await counter.press('Enter')
+  const position = page.getByRole('button', { name: 'Position on page 9' })
+  await position.scrollIntoViewIfNeeded()
+  await position.click()
+  await page
+    .getByRole('dialog', { name: 'Position' })
+    .getByRole('button', { name: 'Just load the position' })
+    .click()
+  await page.getByRole('button', { name: 'Open in Explore' }).click()
+  await page.evaluate('scrollTo(0, 0)')
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  await expect(page).toHaveURL(/\/book\/.*page=9/)
+  await expect(counter).toHaveValue('9')
+  await expect(position).toBeInViewport()
+  await expect(position).toHaveClass(/region-returned/)
 })

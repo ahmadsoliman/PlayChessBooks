@@ -51,7 +51,7 @@ export function LessonScreen() {
   const book = lesson.source.book
   const back =
     safeBack(new URLSearchParams(window.location.search).get('back')) ??
-    (book ? bookPath(book.bookId, book.page) : null)
+    (book ? bookPath(book.bookId, book.page, book.regionId) : null)
   const modes = positionOnly ? MODES.filter((m) => m.id !== 'study') : MODES
   const cur = node(tree, s.currentId)
   const game = usePlay((p) => p.game)
