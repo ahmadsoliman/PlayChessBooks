@@ -261,6 +261,54 @@ def test_latex_promotion_is_found_by_legality() -> None:
     assert [m.uci() for m in game.mainline_moves()] == ["d7d8q"]
 
 
+@pytest.mark.parametrize(
+    "ocr",
+    [
+        r"$\mathbf{\text{K}}$ g6",
+        r"$\mathbf{\text{K}}g6$",
+        r"$\text{K}$g6",
+        r"$\mathrm K$ g6",
+        r"$ \mathbf{ \text{ K } } $  g6",
+        r"\(\mathbf{K}\) g6",
+        r"$♔$g6",
+    ],
+)
+def test_latex_wrapped_piece_letter_is_the_piece(ocr: str) -> None:
+    assert normalize_text(f"1 {ocr} and") == "1 Kg6 and"
+
+
+def test_latex_wrapped_promotion_and_pawn() -> None:
+    assert normalize_text(r"1 d8 $\mathbf{\text{Q}}$") == "1 d8=Q"
+    assert normalize_text(r"1 d8=$\mathrm{N}$+") == "1 d8=N+"
+    assert normalize_text(r"1 $\text{P}$ e4") == "1 e4"
+    assert normalize_text(r"1 $\mathfrak{K}$ g6") == "1 Xg6"
+
+
+def test_other_latex_is_left_alone() -> None:
+    for text in (r"$\pm$", r"$\frac{1}{2}$", r"costs $5 and $6", r"$\mathbf{K}$ is"):
+        assert normalize_text(text) == text.replace(r"$\mathbf{K}$", "K")
+
+
+def test_main_line_inside_a_sentence_when_the_bold_is_lost() -> None:
+    # Our own wording; the shape is a book's short example, with bold lost and LaTeX pieces.
+    md = (
+        r"A bishop of the wrong colour only draws: 1 $\mathbf{\text{K}}$ g6 "
+        r"$\mathbf{\text{K}}$ h8 2 h6 $\mathbf{\text{K}}$ g8 3 h7+ (or 3 $\mathbf{\text{B}}$ d5+ "
+        r"$\mathbf{\text{K}}$ h8) 3... $\mathbf{\text{K}}$ h8 4 $\mathbf{\text{K}}$ g5 and so on."
+    )
+    doc = infer_main_line(parse_markdown(md))
+    game = parse_notation("6k1/8/8/6KP/4B3/8/8/8 w - - 0 1", doc).game
+    assert [m.san() for m in game.mainline()] == ["Kg6", "Kh8", "h6", "Kg8", "h7+", "Kh8", "Kg5"]
+    alt = list(game.mainline())[3].variations[1]  # after 2...Kg8: 3 h7+, or 3 Bd5+
+    assert [alt.san(), *(m.san() for m in alt.mainline())] == ["Bd5+", "Kh8"]
+
+
+def test_inline_main_line_stops_where_the_moves_stop() -> None:
+    md = "Play goes 1 e4 e5 (1...c5 2 Nf3) and then 2 Nf3, or 1 d4."
+    doc = infer_main_line(parse_markdown(md))
+    assert doc.to_markdown() == "Play goes **1 e4 e5** (1...c5 2 Nf3) and then 2 Nf3, or 1 d4."
+
+
 def test_nag_set_apart_from_its_move() -> None:
     assert normalize_text("7 Rg6 Rh8 ? and 8...Kd7 !") == "7 Rg6 Rh8? and 8...Kd7!"
 

@@ -6,6 +6,11 @@ between them. A paragraph that opens with the next move of the game is the main 
 the first word that is not a move or the first move number that does not continue the game
 ("4 Re7 Rh6 4...Kd8! was simpler" stops at "4..."). Commentary about an alternative starts
 with a word or with an earlier move number, so it stays plain.
+
+Short examples often give the moves inside a sentence instead ("it's a draw after 1 Kg6 Kh8
+2 h6 (or 2 Bd5) 2...Kg8 and ..."). When no paragraph opens with a move, the first numbered
+run of moves on the page is the main line, across bracketed alternatives when the move number
+after them continues it.
 """
 
 from app.notation.tokens import Token, tokenize
@@ -51,4 +56,78 @@ def infer_main_line(doc: NormalizedText) -> NormalizedText:
             Run(moves[len(moves.rstrip()) :] + "".join(t.text for t in toks[k:])),
         ]
         out.append([r for r in runs if r.text])
+    if expected is None:
+        return _inline_main_line(doc, paragraphs)
     return NormalizedText(out)
+
+
+def _inline_main_line(doc: NormalizedText, paragraphs: list[list[Token]]) -> NormalizedText:
+    """`doc` with its first numbered run of moves in bold (see the module docstring)."""
+    for index, toks in enumerate(paragraphs):
+        start = next(
+            (
+                i
+                for i in range(len(toks) - 1)
+                if toks[i].kind == "NUMBER" and toks[i + 1].kind == "SAN"
+            ),
+            None,
+        )
+        if start is None:
+            continue
+        bold = _inline_moves(toks, start)
+        runs: list[Run] = []
+        for i, t in enumerate(toks):
+            is_bold = i in bold
+            if runs and runs[-1].bold == is_bold:
+                runs[-1].text += t.text
+            else:
+                runs.append(Run(t.text, bold=is_bold))
+        out = list(doc.paragraphs)
+        out[index] = _trim_bold(runs)
+        return NormalizedText(out)
+    return doc
+
+
+def _inline_moves(toks: list[Token], start: int) -> set[int]:
+    """Indexes of the main-line tokens from `start`: moves, their numbers and NAGs."""
+    bold: set[int] = set()
+    ply = _ply(toks[start])
+    k = start
+    while k < len(toks):
+        t = toks[k]
+        if t.kind == "NUMBER":
+            if _ply(t) != ply:
+                break
+        elif t.kind == "SAN":
+            ply += 1
+        elif t.kind == "OPEN":
+            # An alternative in brackets: skip it, and go on only if the moves continue after.
+            depth, j = 0, k
+            while j < len(toks):
+                depth += {"OPEN": 1, "CLOSE": -1}.get(toks[j].kind, 0)
+                if depth == 0:
+                    break
+                j += 1
+            n = j + 1
+            while n < len(toks) and toks[n].kind == "TEXT" and not toks[n].text.strip():
+                n += 1
+            if n >= len(toks) or toks[n].kind != "NUMBER" or _ply(toks[n]) != ply:
+                break
+            k = n
+            continue
+        elif t.kind not in ("NAG", "RESULT") and t.text.strip():
+            break
+        bold.add(k)
+        k += 1
+    return bold
+
+
+def _trim_bold(runs: list[Run]) -> list[Run]:
+    """Move the spaces at the end of each bold run out of it."""
+    out: list[Run] = []
+    for r in runs:
+        if r.bold and r.text != r.text.rstrip():
+            out += [Run(r.text.rstrip(), bold=True), Run(r.text[len(r.text.rstrip()) :])]
+        else:
+            out.append(r)
+    return [r for r in out if r.text]
