@@ -71,6 +71,9 @@ class PageRegions:
     lead: Box | None
 
 
+# Text at the top of a column counts as the end of a lesson from this many lines.
+MIN_HEAD_LINES = 3
+
 # Move numbers as books print them: "1 Ne2", "12.Kf3", "1...Ke7", "5…h5".
 MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(\.{1,3}|…)?\s*[KQRBNO♔-♟a-h]")
 
@@ -226,7 +229,8 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
             return None
         end = stop_after(ci, -1)
         lines = [ln for ln in col.lines if ln.y1 <= end]
-        if not lines:
+        # A running head and a section title are a line or two: not the end of a lesson.
+        if len(lines) < MIN_HEAD_LINES:
             return None
         return (col.x0, lines[0].y0, col.x1, lines[-1].y1)
 

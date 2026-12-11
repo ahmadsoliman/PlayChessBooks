@@ -147,3 +147,12 @@ def test_diagrams_side_by_side_in_one_column() -> None:
     left, right = found.regions
     assert left.board_box[0] < right.board_box[0]
     assert left.boxes[0][2] < right.board_box[0] and right.boxes[0][0] > left.board_box[2]
+
+
+def test_a_running_head_is_not_the_end_of_a_lesson() -> None:
+    page, _ = two_column_book_page(gutter=14)
+    found = detect_regions(page)
+    assert found.lead is None
+    assert all(len(r.boxes) == 1 for r in found.regions)
+    page, _ = render_book_page([F], lead_lines=2)
+    assert detect_regions(page).lead is None  # a line or two is a head, not text
