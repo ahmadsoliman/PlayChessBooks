@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useEngine } from '../store/engineStore'
 import { useLesson } from '../store/lessonStore'
 
 /** ← → ↑ ↓ Home End F (PRD §9). Ignored while typing in a form field. */
 export function useKeyboard() {
-  useEffect(() => {
+  // A layout effect: the keys work as soon as the board is on screen, not a frame later.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName))) return
