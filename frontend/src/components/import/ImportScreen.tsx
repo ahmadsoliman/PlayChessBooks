@@ -2,28 +2,43 @@
 // /import: pick a photo of a book page; the review page reads it (PRD §5.1).
 import { useEffect, useMemo, useState } from 'react'
 import { isImage, useFileDrop } from '../../hooks/useFileDrop'
+import { cropImage, FULL, isFull, type Crop } from '../../lib/crop'
 import { setPendingImport } from '../../lib/importSource'
 import { listGroups } from '../../lib/library'
 import { navigate } from '../../lib/router'
 import type { Group } from '../../types/lesson'
 import { Link, TopBar } from '../TopBar'
 import { BUTTON } from './ImportFlow'
+import { PhotoCropper } from './PhotoCropper'
 
 export function ImportScreen() {
   const [file, setFile] = useState<File | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
   const [groupId, setGroupId] = useState('')
-  const { over, dropProps, onInputChange } = useFileDrop(setFile, { accept: isImage })
+  const [crop, setCrop] = useState<Crop>(FULL)
+  const [busy, setBusy] = useState(false)
+  const choose = (f: File) => {
+    setFile(f)
+    setCrop(FULL)
+  }
+  const { over, dropProps, onInputChange } = useFileDrop(choose, { accept: isImage })
 
   useEffect(() => {
     void listGroups().then(setGroups)
   }, [])
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
 
-  const read = () => {
-    if (!file || !preview) return
-    // The review page owns the preview URL from here on.
-    setPendingImport({ image: file, preview, groupId: groupId || null, origin: { kind: 'photo' } })
+  const read = async () => {
+    if (!file || !preview || busy) return
+    setBusy(true)
+    const image = await cropImage(file, crop)
+    // The review page owns the preview URL from here on, and shows the photo as cropped.
+    let shown = preview
+    if (image !== file) {
+      URL.revokeObjectURL(preview)
+      shown = URL.createObjectURL(image)
+    }
+    setPendingImport({ image, preview: shown, groupId: groupId || null, origin: { kind: 'photo' } })
     navigate('/import/review')
   }
 
@@ -33,19 +48,35 @@ export function ImportScreen() {
       <main className="mx-auto max-w-2xl px-4 pt-6 pb-10 sm:px-5">
         <h1 className="font-book text-3xl font-semibold tracking-tight">Import a book page</h1>
         <p className="mt-1 text-ink-soft">
-          One diagram per photo. Take it straight on, in good light, with the diagram and its text
-          in view.
+          One diagram per photo. Take it straight on, in good light, then crop it to the diagram and
+          its text.
         </p>
 
         <div
           data-testid="drop-zone"
           {...dropProps}
-          className={`mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
-            over ? 'border-ink bg-marker/20' : 'border-line bg-surface'
-          }`}
+          className={`mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed text-center transition-colors ${
+            preview ? 'p-4 sm:p-6' : 'p-8'
+          } ${over ? 'border-ink bg-marker/20' : 'border-line bg-surface'}`}
         >
           {preview ? (
-            <img src={preview} alt="Selected page" className="max-h-72 rounded-lg shadow-lift" />
+            <>
+              <PhotoCropper key={preview} src={preview} crop={crop} onChange={setCrop} />
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
+                <p className="text-ink-soft">
+                  Drag the yellow handles so only the diagram and its text are inside.
+                </p>
+                {!isFull(crop) && (
+                  <button
+                    type="button"
+                    onClick={() => setCrop(FULL)}
+                    className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink"
+                  >
+                    Use the whole photo
+                  </button>
+                )}
+              </div>
+            </>
           ) : (
             <p className="text-ink-faint">Drop a photo here, or</p>
           )}
@@ -93,8 +124,8 @@ export function ImportScreen() {
         </div>
 
         <button
-          disabled={!file}
-          onClick={read}
+          disabled={!file || busy}
+          onClick={() => void read()}
           className="mt-4 w-full rounded-full bg-primary px-4 py-3 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-40"
         >
           Read the page
