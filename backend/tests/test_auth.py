@@ -190,3 +190,13 @@ def test_server_without_supabase_refuses_by_default(tmp_path: Path) -> None:
     r = post_board(TestClient(create_app(services)))
     assert r.status_code == 503
     assert r.json()["error"]["code"] == "AUTH_NOT_CONFIGURED"
+
+
+def test_keys_are_fetched_even_right_after_the_machine_starts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # time.monotonic() counts from boot on Linux, so it can be below the JWKS TTL.
+    monkeypatch.setattr("app.auth.time.monotonic", lambda: 5.0)
+    fake = FakeSupabase()
+    auth = SupabaseAuth(URL, "sb_publishable_test", fetch=fake)
+    assert asyncio.run(auth.verify(token())).id == "user-a"

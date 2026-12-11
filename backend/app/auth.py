@@ -66,15 +66,16 @@ class SupabaseAuth:
         self.key = publishable_key
         self.fetch = fetch or _http_get
         self._jwks: dict[str, jwt.PyJWK] = {}
-        self._jwks_at = 0.0
+        self._jwks_at: float | None = None  # monotonic time of the last fetch
         self._lock = asyncio.Lock()
         # HS256 tokens confirmed by Supabase Auth: sha256(token) -> (user, valid until).
         self._confirmed: dict[str, tuple[User, float]] = {}
 
     async def _keys(self, refresh: bool = False) -> dict[str, jwt.PyJWK]:
-        now = time.monotonic()
-        stale = now - self._jwks_at > JWKS_TTL_S
-        may_refresh = now - self._jwks_at > JWKS_MIN_REFRESH_S
+        # Not 0.0 for "never": monotonic time can be smaller than the TTL on a fresh machine.
+        age = None if self._jwks_at is None else time.monotonic() - self._jwks_at
+        stale = age is None or age > JWKS_TTL_S
+        may_refresh = age is None or age > JWKS_MIN_REFRESH_S
         if not (stale or (refresh and may_refresh)):
             return self._jwks
         async with self._lock:
