@@ -7,11 +7,13 @@ import {
   deleteGroup,
   exportAll,
   importAll,
+  lessonMatches,
   listGroups,
   listLessons,
   moveLesson,
   renameGroup,
 } from '../../lib/library'
+import { lastLessonId } from '../../lib/resume'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
 import { SAMPLE_ID } from '../../lib/unsaved'
 import { listBooks, type Book } from '../../lib/books'
@@ -33,6 +35,11 @@ export function LibraryScreen() {
   const [kept, setKept] = useState(true)
   useEffect(() => {
     void keepStorage().then(setKept)
+  }, [])
+  const [query, setQuery] = useState('')
+  const [lastId, setLastId] = useState<string | null>(null)
+  useEffect(() => {
+    void lastLessonId().then(setLastId)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -70,10 +77,12 @@ export function LibraryScreen() {
     }
   }
 
+  const shown = (lessons ?? []).filter((l) => lessonMatches(l, groups, query))
   const sections: { group: Group | null; items: Lesson[] }[] = [
-    ...groups.map((g) => ({ group: g, items: (lessons ?? []).filter((l) => l.groupId === g.id) })),
-    { group: null, items: (lessons ?? []).filter((l) => !groups.some((g) => g.id === l.groupId)) },
+    ...groups.map((g) => ({ group: g, items: shown.filter((l) => l.groupId === g.id) })),
+    { group: null, items: shown.filter((l) => !groups.some((g) => g.id === l.groupId)) },
   ]
+  const last = lessons?.find((l) => l.id === lastId)
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
@@ -121,6 +130,28 @@ export function LibraryScreen() {
           <NewGroup onCreate={addGroup} />
         </div>
 
+        {lessons && lessons.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search lessons, players, books"
+              aria-label="Search lessons"
+              className="w-full max-w-sm rounded-full border border-line bg-surface px-4 py-2 text-sm placeholder:text-ink-faint"
+            />
+            {last && !query && (
+              <Link
+                to={`/lesson/${encodeURIComponent(last.id)}`}
+                className="flex min-w-0 items-baseline gap-1.5 rounded-full px-3 py-2 text-sm hover:bg-hover"
+              >
+                <span className="shrink-0 text-ink-soft">Continue:</span>
+                <span className="truncate font-medium">{last.title}</span>
+              </Link>
+            )}
+          </div>
+        )}
+
         {message && (
           <p role="status" className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
             {message}
@@ -147,8 +178,12 @@ export function LibraryScreen() {
           </div>
         )}
 
+        {query && shown.length === 0 && (
+          <p className="mt-6 text-ink-soft">No lessons match “{query}”.</p>
+        )}
+
         {sections.map(({ group, items }) =>
-          group || items.length ? (
+          (group && !query) || items.length ? (
             <GroupSection
               key={group?.id ?? 'ungrouped'}
               group={group}

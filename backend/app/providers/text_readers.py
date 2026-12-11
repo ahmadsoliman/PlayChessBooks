@@ -128,6 +128,42 @@ class DailyCap:
             return True
 
 
+class DailyCapPerKey:
+    """A daily limit per client (IP address), so one heavy user can't use up the instance's
+    whole Gemini budget (DailyCap). In memory; counts start again each UTC day."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.day = ""
+        self.counts: dict[str, int] = {}
+        self.lock = threading.Lock()
+
+    def take(self, key: str) -> bool:
+        with self.lock:
+            today = datetime.now(UTC).date().isoformat()
+            if today != self.day:
+                self.day, self.counts = today, {}
+            if self.counts.get(key, 0) >= self.limit:
+                return False
+            self.counts[key] = self.counts.get(key, 0) + 1
+            return True
+
+
+class CappedReader:
+    """A text reader that one client may call at most `cap.limit` times a day."""
+
+    def __init__(self, inner: TextReader, cap: DailyCapPerKey, key: str) -> None:
+        self.inner = inner
+        self.cap = cap
+        self.key = key
+        self.name = inner.name
+
+    async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
+        if not self.cap.take(self.key):
+            raise PipelineError("RATE_LIMITED", "Your daily limit for AI reading has been reached.")
+        return await self.inner.read_markdown(image, prompt)
+
+
 class GeminiReader:
     """Gemini Flash-Lite via the google-genai SDK. Use a paid tier (PRD §13)."""
 
@@ -163,17 +199,20 @@ class GeminiReader:
 
 
 _cap: DailyCap | None = None
+_gemini: GeminiReader | None = None
 
 
 def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     """The main reader and the optional fallback, from configuration."""
-    global _cap
+    global _cap, _gemini
     _cap = _cap or DailyCap(settings.gemini_daily_cap)
     gemini: TextReader | None = None
     if settings.gemini_api_key:
-        gemini = GeminiReader(
+        # One client for the process: it keeps its HTTP connections between pages.
+        _gemini = _gemini or GeminiReader(
             settings.gemini_api_key.get_secret_value(), settings.gemini_model, _cap
         )
+        gemini = _gemini
     local = LocalOcrReader(settings.ocr_url, settings.text_reader_model, settings.ocr_timeout_s)
     if settings.text_reader == "gemini":
         if not gemini:

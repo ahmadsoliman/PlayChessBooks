@@ -65,6 +65,35 @@ cd backend
 READ_PAGES=local_ocr uv run pytest tests/test_real_pages.py
 ```
 
+## Whole-page report (`bench_pages`)
+
+`scripts/bench_pages.py` runs the whole reading on every page in a folder and prints, per page
+and in total: exact board, side to move, main line, whole tree, reading notes and seconds.
+Pages whose names start with `photo` (phone photos) are summed apart from scans.
+
+```sh
+cd backend
+uv run python -m scripts.bench_pages ../fixtures-private/pages                     # ChessQ + hand text
+uv run python -m scripts.bench_pages ../fixtures-private/pages --reader saved      # saved OCR output
+uv run python -m scripts.bench_pages ../fixtures-private/pages --reader local_ocr  # live OCR
+uv run python -m scripts.bench_pages ../fixtures-private/pages --board answers     # no model needed
+```
+
+Measured 2026-12-11 with the answer boards (`--board answers`): 4 / 4 pages give the exact tree
+with the hand text and with the saved OCR output.
+
+### Growing the set
+
+The set is 4 clean scans. Real use is mostly phone photos, so the next pages to add are:
+
+- at least 10 phone photos (`photo-<book>-<page>.png`): at an angle, a curved page near the
+  spine, low or yellow light, a shadow across the diagram;
+- 2 or 3 real PDF books (scanned and born-digital), a few lesson regions each;
+- for each page: `name.md` (hand transcription), `name.pgn` (checked move tree) and its FEN in
+  `answers.json`. Copies stay in `fixtures-private/` (copyright).
+
+Run `bench_pages` before and after each change to the reading and paste the summary line here.
+
 ## Candidates
 
 | Model | Quant | SAN acc | Bold F1 | s/page | Notes |

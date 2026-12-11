@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { db } from './db'
+import { forgetResume } from './resume'
 import { keepStorage } from './storage'
 import type { Group, Lesson } from '../types/lesson'
 
@@ -71,7 +72,10 @@ export const renameLesson = (id: string, title: string) =>
     l.title = title.trim()
   })
 
-export const deleteLesson = (id: string) => db.lessons.delete(id)
+export async function deleteLesson(id: string): Promise<void> {
+  await db.lessons.delete(id)
+  await forgetResume(id)
+}
 
 export async function exportAll(): Promise<Backup> {
   return {
@@ -124,4 +128,24 @@ export function boardOnlyLesson(startFen: string, title = 'Board from photo'): L
       isMainLine: true,
     },
   }
+}
+
+/** Whether a lesson matches the search: its title, players, event, group or book. */
+export function lessonMatches(lesson: Lesson, groups: Group[], query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const h = lesson.headers
+  const hay = [
+    lesson.title,
+    h.White,
+    h.Black,
+    h.Event,
+    h.Date,
+    groups.find((g) => g.id === lesson.groupId)?.name,
+    lesson.source.book?.title,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  return words.every((w) => hay.includes(w))
 }

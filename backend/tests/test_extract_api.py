@@ -395,3 +395,16 @@ def test_bad_text_layer_json_is_rejected(tmp_path: Path) -> None:
         data={"textLayer": '[{"text": 1}]'},
     )
     assert r.status_code == 400
+
+
+def test_extract_caps_the_text_layer(tmp_path: Path) -> None:
+    import json
+
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    run = {"text": "a", "x0": 0, "y0": 0, "x1": 1, "y1": 1, "size": 1}
+    r = client.post(
+        "/api/v1/extract",
+        files={"image": ("p.png", page_png(), "image/png")},
+        data={"textLayer": json.dumps([run] * 5001)},
+    )
+    assert r.status_code == 400

@@ -13,6 +13,7 @@ import chess
 
 from app.annotate.resolver import annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
+from app.metrics import METRICS
 from app.models.lesson import Lesson, ReadingNote
 from app.notation.tokens import tokenize
 from app.notation.tree import parse_notation
@@ -26,6 +27,7 @@ from app.pipeline.board import (
 from app.pipeline.errors import PipelineError
 from app.pipeline.image import load_image
 from app.pipeline.layout import Layout
+from app.pipeline.marker import read_marker_glyph
 from app.pipeline.side import side_from_marker
 from app.providers.prompts import READ_MARKER
 from app.providers.text_readers import TextReader
@@ -85,12 +87,20 @@ MARKER_TIMEOUT_S = 20
 async def _read_marker(readers: Readers, layout: Layout) -> str | None:
     if layout.side_marker is None:
         return None
+    # A lone W or B is read from its shape, so this rarely waits for the OCR server.
+    side = await asyncio.to_thread(read_marker_glyph, layout.side_marker)
+    if side is not None:
+        METRICS.count("pcb_marker_total", via="shape")
+        return "W" if side == "w" else "B"
     try:
-        return await asyncio.wait_for(
+        text = await asyncio.wait_for(
             readers.text.read_markdown(layout.side_marker, READ_MARKER), MARKER_TIMEOUT_S
         )
     except (PipelineError, TimeoutError):
+        METRICS.count("pcb_marker_total", via="none")
         return None  # the first move and legality can still decide
+    METRICS.count("pcb_marker_total", via=readers.text.name)
+    return text
 
 
 async def _read_placement(readers: Readers, layout: Layout) -> tuple[str, list[str], bool]:

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from app.metrics import METRICS
 from app.pipeline.errors import PipelineError
 from app.pipeline.run import Analysis, Step
 
@@ -35,6 +36,7 @@ class Job:
     partial: dict[str, Any] | None = None
     created: float = field(default_factory=time.monotonic)
     finished: float | None = None
+    step_started: float = 0.0
 
 
 class JobStore:
@@ -60,6 +62,27 @@ class JobStore:
         task.add_done_callback(self.tasks.discard)
         return job
 
+    @staticmethod
+    def _record(job: Job) -> None:
+        seconds = (job.finished or job.created) - job.created
+        if job.step is not None and job.finished is not None:
+            METRICS.observe("pcb_step_seconds", job.finished - job.step_started, step=job.step)
+        code = (job.error or {}).get("code", "")
+        METRICS.count("pcb_jobs_total", status=job.status, code=str(code))
+        METRICS.observe("pcb_job_seconds", seconds, status=job.status)
+        record: dict[str, object] = {
+            "status": job.status,
+            "code": code,
+            "seconds": round(seconds, 1),
+            "lastStep": job.step,
+        }
+        if job.analysis:
+            notes = len(job.analysis.lesson.reading_notes)
+            METRICS.count("pcb_text_source_total", source=job.analysis.text_reader)
+            METRICS.observe("pcb_reading_notes", notes)
+            record |= {"source": job.analysis.text_reader, "readingNotes": notes}
+        METRICS.job_finished(record)
+
     def get(self, job_id: str) -> Job | None:
         self.purge()
         return self.jobs.get(job_id)
@@ -71,7 +94,12 @@ class JobStore:
                 data = path.read_bytes()
 
                 def progress(step: Step) -> None:
-                    job.step = step
+                    if job.step == step:
+                        return
+                    now = time.monotonic()
+                    if job.step is not None:
+                        METRICS.observe("pcb_step_seconds", now - job.step_started, step=job.step)
+                    job.step, job.step_started = step, now
 
                 job.analysis = await asyncio.wait_for(runner(data, progress), self.timeout_s)
                 job.status = "done"
@@ -93,6 +121,7 @@ class JobStore:
         finally:
             job.finished = time.monotonic()
             path.unlink(missing_ok=True)
+            self._record(job)
 
     def purge(self) -> None:
         now = time.monotonic()

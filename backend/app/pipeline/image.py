@@ -22,16 +22,23 @@ except ImportError:  # pragma: no cover
     pass
 
 
+def _open_formats() -> list[str]:
+    # MPO (iPhone JPEGs with depth data) is opened by the JPEG plugin; HEIF needs pillow-heif.
+    Image.init()
+    return [f for f in ("JPEG", "PNG", "WEBP", "HEIF") if f in Image.OPEN]
+
+
 def load_image(data: bytes) -> Image.Image:
     """Open an uploaded image by its content (not its name), applied EXIF rotation, as RGB."""
     try:
-        img = Image.open(io.BytesIO(data))
+        # Only the header is read here; other formats are refused before any decoding.
+        img = Image.open(io.BytesIO(data), formats=_open_formats())
         fmt = img.format
+        if fmt not in ALLOWED_FORMATS:
+            raise PipelineError("BAD_IMAGE", f"Unsupported image format: {fmt}.")
         img.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
         raise PipelineError("BAD_IMAGE", "The file is not a readable image.") from e
-    if fmt not in ALLOWED_FORMATS:
-        raise PipelineError("BAD_IMAGE", f"Unsupported image format: {fmt}.")
     # Re-create the image without metadata (EXIF, GPS) before any further use.
     rgb = ImageOps.exif_transpose(img).convert("RGB")
     clean = Image.new("RGB", rgb.size)

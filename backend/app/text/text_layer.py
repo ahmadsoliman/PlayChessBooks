@@ -34,7 +34,7 @@ class LayerItem(BaseModel):
     y1: float
     size: float = Field(gt=0)
     bold: bool = False
-    font: str = ""
+    font: str = Field(default="", max_length=200)
     part: int = 0
 
 

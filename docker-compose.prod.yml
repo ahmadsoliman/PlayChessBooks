@@ -8,6 +8,8 @@ services:
     build:
       context: .
       dockerfile: deploy/web.Dockerfile
+      args:
+        SITE_URL: ${SITE_URL:-}
     ports: ["80:80", "443:443"]
     environment:
       DOMAIN: ${DOMAIN:-:80}
@@ -31,9 +33,13 @@ services:
     depends_on:
       ocr:
         condition: service_healthy
+        required: false  # not started when Gemini is the main reader (COMPOSE_PROFILES=)
     restart: unless-stopped
 
   ocr:
+    # The local text reader. In the `local-ocr` profile, which .env turns on by default
+    # (COMPOSE_PROFILES=local-ocr); leave it out to run with TEXT_READER=gemini only.
+    profiles: [local-ocr]
     image: ghcr.io/ggml-org/llama.cpp:server
     command: >
       -hf ${OCR_HF_MODEL:-noctrex/LightOnOCR-2-1B-GGUF:Q8_0}

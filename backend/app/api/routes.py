@@ -4,15 +4,17 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
 from app.api.deps import Services, get_services
 from app.jobs import RateLimiter
+from app.metrics import METRICS
 from app.models.lesson import Lesson
 from app.pipeline.board import fen_problems
 from app.pipeline.errors import PipelineError
@@ -103,6 +105,17 @@ def health() -> Health:
     return Health(status="ok", version="0.1.0")
 
 
+@router.get("/metrics", include_in_schema=False)
+def metrics(request: Request, services: Annotated[Services, Depends(get_services)]) -> Response:
+    token = services.settings.metrics_token
+    if token is None:
+        raise HTTPException(404, "Not Found")
+    sent = request.headers.get("authorization", "")
+    if not hmac.compare_digest(sent.encode(), f"Bearer {token.get_secret_value()}".encode()):
+        raise HTTPException(401, "Unauthorized")
+    return PlainTextResponse(METRICS.render(), media_type="text/plain; version=0.0.4")
+
+
 @router.get("/styles")
 def styles() -> list[str]:
     return list(STYLES)
@@ -155,17 +168,21 @@ async def board(
     if isinstance(data, JSONResponse):
         return data
     try:
+        readers = services.readers_for(_client_ip(request, services.settings.trust_proxy_headers))
         result = await asyncio.wait_for(
-            read_board(data, services.readers(), STYLES[style]), services.settings.job_timeout_s
+            read_board(data, readers, STYLES[style]), services.settings.job_timeout_s
         )
     except PipelineError as e:
+        METRICS.count("pcb_board_reads_total", result=e.code)
         status = 503 if e.code == "MODEL_MISSING" else 422
         return JSONResponse(
             status_code=status,
             content={"error": {"code": e.code, "message": e.message, "detail": e.detail}},
         )
     except TimeoutError:
+        METRICS.count("pcb_board_reads_total", result="TIMEOUT")
         return _error(504, "TIMEOUT", "Reading the board took too long.")
+    METRICS.count("pcb_board_reads_total", result="ok" if result.side_known else "ok_side_guessed")
     return BoardView(
         fen=result.fen,
         low_confidence=result.low_confidence,
@@ -191,12 +208,14 @@ async def extract(
         items = LAYER_ITEMS.validate_json(text_layer) if text_layer else None
     except ValidationError:
         return _error(400, "BAD_REQUEST", "The text layer could not be read.")
+    if items and len(items) > MAX_ITEMS:
+        return _error(400, "BAD_REQUEST", "The text layer has too much text.")
     if start_fen:
         problems = fen_problems(start_fen)
         if problems:
             return _error(400, "BOARD_INVALID", " ".join(problems))
     try:
-        readers = services.readers()
+        readers = services.readers_for(_client_ip(request, services.settings.trust_proxy_headers))
     except PipelineError as e:
         return _error(503, e.code, e.message)
     book_style = STYLES[style]
