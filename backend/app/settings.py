@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # The only board reader so far; another one plugs in behind BoardReader (pipeline/board.py).
     board_reader: Literal["chessq_nano"] = "chessq_nano"
     chessq_model_path: str = "models/chessq-nano.onnx"
-    text_reader: Literal["local_ocr", "gemini"] = "local_ocr"
+    text_reader: Literal["local_ocr", "gemini", "llamaparse"] = "local_ocr"
     text_reader_model: str = "lightonocr-2-1b"
     ocr_url: str = "http://localhost:8080"
     # A full page takes the local OCR model about 50 s on a laptop CPU (measured 2026-12-10).
@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    # LlamaParse (LlamaIndex Cloud) as the text reader: TEXT_READER=llamaparse. The key goes in
+    # LLAMA_CLOUD_API_KEY (a secret, never committed). EU accounts use
+    # https://api.cloud.eu.llamaindex.ai. Tiers cost 1 (fast), 3 (cost_effective), 10 (agentic)
+    # or 25 (agentic_plus) credits a page; only the agentic tiers follow our transcription prompt.
+    llama_cloud_api_key: SecretStr | None = None
+    llamaparse_base_url: str = "https://api.cloud.llamaindex.ai"
+    llamaparse_tier: Literal["cost_effective", "agentic", "agentic_plus"] = "agentic"
+    llamaparse_version: str = "latest"
+    llamaparse_timeout_s: float = 120
+    llamaparse_daily_cap: int = 500  # LlamaParse pages per day for the whole instance
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     rate_limit_per_ip: str = "20/hour"  # lessons read (POST /extract)
     # Reading only the board for the review step (POST /board). Its own bucket, so a lesson
@@ -34,6 +44,9 @@ class Settings(BaseSettings):
     job_timeout_s: float = 240
     trust_proxy_headers: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Also allow origins matching this regex, e.g. Cloudflare Pages preview deployments:
+    # ^https://([a-z0-9-]+\.)?playchessbooks\.pages\.dev$
+    cors_origin_regex: str | None = None
     # GET /api/v1/metrics needs `Authorization: Bearer <token>`; unset = no metrics endpoint.
     metrics_token: SecretStr | None = None
     # Supabase Auth (accounts). Every endpoint that reads pages needs a signed-in user's token.

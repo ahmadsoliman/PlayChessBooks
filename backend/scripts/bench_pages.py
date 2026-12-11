@@ -2,7 +2,7 @@
 """Benchmark the whole reading of real pages: board, side to move, main line, whole tree.
 
 Usage:
-    uv run python -m scripts.bench_pages DIR [--reader local_ocr|gemini|saved|truth]
+    uv run python -m scripts.bench_pages DIR [--reader local_ocr|gemini|llamaparse|saved|truth]
                                              [--board chessq|answers] [--json OUT]
 
 DIR holds, per page, ``name.png`` (a scan or a phone photo), ``name.pgn`` (the hand-checked
@@ -10,8 +10,9 @@ move tree) and ``name.md`` (the hand transcription), plus ``answers.json`` mappi
 ``name.png`` to its starting FEN. Phone photos go in the same folder; give them names that
 say so (``photo-...``) and the report counts them apart.
 
-Readers: ``local_ocr`` and ``gemini`` read the page; ``saved`` uses ``ocr-out/name.md`` (a
-saved OCR run); ``truth`` uses ``name.md``, which measures everything but the text reader.
+Readers: ``local_ocr``, ``gemini`` and ``llamaparse`` read the page; ``saved`` uses
+``ocr-out/name.md`` (a saved OCR run); ``truth`` uses ``name.md``, which measures everything
+but the text reader.
 ``--board answers`` takes the board from answers.json instead of ChessQ, to check the text
 side without the model.
 
@@ -167,7 +168,9 @@ def summary(rows: list[Row]) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("directory", type=Path)
-    ap.add_argument("--reader", choices=["local_ocr", "gemini", "saved", "truth"], default="truth")
+    ap.add_argument(
+        "--reader", choices=["local_ocr", "gemini", "llamaparse", "saved", "truth"], default="truth"
+    )
     ap.add_argument("--board", choices=["chessq", "answers"], default="chessq")
     ap.add_argument("--json", type=Path, help="also write the rows as JSON")
     args = ap.parse_args()

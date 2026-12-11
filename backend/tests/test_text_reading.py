@@ -193,3 +193,126 @@ def test_requests_get_gemini_capped_and_the_local_reader_untouched(tmp_path: Any
     readers = services.readers_for("1.1.1.1")
     assert readers.text is local
     assert isinstance(readers.fallback, CappedReader)
+
+
+def _llamaparse_api(
+    statuses: list[str], result: dict[str, Any], seen: list[httpx.Request]
+) -> httpx.MockTransport:
+    """A fake LlamaParse API v2: upload, then `statuses` on each poll, then the result."""
+    polls = iter(statuses)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.method == "POST" and request.url.path == "/api/v2/parse/upload":
+            return httpx.Response(200, json={"id": "job-1", "status": "PENDING"})
+        if request.url.path == "/api/v2/parse/job-1":
+            if request.url.params.get("expand") == "markdown":
+                return httpx.Response(200, json={"job": {"status": "COMPLETED"}, **result})
+            return httpx.Response(200, json={"job": {"id": "job-1", "status": next(polls)}})
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handler)
+
+
+def test_llamaparse_reader_uploads_polls_and_reads_markdown() -> None:
+    from app.providers.text_readers import LlamaParseReader
+
+    seen: list[httpx.Request] = []
+    result = {
+        "markdown": {
+            "pages": [
+                {"page_number": 1, "success": True, "markdown": "**1 Kg6** Ke8"},
+                {"page_number": 2, "success": False, "error": "x"},
+            ]
+        }
+    }
+    reader = LlamaParseReader(
+        "secret",
+        DailyCap(5),
+        base_url="https://llama.test/",
+        poll_s=0,
+        transport=_llamaparse_api(["PENDING", "RUNNING", "COMPLETED"], result, seen),
+    )
+    md = asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5)), "my prompt"))
+    assert md == "**1 Kg6** Ke8"
+    upload = seen[0]
+    assert upload.headers["authorization"] == "Bearer secret"
+    body = upload.content.decode("latin-1")
+    assert 'name="file"; filename="page.png"' in body
+    config = json.loads(body.split('name="configuration"\r\n\r\n')[1].split("\r\n--")[0])
+    assert config == {
+        "tier": "agentic",
+        "version": "latest",
+        "agentic_options": {"custom_prompt": "my prompt"},
+    }
+    assert len(seen) == 5  # upload, 3 polls, result
+
+
+def test_llamaparse_reader_failures() -> None:
+    from app.providers.text_readers import LlamaParseReader
+
+    img = Image.new("RGB", (5, 5))
+
+    def reader(statuses: list[str], result: dict[str, Any], cap: int = 5) -> LlamaParseReader:
+        return LlamaParseReader(
+            "k",
+            DailyCap(cap),
+            base_url="https://llama.test",
+            poll_s=0,
+            transport=_llamaparse_api(statuses, result, []),
+        )
+
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(reader(["FAILED"], {}).read_markdown(img))
+    assert e.value.code == "PROVIDER_ERROR"
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(reader(["COMPLETED"], {"markdown": {"pages": []}}).read_markdown(img))
+    assert e.value.code == "TEXT_UNREADABLE"
+    # markdown_full as a fallback shape
+    r = reader(["COMPLETED"], {"markdown_full": "text"})
+    assert asyncio.run(r.read_markdown(img)) == "text"
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(reader(["COMPLETED"], {}, cap=0).read_markdown(img))
+    assert e.value.code == "RATE_LIMITED"
+
+    unauthorized = LlamaParseReader(
+        "bad",
+        DailyCap(5),
+        transport=httpx.MockTransport(lambda r: httpx.Response(401, json={"detail": "no"})),
+    )
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(unauthorized.read_markdown(img))
+    assert e.value.code == "PROVIDER_ERROR"
+
+
+def test_llamaparse_reader_times_out() -> None:
+    from app.providers.text_readers import LlamaParseReader
+
+    r = LlamaParseReader(
+        "k",
+        DailyCap(5),
+        base_url="https://llama.test",
+        timeout_s=0,
+        poll_s=1,
+        transport=_llamaparse_api(["RUNNING"] * 3, {}, []),
+    )
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(r.read_markdown(Image.new("RGB", (5, 5))))
+    assert "timed out" in e.value.message
+
+
+def test_build_readers_llamaparse() -> None:
+    main, fallback = build_readers(
+        Settings(text_reader="llamaparse", llama_cloud_api_key=SecretStr("k"), llm_fallback="none")
+    )
+    assert main.name == "llamaparse" and fallback is None
+    main, fallback = build_readers(
+        Settings(
+            text_reader="llamaparse",
+            llama_cloud_api_key=SecretStr("k"),
+            gemini_api_key=SecretStr("g"),
+        )
+    )
+    assert main.name == "llamaparse" and fallback is not None and fallback.name == "gemini"
+    with pytest.raises(PipelineError):
+        build_readers(Settings(text_reader="llamaparse", llama_cloud_api_key=None))

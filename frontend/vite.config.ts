@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { HtmlTagDescriptor, Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import { CSP } from './csp.config.ts'
+import { CSP, cspFor } from './csp.config.ts'
 
 // Link previews (Open Graph, X/Twitter). Most sites need an absolute image URL, so the build
 // takes the public address from SITE_URL (e.g. https://chess.example.com); without it the
@@ -37,10 +37,44 @@ function linkPreview(): Plugin {
   }
 }
 
+// Response headers for Cloudflare Pages (dist/_headers), the same ones deploy/Caddyfile sends,
+// with the API's origin allowed in connect-src when VITE_API_BASE points at another host.
+// Other hosts ignore the file. https://developers.cloudflare.com/pages/configuration/headers/
+function pagesHeaders(): Plugin {
+  const csp = cspFor(process.env.VITE_API_BASE || undefined)
+  const rules: Record<string, string[]> = {
+    '/*': [
+      `Content-Security-Policy: ${csp}`,
+      'Strict-Transport-Security: max-age=31536000',
+      'X-Content-Type-Options: nosniff',
+      'Referrer-Policy: strict-origin-when-cross-origin',
+      'Permissions-Policy: camera=(self), microphone=(), geolocation=()',
+    ],
+    '/assets/*': ['Cache-Control: public, max-age=31536000, immutable'],
+    ...Object.fromEntries(
+      ['/', '/index.html', '/sw.js', '/registerSW.js', '/manifest.webmanifest'].map((p) => [
+        p,
+        ['Cache-Control: no-cache'],
+      ]),
+    ),
+  }
+  const source = Object.entries(rules)
+    .map(([path, headers]) => [path, ...headers.map((h) => `  ${h}`)].join('\n'))
+    .join('\n')
+  return {
+    name: 'pages-headers',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: '_headers', source: `${source}\n` })
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
     linkPreview(),
+    pagesHeaders(),
     tailwindcss(),
     // Installable app (PRD: PWA from the start, no offline requirement). The service worker
     // caches the app shell and the engine for speed; the API is never cached.
