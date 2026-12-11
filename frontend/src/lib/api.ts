@@ -28,7 +28,9 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = '/api/v1'
+// Same origin by default (Caddy or the Vite dev proxy). When the API runs elsewhere, e.g.
+// Cloud Run behind a Cloudflare Pages frontend, VITE_API_BASE is its address at build time.
+const BASE = `${((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')}/api/v1`
 
 /** The signed-in user's access token: the API answers 401 without it. */
 async function authHeaders(): Promise<Record<string, string>> {

@@ -1,0 +1,12 @@
+# Files `gcloud builds submit backend` leaves out of the upload (deploy/cloudbuild.yaml).
+# The model is downloaded inside the build (FETCH_CHESSQ=1), so models/ is not uploaded.
+.gcloudignore
+.git
+.venv
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.env
+models/
+tests/

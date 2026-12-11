@@ -2,7 +2,7 @@
 """Benchmark a text reader on pages with ground truth (M4-10).
 
 Usage:
-    uv run python -m scripts.bench_text DIR [--reader local_ocr|gemini]
+    uv run python -m scripts.bench_text DIR [--reader local_ocr|gemini|llamaparse]
 
 DIR holds pairs ``name.png`` (a full page or just its text) + ``name.md`` (the expected
 markdown of the text below the diagram). Prints SAN
@@ -22,7 +22,13 @@ from PIL import Image
 
 from app.pipeline.errors import PipelineError
 from app.pipeline.layout import split_page
-from app.providers.text_readers import DailyCap, GeminiReader, LocalOcrReader, TextReader
+from app.providers.text_readers import (
+    DailyCap,
+    GeminiReader,
+    LlamaParseReader,
+    LocalOcrReader,
+    TextReader,
+)
 from app.settings import get_settings
 from app.text.normalized import NormalizedText, normalize_text, parse_markdown
 
@@ -63,6 +69,17 @@ def make_reader(kind: str) -> TextReader:
         if s.gemini_api_key is None:
             raise SystemExit("GEMINI_API_KEY is not set")
         return GeminiReader(s.gemini_api_key.get_secret_value(), s.gemini_model, DailyCap(10_000))
+    if kind == "llamaparse":
+        if s.llama_cloud_api_key is None:
+            raise SystemExit("LLAMA_CLOUD_API_KEY is not set")
+        return LlamaParseReader(
+            s.llama_cloud_api_key.get_secret_value(),
+            DailyCap(10_000),
+            base_url=s.llamaparse_base_url,
+            tier=s.llamaparse_tier,
+            version=s.llamaparse_version,
+            timeout_s=s.llamaparse_timeout_s,
+        )
     return LocalOcrReader(s.ocr_url, s.text_reader_model, s.ocr_timeout_s)
 
 
@@ -99,7 +116,7 @@ async def run(directory: Path, kind: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("directory", type=Path)
-    ap.add_argument("--reader", choices=["local_ocr", "gemini"], default="local_ocr")
+    ap.add_argument("--reader", choices=["local_ocr", "gemini", "llamaparse"], default="local_ocr")
     args = ap.parse_args()
     asyncio.run(run(args.directory, args.reader))
 

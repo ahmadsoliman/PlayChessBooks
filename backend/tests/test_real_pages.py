@@ -8,7 +8,7 @@ tests skip where the folder is missing (CI).
 
 The last test reads the page with a real text reader. It runs only when one is set up:
 `READ_PAGES=local_ocr` (llama.cpp at OCR_URL, `docker compose up -d ocr`) or
-`READ_PAGES=gemini` (GEMINI_API_KEY).
+`READ_PAGES=gemini` (GEMINI_API_KEY) or `READ_PAGES=llamaparse` (LLAMA_CLOUD_API_KEY).
 """
 
 import asyncio
@@ -114,7 +114,7 @@ def _text_reader() -> TextReader:  # pragma: no cover
 
 @needs_fixtures
 @pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
-@pytest.mark.skipif(not READER, reason="set READ_PAGES=local_ocr or gemini to read pages")
+@pytest.mark.skipif(not READER, reason="set READ_PAGES (local_ocr, gemini, llamaparse)")
 @cases
 def test_whole_page_is_read(name: str) -> None:  # pragma: no cover - needs a text reader
     """The full pipeline on the photo: the main line must match the book exactly."""

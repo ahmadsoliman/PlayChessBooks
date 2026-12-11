@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Text readers (PRD §7.4): a local OCR vision model and Gemini, behind one interface."""
+"""Text readers (PRD §7.4): a local OCR vision model, Gemini and LlamaParse, behind one
+interface."""
 
 import asyncio
 import base64
 import io
+import json
 import logging
 import threading
+import time
 import weakref
 from datetime import UTC, datetime
 from typing import Protocol
@@ -198,13 +201,125 @@ class GeminiReader:
         return resp.text
 
 
+class LlamaParseReader:
+    """LlamaParse (LlamaIndex Cloud), API v2: upload the image with our prompt as the agentic
+    tier's custom prompt, poll the job, then fetch its markdown.
+
+    Docs: https://developers.llamaindex.ai/llamaparse/parse/guides/api-reference/
+    """
+
+    name = "llamaparse"
+
+    def __init__(
+        self,
+        api_key: str,
+        cap: DailyCap,
+        base_url: str = "https://api.cloud.llamaindex.ai",
+        tier: str = "agentic",
+        version: str = "latest",
+        timeout_s: float = 120.0,
+        poll_s: float = 1.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.api_key = api_key
+        self.cap = cap
+        self.base_url = base_url.rstrip("/")
+        self.tier = tier
+        self.version = version
+        self.timeout_s = timeout_s
+        self.poll_s = poll_s
+        self.transport = transport
+
+    def _configuration(self, prompt: str) -> str:
+        return json.dumps(
+            {
+                "tier": self.tier,
+                "version": self.version,
+                # Our transcription rules (bold moves, figurines as letters) for the agent.
+                "agentic_options": {"custom_prompt": prompt},
+            }
+        )
+
+    async def _wait(self, client: httpx.AsyncClient, job_id: str, deadline: float) -> None:
+        """Poll the job until it is done, backing off from poll_s to 5 s between polls."""
+        failed = "The LlamaParse text reader failed."
+        delay = self.poll_s
+        while True:
+            r = await client.get(f"/api/v2/parse/{job_id}")
+            r.raise_for_status()
+            job = r.json().get("job", {})
+            status = job.get("status")
+            if status == "COMPLETED":
+                return
+            if status in ("FAILED", "CANCELLED"):
+                log.warning("LlamaParse job %s %s: %s", job_id, status, job.get("error_message"))
+                raise PipelineError("PROVIDER_ERROR", failed)
+            if time.monotonic() + delay > deadline:
+                log.warning("LlamaParse job %s still %s at the timeout", job_id, status)
+                raise PipelineError("PROVIDER_ERROR", "The LlamaParse text reader timed out.")
+            await asyncio.sleep(delay)
+            delay = min(delay * 1.5, 5.0)
+
+    async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
+        if not self.cap.take():
+            raise PipelineError("RATE_LIMITED", "The daily limit for AI reading has been reached.")
+        headers = {"Authorization": f"Bearer {self.api_key}", "Accept": "application/json"}
+        deadline = time.monotonic() + self.timeout_s
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.base_url, headers=headers, timeout=30, transport=self.transport
+            ) as client:
+                r = await client.post(
+                    "/api/v2/parse/upload",
+                    files={"file": ("page.png", _png(image), "image/png")},
+                    data={"configuration": self._configuration(prompt)},
+                )
+                r.raise_for_status()
+                job_id = str(r.json()["id"])
+                await self._wait(client, job_id, deadline)
+                r = await client.get(f"/api/v2/parse/{job_id}", params={"expand": "markdown"})
+                r.raise_for_status()
+                md = _llamaparse_markdown(r.json())
+        except httpx.HTTPStatusError as e:
+            # 401/403: a wrong or revoked key; 402: out of credits; 429: too many requests.
+            log.warning("LlamaParse answered %s: %s", e.response.status_code, e.response.text[:300])
+            raise PipelineError("PROVIDER_ERROR", "The LlamaParse text reader failed.") from e
+        except (httpx.HTTPError, KeyError, ValueError) as e:
+            log.warning("LlamaParse failed: %r", e)
+            raise PipelineError("PROVIDER_ERROR", "The LlamaParse text reader failed.") from e
+        if not md.strip():
+            raise PipelineError("TEXT_UNREADABLE", "LlamaParse returned no text.")
+        return md
+
+
+def _llamaparse_markdown(body: dict[str, object]) -> str:
+    """The markdown of a finished job: `markdown.pages[].markdown`, or one string."""
+    md = body.get("markdown")
+    if isinstance(md, str):
+        return md
+    if isinstance(md, dict):
+        pages = md.get("pages") or []
+        parts = [
+            str(p.get("markdown") or "")
+            for p in pages
+            if isinstance(p, dict) and p.get("success", True) is not False
+        ]
+        return "\n\n".join(x for x in parts if x)
+    full = body.get("markdown_full")
+    return full if isinstance(full, str) else ""
+
+
 _cap: DailyCap | None = None
 _gemini: GeminiReader | None = None
+_llama_cap: DailyCap | None = None
+
+# Readers that cost money per call: limited per client (GEMINI_DAILY_CAP_PER_IP).
+PAID_READERS = frozenset({"gemini", "llamaparse"})
 
 
 def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     """The main reader and the optional fallback, from configuration."""
-    global _cap, _gemini
+    global _cap, _gemini, _llama_cap
     _cap = _cap or DailyCap(settings.gemini_daily_cap)
     gemini: TextReader | None = None
     if settings.gemini_api_key:
@@ -213,6 +328,21 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
             settings.gemini_api_key.get_secret_value(), settings.gemini_model, _cap
         )
         gemini = _gemini
+    if settings.text_reader == "llamaparse":
+        if not settings.llama_cloud_api_key:
+            raise PipelineError(
+                "PROVIDER_ERROR", "TEXT_READER=llamaparse needs LLAMA_CLOUD_API_KEY."
+            )
+        _llama_cap = _llama_cap or DailyCap(settings.llamaparse_daily_cap)
+        llama = LlamaParseReader(
+            settings.llama_cloud_api_key.get_secret_value(),
+            _llama_cap,
+            base_url=settings.llamaparse_base_url,
+            tier=settings.llamaparse_tier,
+            version=settings.llamaparse_version,
+            timeout_s=settings.llamaparse_timeout_s,
+        )
+        return llama, gemini if settings.llm_fallback == "gemini" else None
     local = LocalOcrReader(settings.ocr_url, settings.text_reader_model, settings.ocr_timeout_s)
     if settings.text_reader == "gemini":
         if not gemini:

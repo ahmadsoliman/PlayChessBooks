@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds the backend image for Cloud Run, with the ChessQ board model inside it (Cloud Run has
+# no volumes for it), and pushes it to a private Artifact Registry repository. See docs/deploy.md.
+#
+#   gcloud builds submit backend --config deploy/cloudbuild.yaml \
+#     --substitutions=_REGION=europe-west1,_CHESSQ_SHA256=<sha256 of the model, optional>
+#
+# The ChessQ model is licensed PolyForm Noncommercial 1.0.0: keep this image private.
+substitutions:
+  _REGION: europe-west1
+  _REPO: playchessbooks
+  _CHESSQ_SHA256: ""
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg=FETCH_CHESSQ=1
+      - --build-arg=CHESSQ_MODEL_SHA256=${_CHESSQ_SHA256}
+      - --tag=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:latest
+      - --tag=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:${BUILD_ID}
+      - .
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:latest
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:${BUILD_ID}
