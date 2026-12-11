@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Accounts (Supabase Auth). Everything but the landing and about pages needs a signed-in user;
+// their library lives in their account (lib/cloudRepo.ts) and API calls carry their access token.
+//
+// The e2e tests build the app with VITE_FAKE_AUTH=1: a stand-in sign-in that keeps the library
+// in this browser. It is fixed at build time: production builds leave it unset, and nothing at
+// run time can switch it on.
+import { useSyncExternalStore } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { localRepo, setRepo } from './repo'
+
+export interface Account {
+  id: string
+  email: string | null
+}
+
+export type AuthState =
+  | { status: 'loading' }
+  | { status: 'signedOut' }
+  | { status: 'signedIn'; account: Account }
+  /** Opened from a password-reset email: signed in, and asked for a new password. */
+  | { status: 'recovery'; account: Account }
+
+export type AuthMode = 'supabase' | 'fake' | 'unconfigured'
+
+const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+const FAKE = import.meta.env.VITE_FAKE_AUTH === '1'
+
+export const authMode: AuthMode = FAKE ? 'fake' : URL && KEY ? 'supabase' : 'unconfigured'
+
+let state: AuthState = { status: 'loading' }
+const listeners = new Set<() => void>()
+function set(next: AuthState) {
+  state = next
+  listeners.forEach((fn) => fn())
+}
+
+export const getAuth = () => state
+
+export function useAuth(): AuthState {
+  return useSyncExternalStore(
+    (fn) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    () => state,
+  )
+}
+
+// ---- Supabase ------------------------------------------------------------------------------
+
+let client: SupabaseClient | null = null
+let started: Promise<void> | null = null
+let repoUser: string | null = null
+
+/** The Supabase client, after startAuth(). */
+export function supabase(): SupabaseClient {
+  if (!client) throw new Error('Accounts are not set up.')
+  return client
+}
+
+async function startSupabase() {
+  const [{ createClient }, { cloudRepo }] = await Promise.all([
+    import('@supabase/supabase-js'),
+    import('./cloudRepo'),
+  ])
+  const sb = createClient(URL!, KEY!, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+    },
+  })
+  client = sb
+  // Don't call Supabase from inside this callback (supabase-js can deadlock); only record it.
+  sb.auth.onAuthStateChange((event, session) => {
+    const user = session?.user
+    if (!user || user.is_anonymous) {
+      repoUser = null
+      setRepo(null)
+      set({ status: 'signedOut' })
+      return
+    }
+    if (repoUser !== user.id) {
+      repoUser = user.id
+      setRepo(cloudRepo(sb, user.id))
+    }
+    const account = { id: user.id, email: user.email ?? null }
+    if (event === 'PASSWORD_RECOVERY') set({ status: 'recovery', account })
+    else if (state.status !== 'recovery' || event === 'USER_UPDATED') {
+      set({ status: 'signedIn', account })
+    }
+  })
+}
+
+// ---- Stand-in for the e2e tests ------------------------------------------------------------
+
+const FAKE_KEY = 'pcb-e2e-account'
+
+function startFake() {
+  const email = localStorage.getItem(FAKE_KEY)
+  setRepo(email ? localRepo : null)
+  set(email ? { status: 'signedIn', account: { id: 'e2e-user', email } } : { status: 'signedOut' })
+}
+
+function fakeSignIn(email: string) {
+  localStorage.setItem(FAKE_KEY, email)
+  startFake()
+}
+
+// ---- What the screens call -----------------------------------------------------------------
+
+/** Restores the saved session (once). The app waits for it before showing a screen. */
+export function startAuth(): Promise<void> {
+  started ??= (async () => {
+    if (authMode === 'fake') return startFake()
+    if (authMode === 'unconfigured') return set({ status: 'signedOut' })
+    try {
+      await startSupabase()
+    } catch {
+      set({ status: 'signedOut' })
+    }
+  })()
+  return started
+}
+
+/** Supabase's messages, in the app's words where they're unclear. */
+function friendly(message: string): string {
+  if (/invalid login credentials/i.test(message)) return 'That email and password don’t match.'
+  if (/email not confirmed/i.test(message))
+    return 'Please confirm your email first: open the link we sent you.'
+  if (/already registered/i.test(message)) return 'There is already an account with this email.'
+  return message
+}
+
+export async function signIn(email: string, password: string): Promise<void> {
+  if (authMode === 'fake') return fakeSignIn(email)
+  const { error } = await supabase().auth.signInWithPassword({ email, password })
+  if (error) throw new Error(friendly(error.message))
+}
+
+/** Creates the account. Returns true when the user must confirm their email first. */
+export async function signUp(email: string, password: string): Promise<boolean> {
+  if (authMode === 'fake') {
+    fakeSignIn(email)
+    return false
+  }
+  const { data, error } = await supabase().auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${window.location.origin}/library` },
+  })
+  if (error) throw new Error(friendly(error.message))
+  return !data.session
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  if (authMode === 'fake') return
+  const { error } = await supabase().auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/library`,
+  })
+  if (error) throw new Error(friendly(error.message))
+}
+
+export async function setNewPassword(password: string): Promise<void> {
+  if (authMode === 'fake') return
+  const { error } = await supabase().auth.updateUser({ password })
+  if (error) throw new Error(friendly(error.message))
+  const account = state.status === 'recovery' ? state.account : null
+  if (account) set({ status: 'signedIn', account })
+}
+
+export async function signOut(): Promise<void> {
+  if (authMode === 'fake') {
+    localStorage.removeItem(FAKE_KEY)
+    return startFake()
+  }
+  await supabase().auth.signOut()
+}
+
+/** The access token for API calls, refreshed when it is about to expire. */
+export async function accessToken(): Promise<string | null> {
+  if (authMode !== 'supabase' || !client) return null
+  const { data } = await client.auth.getSession()
+  return data.session?.access_token ?? null
+}

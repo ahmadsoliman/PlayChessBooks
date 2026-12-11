@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     # GET /api/v1/metrics needs `Authorization: Bearer <token>`; unset = no metrics endpoint.
     metrics_token: SecretStr | None = None
+    # Supabase Auth (accounts). Every endpoint that reads pages needs a signed-in user's token.
+    # SUPABASE_URL is the project URL (https://<ref>.supabase.co); the publishable key is the
+    # public one (sb_publishable_...), never the secret/service-role key.
+    supabase_url: str | None = None
+    supabase_publishable_key: str | None = None
+    # Only for local development and tests without a Supabase project: AUTH_REQUIRED=false lets
+    # anyone use the API. Leave it on (the default) anywhere reachable from the internet.
+    auth_required: bool = True
 
 
 @lru_cache

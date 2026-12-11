@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The landing page at / (PRD §23).
 import { useEffect, useState, type ReactNode } from 'react'
+import { useAuth } from '../../lib/auth'
 import { listLessons } from '../../lib/library'
 import { SAMPLE_ID } from '../../lib/unsaved'
 import { Link, TopBar } from '../TopBar'
@@ -52,11 +53,13 @@ function Feature({
 
 export function LandingScreen() {
   const [hasLessons, setHasLessons] = useState(false)
+  const signedIn = useAuth().status === 'signedIn'
   useEffect(() => {
+    if (!signedIn) return
     listLessons()
       .then((l) => setHasLessons(l.length > 0))
       .catch(() => {})
-  }, [])
+  }, [signedIn])
 
   return (
     <div className="min-h-dvh bg-page text-ink">
@@ -188,8 +191,8 @@ export function LandingScreen() {
           <div>
             <h2 className="font-book text-3xl font-semibold tracking-tight">Private by default</h2>
             <p className="mt-4 max-w-prose leading-relaxed text-ink-soft">
-              Your lessons are saved in this browser, not on a server, and there is no account to
-              make. Photos are read once and deleted straight away. Back up your library to a file
+              Your lessons and books are saved in your own account, and only you can open them.
+              Photos are read once and deleted straight away. Back up your library to a file
               whenever you like.
             </p>
           </div>

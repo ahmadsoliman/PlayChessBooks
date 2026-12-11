@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
-import { useRoute, type Route } from './lib/router'
+import { useAuth } from './lib/auth'
+import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
 // screen or the library code.
@@ -23,17 +24,40 @@ const BookScreen = lazy(() =>
 const LessonRoute = lazy(() =>
   import('./components/LessonRoute').then((m) => ({ default: m.LessonRoute })),
 )
+const AuthScreen = lazy(() =>
+  import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen })),
+)
+const NewPasswordScreen = lazy(() =>
+  import('./components/AuthScreen').then((m) => ({ default: m.NewPasswordScreen })),
+)
 const LibraryScreen = lazy(() =>
   import('./components/library/LibraryScreen').then((m) => ({ default: m.LibraryScreen })),
 )
 
+const BLANK = <div className="min-h-dvh bg-canvas" />
+
 export default function App() {
   const route = useRoute()
+  const auth = useAuth()
+  const signedIn = auth.status === 'signedIn'
+  // Signed in on /login (or /signup): go on to the library.
+  useEffect(() => {
+    if (signedIn && route.name === 'login') navigate('/library', true)
+  }, [signedIn, route.name])
+
+  let screen = <Screen route={route} />
+  if (auth.status === 'recovery') screen = <NewPasswordScreen />
+  else if (route.name === 'login')
+    screen = signedIn ? BLANK : <AuthScreen initial={route.signUp ? 'signUp' : 'signIn'} />
+  // Screens that need an account wait for the saved session, then ask to sign in in place, so
+  // the address (a lesson, a book page, a share link) opens once the user is in.
+  else if (!isPublic(route)) {
+    if (auth.status === 'loading') screen = BLANK
+    else if (!signedIn) screen = <AuthScreen key="auth" />
+  }
   return (
     <div key={route.name === 'lesson' ? route.id : route.name} className="screen">
-      <Suspense fallback={<div className="min-h-dvh bg-canvas" />}>
-        <Screen route={route} />
-      </Suspense>
+      <Suspense fallback={BLANK}>{screen}</Suspense>
     </div>
   )
 }

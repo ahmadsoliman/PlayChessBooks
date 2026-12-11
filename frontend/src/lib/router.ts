@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
-// /book, /book/:id, /lesson/:id.
+// /book, /book/:id, /lesson/:id, /login, /signup.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -12,6 +12,7 @@ export type Route =
   | { name: 'about' }
   | { name: 'board' }
   | { name: 'lesson'; id: string }
+  | { name: 'login'; signUp: boolean }
 
 export function parseRoute(path: string): Route {
   const m = path.match(/^\/lesson\/([^/]+)\/?$/)
@@ -23,6 +24,8 @@ export function parseRoute(path: string): Route {
   if (path.startsWith('/about')) return { name: 'about' }
   if (path.startsWith('/board')) return { name: 'board' }
   if (path.startsWith('/library')) return { name: 'library' }
+  if (path.startsWith('/login')) return { name: 'login', signUp: false }
+  if (path.startsWith('/signup')) return { name: 'login', signUp: true }
   return { name: 'home' }
 }
 
@@ -46,3 +49,7 @@ export function useRoute(): Route {
   const path = useSyncExternalStore(subscribe, () => window.location.pathname)
   return parseRoute(path)
 }
+
+/** Screens anyone can open; every other one needs a signed-in account. */
+export const isPublic = (route: Route) =>
+  route.name === 'home' || route.name === 'about' || route.name === 'login'

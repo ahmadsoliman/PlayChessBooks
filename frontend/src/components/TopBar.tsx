@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { ReactNode } from 'react'
+import { signOut, useAuth } from '../lib/auth'
 import { navigate } from '../lib/router'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -64,9 +65,35 @@ export function TopBar({ children }: { children?: ReactNode }) {
           <Link to="/about" className={NAV_LINK}>
             About
           </Link>
+          <AccountLink />
           <ThemeToggle />
         </nav>
       </div>
     </header>
+  )
+}
+
+/** "Sign in", or "Sign out" with the account's email as its tooltip. */
+export function AccountLink() {
+  const auth = useAuth()
+  if (auth.status === 'loading') return null
+  if (auth.status === 'signedIn' || auth.status === 'recovery') {
+    return (
+      <button
+        type="button"
+        className={NAV_LINK}
+        title={auth.account.email ? `Signed in as ${auth.account.email}` : undefined}
+        onClick={() => {
+          void signOut().then(() => navigate('/'))
+        }}
+      >
+        Sign out
+      </button>
+    )
+  }
+  return (
+    <Link to="/login" className={NAV_LINK}>
+      Sign in
+    </Link>
   )
 }

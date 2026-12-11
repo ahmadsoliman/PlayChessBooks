@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Sign in, create an account, reset a forgotten password, and set a new one from the reset
+// email. Shown in place of any screen that needs an account, so the address stays and the
+// screen opens once the user is in.
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { authMode, sendPasswordReset, setNewPassword, signIn, signUp } from '../lib/auth'
+import { TopBar } from './TopBar'
+
+type Mode = 'signIn' | 'signUp' | 'forgot'
+
+const INPUT =
+  'w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-ink-faint focus:border-line-strong'
+const PRIMARY =
+  'w-full rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary shadow-lift hover:bg-primary-hover disabled:opacity-60'
+const TEXT_BUTTON = 'text-sm font-medium text-link underline-offset-2 hover:underline'
+const MIN_PASSWORD = 8
+
+const TITLES: Record<Mode, string> = {
+  signIn: 'Sign in',
+  signUp: 'Create your account',
+  forgot: 'Reset your password',
+}
+
+function Shell({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-canvas text-ink">
+      <TopBar />
+      <main className="mx-auto max-w-sm px-4 pt-10 pb-12 sm:px-5">
+        <h1 className="font-book text-3xl font-semibold tracking-tight">{title}</h1>
+        {children}
+      </main>
+    </div>
+  )
+}
+
+export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
+  const [mode, setMode] = useState<Mode>(initial)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  if (authMode === 'unconfigured') {
+    return (
+      <Shell title="Accounts aren’t set up">
+        <p className="mt-4 leading-relaxed text-ink-soft">
+          This copy of PlayChessBooks was built without a Supabase project, so nobody can sign in.
+          Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY and build it again (see the
+          README).
+        </p>
+      </Shell>
+    )
+  }
+
+  const go = (m: Mode) => {
+    setMode(m)
+    setError(null)
+    setNotice(null)
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setNotice(null)
+    if (mode === 'signUp' && password.length < MIN_PASSWORD) {
+      setError(`Please use at least ${MIN_PASSWORD} characters for your password.`)
+      return
+    }
+    setBusy(true)
+    try {
+      if (mode === 'signIn') await signIn(email.trim(), password)
+      else if (mode === 'signUp') {
+        const confirm = await signUp(email.trim(), password)
+        if (confirm) {
+          setNotice(
+            `We sent a link to ${email.trim()}. Open it to confirm your email, then sign in here.`,
+          )
+          setMode('signIn')
+          setPassword('')
+        }
+      } else {
+        await sendPasswordReset(email.trim())
+        setNotice(
+          'If there is an account with this email, we sent it a link to reset the password.',
+        )
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Shell title={TITLES[mode]}>
+      <p className="mt-2 text-ink-soft">
+        {mode === 'signUp'
+          ? 'Your lessons and books are saved in your account, on every device you sign in on.'
+          : mode === 'forgot'
+            ? 'We’ll email you a link to choose a new password.'
+            : 'Sign in to open your library, read pages and study your lessons.'}
+      </p>
+      <form className="mt-6 space-y-4" onSubmit={submit}>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Email</span>
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={INPUT}
+          />
+        </label>
+        {mode !== 'forgot' && (
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Password</span>
+            <input
+              type="password"
+              required
+              minLength={mode === 'signUp' ? MIN_PASSWORD : undefined}
+              autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={INPUT}
+            />
+          </label>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+            {notice}
+          </p>
+        )}
+        <button type="submit" className={PRIMARY} disabled={busy}>
+          {busy
+            ? 'Please wait…'
+            : mode === 'signIn'
+              ? 'Sign in'
+              : mode === 'signUp'
+                ? 'Create account'
+                : 'Send reset link'}
+        </button>
+      </form>
+      <div className="mt-6 flex flex-col items-start gap-2">
+        {mode !== 'signUp' && (
+          <button type="button" className={TEXT_BUTTON} onClick={() => go('signUp')}>
+            New here? Create an account
+          </button>
+        )}
+        {mode !== 'signIn' && (
+          <button type="button" className={TEXT_BUTTON} onClick={() => go('signIn')}>
+            Already have an account? Sign in
+          </button>
+        )}
+        {mode === 'signIn' && (
+          <button type="button" className={TEXT_BUTTON} onClick={() => go('forgot')}>
+            Forgot your password?
+          </button>
+        )}
+      </div>
+    </Shell>
+  )
+}
+
+/** Opened from the password-reset email. */
+export function NewPasswordScreen() {
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (password.length < MIN_PASSWORD) {
+      setError(`Please use at least ${MIN_PASSWORD} characters for your password.`)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await setNewPassword(password)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Shell title="Choose a new password">
+      <form className="mt-6 space-y-4" onSubmit={submit}>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">New password</span>
+          <input
+            type="password"
+            required
+            minLength={MIN_PASSWORD}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={INPUT}
+          />
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <button type="submit" className={PRIMARY} disabled={busy}>
+          {busy ? 'Please wait…' : 'Save password'}
+        </button>
+      </form>
+    </Shell>
+  )
+}

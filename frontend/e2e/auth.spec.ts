@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { expect, test } from '@playwright/test'
+
+test.use({ storageState: { cookies: [], origins: [] } })
+
+test('the landing page is open to everyone, the app asks to sign in', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Play through your chess books.' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+
+  for (const path of ['/library', '/import', '/board', '/book', '/lesson/sample']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+  }
+})
+
+test('signing in opens the screen that was asked for, signing out locks it again', async ({
+  page,
+}) => {
+  await page.goto('/lesson/sample?mode=explore')
+  await page.getByLabel('Email').fill('reader@example.com')
+  await page.getByLabel('Password').fill('a-long-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
+  await expect(page).toHaveURL(/\/lesson\/sample\?mode=explore/)
+
+  await page.goto('/library')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/library')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('sign up asks for a long enough password', async ({ page }) => {
+  await page.goto('/signup')
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  await page.getByLabel('Email').fill('new@example.com')
+  await page.getByLabel('Password').fill('short')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  await page.getByLabel('Password').fill('long-enough-password')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+})
+
+test('an API answer that needs sign-in says so', async ({ page }) => {
+  // The stand-in account has no token; real tokens are checked in backend/tests/test_auth.py.
+  await page.addInitScript(() => localStorage.setItem('pcb-e2e-account', 'reader@example.com'))
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      json: { error: { code: 'AUTH_REQUIRED', message: 'Please sign in to use this.' } },
+    }),
+  )
+  await page.goto('/board')
+  await page
+    .getByLabel('Board image')
+    .setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('png') })
+  await expect(page.getByText(/sign in/i).first()).toBeVisible()
+})

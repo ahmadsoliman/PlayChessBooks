@@ -7,6 +7,10 @@ services:
       TMP_DIR: /tmp/playchessbooks
       CORS_ORIGINS: '["http://localhost:5173"]'
       OCR_URL: http://ocr:8080
+      # Accounts: from .env next to this file (see .env.example).
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
     tmpfs:
       - /tmp/playchessbooks  # uploaded images never touch disk
     depends_on: [ocr]
@@ -39,6 +43,8 @@ services:
     ports: ["5173:5173"]
     environment:
       API_URL: http://backend:8000
+      VITE_SUPABASE_URL: ${SUPABASE_URL:-}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
     depends_on: [backend]
 volumes:
   ocr-models:

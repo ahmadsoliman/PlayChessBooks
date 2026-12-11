@@ -8,6 +8,15 @@ Status: v1 feature complete; the reading models still need benchmarking on real 
 
 ## Run it locally
 
+You need an account to use the app ([docs/accounts.md](docs/accounts.md)): copy the Supabase
+settings first.
+
+```sh
+cp .env.example .env                    # SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (docker compose)
+cp .env.example backend/.env            # the same, for uvicorn
+cp frontend/.env.example frontend/.env  # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
+```
+
 ```sh
 docker compose up --build
 # frontend: http://localhost:5173  API: http://localhost:8000/api/v1/health

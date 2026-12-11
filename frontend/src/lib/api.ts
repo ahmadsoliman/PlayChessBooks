@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Client for the extract API (PRD §16).
+import { accessToken } from './auth'
 import type { Lesson } from '../types/lesson'
 
 export type JobStep = 'layout' | 'board' | 'text' | 'tree'
@@ -28,6 +29,12 @@ export class ApiError extends Error {
 }
 
 const BASE = '/api/v1'
+
+/** The signed-in user's access token: the API answers 401 without it. */
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await accessToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 export const MAX_SIDE = 2500
 
 /** POST a form to the API; an error answer becomes an ApiError with the server's code. */
@@ -38,7 +45,11 @@ async function postForm<T>(path: string, fields: Record<string, string | Blob | 
     if (v instanceof Blob) form.append(k, v, 'page')
     else form.append(k, v)
   }
-  const r = await fetch(`${BASE}${path}`, { method: 'POST', body: form })
+  const r = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    body: form,
+    headers: await authHeaders(),
+  })
   const body = await r.json().catch(() => ({}))
   if (!r.ok) {
     const e = body.error ?? {}
@@ -77,7 +88,8 @@ export async function startExtract(
 }
 
 export async function getJob(id: string): Promise<JobView> {
-  const r = await fetch(`${BASE}/jobs/${id}`)
+  const r = await fetch(`${BASE}/jobs/${id}`, { headers: await authHeaders() })
+  if (r.status === 401) throw new ApiError('AUTH_REQUIRED', ERROR_HELP.AUTH_REQUIRED)
   if (r.status === 404) throw new ApiError('NOT_FOUND', 'The result expired. Please try again.')
   if (!r.ok) throw new ApiError('NETWORK', `The server answered ${r.status}.`)
   return (await r.json()) as JobView
@@ -106,7 +118,7 @@ export async function waitForJob(
       failingSince = null
       delay = intervalMs
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'NOT_FOUND') throw e
+      if (e instanceof ApiError && (e.code === 'NOT_FOUND' || e.code.startsWith('AUTH_'))) throw e
       const now = Date.now()
       failingSince ??= now
       if (now - failingSince >= graceMs) {
@@ -173,6 +185,11 @@ export const ERROR_HELP: Record<string, string> = {
   RATE_LIMITED: 'Too many pages for now. Please try again later.',
   TIMEOUT: 'Reading the page took too long. Please try again.',
   MODEL_MISSING: 'The server is not set up yet (the board model is missing).',
+  AUTH_REQUIRED: 'Please sign in again to read pages.',
+  AUTH_INVALID: 'Please sign in again to read pages.',
+  AUTH_EXPIRED: 'Your session expired. Please sign in again.',
+  AUTH_UNAVAILABLE: 'Sign-in can’t be checked right now. Please try again in a moment.',
+  AUTH_NOT_CONFIGURED: 'The server is not set up for accounts yet.',
 }
 
 export interface BoardRead {

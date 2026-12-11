@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // PDF books in the library (PRD §24.6). A book is a group of lessons plus what was found on
-// its pages; the PDF itself stays in this browser only if the user keeps it.
+// its pages; the PDF itself is saved only if the user keeps it.
 import type { FoundRegion, PageBox } from './api'
-import { db } from './db'
+import { repo } from './repo'
 import { createGroup } from './library'
 import type { OpenBook, RegionPart } from './pdf'
 
@@ -89,10 +89,10 @@ export function lessonCount(book: Book, page: number): number | null {
   return book.pages[page] ? regionsOnPage(book, page).length : null
 }
 
-export const findBook = (id: string) => db.books.get(id)
-export const listBooks = () => db.books.toArray()
-export const bookByFingerprint = (fp: string) => db.books.where('fingerprint').equals(fp).first()
-export const bookFile = async (id: string) => (await db.bookFiles.get(id))?.file
+export const findBook = (id: string) => repo().getBook(id)
+export const listBooks = () => repo().listBooks()
+export const bookByFingerprint = (fp: string) => repo().bookByFingerprint(fp)
+export const bookFile = (id: string) => repo().getBookFile(id)
 
 /** A new book (and its group) for a PDF that was just opened. */
 export async function createBook(open: OpenBook, size: number): Promise<Book> {
@@ -113,12 +113,11 @@ export async function createBook(open: OpenBook, size: number): Promise<Book> {
     lessons: {},
     bookmarks: [],
   }
-  await db.books.add(book)
+  await repo().putBook(book)
   return book
 }
 
-// modify() with a function: Dexie's typed update() can't handle nested records.
-const change = (id: string, fn: (b: Book) => void) => db.books.where('id').equals(id).modify(fn)
+const change = (id: string, fn: (b: Book) => void) => repo().changeBook(id, fn)
 
 export const saveScan = (id: string, page: number, scan: PageScan) =>
   change(id, (b) => {
@@ -156,24 +155,11 @@ export const setBookmark = (id: string, page: number, on: boolean) =>
     b.bookmarks = withBookmark(b.bookmarks, page, on)
   })
 
-/** Keep the PDF in this browser (or stop keeping it). */
-export async function keepFile(id: string, file: Blob | null) {
-  await db.transaction('rw', db.books, db.bookFiles, async () => {
-    if (file) await db.bookFiles.put({ id, file })
-    else await db.bookFiles.delete(id)
-    await change(id, (b) => {
-      b.keepFile = Boolean(file)
-    })
-  })
-}
+/** Keep the PDF with the book (or stop keeping it). */
+export const keepFile = (id: string, file: Blob | null) => repo().setBookFile(id, file)
 
-/** Remove the book from this browser. Its lessons and group stay in the library. */
-export async function deleteBook(id: string) {
-  await db.transaction('rw', db.books, db.bookFiles, async () => {
-    await db.bookFiles.delete(id)
-    await db.books.delete(id)
-  })
-}
+/** Remove the book (and its kept PDF). Its lessons and group stay in the library. */
+export const deleteBook = (id: string) => repo().deleteBook(id)
 
 /** Open PDFs, kept in memory while the app runs, so going to a lesson and back is quick. */
 export const openBooks = new Map<string, OpenBook & { file: Blob }>()

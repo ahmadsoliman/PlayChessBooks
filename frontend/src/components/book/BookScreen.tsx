@@ -79,8 +79,9 @@ function PdfPicker({
           {busy ? 'Opening the book…' : 'Drop a PDF here, or choose one'}
         </span>
         <span className="text-sm text-ink-soft">
-          The PDF file stays on this device. Pages you look at are sent to find their lessons, and
-          the lessons you pick are sent to be read. The server deletes them right after.
+          The PDF stays on this device unless you choose to keep it in your account. Pages you look
+          at are sent to find their lessons, and the lessons you pick are sent to be read. The
+          server deletes them right after.
         </span>
         <input
           type="file"
@@ -143,7 +144,7 @@ export function BookScreen({ id }: { id: string | null }) {
       if (!b) return setBook('missing')
       setBook(b)
       if (openBooks.has(id)) return setReady(true)
-      // A PDF the user kept in this browser opens without asking for it again.
+      // A PDF the user kept in their account opens without asking for it again.
       const file = await bookFile(id)
       if (file && live) {
         try {
@@ -177,7 +178,7 @@ export function BookScreen({ id }: { id: string | null }) {
   if (book === 'missing')
     return (
       <div className="min-h-dvh bg-canvas p-8 text-center text-ink">
-        <p className="text-lg">This book is not in this browser's library.</p>
+        <p className="text-lg">This book is not in your library.</p>
         <Link to="/book" className="mt-4 inline-block underline">
           Open a PDF book
         </Link>
@@ -190,7 +191,7 @@ export function BookScreen({ id }: { id: string | null }) {
         <TopBar />
         <PdfPicker
           title={book.title}
-          hint="Choose this book's PDF again to keep reading. It wasn't kept in this browser."
+          hint="Choose this book's PDF again to keep reading. It wasn't kept in your account."
           expect={book}
           onOpen={() => setReady(true)}
         />
