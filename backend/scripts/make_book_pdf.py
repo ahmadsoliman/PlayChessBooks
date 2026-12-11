@@ -4,11 +4,15 @@
 Page 1: a chapter heading and intro, then a lesson (the public sample's own text) whose
 notes run on to the top of page 2.
 Page 2: the end of that lesson, then an exercise diagram with only a caption.
+With a page count (book-long.pdf), plain text pages follow, so there is a book to scroll
+through and to bookmark.
 
 The text is real PDF text (Helvetica, bold main line), so pdf.js finds a text layer.
 Needs reportlab, which is not a dependency of the app:
 
     uv run --with reportlab python -m scripts.make_book_pdf ../frontend/e2e/fixtures/book.pdf
+    uv run --with reportlab python -m scripts.make_book_pdf \
+        ../frontend/e2e/fixtures/book-long.pdf 12
 """
 
 import io
@@ -75,9 +79,9 @@ class Writer:
             self.c.drawString(MARGIN + (indent if i == 0 else 0), self.y, line)
 
 
-def make(out: Path) -> None:
+def make(out: Path, pages: int = 2) -> None:
     c = canvas.Canvas(str(out), pagesize=A4)
-    c.setTitle("Endgame Studies (sample)")
+    c.setTitle("Endgame Studies (sample)" if pages <= 2 else "Endgame Studies (long sample)")
     w = Writer(c)
     c.setFont("Helvetica-Bold", 22)
     w.y -= 22
@@ -102,9 +106,17 @@ def make(out: Path) -> None:
         w.page()
     w.diagram(EXERCISE_FEN, "Ex. 1", "W")
     w.paragraph("White to play and win.", False, indent=0)
+    for n in range(3, pages + 1):
+        w.page()
+        c.setFont("Helvetica-Bold", 16)
+        w.y -= 16
+        c.drawString(MARGIN, w.y, f"Notes, page {n}")
+        w.y -= 8
+        for _ in range(4):
+            w.paragraph(INTRO, False)
     c.showPage()
     c.save()
 
 
 if __name__ == "__main__":
-    make(Path(sys.argv[1]))
+    make(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 2)

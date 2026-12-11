@@ -32,11 +32,17 @@ export const pendingImport = () => pending
 
 /** Where "back" goes from the review and from the lesson it makes. */
 export function returnPath(origin: ImportOrigin): string {
-  return origin.kind === 'pdf' ? bookPath(origin.bookId, origin.page) : '/import'
+  return origin.kind === 'pdf' ? bookPath(origin.bookId, origin.page, origin.regionId) : '/import'
 }
 
-export const bookPath = (bookId: string, page?: number) =>
-  `/book/${encodeURIComponent(bookId)}${page ? `?page=${page}` : ''}`
+/** A book, open at `page`; with `regionId`, that lesson's border is shown and marked. */
+export function bookPath(bookId: string, page?: number, regionId?: string) {
+  const q = new URLSearchParams()
+  if (page) q.set('page', String(page))
+  if (page && regionId) q.set('region', regionId)
+  const query = q.toString()
+  return `/book/${encodeURIComponent(bookId)}${query ? `?${query}` : ''}`
+}
 
 /** The lesson's link back to its book page, if it came from one. */
 export function bookRef(origin: ImportOrigin): BookRef | null {
