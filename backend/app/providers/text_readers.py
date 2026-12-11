@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Text readers (PRD §7.4): a local OCR vision model and Gemini, behind one interface."""
 
+import asyncio
 import base64
 import io
 import logging
 import threading
+import weakref
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -33,6 +35,22 @@ def _png(image: Image.Image) -> bytes:
     buf = io.BytesIO()
     image.convert("RGB").save(buf, "PNG")
     return buf.getvalue()
+
+
+# One local OCR request at a time per event loop. The server reads one image at a time
+# anyway, so a second request only waits there, and its timeout runs out while it waits.
+# Waiting here instead starts the timeout when the server can begin on it.
+_ocr_locks: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _ocr_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _ocr_locks.get(loop)
+    if lock is None:
+        lock = _ocr_locks[loop] = asyncio.Lock()
+    return lock
 
 
 class LocalOcrReader:
@@ -71,9 +89,10 @@ class LocalOcrReader:
             ],
         }
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout_s, transport=self.transport
-            ) as client:
+            async with (
+                _ocr_lock(),
+                httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client,
+            ):
                 r = await client.post(f"{self.base_url}/v1/chat/completions", json=body)
                 r.raise_for_status()
                 return str(r.json()["choices"][0]["message"]["content"])
@@ -85,6 +104,7 @@ class LocalOcrReader:
             )
             raise PipelineError("PROVIDER_ERROR", "The local text reader is not reachable.") from e
         except (httpx.HTTPError, KeyError, IndexError) as e:
+            log.warning("Local text reader at %s failed: %r", self.base_url, e)
             raise PipelineError("PROVIDER_ERROR", "The local text reader failed.") from e
 
 

@@ -101,6 +101,31 @@ def test_local_ocr_reader_unreachable() -> None:
     assert "not reachable" in e.value.message
 
 
+def test_local_ocr_reader_sends_one_request_at_a_time() -> None:
+    """The server reads one image at a time; a second request must wait in the backend, where
+    its timeout has not started yet, and not on the server."""
+    running = 0
+    most = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0.01)
+        running -= 1
+        return httpx.Response(200, json={"choices": [{"message": {"content": "x"}}]})
+
+    reader = LocalOcrReader("http://ocr", "m", transport=httpx.MockTransport(handler))
+
+    async def three() -> list[str]:
+        img = Image.new("RGB", (5, 5))
+        return await asyncio.gather(*(reader.read_markdown(img) for _ in range(3)))
+
+    assert asyncio.run(three()) == ["x", "x", "x"]
+    assert asyncio.run(three()) == ["x", "x", "x"]  # a new event loop gets its own lock
+    assert most == 1
+
+
 def test_gemini_reader_with_fake_client() -> None:
     reader = GeminiReader("key", "gemini-test", DailyCap(1))
     calls: list[dict[str, Any]] = []

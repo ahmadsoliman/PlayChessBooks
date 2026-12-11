@@ -21,6 +21,16 @@ cd frontend && npm install && npm run dev
 docker compose up ocr   # the local text reader, on http://localhost:8080
 ```
 
+On a Mac, the text reader is much faster run natively, on the GPU, than in Docker, which has
+no GPU and keeps a 4 GB VM in memory. On an 8 GB Mac the Docker VM swaps, and a page can take
+minutes and time out ("The local text reader failed"). Run it natively instead (same port, so
+the backend finds it):
+
+```sh
+brew install llama.cpp
+llama-server -hf noctrex/LightOnOCR-2-1B-GGUF:Q8_0 --port 8080 --ctx-size 8192 --temp 0 --parallel 1 --cache-ram 0
+```
+
 `make check` runs every linter and test. `make schema` regenerates the JSON Schema, TypeScript types and fixtures after a change to `backend/app/models/lesson.py`.
 
 ## Self-hosting

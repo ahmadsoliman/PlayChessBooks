@@ -38,6 +38,8 @@ services:
     command: >
       -hf ${OCR_HF_MODEL:-noctrex/LightOnOCR-2-1B-GGUF:Q8_0}
       --host 0.0.0.0 --port 8080 --ctx-size 8192 --temp 0 --threads ${OCR_THREADS:-4}
+      --parallel 1 --cache-ram 0
+    # One page at a time, and no RAM prompt cache: see docker-compose.yml.
     volumes:
       # llama.cpp downloads -hf models into the Hugging Face cache, so keep all of ~/.cache
       # (as in docker-compose.yml); a narrower mount re-downloads the model on every recreate.
