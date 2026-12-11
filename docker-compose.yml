@@ -17,6 +17,12 @@ services:
     command: >
       -hf ${OCR_HF_MODEL:-noctrex/LightOnOCR-2-1B-GGUF:Q8_0}
       --host 0.0.0.0 --port 8080 --ctx-size 8192 --temp 0
+      --parallel 1 --cache-ram 0
+    # One page at a time (--parallel 1): the image encoder blocks the server, so parallel
+    # pages only queue behind each other and time out. --cache-ram 0 turns off llama.cpp's
+    # RAM prompt cache (8 GiB by default). Every page is a new image, so it never helps,
+    # but it grows until Docker Desktop's VM (4 GiB on a default Mac) swaps and a page
+    # takes minutes.
     # Published on localhost only, so a backend run on the host (uvicorn, the
     # default OCR_URL http://localhost:8080) can reach it. No API key is set.
     ports: ["127.0.0.1:8080:8080"]
