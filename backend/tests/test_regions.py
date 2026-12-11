@@ -96,3 +96,54 @@ def test_split_lesson_reads_only_the_largest_lesson_of_a_photo() -> None:
     assert layout.text is not None
     # The text is the first lesson's, not the whole page below the first diagram.
     assert layout.text.height < boxes[1][1] - boxes[0][3]
+
+
+def two_column_book_page(gutter: int) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
+    """A page set like most printed chess books: two justified columns with a narrow gutter,
+    a running head across both, and a diagram at the top of each column with text below."""
+    from PIL import ImageDraw
+
+    w, h, margin = 1100, 1600, 100
+    col_w = (w - 2 * margin - gutter) // 2
+    page = Image.new("RGB", (w, h), "white")
+    d = ImageDraw.Draw(page)
+    d.rectangle((margin, 40, w - margin, 52), fill="black")  # the running head
+    boxes = []
+    for c, fen in enumerate([F, G]):
+        x0 = margin + c * (col_w + gutter)
+        diagram = render_diagram(fen, square=40)
+        x = x0 + (col_w - diagram.width) // 2
+        page.paste(diagram, (x, 120))
+        boxes.append((x, 120, x + diagram.width, 120 + diagram.height))
+        for y in range(160 + diagram.height, h - margin, 24):  # justified lines of text
+            for wx in range(x0, x0 + col_w, 50):
+                d.rectangle((wx, y, min(wx + 44, x0 + col_w), y + 12), fill="black")
+    return page, boxes
+
+
+def test_two_columns_with_a_narrow_gutter() -> None:
+    page, boxes = two_column_book_page(gutter=14)
+    found = detect_regions(page)
+    assert len(found.columns) == 2
+    assert [r.kind for r in found.regions] == ["lesson", "lesson"]
+    left, right = found.regions
+    assert near(left.board_box, boxes[0]) and near(right.board_box, boxes[1])
+    # Each lesson keeps to its own column.
+    assert left.boxes[0][2] < found.columns[1][0] + 15
+    assert right.boxes[0][0] > found.columns[0][1] - 15
+
+
+def test_diagrams_side_by_side_in_one_column() -> None:
+    from PIL import ImageDraw
+
+    page = Image.new("RGB", (1100, 1600), "white")
+    d = ImageDraw.Draw(page)
+    page.paste(render_diagram(F, square=40), (150, 150))
+    page.paste(render_diagram(G, square=40), (600, 150))
+    for y in range(520, 1400, 24):  # full-width text below both
+        d.rectangle((100, y, 1000, y + 12), fill="black")
+    found = detect_regions(page)  # used to fail comparing the boards' numpy corners
+    assert len(found.regions) == 2
+    left, right = found.regions
+    assert left.board_box[0] < right.board_box[0]
+    assert left.boxes[0][2] < right.board_box[0] and right.boxes[0][0] > left.board_box[2]
