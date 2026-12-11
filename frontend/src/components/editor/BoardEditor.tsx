@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The board editor (PRD §22): used on /board and as the position review in the import flow.
 import type { Piece, Role } from '@lichess-org/chessground/types'
-import { createElement, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   buildFen,
   castlingAllowed,
@@ -109,9 +109,7 @@ export function BoardEditor({
             className="tray-piece h-11 w-11 rounded-md p-1 lg:h-10 lg:w-10 ring-1 ring-transparent hover:bg-hover hover:ring-rule focus-visible:outline-2 focus-visible:outline-ink aria-pressed:ring-ink"
             onClick={() => pick({ role, color })}
           >
-            <span className="cg-wrap" aria-hidden="true">
-              {createElement('piece', { className: `${color} ${role}` })}
-            </span>
+            <TrayPiece color={color} role={role} />
           </button>
         )
       })}
@@ -340,4 +338,21 @@ export function BoardEditor({
       </div>
     </div>
   )
+}
+
+/**
+ * A chessground piece drawn outside the board. The cburnett theme styles `piece` elements,
+ * which React warns about as an unknown tag, so the element is made with the DOM API.
+ */
+function TrayPiece({ color, role }: { color: Color; role: Role }) {
+  const wrap = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const piece = document.createElement('piece')
+    piece.className = `${color} ${role}`
+    el.replaceChildren(piece)
+    return () => piece.remove()
+  }, [color, role])
+  return <span ref={wrap} className="cg-wrap" aria-hidden="true" />
 }
