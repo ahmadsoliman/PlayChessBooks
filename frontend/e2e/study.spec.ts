@@ -102,6 +102,7 @@ test('explore off-book moves and come back', async ({ page }) => {
   await expect(page.getByTestId('move-tree')).toBeVisible()
   // Play 1...Kc7 by clicking the king, then c7.
   const board = page.locator('cg-board')
+  await expect(board).toBeVisible()
   const box = (await board.boundingBox())!
   const sq = (file: number, rank: number) => ({
     x: box.x + (file + 0.5) * (box.width / 8),

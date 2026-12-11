@@ -70,9 +70,12 @@ test('import a page, find it in the library, group it and copy its PGN', async (
   await moved.getByText('More').click()
   await moved.getByRole('button', { name: 'Copy PGN' }).click()
   await expect(moved.getByRole('button', { name: 'PGN copied' })).toBeVisible()
-  const clip = (await page.evaluate('navigator.clipboard.readText()')) as string
-  expect(clip).toContain('[White "Nakamura"]')
-  expect(clip).toContain('17. Kg6 1-0')
+  // Only Chromium lets a test read the clipboard.
+  if (browserName === 'chromium') {
+    const clip = (await page.evaluate('navigator.clipboard.readText()')) as string
+    expect(clip).toContain('[White "Nakamura"]')
+    expect(clip).toContain('17. Kg6 1-0')
+  }
 
   // Still there after a reload: stored in IndexedDB.
   await page.reload()

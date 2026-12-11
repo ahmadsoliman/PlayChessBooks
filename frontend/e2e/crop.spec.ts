@@ -71,12 +71,16 @@ test('the photo can be cropped to the lesson before it is read', async ({ page }
 
   await dragGrip(page, 'nw', 0.25, 0.5)
   await dragGrip(page, 'e', -0.25, 0)
-  await expect(cropper).toHaveAttribute('data-crop', /^0\.25\d*,0\.5\d*,0\.75\d*,1\.000$/)
+  // Within a hundredth: a drag lands on whole device pixels (3 per CSS pixel on an iPhone).
+  const crop = async () => (await cropper.getAttribute('data-crop'))!.split(',').map(Number)
+  const near = (want: number[]) => async () =>
+    (await crop()).every((got, i) => Math.abs(got - want[i]) < 0.01)
+  await expect.poll(near([0.25, 0.5, 0.75, 1])).toBe(true)
 
   // The arrow keys move the whole crop; it stops at the photo's edge.
   await page.getByTestId('crop-frame').focus()
   for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp')
-  await expect(cropper).toHaveAttribute('data-crop', /^0\.25\d*,0\.35\d*,0\.75\d*,0\.85\d*$/)
+  await expect.poll(near([0.25, 0.35, 0.75, 0.85])).toBe(true)
 
   await page.getByRole('button', { name: 'Read the page' }).click()
   // Only the cropped part is sent and shown in the review.

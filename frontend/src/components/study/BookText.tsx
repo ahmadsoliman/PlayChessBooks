@@ -33,7 +33,7 @@ export function MoveChip({
       data-node-id={n.id}
       aria-current={current ? 'step' : undefined}
       onClick={() => goTo(n.id)}
-      className={`mx-0.5 rounded px-1 py-0.5 whitespace-nowrap transition-colors hover:bg-hover ${
+      className={`mx-0.5 scroll-mt-14 scroll-mb-4 rounded px-1 py-0.5 whitespace-nowrap transition-colors hover:bg-hover ${
         bold ? 'font-bold' : ''
       } ${current ? 'bg-marker text-on-marker shadow-[0_0_0_2px_var(--marker)] hover:bg-marker' : ''}`}
     >
