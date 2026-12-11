@@ -81,6 +81,22 @@ test('guess the move', async ({ page }) => {
   await expect(current(page)).toHaveText('1... Ke7')
 })
 
+test('guess the move can auto-play the book reply', async ({ page }) => {
+  await page.goto('/lesson/sample')
+  await openOptions(page)
+  await page.getByLabel('Guess the move as').filter({ visible: true }).check()
+  // Guess mode turns Auto-play into an on/off toggle for the other side's replies.
+  const toggle = page.getByRole('button', { name: 'Auto-play replies' }).filter({ visible: true })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Show the move' }).click()
+  await expect(current(page)).toHaveText('1... Ke7')
+  // White's book reply follows on its own, then the board waits for the next guess.
+  await expect(current(page)).toHaveText('2. Kg5?')
+  await expect(page.getByText('Your guess:')).toBeVisible()
+})
+
 test('explore off-book moves and come back', async ({ page }) => {
   await page.goto('/lesson/sample?mode=explore')
   await expect(page.getByTestId('move-tree')).toBeVisible()

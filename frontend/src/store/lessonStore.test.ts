@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fixture from '../fixtures/bishop-vs-pawns.lesson.json'
 import { node } from '../lib/tree'
 import type { Lesson } from '../types/lesson'
-import { awaitingGuess, currentFen, useLesson } from './lessonStore'
+import { awaitingGuess, currentFen, replyDue, useLesson } from './lessonStore'
 
 const s = () => useLesson.getState()
 const cur = () => node(s().tree!, s().currentId)
@@ -116,6 +116,48 @@ describe('guess the move', () => {
     s().home()
     s().setGuess({ enabled: true, side: 'black' })
     expect(awaitingGuess(s())).toBe(false)
+  })
+})
+
+describe('auto-play replies in guess the move', () => {
+  afterEach(() => s().setAutoplay({ reply: false }))
+
+  it("plays the other side's book move after a guess and keeps the feedback", () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().setAutoplay({ reply: true })
+    s().playMove('d7c7') // wrong guess, book move 1...Ke7
+    expect(cur().san).toBe('Ke7')
+    expect(replyDue(s())).toBe(true)
+    s().playReply()
+    expect(cur().san).toBe('Kg5')
+    expect(s().guessFeedback?.kind).toBe('miss')
+    expect(replyDue(s())).toBe(false) // Black's turn: wait for the next guess
+    expect(awaitingGuess(s())).toBe(true)
+  })
+
+  it('replies after "Show the move" too', () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().setAutoplay({ reply: true })
+    s().skipGuess()
+    expect(replyDue(s())).toBe(true)
+  })
+
+  it('does nothing when off, or when the user steps back', () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().playMove('d7e7')
+    expect(replyDue(s())).toBe(false)
+    s().setAutoplay({ reply: true }) // turning it on answers the waiting reply
+    expect(replyDue(s())).toBe(true)
+    s().playReply()
+    s().prev()
+    expect(cur().san).toBe('Ke7')
+    expect(replyDue(s())).toBe(false)
+  })
+
+  it('stops a running play-through when guess mode turns on', () => {
+    s().setAutoplay({ running: true })
+    s().setGuess({ enabled: true })
+    expect(s().autoplay.running).toBe(false)
   })
 })
 

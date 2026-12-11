@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect } from 'react'
 import { node } from '../lib/tree'
-import { awaitingGuess, useLesson } from '../store/lessonStore'
+import { awaitingGuess, replyDue, useLesson } from '../store/lessonStore'
 
 /** Step through the current line; pause on comments, forks and guesses (PRD §10.3). */
 export function useAutoplay() {
   const running = useLesson((s) => s.autoplay.running)
   const delay = useLesson((s) => s.autoplay.delayMs)
   const currentId = useLesson((s) => s.currentId)
+  const due = useLesson(replyDue)
   useEffect(() => {
     if (!running) return
     const id = setTimeout(() => {
@@ -22,4 +23,11 @@ export function useAutoplay() {
     }, delay)
     return () => clearTimeout(id)
   }, [running, delay, currentId])
+
+  // Guess the move: after the user's guess, play the book's reply for the other side.
+  useEffect(() => {
+    if (!due) return
+    const id = setTimeout(() => useLesson.getState().playReply(), delay)
+    return () => clearTimeout(id)
+  }, [due, delay, currentId])
 }

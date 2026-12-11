@@ -46,7 +46,13 @@ export interface LessonState {
   temp: TempLine | null
   guess: { enabled: boolean; side: Color }
   guessFeedback: GuessFeedback | null
-  autoplay: { running: boolean; delayMs: number }
+  /**
+   * running: step through the line. reply: with Guess the move on, play the book's reply for
+   * the other side after each guess (the toolbar shows this toggle instead of Auto-play).
+   */
+  autoplay: { running: boolean; delayMs: number; reply: boolean }
+  /** The node after which the book's reply is due (set by a guess or "Show the move"). */
+  replyAfter: string | null
   refHighlight: RefHighlight | null
   /** Draw the author's ideas (arrows and squares from the comments) on the board. */
   showIdeas: boolean
@@ -70,6 +76,8 @@ export interface LessonState {
   setGuess: (g: Partial<LessonState['guess']>) => void
   skipGuess: () => void
   setAutoplay: (a: Partial<LessonState['autoplay']>) => void
+  /** Play the book's reply after a guess, keeping the guess feedback on screen. */
+  playReply: () => void
   setRefHighlight: (h: RefHighlight | null) => void
   setShowIdeas: (v: boolean) => void
 }
@@ -86,7 +94,8 @@ const initial = {
   temp: null,
   guess: { enabled: false, side: 'white' as Color },
   guessFeedback: null,
-  autoplay: { running: false, delayMs: 1500 },
+  autoplay: { running: false, delayMs: 1500, reply: false },
+  replyAfter: null as string | null,
   refHighlight: null,
   showIdeas: true,
 }
@@ -98,6 +107,7 @@ export const useLesson = create<LessonState>()((set, get) => {
     if (!tree || !tree.byId.has(id)) return
     set({
       currentId: id,
+      replyAfter: null,
       temp: null,
       refHighlight: null,
       revealedMain: Math.max(revealedMain, anchorIndex(tree, id)),
@@ -117,6 +127,8 @@ export const useLesson = create<LessonState>()((set, get) => {
         mode: isPositionOnly(lesson) || !lesson.root.children.length ? 'explore' : 'study',
         currentId: lesson.root.id,
         guess: { enabled: false, side: turnOf(lesson.startFen) },
+        // The reply toggle is a preference: keep it across lessons.
+        autoplay: { ...initial.autoplay, reply: get().autoplay.reply },
       })
       if (nodeId) goTo(nodeId)
     },
@@ -226,6 +238,7 @@ export const useLesson = create<LessonState>()((set, get) => {
           },
         })
         goTo(main.id)
+        set({ replyAfter: main.id })
         return
       }
       if (book) {
@@ -241,16 +254,39 @@ export const useLesson = create<LessonState>()((set, get) => {
       if (s.temp) goTo(s.temp.baseId)
     },
 
-    setGuess: (g) => set((s) => ({ guess: { ...s.guess, ...g }, guessFeedback: null })),
+    setGuess: (g) =>
+      set((s) => {
+        const guess = { ...s.guess, ...g }
+        // Guess mode swaps Auto-play for the reply toggle, so stop a running play-through.
+        const autoplay = guess.enabled ? { ...s.autoplay, running: false } : s.autoplay
+        return { guess, autoplay, guessFeedback: null }
+      }),
 
     skipGuess: () => {
       const s = get()
       if (!s.tree) return
       const main = node(s.tree, s.currentId).children[0]
-      if (main) goTo(main.id)
+      if (main) {
+        goTo(main.id)
+        set({ replyAfter: main.id })
+      }
     },
 
-    setAutoplay: (a) => set((s) => ({ autoplay: { ...s.autoplay, ...a } })),
+    setAutoplay: (a) =>
+      set((s) => ({
+        autoplay: { ...s.autoplay, ...a },
+        // Turning the reply on answers a move that is already waiting.
+        replyAfter: a.reply && !s.autoplay.reply ? s.currentId : s.replyAfter,
+      })),
+
+    playReply: () => {
+      const s = get()
+      if (!replyDue(s)) return
+      const { guessFeedback } = s
+      goTo(node(s.tree!, s.currentId).children[0].id)
+      set({ guessFeedback })
+    },
+
     setRefHighlight: (refHighlight) => set({ refHighlight }),
     setShowIdeas: (showIdeas) => set({ showIdeas }),
   }
@@ -282,4 +318,22 @@ export function awaitingGuess(
   if (!main || !main.isMainLine) return false
   const idx = s.tree.mainIndex.get(main.id) ?? 0
   return moverOf(main) === s.guess.side && idx > s.revealedMain
+}
+
+/**
+ * Guess the move with the reply toggle on: the user has just guessed (or been shown) a move,
+ * and the next book move is the other side's main-line reply.
+ */
+export function replyDue(
+  s: Pick<
+    LessonState,
+    'tree' | 'currentId' | 'temp' | 'guess' | 'mode' | 'autoplay' | 'replyAfter'
+  >,
+): boolean {
+  if (!s.tree || !s.guess.enabled || !s.autoplay.reply || s.mode !== 'study' || s.temp) {
+    return false
+  }
+  if (s.replyAfter !== s.currentId) return false
+  const next = node(s.tree, s.currentId).children[0]
+  return !!next && next.isMainLine && moverOf(next) !== s.guess.side
 }

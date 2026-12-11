@@ -18,6 +18,9 @@ export function StudyToolbar() {
   )
 }
 
+const pill =
+  'rounded-full border border-line px-3 py-0.5 font-medium hover:bg-hover aria-pressed:border-marker aria-pressed:bg-marker aria-pressed:text-on-marker'
+
 function ToolbarItems() {
   const guess = useLesson((s) => s.guess)
   const setGuess = useLesson((s) => s.setGuess)
@@ -47,15 +50,27 @@ function ToolbarItems() {
         </select>
       </label>
       <span className="flex items-center gap-1.5">
-        <button
-          onClick={() => setAutoplay({ running: !autoplay.running })}
-          className="rounded-full border border-line px-3 py-0.5 font-medium hover:bg-hover aria-pressed:border-marker aria-pressed:bg-marker aria-pressed:text-on-marker"
-          aria-pressed={autoplay.running}
-        >
-          {autoplay.running ? '❚❚ Pause' : '▶ Auto-play'}
-        </button>
+        {guess.enabled ? (
+          // Guess mode: a toggle that plays the book's reply after each guess.
+          <button
+            onClick={() => setAutoplay({ reply: !autoplay.reply })}
+            className={pill}
+            aria-pressed={autoplay.reply}
+            title="Play the other side's book move after your guess"
+          >
+            ▶ Auto-play replies
+          </button>
+        ) : (
+          <button
+            onClick={() => setAutoplay({ running: !autoplay.running })}
+            className={pill}
+            aria-pressed={autoplay.running}
+          >
+            {autoplay.running ? '❚❚ Pause' : '▶ Auto-play'}
+          </button>
+        )}
         <select
-          aria-label="Auto-play speed"
+          aria-label={guess.enabled ? 'Reply speed' : 'Auto-play speed'}
           value={autoplay.delayMs}
           onChange={(e) => setAutoplay({ delayMs: Number(e.target.value) })}
           className="rounded-lg border border-line bg-surface px-1.5 py-0.5"
