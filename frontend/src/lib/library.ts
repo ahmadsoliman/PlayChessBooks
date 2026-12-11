@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { db } from './db'
 import { forgetResume } from './resume'
+import { repo } from './repo'
 import { keepStorage } from './storage'
 import type { Group, Lesson } from '../types/lesson'
 
@@ -18,49 +18,35 @@ const now = () => new Date().toISOString()
 const newId = () => crypto.randomUUID()
 
 export async function saveLesson(lesson: Lesson): Promise<Lesson> {
-  await db.lessons.put(lesson)
-  void keepStorage()
+  await repo().putLesson(lesson)
+  if (repo().kind === 'local') void keepStorage()
   return lesson
 }
 
-export const getLesson = (id: string) => db.lessons.get(id)
+export const getLesson = (id: string) => repo().getLesson(id)
 
-export async function listLessons(): Promise<Lesson[]> {
-  return (await db.lessons.orderBy('createdAt').reverse().toArray()) as Lesson[]
-}
+export const listLessons = () => repo().listLessons()
 
-export const listGroups = () => db.groups.orderBy('order').toArray()
+export const listGroups = () => repo().listGroups()
 
 export async function createGroup(name: string): Promise<Group> {
-  const last = await db.groups.orderBy('order').last()
+  const groups = await listGroups()
   const group: Group = {
     id: newId(),
     name: name.trim(),
     createdAt: now(),
-    order: (last?.order ?? -1) + 1,
+    order: (groups.at(-1)?.order ?? -1) + 1,
   }
-  await db.groups.add(group)
+  await repo().putGroups([group])
   return group
 }
 
-export const renameGroup = (id: string, name: string) => db.groups.update(id, { name: name.trim() })
+export const renameGroup = (id: string, name: string) => repo().renameGroup(id, name.trim())
 
 /** Deleting a group keeps its lessons; they become ungrouped. */
-export async function deleteGroup(id: string): Promise<void> {
-  await db.transaction('rw', db.groups, db.lessons, async () => {
-    await db.lessons
-      .where('groupId')
-      .equals(id)
-      .modify((l) => {
-        l.groupId = null
-      })
-    await db.groups.delete(id)
-  })
-}
+export const deleteGroup = (id: string) => repo().deleteGroup(id)
 
-// modify() with a function: Dexie's typed update() can't handle the recursive Lesson type.
-const changeLesson = (id: string, fn: (l: Lesson) => void) =>
-  db.lessons.where('id').equals(id).modify(fn)
+const changeLesson = (id: string, fn: (l: Lesson) => void) => repo().changeLesson(id, fn)
 
 export const moveLesson = (id: string, groupId: string | null) =>
   changeLesson(id, (l) => {
@@ -73,7 +59,7 @@ export const renameLesson = (id: string, title: string) =>
   })
 
 export async function deleteLesson(id: string): Promise<void> {
-  await db.lessons.delete(id)
+  await repo().deleteLesson(id)
   await forgetResume(id)
 }
 
@@ -94,10 +80,8 @@ export async function importAll(data: unknown): Promise<{ lessons: number; group
     throw new Error('This file is not a PlayChessBooks backup.')
   }
   const lessons = b.lessons.filter((l) => l && l.schemaVersion === 1 && l.root && l.startFen)
-  await db.transaction('rw', db.groups, db.lessons, async () => {
-    await db.groups.bulkPut(b.groups!)
-    await db.lessons.bulkPut(lessons)
-  })
+  await repo().putGroups(b.groups)
+  await repo().putLessons(lessons)
   return { lessons: lessons.length, groups: b.groups.length }
 }
 

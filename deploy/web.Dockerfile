@@ -8,7 +8,12 @@ RUN npm ci
 COPY frontend/ ./
 # The public address, for link previews (og:image needs an absolute URL). Optional.
 ARG SITE_URL=""
-RUN SITE_URL="$SITE_URL" npm run build
+# Accounts: the Supabase project URL and its publishable key (public; never the secret key).
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+RUN test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" \
+ && SITE_URL="$SITE_URL" VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
+    VITE_SUPABASE_PUBLISHABLE_KEY="$VITE_SUPABASE_PUBLISHABLE_KEY" npm run build
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

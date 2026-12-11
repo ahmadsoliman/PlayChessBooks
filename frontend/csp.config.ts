@@ -4,6 +4,7 @@
 //   'wasm-unsafe-eval': Stockfish and pdf.js decoders are WebAssembly.
 //   style-src 'unsafe-inline': the board and React set inline styles.
 //   blob:/data: images: photo previews and the board's piece images.
+//   connect-src *.supabase.co: accounts and the library (Supabase Auth, Data API, Storage).
 export const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -11,7 +12,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://*.supabase.co",
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

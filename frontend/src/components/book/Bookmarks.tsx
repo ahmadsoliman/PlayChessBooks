@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Page bookmarks in the book viewer: one tap marks the page being read; the list jumps back.
-// They're kept with the book in this browser (lib/books.ts).
+// They're kept with the book in the user's library (lib/books.ts).
 import { useEffect, useRef } from 'react'
 
 const ICON_BUTTON =

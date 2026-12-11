@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The signed-in user's library in Supabase (supabase/migrations). Row Level Security lets a
+// user read and write only rows with their own user_id, and only files under their own folder
+// in the private book-files bucket; the user_id filters below are for the indexes, not safety.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Book } from './books'
+import type { Repo } from './repo'
+import type { Group, Lesson } from '../types/lesson'
+
+export const BOOK_BUCKET = 'book-files'
+/** The bucket's file_size_limit (and Supabase's free-plan upload limit). */
+export const MAX_BOOK_FILE = 50 * 1024 * 1024
+const PAGE = 1000 // PostgREST answers at most this many rows at once
+
+interface LessonRow {
+  id: string
+  group_id: string | null
+  title: string
+  data: Lesson
+}
+interface GroupRow {
+  id: string
+  name: string
+  sort_order: number
+  created_at: string
+}
+interface BookRow {
+  id: string
+  group_id: string | null
+  title: string
+  has_file: boolean
+  data: Book
+}
+
+const LESSON_COLS = 'id, group_id, title, data'
+const BOOK_COLS = 'id, group_id, title, has_file, data'
+
+/** The row's columns win over the copies inside `data` (a deleted group clears group_id). */
+const toLesson = (r: LessonRow): Lesson => ({
+  ...r.data,
+  id: r.id,
+  groupId: r.group_id,
+  title: r.title,
+})
+const toGroup = (r: GroupRow): Group => ({
+  id: r.id,
+  name: r.name,
+  order: r.sort_order,
+  createdAt: r.created_at,
+})
+const toBook = (r: BookRow): Book => ({
+  ...r.data,
+  id: r.id,
+  groupId: r.group_id ?? '',
+  title: r.title,
+  keepFile: r.has_file,
+})
+
+function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code })
+  return res.data
+}
+
+const FOREIGN_KEY = '23503'
+
+export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
+  const lessonRow = (l: Lesson) => ({
+    user_id: userId,
+    id: l.id,
+    group_id: l.groupId,
+    title: l.title,
+    created_at: l.createdAt,
+    data: l,
+  })
+  const bookRow = (b: Book) => ({
+    user_id: userId,
+    id: b.id,
+    fingerprint: b.fingerprint,
+    group_id: b.groupId || null,
+    title: b.title,
+    has_file: b.keepFile,
+    created_at: b.createdAt,
+    data: b,
+  })
+  const filePath = (bookId: string) => `${userId}/${encodeURIComponent(bookId)}.pdf`
+
+  async function all<T>(
+    table: string,
+    cols: string,
+    order: string,
+    ascending: boolean,
+  ): Promise<T[]> {
+    const out: T[] = []
+    for (let from = 0; ; from += PAGE) {
+      const rows = check(
+        await sb
+          .from(table)
+          .select(cols)
+          .eq('user_id', userId)
+          .order(order, { ascending })
+          .order('id')
+          .range(from, from + PAGE - 1),
+      ) as T[]
+      out.push(...rows)
+      if (rows.length < PAGE) return out
+    }
+  }
+
+  async function groupIds(): Promise<Set<string>> {
+    const rows = await all<{ id: string }>('groups', 'id', 'id', true)
+    return new Set(rows.map((r) => r.id))
+  }
+
+  async function upsertLessons(lessons: Lesson[]) {
+    for (let i = 0; i < lessons.length; i += 50) {
+      check(await sb.from('lessons').upsert(lessons.slice(i, i + 50).map(lessonRow)))
+    }
+  }
+
+  const getLesson = async (id: string) => {
+    const row = check(
+      await sb.from('lessons').select(LESSON_COLS).eq('user_id', userId).eq('id', id).maybeSingle(),
+    ) as LessonRow | null
+    return row ? toLesson(row) : undefined
+  }
+
+  const getBook = async (id: string) => {
+    const row = check(
+      await sb.from('books').select(BOOK_COLS).eq('user_id', userId).eq('id', id).maybeSingle(),
+    ) as BookRow | null
+    return row ? toBook(row) : undefined
+  }
+
+  const putBook = async (b: Book) => {
+    check(await sb.from('books').upsert(bookRow(b)))
+  }
+
+  return {
+    kind: 'cloud',
+    async putLesson(l) {
+      try {
+        await upsertLessons([l])
+      } catch (e) {
+        // Its group was deleted meanwhile (on another device): keep the lesson, ungrouped.
+        if ((e as { code?: string }).code !== FOREIGN_KEY) throw e
+        await upsertLessons([{ ...l, groupId: null }])
+      }
+    },
+    async putLessons(lessons) {
+      if (!lessons.length) return
+      const known = await groupIds()
+      await upsertLessons(
+        lessons.map((l) => (l.groupId && !known.has(l.groupId) ? { ...l, groupId: null } : l)),
+      )
+    },
+    getLesson,
+    listLessons: async () =>
+      (await all<LessonRow>('lessons', LESSON_COLS, 'created_at', false)).map(toLesson),
+    async changeLesson(id, fn) {
+      const l = await getLesson(id)
+      if (!l) return
+      fn(l)
+      await this.putLesson(l)
+    },
+    async deleteLesson(id) {
+      check(await sb.from('lessons').delete().eq('user_id', userId).eq('id', id))
+    },
+
+    listGroups: async () =>
+      (await all<GroupRow>('groups', 'id, name, sort_order, created_at', 'sort_order', true)).map(
+        toGroup,
+      ),
+    async putGroups(groups) {
+      if (!groups.length) return
+      const rows = groups.map((g) => ({
+        user_id: userId,
+        id: g.id,
+        name: g.name,
+        sort_order: g.order,
+        created_at: g.createdAt,
+      }))
+      check(await sb.from('groups').upsert(rows))
+    },
+    async renameGroup(id, name) {
+      check(await sb.from('groups').update({ name }).eq('user_id', userId).eq('id', id))
+    },
+    async deleteGroup(id) {
+      // The foreign key sets the group's lessons' group_id to null.
+      check(await sb.from('groups').delete().eq('user_id', userId).eq('id', id))
+    },
+
+    getBook,
+    listBooks: async () => (await all<BookRow>('books', BOOK_COLS, 'created_at', true)).map(toBook),
+    async bookByFingerprint(fp) {
+      const rows = check(
+        await sb
+          .from('books')
+          .select(BOOK_COLS)
+          .eq('user_id', userId)
+          .eq('fingerprint', fp)
+          .order('created_at')
+          .limit(1),
+      ) as BookRow[]
+      return rows[0] ? toBook(rows[0]) : undefined
+    },
+    putBook,
+    async changeBook(id, fn) {
+      const b = await getBook(id)
+      if (!b) return
+      fn(b)
+      await putBook(b)
+    },
+    async deleteBook(id) {
+      const b = await getBook(id)
+      if (b?.keepFile) check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
+      check(await sb.from('books').delete().eq('user_id', userId).eq('id', id))
+    },
+    async getBookFile(id) {
+      const res = await sb.storage.from(BOOK_BUCKET).download(filePath(id))
+      return res.error ? undefined : res.data
+    },
+    async setBookFile(id, file) {
+      if (file) {
+        if (file.size > MAX_BOOK_FILE) {
+          throw new Error('This PDF is larger than 50 MB, so it can’t be kept with the book.')
+        }
+        const pdf =
+          file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
+        check(
+          await sb.storage
+            .from(BOOK_BUCKET)
+            .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' }),
+        )
+      } else {
+        check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
+      }
+      check(
+        await sb
+          .from('books')
+          .update({ has_file: Boolean(file) })
+          .eq('user_id', userId)
+          .eq('id', id),
+      )
+    },
+
+    async getSetting<T>(key: string) {
+      const row = check(
+        await sb
+          .from('user_settings')
+          .select('value')
+          .eq('user_id', userId)
+          .eq('key', key)
+          .maybeSingle(),
+      ) as { value: T } | null
+      return row?.value ?? undefined
+    },
+    async putSettings(entries) {
+      if (!entries.length) return
+      const rows = entries.map((e) => ({ user_id: userId, key: e.key, value: e.value }))
+      check(await sb.from('user_settings').upsert(rows))
+    },
+    async deleteSetting(key) {
+      check(await sb.from('user_settings').delete().eq('user_id', userId).eq('key', key))
+    },
+  }
+}

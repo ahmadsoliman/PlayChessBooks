@@ -10,6 +10,9 @@ services:
       dockerfile: deploy/web.Dockerfile
       args:
         SITE_URL: ${SITE_URL:-}
+        # Public values, built into the frontend (see .env.example).
+        VITE_SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in .env}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY in .env}
     ports: ["80:80", "443:443"]
     environment:
       DOMAIN: ${DOMAIN:-:80}

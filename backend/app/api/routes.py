@@ -12,7 +12,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from pydantic.alias_generators import to_camel
 
-from app.api.deps import Services, get_services
+from app.api.deps import LOCAL_USER, Services, get_services, require_user
+from app.auth import User
 from app.jobs import RateLimiter
 from app.metrics import METRICS
 from app.models.lesson import Lesson
@@ -121,6 +122,16 @@ def styles() -> list[str]:
     return list(STYLES)
 
 
+CurrentUser = Annotated[User, Depends(require_user)]
+
+
+def _client_key(request: Request, user: User, trust_proxy: bool) -> str:
+    """Rate limits and the Gemini cap count per account (per IP when accounts are off)."""
+    if user is LOCAL_USER:
+        return _client_ip(request, trust_proxy)
+    return f"user:{user.id}"
+
+
 def _client_ip(request: Request, trust_proxy: bool) -> str:
     if trust_proxy and (fwd := request.headers.get("x-forwarded-for")):
         return fwd.split(",")[0].strip()
@@ -138,6 +149,7 @@ async def _read_upload(
     services: Services,
     image: UploadFile,
     style: str,
+    user: User,
     limiter: RateLimiter | None = None,
 ) -> bytes | JSONResponse:
     """Shared checks for uploads: style, rate limit, size."""
@@ -145,7 +157,7 @@ async def _read_upload(
     if style not in STYLES:
         return _error(400, "BAD_REQUEST", f"Unknown book style: {style}.")
     limiter = limiter or services.limiter
-    if not limiter.allow(_client_ip(request, settings.trust_proxy_headers)):
+    if not limiter.allow(_client_key(request, user, settings.trust_proxy_headers)):
         return _error(429, "RATE_LIMITED", "Too many pages for now. Please try again later.")
     limit = settings.max_upload_mb * 1024 * 1024
     data = await image.read(limit + 1)
@@ -160,15 +172,18 @@ async def _read_upload(
 async def board(
     request: Request,
     services: Annotated[Services, Depends(get_services)],
+    user: CurrentUser,
     image: Annotated[UploadFile, File()],
     style: Annotated[str, Form()] = "figurine-wb",
 ) -> BoardView | JSONResponse:
     """Read only the board, for the position review (PRD §22.3). The image stays in memory."""
-    data = await _read_upload(request, services, image, style, services.board_limiter)
+    data = await _read_upload(request, services, image, style, user, services.board_limiter)
     if isinstance(data, JSONResponse):
         return data
     try:
-        readers = services.readers_for(_client_ip(request, services.settings.trust_proxy_headers))
+        readers = services.readers_for(
+            _client_key(request, user, services.settings.trust_proxy_headers)
+        )
         result = await asyncio.wait_for(
             read_board(data, readers, STYLES[style]), services.settings.job_timeout_s
         )
@@ -196,12 +211,13 @@ async def board(
 async def extract(
     request: Request,
     services: Annotated[Services, Depends(get_services)],
+    user: CurrentUser,
     image: Annotated[UploadFile, File()],
     style: Annotated[str, Form()] = "figurine-wb",
     start_fen: Annotated[str | None, Form(alias="startFen")] = None,
     text_layer: Annotated[str | None, Form(alias="textLayer")] = None,
 ) -> JobCreated | JSONResponse:
-    data = await _read_upload(request, services, image, style)
+    data = await _read_upload(request, services, image, style, user)
     if isinstance(data, JSONResponse):
         return data
     try:
@@ -215,7 +231,9 @@ async def extract(
         if problems:
             return _error(400, "BOARD_INVALID", " ".join(problems))
     try:
-        readers = services.readers_for(_client_ip(request, services.settings.trust_proxy_headers))
+        readers = services.readers_for(
+            _client_key(request, user, services.settings.trust_proxy_headers)
+        )
     except PipelineError as e:
         return _error(503, e.code, e.message)
     book_style = STYLES[style]
@@ -224,14 +242,17 @@ async def extract(
         source = LessonSource(payload, start_fen=start_fen, text_layer=items)
         return await analyze(source, readers, book_style, progress)
 
-    job = services.jobs.submit(data, runner)
+    job = services.jobs.submit(data, runner, owner=user.id)
     return JobCreated(job_id=job.id)
 
 
 @router.get("/jobs/{job_id}", response_model=JobView, response_model_exclude_none=True)
-def get_job(job_id: str, services: Annotated[Services, Depends(get_services)]) -> JobView:
+def get_job(
+    job_id: str, services: Annotated[Services, Depends(get_services)], user: CurrentUser
+) -> JobView:
     job = services.jobs.get(job_id)
-    if job is None:
+    # Another account's job looks the same as a missing one.
+    if job is None or job.owner != user.id:
         raise HTTPException(404, "Job not found or expired.")
     view = JobView(status=job.status, step=job.step, partial=job.partial)
     if job.analysis:
@@ -245,12 +266,13 @@ def get_job(job_id: str, services: Annotated[Services, Depends(get_services)]) -
 async def regions(
     request: Request,
     services: Annotated[Services, Depends(get_services)],
+    user: CurrentUser,
     image: Annotated[UploadFile, File()],
     style: Annotated[str, Form()] = "figurine-wb",
     text: Annotated[str | None, Form()] = None,
 ) -> RegionsView | JSONResponse:
     """Find the lessons on one book page (PRD §24.3). The page image stays in memory."""
-    data = await _read_upload(request, services, image, style, services.regions_limiter)
+    data = await _read_upload(request, services, image, style, user, services.regions_limiter)
     if isinstance(data, JSONResponse):
         return data
     try:

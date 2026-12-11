@@ -29,6 +29,7 @@ Runner = Callable[[bytes, Callable[[Step], None]], Awaitable[Analysis]]
 @dataclass
 class Job:
     id: str
+    owner: str = ""  # the account that started it; only it may read the result
     status: Status = "queued"
     step: Step | None = None
     analysis: Analysis | None = None
@@ -47,9 +48,9 @@ class JobStore:
         self.tasks: set[asyncio.Task[None]] = set()
         self.slots = asyncio.Semaphore(max_running)
 
-    def submit(self, data: bytes, runner: Runner) -> Job:
+    def submit(self, data: bytes, runner: Runner, owner: str = "") -> Job:
         self.purge()
-        job = Job(id=uuid.uuid4().hex)
+        job = Job(id=uuid.uuid4().hex, owner=owner)
         self.jobs[job.id] = job
         self.tmp.mkdir(parents=True, exist_ok=True)
         path = self.tmp / f"{job.id}.upload"

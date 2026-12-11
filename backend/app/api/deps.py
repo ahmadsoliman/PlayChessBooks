@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 
+from app.auth import AuthError, SupabaseAuth, User
 from app.jobs import JobStore, RateLimiter
 from app.pipeline.board import ChessQReader
 from app.pipeline.run import Readers
@@ -26,6 +28,8 @@ class Services:
     # Reading the board for the review step: separate from the lesson budget.
     board_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("60/hour"))
     gemini_per_ip: DailyCapPerKey = field(default_factory=lambda: DailyCapPerKey(100))
+    # Checks access tokens; None when SUPABASE_URL isn't set (see require_user).
+    auth: SupabaseAuth | None = None
 
     def readers_for(self, client: str) -> Readers:
         """The readers, with Gemini limited per client (GEMINI_DAILY_CAP_PER_IP)."""
@@ -58,9 +62,35 @@ def default_services(settings: Settings) -> Services:
         regions_limiter=RateLimiter(settings.regions_rate_limit_per_ip),
         board_limiter=RateLimiter(settings.board_rate_limit_per_ip),
         gemini_per_ip=DailyCapPerKey(settings.gemini_daily_cap_per_ip),
+        auth=build_auth(settings),
     )
+
+
+def build_auth(settings: Settings) -> SupabaseAuth | None:
+    if not settings.supabase_url:
+        return None
+    if not settings.supabase_publishable_key:
+        raise RuntimeError("SUPABASE_URL is set but SUPABASE_PUBLISHABLE_KEY is not.")
+    return SupabaseAuth(settings.supabase_url, settings.supabase_publishable_key)
 
 
 def get_services(request: Request) -> Services:
     services: Services = request.app.state.services
     return services
+
+
+LOCAL_USER = User(id="local")
+
+
+async def require_user(
+    request: Request, services: Annotated[Services, Depends(get_services)]
+) -> User:
+    """The signed-in user, from `Authorization: Bearer <access token>`; 401 without one."""
+    if services.auth is None:
+        if services.settings.auth_required:
+            raise AuthError(503, "AUTH_NOT_CONFIGURED", "Accounts are not set up on this server.")
+        return LOCAL_USER
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise AuthError(401, "AUTH_REQUIRED", "Please sign in to use this.")
+    return await services.auth.verify(token.strip())

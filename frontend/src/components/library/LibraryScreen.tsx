@@ -14,6 +14,8 @@ import {
   renameGroup,
 } from '../../lib/library'
 import { lastLessonId } from '../../lib/resume'
+import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
+import { repo } from '../../lib/repo'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
 import { SAMPLE_ID } from '../../lib/unsaved'
 import { listBooks, type Book } from '../../lib/books'
@@ -33,9 +35,19 @@ export function LibraryScreen() {
   const install = useInstallPrompt()
   const backupInput = useRef<HTMLInputElement>(null)
   const [kept, setKept] = useState(true)
+  const inBrowser = repo().kind === 'local'
   useEffect(() => {
-    void keepStorage().then(setKept)
-  }, [])
+    if (inBrowser) void keepStorage().then(setKept)
+  }, [inBrowser])
+  // A library saved in this browser before accounts: offer to move it into the account.
+  const [local, setLocal] = useState<LocalLibrary | null>(null)
+  const [moving, setMoving] = useState(false)
+  useEffect(() => {
+    if (!inBrowser)
+      void localLibrary()
+        .then(setLocal)
+        .catch(() => setLocal(null))
+  }, [inBrowser])
   const [query, setQuery] = useState('')
   const [lastId, setLastId] = useState<string | null>(null)
   useEffect(() => {
@@ -77,6 +89,26 @@ export function LibraryScreen() {
     }
   }
 
+  const onMoveLocal = async () => {
+    setMoving(true)
+    try {
+      const r = await moveLocalLibrary(repo())
+      setLocal(null)
+      setMessage(
+        `Moved ${r.lessons} lessons and ${r.books} books into your account.` +
+          (r.pdfsLeftOut
+            ? ` ${r.pdfsLeftOut} kept PDF${r.pdfsLeftOut > 1 ? 's were' : ' was'} over 50 MB and stayed out; open ${r.pdfsLeftOut > 1 ? 'them' : 'it'} again from your computer.`
+            : ''),
+      )
+      setBooks(await listBooks())
+      await refresh()
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Could not move the lessons. Please try again.')
+    } finally {
+      setMoving(false)
+    }
+  }
+
   const shown = (lessons ?? []).filter((l) => lessonMatches(l, groups, query))
   const sections: { group: Group | null; items: Lesson[] }[] = [
     ...groups.map((g) => ({ group: g, items: shown.filter((l) => l.groupId === g.id) })),
@@ -97,7 +129,28 @@ export function LibraryScreen() {
         )}
       </TopBar>
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-5">
-        {!kept && isIosBrowserTab() && lessons && lessons.length > 0 && (
+        {local && (
+          <div
+            role="note"
+            data-testid="local-library"
+            className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm"
+          >
+            <p className="mr-auto text-ink-soft">
+              This browser still has {local.lessons} lesson{local.lessons === 1 ? '' : 's'}
+              {local.books ? ` and ${local.books} book${local.books === 1 ? '' : 's'}` : ''} saved
+              before accounts. Move them into your account to keep them on every device.
+            </p>
+            <button
+              type="button"
+              disabled={moving}
+              onClick={() => void onMoveLocal()}
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
+            >
+              {moving ? 'Moving…' : 'Move to my account'}
+            </button>
+          </div>
+        )}
+        {inBrowser && !kept && isIosBrowserTab() && lessons && lessons.length > 0 && (
           <p
             role="note"
             data-testid="storage-hint"
@@ -197,8 +250,9 @@ export function LibraryScreen() {
 
         <footer className="mt-10 border-t border-line pt-4 text-sm text-ink-soft">
           <p>
-            Lessons are stored only in this browser. Clearing the site's data deletes them, so keep
-            a backup.
+            {inBrowser
+              ? "Lessons are stored only in this browser. Clearing the site's data deletes them, so keep a backup."
+              : 'Your lessons are saved in your account. You can also keep a backup file.'}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button className={BUTTON} onClick={onBackup}>

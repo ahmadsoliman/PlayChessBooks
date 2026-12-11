@@ -1,0 +1,86 @@
+# Accounts and the library in Supabase
+
+The app needs an account. The landing page (`/`) and `/about` are open to everyone; every other
+screen (library, import, board editor, PDF books, lessons, share links) shows the sign-in form in
+place, and opens once the user is in.
+
+## What is stored where
+
+| Data | Where | Who can read it |
+| --- | --- | --- |
+| Lessons (the whole lesson JSON) | `public.lessons` | its owner |
+| Groups | `public.groups` | its owner |
+| PDF books: pages scanned, borders, bookmarks, last page | `public.books` | its owner |
+| Reading positions ("continue where you left off") | `public.user_settings` | its owner |
+| PDFs the user chose to keep | Storage bucket `book-files` (private), `<user id>/<book id>.pdf`, PDF only, 50 MB max | its owner |
+| Photos and pages sent to be read | backend memory / tmpfs, deleted after reading | nobody |
+| Theme choice | browser `localStorage` | - |
+
+Schema and security rules: [`supabase/migrations/`](../supabase/migrations). Every table has Row
+Level Security with `select`, `insert`, `update` and `delete` policies for `authenticated` only,
+each checking `(select auth.uid()) = user_id` (update checks it before and after, so a row can't
+be handed to someone else). `anon` has no grants at all. Storage policies allow a user only the
+folder named after their own user id. Deleting a user deletes their rows (`on delete cascade`).
+
+## The backend
+
+`/api/v1/board`, `/extract`, `/jobs/{id}` and `/regions` need `Authorization: Bearer <access
+token>` of a signed-in user (`backend/app/auth.py`):
+
+- Tokens signed with an asymmetric key (ES256/RS256, the default for new projects) are checked
+  against the project's public keys (`/auth/v1/.well-known/jwks.json`, refreshed every 10
+  minutes): signature, `exp`, `iss` = `<SUPABASE_URL>/auth/v1`, `aud` = `authenticated`,
+  `role` = `authenticated`, not anonymous.
+- Tokens signed with the legacy shared secret (HS256) are checked by Supabase Auth itself
+  (`GET /auth/v1/user`), so the backend never holds the JWT secret.
+- A job's result is only given to the account that started it. Rate limits and the Gemini cap
+  count per account.
+- Without `SUPABASE_URL` the backend answers 503 to these endpoints, unless `AUTH_REQUIRED=false`
+  (local development only).
+
+`/api/v1/health` and `/api/v1/styles` stay public; `/api/v1/metrics` keeps its own token.
+
+## Settings
+
+| Variable | Where | Value |
+| --- | --- | --- |
+| `SUPABASE_URL` | backend, `.env` | `https://<project ref>.supabase.co` |
+| `SUPABASE_PUBLISHABLE_KEY` | backend, `.env` | `sb_publishable_...` (public) |
+| `AUTH_REQUIRED` | backend | `true` (default). `false` only for local development without Supabase |
+| `VITE_SUPABASE_URL` | frontend build, `frontend/.env` | same as `SUPABASE_URL` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | frontend build | same publishable key |
+
+Never put the secret key or the `service_role` key anywhere in this app: nothing needs it, and a
+`VITE_` variable ends up in the browser. The production compose file passes `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` from `.env` to the frontend build.
+
+## Supabase dashboard settings
+
+In the project's dashboard (Authentication):
+
+1. **URL Configuration:** set *Site URL* to the app's address (e.g. `https://chess.example.com`)
+   and add *Redirect URLs* for every address the app runs on, e.g.
+   `http://localhost:5173/**`, `http://localhost:4173/**` and `https://chess.example.com/**`.
+   The confirmation and password-reset emails link back to `/library`.
+2. **Sign In / Providers > Email:** keep *Confirm email* on. Keep *Allow anonymous sign-ins* off
+   (the app and the backend refuse anonymous users anyway).
+3. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is
+   meant for testing. Before inviting people, set up your own SMTP server.
+4. Optional: **Attack Protection > Leaked password protection** (paid plans) and a CAPTCHA.
+
+## Moving a library saved in the browser
+
+Libraries saved before accounts stay in the browser's IndexedDB. After signing in, the library
+shows "Move to my account": it copies groups, lessons, books, reading positions and kept PDFs
+(up to 50 MB each) into the account, then clears the browser's copy.
+
+## Tests
+
+- `backend/tests/test_auth.py`: real ES256 tokens against a stand-in JWKS (good, expired,
+  wrong key, wrong issuer or audience, anonymous, `alg: none`), job ownership, per-account
+  limits, the HS256 path.
+- `frontend/src/lib/cloudRepo.test.ts`: the library against an in-memory stand-in for
+  supabase-js with the database's rules (own rows only, foreign keys).
+- e2e: built with `VITE_FAKE_AUTH=1`, a stand-in sign-in that keeps the library in the
+  browser (`e2e/fixtures/signed-in.json`); `e2e/auth.spec.ts` checks the gate itself.
+  `VITE_FAKE_AUTH` is fixed at build time and must never be set for a real build.

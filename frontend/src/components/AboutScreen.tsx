@@ -19,7 +19,10 @@ export function AboutScreen() {
         <section>
           <h2 className="font-book text-xl font-semibold">Privacy</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>No account. Your lessons are stored only in this browser.</li>
+            <li>
+              You need an account to use the app. Your lessons, books, bookmarks and the PDFs you
+              choose to keep are saved in your account, and only you can open them.
+            </li>
             <li>
               Photos are sent to the server to be read and are deleted right after, whether the
               reading works or not. They are never stored or logged.

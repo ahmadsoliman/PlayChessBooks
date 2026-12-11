@@ -216,9 +216,15 @@ export function BookViewer({ initial }: { initial: Book }) {
   const onAdjust = (region: BookRegion, box: PageBox) =>
     void updateRegion({ ...region, parts: [{ ...region.parts[0], box }, ...region.parts.slice(1)] })
 
+  const [keepError, setKeepError] = useState<string | null>(null)
   const onKeep = async (keep: boolean) => {
-    await keepFile(book.id, keep ? open.file : null)
-    setBook((b) => ({ ...b, keepFile: keep }))
+    setKeepError(null)
+    try {
+      await keepFile(book.id, keep ? open.file : null)
+      setBook((b) => ({ ...b, keepFile: keep }))
+    } catch (e) {
+      setKeepError(e instanceof Error ? e.message : 'Could not save the PDF. Please try again.')
+    }
   }
 
   const pages = useMemo(
@@ -322,10 +328,15 @@ export function BookViewer({ initial }: { initial: Book }) {
                     className="mt-1"
                   />
                   <span>
-                    Keep this PDF in this browser ({sizeMb} MB), so it opens without choosing it
-                    again
+                    Keep this PDF in your account ({sizeMb} MB), so it opens on any device without
+                    choosing it again
                   </span>
                 </label>
+                {keepError && (
+                  <p role="alert" className="mt-2 text-red-800">
+                    {keepError}
+                  </p>
+                )}
                 <button
                   className="mt-3 text-red-800 underline underline-offset-2"
                   onClick={() => {

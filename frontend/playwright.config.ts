@@ -10,9 +10,12 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     // The PWA service worker would hide API requests from page.route() mocks.
     serviceWorkers: 'block',
+    // Signed in with the stand-in account (VITE_FAKE_AUTH): the library stays in the browser.
+    // e2e/auth.spec.ts starts signed out.
+    storageState: 'e2e/fixtures/signed-in.json',
   },
   webServer: {
-    command: 'npm run build && npx vite preview --port 4173 --strictPort',
+    command: 'VITE_FAKE_AUTH=1 npm run build && npx vite preview --port 4173 --strictPort',
     port: 4173,
     reuseExistingServer: !process.env.CI,
   },

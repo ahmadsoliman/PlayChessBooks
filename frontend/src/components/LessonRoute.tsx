@@ -46,7 +46,7 @@ export function LessonRoute({ id }: { id: string }) {
         <p className="text-lg">
           {id === SHARED_ID
             ? 'This share link is broken or incomplete.'
-            : "This lesson is not in this browser's library."}
+            : 'This lesson is not in your library.'}
         </p>
         <Link to="/library" className="mt-4 inline-block underline">
           Back to the library
