@@ -13,7 +13,13 @@ from app.auth import AuthError, SupabaseAuth, User
 from app.jobs import JobStore, RateLimiter
 from app.pipeline.board import ChessQReader
 from app.pipeline.run import Readers
-from app.providers.text_readers import CappedReader, DailyCapPerKey, TextReader, build_readers
+from app.providers.text_readers import (
+    PAID_READERS,
+    CappedReader,
+    DailyCapPerKey,
+    TextReader,
+    build_readers,
+)
 from app.settings import Settings
 
 
@@ -32,13 +38,14 @@ class Services:
     auth: SupabaseAuth | None = None
 
     def readers_for(self, client: str) -> Readers:
-        """The readers, with Gemini limited per client (GEMINI_DAILY_CAP_PER_IP)."""
+        """The readers, with paid ones (Gemini, LlamaParse) limited per client
+        (GEMINI_DAILY_CAP_PER_IP)."""
         r = self.readers()
 
         def cap(reader: TextReader) -> TextReader:
             return (
                 CappedReader(reader, self.gemini_per_ip, client)
-                if reader.name == "gemini"
+                if reader.name in PAID_READERS
                 else reader
             )
 
