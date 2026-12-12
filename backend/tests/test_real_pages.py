@@ -78,17 +78,29 @@ def test_side_to_move_from_the_first_move(name: str) -> None:  # pragma: no cove
     assert STYLE.side_to_move(placement, None, first_move, first_san) == side
 
 
-OCR_OUT = sorted(p.stem for p in (PAGES / "ocr-out").glob("*.md")) if ANSWERS else []
+# Saved raw readings, one folder per reader: ocr-out/ (local OCR model), llamaparse-out/.
+READINGS = (
+    sorted(
+        f"{p.parent.name}/{p.stem}"
+        for out in ("ocr-out", "llamaparse-out")
+        for p in (PAGES / out).glob("*.md")
+    )
+    if ANSWERS
+    else []
+)
 
 
-@pytest.mark.skipif(not OCR_OUT, reason="no saved OCR output")
-@pytest.mark.parametrize("name", OCR_OUT)
-def test_saved_ocr_output_gives_the_main_line(name: str) -> None:  # pragma: no cover
-    """What the OCR model really read (ocr-out/, saved from a run), with its quirks: bold as
-    headings or lost, kings read as bishops, every piece as a LaTeX letter, NAGs set apart.
+@pytest.mark.skipif(not READINGS, reason="no saved reader output")
+@pytest.mark.parametrize("reading", READINGS)
+def test_saved_reading_gives_the_main_line(reading: str) -> None:  # pragma: no cover
+    """What a reader really read (saved with `bench_text --save`), with its quirks. Local OCR:
+    bold as headings or lost, kings read as bishops, every piece as a LaTeX letter, NAGs set
+    apart. LlamaParse: only the square of a move bold, bold moves inside brackets, a king
+    read as a rook, a made-up piece on a pawn move, a made-up diagram caption.
     The whole tree must still match the book; only a lone piece in a sentence ("the ending
     of Q vs R") can't be told from such a reading."""
-    doc = STYLE.normalize(parse_markdown((PAGES / "ocr-out" / f"{name}.md").read_text()))
+    name = reading.split("/")[1]
+    doc = STYLE.normalize(parse_markdown((PAGES / f"{reading}.md").read_text()))
     got = parse_notation(start_fen(name), doc).game
     expected = golden(name)
     assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]

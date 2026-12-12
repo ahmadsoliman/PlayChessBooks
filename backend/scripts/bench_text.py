@@ -2,12 +2,14 @@
 """Benchmark a text reader on pages with ground truth (M4-10).
 
 Usage:
-    uv run python -m scripts.bench_text DIR [--reader local_ocr|gemini|llamaparse]
+    uv run python -m scripts.bench_text DIR [--reader local_ocr|gemini|llamaparse] [--save OUT]
 
 DIR holds pairs ``name.png`` (a full page or just its text) + ``name.md`` (the expected
 markdown of the text below the diagram). Prints SAN
 token accuracy, bold-run F1 and seconds per page. Real book pages are
 copyrighted: keep them outside the repository (fixtures-private/).
+``--save OUT`` writes each raw reading to ``OUT/name.md`` (e.g. pages/llamaparse-out/), so
+tests can replay a reader's real quirks offline.
 """
 
 from __future__ import annotations
@@ -91,14 +93,18 @@ def text_crop(img: Image.Image) -> Image.Image:
         return img
 
 
-async def run(directory: Path, kind: str) -> None:
+async def run(directory: Path, kind: str, save: Path | None = None) -> None:
     reader = make_reader(kind)
+    if save is not None:
+        save.mkdir(parents=True, exist_ok=True)
     rows = []
     for png in sorted(directory.glob("*.png")):
         truth = png.with_suffix(".md").read_text(encoding="utf-8")
         start = time.perf_counter()
         got = await reader.read_markdown(text_crop(Image.open(png)))
         seconds = time.perf_counter() - start
+        if save is not None:
+            (save / png.with_suffix(".md").name).write_text(got, encoding="utf-8")
         exp_t, got_t = san_tokens(truth), san_tokens(got)
         acc = lcs(exp_t, got_t) / max(len(exp_t), 1)
         bold = f1(bold_spans(parse_markdown(truth)), bold_spans(parse_markdown(got)))
@@ -117,8 +123,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("directory", type=Path)
     ap.add_argument("--reader", choices=["local_ocr", "gemini", "llamaparse"], default="local_ocr")
+    ap.add_argument("--save", type=Path, help="write each raw reading to SAVE/name.md")
     args = ap.parse_args()
-    asyncio.run(run(args.directory, args.reader))
+    asyncio.run(run(args.directory, args.reader, args.save))
 
 
 if __name__ == "__main__":

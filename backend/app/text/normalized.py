@@ -117,8 +117,33 @@ def _heading_to_bold(m: re.Match[str]) -> str:
 _BOLD_RE = re.compile(r"\*\*(.+?)\*\*|__(.+?)__", re.DOTALL)
 
 
+# LlamaParse sometimes bolds only the square of a move: "**1** K**g6** **3...**K**h8**".
+_PIECE_BEFORE_BOLD = re.compile(rf"(?<![A-Za-z0-9])([KQRBN{UNKNOWN_PIECE}])\*\*{_SQUARE_AHEAD}")
+_BOLD_GAP = re.compile(r"\*\*([ \t]+)\*\*(?=\S)")
+
+
+def _rejoin_split_bold(md: str) -> str:
+    """Pull a piece letter left outside a bold move back in, then merge bold runs that only
+    a space (or nothing) separates, so "**1** K**g6** K**h8**" reads as "**1 Kg6 Kh8**"."""
+    md = _PIECE_BEFORE_BOLD.sub(r"**\1", md)
+    md = md.replace("****", "")
+    return _BOLD_GAP.sub(r"\1", md)
+
+
+def _unbold_inside_brackets(runs: list[Run]) -> None:
+    """A move in brackets is an alternative, never the game's own move. Readers sometimes
+    bold one anyway ("(or 3 **Bd5+ Kh8**)"); such a run is plain text."""
+    depth = 0
+    for r in runs:
+        if r.bold and depth > 0:
+            r.bold = False
+        depth = max(
+            0, depth + r.text.count("(") + r.text.count("[") - r.text.count(")") - r.text.count("]")
+        )
+
+
 def parse_markdown(md: str) -> NormalizedText:
-    md = normalize_text(md.replace("\r\n", "\n"))
+    md = _rejoin_split_bold(normalize_text(md.replace("\r\n", "\n")))
     # OCR models often write bold lines (the moves played, the game's caption) as markdown
     # headings. A heading is bold text; keep it bold.
     md = re.sub(r"^#{1,6}[ \t]*(.*?)[ \t]*$", _heading_to_bold, md, flags=re.MULTILINE)
@@ -139,5 +164,14 @@ def parse_markdown(md: str) -> NormalizedText:
         # Single-star italics are kept as plain text.
         for r in runs:
             r.text = re.sub(r"(?<!\*)\*(?!\*)", "", r.text)
-        paragraphs.append([r for r in runs if r.text])
+        _unbold_inside_brackets(runs)
+        merged: list[Run] = []
+        for r in runs:
+            if not r.text:
+                continue
+            if merged and merged[-1].bold == r.bold:
+                merged[-1].text += r.text
+            else:
+                merged.append(r)
+        paragraphs.append(merged)
     return NormalizedText(paragraphs)

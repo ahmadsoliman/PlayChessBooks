@@ -549,8 +549,10 @@ def line_san(line: Line) -> str:
 
 # Figurines that text readers confuse: the king and bishop icons look alike at small sizes
 # (LightOnOCR reads every king as a bishop on some books), and so do the king and queen.
-# X is a piece the reader could not tell at all (`normalized.UNKNOWN_PIECE`).
-_LOOKALIKES = {"B": "K", "K": "BQ", "Q": "K", "X": "KQRBN"}
+# LlamaParse has read a black king as a rook. A lookalike is only tried when the move as
+# printed is illegal or the moves after it are. X is a piece the reader could not tell at
+# all (`normalized.UNKNOWN_PIECE`).
+_LOOKALIKES = {"B": "K", "K": "BQR", "Q": "K", "R": "K", "X": "KQRBN"}
 _RESOLVE_BUDGET = 50_000  # positions tried by `resolve_lookalikes` before it gives up
 
 
@@ -558,6 +560,9 @@ def _readings(san: str) -> list[str]:
     """The SAN as printed first, then each lookalike reading of its piece letters."""
     if san[0] in "KQRBNX":
         heads, body = [san[0], *_LOOKALIKES.get(san[0], "")], san[1:]
+        # A pawn move with a piece icon the reader made up ("10 Kd6" for "10 d6"); tried last.
+        if re.fullmatch(r"[a-h][1-8][+#]?", body):
+            heads.append("")
     else:
         heads, body = [""], san
         # A pawn reaching the last rank with its new piece lost ("d8" for "d8♕").

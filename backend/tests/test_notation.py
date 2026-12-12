@@ -356,3 +356,30 @@ def test_lenient_without_moves_keeps_the_text() -> None:
     assert not result.game.variations
     assert result.game.headers["White"] == "Smith"
     assert [n.kind for n in result.notes] == ["noMainLine"]
+
+
+def test_piece_left_outside_the_bold_is_rejoined() -> None:
+    """LlamaParse bolds only the square: "**1** K**e2** K**d7** **2...**K**c7**"."""
+    doc = parse_markdown("A draw after **1** K**e2** K**d7** **2 h4** K**c7** and so on.")
+    assert [r.text for r in doc.paragraphs[0] if r.bold] == ["1 Ke2 Kd7 2 h4 Kc7"]
+    doc = parse_markdown("**1 e4** **1...**N**f6**")
+    assert [(r.text, r.bold) for r in doc.paragraphs[0]] == [("1 e4 1...Nf6", True)]
+
+
+def test_bold_inside_brackets_is_an_alternative() -> None:
+    g = parse("**1 e4 e5** (or 1...**c5 2 Nf3**) **2 Nf3**")
+    assert [m.uci() for m in g.mainline_moves()] == ["e2e4", "e7e5", "g1f3"]
+    after_e4 = g.variations[0]
+    assert [v.san() for v in after_e4.variations] == ["e5", "c5"]
+
+
+def test_made_up_piece_on_a_pawn_move_is_dropped() -> None:
+    # "2 Kd6" is illegal (the rook checks along the 6th rank); the pawn move d6 blocks it.
+    g = parse("**1...Rh6+ 2 Kd6**", "8/8/2K5/3P4/8/8/8/k6r b - - 0 1")
+    assert [m.uci() for m in g.mainline_moves()] == ["h1h6", "d5d6"]
+
+
+def test_king_read_as_rook_is_repaired() -> None:
+    # The rook on c7 is pinned by the rook on c6, so "Rd7" can only be the king.
+    g = parse("**1 Rc6 Rd7**", "2k5/2r5/4R3/2KP4/8/8/8/8 w - - 0 1")
+    assert [m.uci() for m in g.mainline_moves()] == ["e6c6", "c8d7"]

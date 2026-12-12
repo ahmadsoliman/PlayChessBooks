@@ -54,8 +54,30 @@ client timeout. What the model wrote, and what the parser does about it now:
 - **Long runs:** requests now cap the output at 2,048 tokens, so a reader that loops on a
   line can't hold the server for minutes.
 
-Saved OCR output goes in `fixtures-private/pages/ocr-out/<name>.md`. `test_saved_ocr_output_gives_the_main_line`
-checks it without running the model.
+### LlamaParse (agentic tier, 2026-12-12)
+
+| Page | SAN accuracy | Bold F1 | Seconds |
+|---|---|---|---|
+| bacrot-chabanon | 1.000 | 0.889 | 12.5 |
+| bishop-wrong-rook-pawn | 0.167 | 0.000 | 7.9 |
+| dublan-jobava | 1.000 | 0.889 | 7.3 |
+| mikhalevski-matikozian | 1.000 | 1.000 | 10.9 |
+| pavia-vilanova | 0.967 | 0.750 | 7.2 |
+
+Far better than local OCR on four pages. Its quirks, all handled now:
+
+- **Only the square bold** (`**1** K**g6** K**h8**`): the piece letter is pulled back into
+  the bold and touching bold runs are merged. This alone made the bishop page score 0.167.
+- **A bold move inside brackets** (`(or 3 **Bd5+ Kh8**)`): bold inside brackets is plain text.
+- **A king read as a rook** (`8...Rd7?` with the rook pinned): R and K are lookalikes now.
+- **A made-up piece on a pawn move** (`10 Kd6` for `10 d6`): a pawn move to the same square
+  is tried last when the piece move is illegal.
+- **A made-up diagram caption** and a dropped `1-0`: the prompt now asks it not to.
+
+Saved readings go in `fixtures-private/pages/<reader>-out/<name>.md` (`ocr-out`,
+`llamaparse-out`); write them with `uv run python -m scripts.bench_text DIR --reader llamaparse
+--save DIR/llamaparse-out`. `test_saved_reading_gives_the_main_line` checks every saved
+reading without running the reader.
 
 `backend/tests/test_real_pages.py` runs these checks. The whole-page test needs a text reader:
 
