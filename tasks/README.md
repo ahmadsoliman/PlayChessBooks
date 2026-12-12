@@ -15,6 +15,7 @@ These files are the build plan for the [PRD](../docs/PRD.md). There is one file 
 | [M9-board-editor.md](M9-board-editor.md) | Board editor page and position review in the import flow | M3, M7 |
 | [M10-landing-page.md](M10-landing-page.md) | Landing page with animated feature demos | M7, M9 |
 | [M11-pdf-book-import.md](M11-pdf-book-import.md) | Whole-book PDF viewer with lesson outlines; shared import pipeline for photos and PDF regions | M9, M10 |
+| [M12-library-editor-analysis.md](M12-library-editor-analysis.md) | Library sorting and collapsing, header tools, saved passwords, board photo camera and crop, drag from trays, Explore variations and Copy PGN, analysis board, full games, graded computer levels | M9–M11 |
 
 ## Conventions
 

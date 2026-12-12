@@ -361,7 +361,7 @@ type Group = { id: string; name: string; createdAt: string; order: number };
 - Engine files are loaded lazily when first turned on.
 
 ### Explore mode
-- Free play from any position in the lesson. User moves that are not in the book create a temporary "your line" branch shown in a different color. It is not saved.
+- Free play from any position in the lesson. User moves that are not in the book are added to the move tree as "your moves", shown in a different color; every variation tried is kept (§25.4).
 - **Play from here** starts Play vs computer from the current position.
 - "Back to book" button returns to the last book position.
 
@@ -456,7 +456,7 @@ A training ground, not a test. The user usually plays it after the Study lesson,
 ### 12.1 Starting a game
 - Starts from the lesson's diagram position by default, or from any position via **Play from here** (Study and Explore).
 - The user picks **which side to play**: White or Black, independent of who moves first. If the computer's side is to move, it moves first.
-- Computer strength: a slider from easy to full strength, using Stockfish's `UCI_LimitStrength` / `UCI_Elo` or skill level. Default: full strength, because the point is to test the position.
+- Computer strength: a slider from easy to full strength, using Stockfish's skill level with a depth limit (graded levels, §25.4). Default: full strength, because the point is to test the position.
 - The board is oriented to the user's side by default, and can be flipped at any time.
 
 ### 12.2 During the game
@@ -488,6 +488,7 @@ Endgame tablebase lookups for positions with ≤ 7 pieces (e.g. the Lichess tabl
 - Library home lists groups (one level, like folders) and ungrouped lessons. Each card shows a mini board of the start position, title, side to move and date.
 - Create, rename, delete groups; move lessons between groups by drag (desktop) or a "Move to" menu (mobile).
 - Rename and delete lessons.
+- Sort by name or date, collapse groups, icon actions (§25.2).
 - Storage: IndexedDB via Dexie. One store each for `lessons`, `groups`, `settings`.
 
 ## 15. Tech stack and licensing
@@ -609,8 +610,9 @@ v1 ships one style. Contributors add more with a fixture page and its expected P
 | M9 | Board editor and position review (§22) | A position can be set up by hand, from a FEN or from a board photo, and opened in Explore or Play; every import is reviewed in the editor before the text is read |
 | M10 | Landing page (§23) | `/` explains the app with animated demos built from the real board and sample lesson, and every call to action opens a working part of the app; the library moves to `/library` |
 | M11 | Whole-book PDF import (§24) | A PDF opens in the book viewer with every lesson outlined; one click turns a region into a Study lesson or loads its position in Explore, both through the position review; photos and PDF regions share one import pipeline |
+| M12 | Library, editor and analysis upgrades (§25) | Library sorts and collapses groups; header has Analysis, Play and Set up a position; saved passwords fill; board photos can be taken and cropped; tray pieces drag onto the board; Explore keeps every variation with Copy PGN; computer levels are graded |
 
-Detailed tasks for each milestone are in `tasks/M0-…M11-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
+Detailed tasks for each milestone are in `tasks/M0-…M12-….md`. (There is no M8: the number was kept free for v1 hardening work.) Doing the frontend first (M1–M2) against a hand-made fixture lets the learning experience be tested before the AI pipeline is ready.
 
 ## 21. Decisions log and remaining questions
 
@@ -840,3 +842,56 @@ Mobile: pdf.js renders one page at a time at screen size, pages off screen are r
 
 ### 24.11 Not in M11
 Whole-book batch conversion, EPUB, lessons that span two diagrams, reading diagram fonts from the text layer, a layout model, detection in the browser, other book styles (the region rules are tuned for the reference style; two-column books are handled, but unusual layouts may need manual borders).
+
+## 25. Library, editor and analysis upgrades (M12)
+
+Added 2026-12-12 at the user's request. Fourteen changes in four areas. The rule for all of them: **build on code that already exists** rather than adding new components; each item below names what it reuses. Tasks are in `tasks/M12-library-editor-analysis.md`.
+
+### 25.1 Navigation
+- The signed-in header (`TopBar`) gets the app's tools as links, in this order: **Analysis**, **Play**, **Set up a position**, **Library**, then About, Sign out and the theme toggle. On phones the tool links fold into a **Menu** button so the bar fits one line.
+- The landing page and the signed-out header show **none** of these app links (no Library, no Set up a position, no Analysis, no Play): only About and Sign in. The landing page body does not link to `/library` or `/board` either.
+- New routes: `/analysis` (Explore on the starting position, §25.4) and `/play` (a full game against Stockfish from the starting position, §25.4). Both need an account like every other app screen; both accept `?fen=` to start from another position.
+- Reuses: `TopBar`, `NAV_LINK`, the router, `openPosition`/`boardOnlyLesson` and the existing lesson screen.
+
+### 25.2 Library page (`/library`)
+| Change | Detail | Reuses |
+|---|---|---|
+| Top buttons | Only **Import a page** and **Open a PDF book**, the same size side by side. "Set up a position" moves to the header (§25.1) | `Link`, button tokens |
+| Search row | The search field, then **New group** to its right. New group opens an inline name field with **Create** and **Cancel** (Esc also cancels) | `NewGroup` |
+| Continue | Under the search row, right-aligned, a real button: "Continue: *lesson title*" | `lastLessonId()` |
+| Sort | One **Sort** menu for groups and the lessons inside them: Newest first (default), Oldest first, Name A–Z, Name Z–A. Groups sort by `createdAt` and name; "Not in a group" always comes last. The choice is kept in the account settings (`library:sort`) | `repo().putSettings` |
+| Collapse | Each group heading has a chevron that hides or shows its lessons; one **Collapse all / Expand all** button next to Sort. Collapsed groups are kept in the account settings (`library:collapsed`). A search expands every group while it is active, so matches are never hidden | |
+| Group actions | **Open book** (for a book's group), **Rename** and **Delete** become icon buttons at the right end of the group heading, with tooltips and aria-labels. Delete still asks once ("Delete group? Lessons are kept") | `renameGroup`, `deleteGroup` |
+| Lesson actions | **Rename** and **Delete** become small icon buttons right-aligned on the lesson's title row. "More" keeps **Move to** and **Copy PGN** | `renameLesson`, `deleteLesson` |
+
+### 25.3 Accounts, import and board photos
+- **Saved passwords:** the sign-in and sign-up forms must let the browser's password manager fill and save the email and password. The email field gets `name="email"`, `id`, and `autocomplete="username"` (password managers key on *username*, an email works as one); the password gets `name="password"`, `id`, and `current-password` / `new-password`. The form gets `method="post"` and `action` (never used: submit is handled in JS) so Safari treats it as a login form, and the email field keeps its value when switching between sign in and sign up.
+- **New group while importing:** the Group menu on `/import` gets a last option **New group…**. Choosing it shows an inline name field with Create and Cancel; Create makes the group (`createGroup`) and selects it. Reuses `NewGroup` from the library (moved to a shared `GroupPicker`/`NewGroupForm` component).
+- **Camera for board images:** the board image box on `/board` gets **Take a photo** (`<input capture="environment">`, as on `/import`) next to choosing a file. After any image is picked (photo, file, drop or paste), the **crop frame** appears first, as on the page import, and **Read the board** sends only the cropped part. Reuses `PhotoCropper`, `lib/crop.ts` (`cropImage`) and `readBoard`.
+
+### 25.4 Board editor, Explore and Play
+- **Drag pieces from the trays** (§22): a piece in a tray can be dragged straight onto a square, as well as tapped to pick it and then tapping squares. A dropped or tapped piece **replaces** whatever stands on the square. Reuses chessground's own `dragNewPiece` (the way the Lichess editor does it), so no drag code of our own. This reverses the M9 note that dragging from the palette was dropped.
+- **Explore keeps every variation:** moves played in Explore that are not in the book are no longer one throw-away "your line". They are added to the lesson's move tree as **your moves**: every line you try is kept, alternatives branch like the book's variations, and the move tree shows the book moves and your moves together (yours in violet, as before). Clicking any move goes there; ← → and the other step keys work in your lines too. **Delete this line** removes the variation from the current move onward; **Clear my moves** removes them all.
+  - Saved lessons keep your moves in the account settings (`explore:<lessonId>`: a flat list of `{id, parentId, uci}`), so they come back when the lesson opens again. Unsaved positions, the sample and the analysis board keep them until the page is left (Copy PGN keeps them).
+  - Study mode is unchanged: it uses the book's tree only, and off-book moves there stay a temporary line.
+  - Reuses the lesson tree (`indexTree`, `node`, `pathTo`), `MoveTree`/`InlineLine`, the step keys and `useGameEnd`.
+- **Copy PGN in Explore:** a button under the move tree copies the book moves and your moves as one PGN, your lines as variations. Reuses `lessonToPgn` on the lesson with the merged tree.
+- **Game result banner:** in Explore the result banner (checkmate, stalemate, draw) moves from the top of the panel to the end, after the moves and the "Your line" box. Reuses `GameEndNotice`.
+- **Analysis board:** **Analysis** in the header opens Explore on the starting position (`/analysis`), with the engine, the move tree and Copy PGN. Reuses `boardOnlyLesson` and the lesson screen.
+- **Full game vs Stockfish:** **Play** in the header opens Play vs computer from the starting position (`/play`): pick a side and a strength, play a whole game. At the end, **Analyse in Explore** opens the game's moves in Explore as your line, so it can be checked with the engine. Reuses `playStore`, `PlayPanel` and the end card.
+- **Computer strength:** checked on 2026-12-12 with `frontend/scripts/engine-strength.mjs` (70 positions, Stockfish 19 lite, moves scored by a depth-12 search). The old levels changed the engine's moves but were not graded: Beginner (skill 0, 100 ms) lost 69 centipawns a move on average, about the same as Expert 2000 (63), and Club 1400 (`UCI_Elo`) lost more (83) than Beginner. The levels now use **skill level plus a depth limit** (as Lichess does), which grades them cleanly:
+
+| Level | Stockfish settings | Avg loss per move | Moves losing > 2 pawns |
+|---|---|---|---|
+| Beginner | Skill 0, depth 1 | 108 cp | 13 / 70 |
+| Casual | Skill 3, depth 3 | 66 cp | 7 / 70 |
+| Club | Skill 6, depth 5 | 58 cp | 3 / 70 |
+| Strong club | Skill 10, depth 8 | 53 cp | 3 / 70 |
+| Expert | Skill 14, depth 10 | 37 cp | 0 / 70 |
+| Master | Skill 18, depth 14, ≤ 0.9 s | 15 cp | 0 / 70 |
+| Full strength | Skill 20, 1.5 s | 9 cp | 0 / 70 |
+
+  Labels no longer quote Elo numbers, because the levels are not calibrated in Elo.
+
+### 25.5 Not in M12
+Saving your Explore moves into the lesson itself (they live in the settings), sharing them in share links, renaming or annotating your moves, saving Play games to the library, clocks.
