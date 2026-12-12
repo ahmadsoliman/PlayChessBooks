@@ -193,10 +193,12 @@ test('board editor: drag a piece from the tray, and a new piece replaces the old
   await page.mouse.move(a2.x, a2.y, { steps: 8 })
   await page.mouse.up()
   await expect(fen).toHaveValue('rnbqkbnr/pppppppp/8/8/4q3/8/qPPPPPPP/RNBQKBNR w KQkq - 0 1')
-  // Tap to place replaces too.
-  await page.getByRole('button', { name: 'black knight' }).click()
-  const b7 = await square(board, 'b7')
-  await page.mouse.click(b7.x, b7.y)
+  // Tap to place replaces too (clicks relative to the board, as in editor.spec.ts).
+  const knight = page.getByRole('button', { name: 'black knight' })
+  await knight.click()
+  await expect(knight).toHaveAttribute('aria-pressed', 'true')
+  const box = (await board.boundingBox())!
+  await board.click({ position: { x: 1.5 * (box.width / 8), y: 1.5 * (box.height / 8) } }) // b7
   await expect(fen).toHaveValue('rnbqkbnr/pnpppppp/8/8/4q3/8/qPPPPPPP/RNBQKBNR w KQkq - 0 1')
 })
 
