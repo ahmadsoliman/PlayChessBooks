@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
-// /book, /book/:id, /lesson/:id, /login, /signup.
+// /book, /book/:id, /lesson/:id, /sample, /login, /signup.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -12,11 +12,17 @@ export type Route =
   | { name: 'about' }
   | { name: 'board' }
   | { name: 'lesson'; id: string }
+  | { name: 'sample' }
   | { name: 'login'; signUp: boolean }
 
 export function parseRoute(path: string): Route {
   const m = path.match(/^\/lesson\/([^/]+)\/?$/)
-  if (m) return { name: 'lesson', id: decodeURIComponent(m[1]) }
+  if (m) {
+    const id = decodeURIComponent(m[1])
+    // Older links to /lesson/sample open the public sample too.
+    return id === 'sample' ? { name: 'sample' } : { name: 'lesson', id }
+  }
+  if (/^\/sample\/?$/.test(path)) return { name: 'sample' }
   const b = path.match(/^\/book(?:\/([^/]+))?\/?$/)
   if (b) return { name: 'book', id: b[1] ? decodeURIComponent(b[1]) : null }
   if (path.startsWith('/import/review')) return { name: 'review' }
@@ -50,6 +56,10 @@ export function useRoute(): Route {
   return parseRoute(path)
 }
 
-/** Screens anyone can open; every other one needs a signed-in account. */
+/** Screens anyone can open; every other one needs a signed-in account. The sample lesson is
+ * built into the app and uses no backend, so it is public too. */
 export const isPublic = (route: Route) =>
-  route.name === 'home' || route.name === 'about' || route.name === 'login'
+  route.name === 'home' ||
+  route.name === 'about' ||
+  route.name === 'login' ||
+  route.name === 'sample'
