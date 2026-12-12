@@ -7,9 +7,11 @@ import {
   bookFile,
   createBook,
   findBook,
+  keepFile,
   openBooks,
   type Book,
 } from '../../lib/books'
+import { MAX_BOOK_FILE } from '../../lib/cloudRepo'
 import { openPdf, PasswordNeeded } from '../../lib/pdf'
 import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
@@ -30,32 +32,56 @@ async function openFile(file: File, password?: string, expect?: Book): Promise<B
   return book
 }
 
+/** Keep the PDF in the user's account, so the book opens without choosing it again. */
+async function keepInAccount(book: Book, file: File, again = false): Promise<Book> {
+  if ((book.keepFile && !again) || file.size > MAX_BOOK_FILE) return book
+  try {
+    await keepFile(book.id, file)
+    return { ...book, keepFile: true }
+  } catch (e) {
+    // The book still opens; "Keep this PDF" in its Book menu can try again.
+    console.warn('Could not keep the PDF in the account', e)
+    return book
+  }
+}
+
 function PdfPicker({
   title,
   hint,
   onOpen,
   expect,
+  keepAgain = false,
 }: {
   title: string
   hint: string
   onOpen: (book: Book) => void
   expect?: Book
+  /** The kept PDF could not be loaded: keeping it uploads it again. */
+  keepAgain?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [locked, setLocked] = useState<{ file: File; wrong: boolean } | null>(null)
   const [password, setPassword] = useState('')
+  const [keep, setKeep] = useState(true)
+  const [saving, setSaving] = useState(false)
 
   const open = async (file: File, pw?: string) => {
     setBusy(true)
     setError(null)
     try {
-      onOpen(await openFile(file, pw, expect))
+      let book = await openFile(file, pw, expect)
+      if (keep) {
+        setSaving(true)
+        book = await keepInAccount(book, file, keepAgain)
+      }
+      onOpen(book)
     } catch (e) {
       if (e instanceof PasswordNeeded) setLocked({ file, wrong: e.wrong })
       else setError(e instanceof Error ? e.message : 'This file could not be opened.')
     } finally {
       setBusy(false)
+      setSaving(false)
     }
   }
   const { over, dropProps, onInputChange } = useFileDrop((f) => void open(f), {
@@ -76,7 +102,11 @@ function PdfPicker({
         }`}
       >
         <span className="font-book text-lg font-semibold">
-          {busy ? 'Opening the book…' : 'Drop a PDF here, or choose one'}
+          {saving
+            ? 'Keeping the PDF in your account…'
+            : busy
+              ? 'Opening the book…'
+              : 'Drop a PDF here, or choose one'}
         </span>
         <span className="text-sm text-ink-soft">
           The PDF stays on this device unless you choose to keep it in your account. Pages you look
@@ -91,6 +121,19 @@ function PdfPicker({
           disabled={busy}
           onChange={onInputChange}
         />
+      </label>
+      <label className="mt-3 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={keep}
+          disabled={busy}
+          onChange={(e) => setKeep(e.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          Keep this PDF in my account (up to {MAX_BOOK_FILE / 1024 / 1024} MB), so the book opens on
+          any device without choosing it again
+        </span>
       </label>
       {locked && (
         <form
@@ -134,6 +177,8 @@ function PdfPicker({
 export function BookScreen({ id }: { id: string | null }) {
   const [book, setBook] = useState<Book | null | 'missing'>(null)
   const [ready, setReady] = useState(() => Boolean(id && openBooks.has(id)))
+  // The book says its PDF is kept, but it could not be loaded from the account.
+  const [keptMissing, setKeptMissing] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -144,19 +189,22 @@ export function BookScreen({ id }: { id: string | null }) {
       if (!b) return setBook('missing')
       setBook(b)
       if (openBooks.has(id)) return setReady(true)
-      // A PDF the user kept in their account opens without asking for it again.
+      // A PDF the user kept in their account opens without asking for it again. Only ask the
+      // account for books whose PDF was kept: for the others there is nothing to load.
+      if (!b.keepFile) return
       const file = await bookFile(id)
-      if (file && live) {
-        try {
-          await openFile(
-            new File([file], `${b.title}.pdf`, { type: 'application/pdf' }),
-            undefined,
-            b,
-          )
-          if (live) setReady(true)
-        } catch {
-          // fall through to asking for the file
-        }
+      if (!live) return
+      if (!file) return setKeptMissing(true)
+      try {
+        await openFile(
+          new File([file], `${b.title}.pdf`, { type: 'application/pdf' }),
+          undefined,
+          b,
+        )
+        if (live) setReady(true)
+      } catch {
+        // fall through to asking for the file
+        if (live) setKeptMissing(true)
       }
     })()
     return () => {
@@ -191,9 +239,17 @@ export function BookScreen({ id }: { id: string | null }) {
         <TopBar />
         <PdfPicker
           title={book.title}
-          hint="Choose this book's PDF again to keep reading. It wasn't kept in your account."
+          hint={
+            keptMissing
+              ? "The PDF kept in your account couldn't be loaded. Choose this book's PDF again to keep reading."
+              : "Choose this book's PDF again to keep reading. It wasn't kept in your account."
+          }
           expect={book}
-          onOpen={() => setReady(true)}
+          keepAgain={keptMissing}
+          onOpen={(b) => {
+            setBook(b)
+            setReady(true)
+          }}
         />
       </div>
     )
