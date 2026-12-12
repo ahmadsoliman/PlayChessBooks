@@ -15,6 +15,8 @@ describe('parseRoute', () => {
     expect(parseRoute('/lesson/abc')).toEqual({ name: 'lesson', id: 'abc' })
     expect(parseRoute('/sample')).toEqual({ name: 'sample' })
     expect(parseRoute('/lesson/sample')).toEqual({ name: 'sample' })
+    expect(parseRoute('/analysis')).toEqual({ name: 'analysis' })
+    expect(parseRoute('/play')).toEqual({ name: 'play' })
     expect(parseRoute('/nope')).toEqual({ name: 'home' })
   })
 
@@ -22,5 +24,7 @@ describe('parseRoute', () => {
     expect(isPublic(parseRoute('/sample'))).toBe(true)
     expect(isPublic(parseRoute('/lesson/abc'))).toBe(false)
     expect(isPublic(parseRoute('/library'))).toBe(false)
+    expect(isPublic(parseRoute('/analysis'))).toBe(false)
+    expect(isPublic(parseRoute('/play'))).toBe(false)
   })
 })

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The landing page at / (PRD §23).
-import { useEffect, useState, type ReactNode } from 'react'
-import { useAuth } from '../../lib/auth'
-import { listLessons } from '../../lib/library'
+import { type ReactNode } from 'react'
 import { Link, TopBar } from '../TopBar'
 import { BookDemo, EditorDemo, PlayDemo, StudyDemo } from './FeatureDemos'
 import { HeroDemo } from './HeroDemo'
@@ -51,18 +49,10 @@ function Feature({
 }
 
 export function LandingScreen() {
-  const [hasLessons, setHasLessons] = useState(false)
-  const signedIn = useAuth().status === 'signedIn'
-  useEffect(() => {
-    if (!signedIn) return
-    listLessons()
-      .then((l) => setHasLessons(l.length > 0))
-      .catch(() => {})
-  }, [signedIn])
-
   return (
     <div className="min-h-dvh bg-page text-ink">
-      <TopBar />
+      {/* No app links here: Library, Analysis and the rest are in the signed-in header. */}
+      <TopBar landing />
 
       <main className="mx-auto max-w-6xl px-5">
         <section className="grid items-center gap-10 pt-6 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:gap-16 lg:pt-12">
@@ -85,11 +75,6 @@ export function LandingScreen() {
               <Link to="/book" className={SECONDARY}>
                 Open a PDF book
               </Link>
-              {hasLessons && (
-                <Link to="/library" className={SECONDARY}>
-                  Open your library
-                </Link>
-              )}
             </div>
             <p className="mt-5 text-sm text-ink-soft">
               Free and open source. No account, and your lessons stay in your browser.
@@ -177,12 +162,6 @@ export function LandingScreen() {
           <p>
             The editor tells you in plain words what makes a position illegal, then opens it for
             analysis or for a game against the computer.
-          </p>
-          <p>
-            <Link to="/board" className={QUIET}>
-              Set up a position
-            </Link>
-            <span className="ml-2 text-sm text-ink-soft">or upload a board image there</span>
           </p>
         </Feature>
 

@@ -25,6 +25,9 @@ const BookScreen = lazy(() =>
 const LessonRoute = lazy(() =>
   import('./components/LessonRoute').then((m) => ({ default: m.LessonRoute })),
 )
+const BoardRoute = lazy(() =>
+  import('./components/LessonRoute').then((m) => ({ default: m.BoardRoute })),
+)
 const AuthScreen = lazy(() =>
   import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen })),
 )
@@ -72,5 +75,7 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'lesson') return <LessonRoute key={route.id} id={route.id} />
   if (route.name === 'sample') return <LessonRoute key={SAMPLE_ID} id={SAMPLE_ID} />
   if (route.name === 'library') return <LibraryScreen />
+  if (route.name === 'analysis') return <BoardRoute mode="explore" />
+  if (route.name === 'play') return <BoardRoute mode="play" />
   return <LandingScreen />
 }

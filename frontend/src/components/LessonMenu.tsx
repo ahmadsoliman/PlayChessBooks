@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react'
+import { saveUserMoves } from '../hooks/useSaveUserMoves'
 import { useAuth } from '../lib/auth'
 import { copyText } from '../lib/clipboard'
 import { saveLesson } from '../lib/library'
@@ -36,7 +37,11 @@ export function LessonMenu() {
       <div className="absolute right-0 z-40 mt-1 flex w-56 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 shadow-float">
         <button
           className="rounded-lg px-2.5 py-2 text-left hover:bg-hover"
-          onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
+          onClick={async () => {
+            // With your Explore moves as variations, when they are on the board's tree.
+            const root = useLesson.getState().tree?.root ?? lesson.root
+            setCopied(await copyText(lessonToPgn({ ...lesson, root })))
+          }}
         >
           {copied ? 'PGN copied' : 'Copy PGN'}
         </button>
@@ -64,6 +69,8 @@ export function LessonMenu() {
               // The public sample can be open signed out: saving needs an account.
               if (!signedIn) return navigate('/signup')
               const saved = await saveLesson({ ...lesson, id: crypto.randomUUID() })
+              // Your Explore moves come along.
+              await saveUserMoves(saved.id, useLesson.getState().userMoves).catch(() => undefined)
               navigate(`/lesson/${saved.id}`, true)
             }}
           >

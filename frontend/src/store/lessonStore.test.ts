@@ -224,3 +224,69 @@ describe('a position without a book', () => {
     expect(s().mode).toBe('study')
   })
 })
+
+describe('your moves in Explore', () => {
+  it('keeps every line you try and steps through them', () => {
+    s().setMode('explore')
+    s().playMove('d7c6') // 1...Kc6, not in the book
+    s().playMove('h5g6') // 2. Kg6
+    expect(cur().san).toBe('Kg6')
+    s().home()
+    s().next() // the book's 1...Ke7 comes first
+    expect(cur().id).toBe('n1')
+    s().playMove('h5h6') // a second line of yours
+    expect(s().userMoves).toHaveLength(3)
+    // Both lines are still in the tree.
+    expect(s().tree!.root.children.map((c) => c.san)).toEqual(['Ke7', 'Kc6'])
+    s().prev()
+    expect(cur().id).toBe('n1')
+  })
+
+  it('plays an existing move instead of adding it twice', () => {
+    s().setMode('explore')
+    s().playMove('d7c6')
+    s().home()
+    s().playMove('d7c6')
+    s().home()
+    s().playMove('d7e7') // the book move
+    expect(s().userMoves).toHaveLength(1)
+    expect(cur().id).toBe('n1')
+  })
+
+  it('Study reads the book only and steps back to the book move', () => {
+    s().setMode('explore')
+    s().playMove('d7c6')
+    s().setMode('study')
+    expect(s().currentId).toBe(s().tree!.root.id)
+    expect(s().tree!.root.children).toHaveLength(1)
+    s().setMode('explore')
+    expect(s().tree!.root.children).toHaveLength(2)
+  })
+
+  it('keeps a line tried in Study when switching to Explore', () => {
+    s().playMove('d7c6') // Study: a temporary line
+    expect(s().temp).not.toBeNull()
+    s().setMode('explore')
+    expect(s().temp).toBeNull()
+    expect(cur().san).toBe('Kc6')
+  })
+
+  it('deletes a line and clears all your moves', () => {
+    s().setMode('explore')
+    s().playMove('d7c6')
+    s().playMove('h5g6')
+    s().deleteLine('u:1')
+    expect(s().userMoves).toEqual([])
+    expect(s().currentId).toBe(s().tree!.root.id)
+    s().playMove('d7c6')
+    s().clearUserMoves()
+    expect(s().tree!.root.children).toHaveLength(1)
+  })
+
+  it('adds a played game as your line', () => {
+    s().setMode('play')
+    const end = s().addLine('n0', ['d7c6', 'h5g6', 'c6d6'])
+    expect(end).toBe('u:3')
+    expect(s().addLine('n0', ['a1a2'])).toBeNull()
+  })
+})

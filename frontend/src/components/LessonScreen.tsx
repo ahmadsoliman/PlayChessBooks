@@ -6,6 +6,7 @@ import { useAnalysis } from '../hooks/useAnalysis'
 import { useAutoplay } from '../hooks/useAutoplay'
 import { useGameEnd } from '../hooks/useGameEnd'
 import { useKeyboard } from '../hooks/useKeyboard'
+import { useSaveUserMoves } from '../hooks/useSaveUserMoves'
 import { useUrlSync } from '../hooks/useUrlSync'
 import { useAuth } from '../lib/auth'
 import { annotationShapes } from '../lib/brushes'
@@ -41,6 +42,7 @@ const MODES: { id: Mode; label: string; disabled?: boolean }[] = [
 ]
 
 export function LessonScreen() {
+  useSaveUserMoves()
   useKeyboard()
   useAutoplay()
   useUrlSync()
@@ -238,7 +240,8 @@ export function LessonScreen() {
             <span aria-hidden="true" className="mr-2 h-1 w-9 rounded-full bg-line" />
             {textExpanded ? 'Bigger board' : 'More text'}
           </button>
-          {result && !playing && <GameEndNotice result={result} fen={fen} />}
+          {/* Explore shows the result after its moves (ExplorePanel). */}
+          {result && s.mode === 'study' && <GameEndNotice result={result} fen={fen} />}
           <EngineLines fen={fen} result={result} />
           {!playing && <ReadingNotes />}
           {s.mode === 'study' && <StudyToolbar />}
