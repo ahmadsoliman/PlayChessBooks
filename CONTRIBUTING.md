@@ -3,7 +3,7 @@
 Thanks for helping! Please read this first.
 
 ## Before your first pull request
-- Sign the [CLA](CLA.md). The CLA bot asks you on your first pull request; reply with the sentence it gives you.
+- Sign the [CLA](CLA.md). The CLA bot asks you on your first pull request; reply with the sentence it gives you. Maintainers: the CLA workflow needs a repository Actions policy, see [docs/cla-workflow.md](docs/cla-workflow.md).
 - Read the [PRD](docs/PRD.md) and pick a task from [tasks/](tasks/README.md).
 
 ## Workflow
