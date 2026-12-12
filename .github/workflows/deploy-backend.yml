@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Deploys the backend to Google Cloud Run when backend code lands on main (docs/deploy.md,
+# "Automatic backend deploys"). Signs in to Google with Workload Identity Federation: no key is
+# stored in GitHub. Does nothing until the repository variables below are set.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   GCP_PROJECT_ID                  playchessbooks-20199
+#   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<number>/locations/global/workloadIdentityPools/github/providers/playchessbooks
+#   GCP_DEPLOY_SERVICE_ACCOUNT      pcb-deployer@<project>.iam.gserviceaccount.com
+#   CHESSQ_SHA256                   optional: pins the downloaded board model
+#
+# The deploy only swaps the image. Settings, secrets and scaling flags stay as they were set by
+# the manual `gcloud run deploy` in docs/deploy.md step 5.
+name: Deploy backend
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/**
+      - .github/workflows/deploy-backend.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+env:
+  REGION: europe-west1
+  SERVICE: playchessbooks-api
+  REPO: playchessbooks
+
+jobs:
+  test:
+    if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run mypy app
+      - run: uv run pytest -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build the image (with the ChessQ model inside)
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${REPO}/backend"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build backend \
+            --build-arg FETCH_CHESSQ=1 \
+            --build-arg CHESSQ_MODEL_SHA256="${{ vars.CHESSQ_SHA256 }}" \
+            --tag "$IMAGE:${GITHUB_SHA}" \
+            --tag "$IMAGE:latest"
+
+      # The image holds the non-commercial ChessQ model: it goes only to the private registry,
+      # never to a public one or the Actions cache.
+      - name: Push to Artifact Registry
+        run: |
+          docker push "$IMAGE:${GITHUB_SHA}"
+          docker push "$IMAGE:latest"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --project="${{ vars.GCP_PROJECT_ID }}" \
+            --region="$REGION" \
+            --image="$IMAGE:${GITHUB_SHA}" \
+            --quiet
+
+      - name: Health check
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --project="${{ vars.GCP_PROJECT_ID }}" \
+            --region="$REGION" --format='value(status.url)')
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$URL/api/v1/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$URL/api/v1/health did not answer"
+          exit 1
