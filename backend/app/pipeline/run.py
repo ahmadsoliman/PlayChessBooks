@@ -47,6 +47,9 @@ class Readers:
     board: BoardReader
     text: TextReader
     fallback: TextReader | None = None
+    # Read every page with the fallback too and take its moves where the two differ
+    # (TEXT_CROSS_CHECK): catches misreads that are still legal moves.
+    cross_check: bool = False
 
 
 @dataclass
@@ -255,6 +258,7 @@ async def analyze(
         best: tuple[Lesson, str, str] | None = None
         readings: list[tuple[str, NormalizedText]] = []
         sources = text_sources(source, readers, layout)
+        checking = False
         for n, src in enumerate(sources):
             progress("text")
             try:
@@ -269,11 +273,29 @@ async def analyze(
             if best is not None and not doc.paragraphs:
                 continue
             progress("tree")
+            if checking and best is not None:
+                # The first reading was clean; this one only corrects its moves.
+                checked = await asyncio.to_thread(
+                    _cross_check, best, readings[0], src.name, doc, build
+                )
+                best = checked or best
+                break
             lesson, pgn = await asyncio.to_thread(build, doc)
             readings.append((src.name, doc))
             if best is None or _worse(best[0], lesson):
                 best = (lesson, pgn, src.name)
             if not best[0].reading_notes:
+                # Clean. With cross-checking on, the fallback still reads the page: a
+                # misread piece that is still a legal move gives no note (PRD §7.4).
+                nxt = sources[n + 1] if n + 1 < len(sources) else None
+                checking = (
+                    readers.cross_check
+                    and len(readings) == 1
+                    and isinstance(src, ReaderSource)
+                    and isinstance(nxt, ReaderSource)
+                )
+                if checking:
+                    continue
                 break
             log.info("%d reading notes with %s", len(lesson.reading_notes), src.name)
             if len(readings) > 1:
@@ -289,6 +311,25 @@ async def analyze(
         e.partial = {"startFen": partial_fen}
         raise
     return Analysis(*best)
+
+
+def _cross_check(
+    best: tuple[Lesson, str, str],
+    first: tuple[str, NormalizedText],
+    other_name: str,
+    other: NormalizedText,
+    build: Callable[[NormalizedText], tuple[Lesson, str]],
+) -> tuple[Lesson, str, str] | None:
+    """A clean first reading with the other reader's moves wherever they differ and the page
+    still reads as well (merge_readings with trust_other_moves). None when nothing changes."""
+    name, doc = first
+    merged = merge_readings(best[0].start_fen, doc, other, trust_other_moves=True)
+    if merged is doc:
+        return None
+    lesson, pgn = build(merged)
+    if _worse(lesson, best[0]):
+        return None
+    return lesson, pgn, f"{name}+{other_name}"
 
 
 def _merge(

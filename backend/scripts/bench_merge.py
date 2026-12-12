@@ -127,6 +127,8 @@ def main() -> None:
         print(f"  {args.b:28} {_row(fen, b, expected)}")
         print(f"  {args.a + '+' + args.b:28} {_row(fen, merge_readings(fen, a, b), expected)}")
         print(f"  {args.b + '+' + args.a:28} {_row(fen, merge_readings(fen, b, a), expected)}")
+        checked = merge_readings(fen, a, b, trust_other_moves=True)
+        print(f"  {args.a + ' moves from ' + args.b:28} {_row(fen, checked, expected)}")
 
 
 if __name__ == "__main__":

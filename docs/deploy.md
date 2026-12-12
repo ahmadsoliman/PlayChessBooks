@@ -351,7 +351,11 @@ unset LLAMA_CLOUD_API_KEY
   credits) or its reading has moves that can't be played, the page is read again with Gemini
   3.1 Flash-Lite (about $0.001 a page). When neither reading is clean, the two are combined move by
   move: where they differ, the version that python-chess can play wins
-  (`backend/app/notation/merge.py`). Use a key from a Google Cloud project with **billing on**
+  (`backend/app/notation/merge.py`). With `TEXT_CROSS_CHECK=true` (the default) Gemini also
+  reads every page LlamaParse read cleanly, and its moves replace LlamaParse's where they
+  differ and the page still reads as well: LlamaParse gets the bold (the main line) right,
+  Gemini the pieces, and a misread piece that is still a legal move gives no other sign.
+  Set it to `false` to call Gemini only when LlamaParse fails. Use a key from a Google Cloud project with **billing on**
   (paid tier): on the free tier Google may use the page images to improve its products, and
   book pages are copyrighted. One-time setup:
 

@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     gemini_daily_cap: int = 2000  # Gemini calls per day for the whole instance
     gemini_daily_cap_per_ip: int = 100  # and for one client (IP address)
     llm_fallback: Literal["gemini", "none"] = "gemini"
+    # With a fallback reader, read every page with it too and take its moves where the two
+    # readings differ and the page still reads as well: LlamaParse gets the bold (main line)
+    # right, Gemini the pieces. About $0.001 a page more with Gemini 3.1 Flash-Lite.
+    text_cross_check: bool = True
     gemini_api_key: SecretStr | None = None
     # The cheapest Flash-Lite open to new keys, and the most accurate on our test pages
     # (2026-12-12: 99.8% of moves, about $1 per 1,000 pages). Google shuts it down on

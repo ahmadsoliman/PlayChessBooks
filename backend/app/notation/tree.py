@@ -134,6 +134,7 @@ class TreeBuilder:
         self.board0.fullmove_number = self.first_number
         self.game.setup(self.board0)
         self._read_caption(self.tokens[:first])
+        self._unbold_side_lines(self.tokens[first:])
         self._resolve_main_line(self.tokens[first:])
         main = Line([self.game], is_main=True)
         self.lines.append(main)
@@ -323,6 +324,26 @@ class TreeBuilder:
                 i += 1
         if stack:
             self._close_all(stack)
+
+    def _unbold_side_lines(self, tokens: list[Token]) -> None:
+        """Bold moves whose number doesn't continue the game are a side line that a reader
+        printed bold ("The correct line was **1 Kd4!** ..." after **1 Ke4?**): plain text,
+        so the tree builder reads them as an alternative. The rest of that bold run goes
+        with them."""
+        plies = 0  # main-line moves so far
+        i = 0
+        while i < len(tokens):
+            t = tokens[i]
+            if t.bold and t.kind == "NUMBER" and self._starts_main_move(tokens, i):
+                assert t.number is not None
+                if self._depth_for(t.number, t.black) != plies and plies > 0:
+                    while i < len(tokens) and tokens[i].bold and tokens[i].kind != "PARA":
+                        tokens[i].bold = False
+                        i += 1
+                    continue
+            if t.bold and t.kind == "SAN" and self._starts_main_move(tokens, i):
+                plies += 1
+            i += 1
 
     def _starts_main_move(self, tokens: list[Token], i: int) -> bool:
         t = tokens[i]
