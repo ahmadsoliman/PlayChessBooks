@@ -349,7 +349,7 @@ unset LLAMA_CLOUD_API_KEY
   --update-env-vars=LLAMAPARSE_TIER=cost_effective`.
 - **Gemini as a second reader (recommended):** when LlamaParse fails (an error, a timeout, no
   credits) or its reading has moves that can't be played, the page is read again with Gemini
-  Flash-Lite (about $0.002 a page). When neither reading is clean, the two are combined move by
+  3.1 Flash-Lite (about $0.001 a page). When neither reading is clean, the two are combined move by
   move: where they differ, the version that python-chess can play wins
   (`backend/app/notation/merge.py`). Use a key from a Google Cloud project with **billing on**
   (paid tier): on the free tier Google may use the page images to improve its products, and
@@ -365,7 +365,7 @@ unset LLAMA_CLOUD_API_KEY
     --role=roles/secretmanager.secretAccessor
   gcloud run services update "$SERVICE" --region="$REGION" \
     --update-secrets=GEMINI_API_KEY=gemini-api-key:latest \
-    --update-env-vars=LLM_FALLBACK=gemini
+    --update-env-vars=LLM_FALLBACK=gemini,GEMINI_MODEL=gemini-3.1-flash-lite
   ```
 
   Also set `LLM_FALLBACK: gemini` in `deploy/cloudrun.env.yaml` and add

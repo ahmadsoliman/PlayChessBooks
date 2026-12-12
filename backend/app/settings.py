@@ -23,7 +23,10 @@ class Settings(BaseSettings):
     gemini_daily_cap_per_ip: int = 100  # and for one client (IP address)
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-3.5-flash-lite"
+    # The cheapest Flash-Lite open to new keys, and the most accurate on our test pages
+    # (2026-12-12: 99.8% of moves, about $1 per 1,000 pages). Google shuts it down on
+    # 2027-05-07; then use gemini-3.5-flash-lite (about $1.50 per 1,000 pages).
+    gemini_model: str = "gemini-3.1-flash-lite"
     # Thinking tokens are billed as output. "none" leaves it to the model's default.
     gemini_thinking_level: Literal["minimal", "low", "medium", "high", "none"] = "minimal"
     # LlamaParse (LlamaIndex Cloud) as the text reader: TEXT_READER=llamaparse. The key goes in
