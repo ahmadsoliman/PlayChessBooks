@@ -8,16 +8,19 @@ export function Link({
   to,
   children,
   className,
+  title,
   'aria-label': label,
 }: {
   to: string
   children: ReactNode
   className?: string
+  title?: string
   'aria-label'?: string
 }) {
   return (
     <a
       href={to}
+      title={title}
       aria-label={label}
       className={className}
       onClick={(e) => {
@@ -76,7 +79,7 @@ export function TopBar({ children, landing = false }: { children?: ReactNode; la
             <>
               <div className="hidden items-center gap-0.5 md:flex" data-testid="nav-tools">
                 {TOOLS.map((t) => (
-                  <Link key={t.to} to={t.to} className={NAV_LINK} aria-label={t.title}>
+                  <Link key={t.to} to={t.to} className={NAV_LINK} title={t.title}>
                     {t.label}
                   </Link>
                 ))}

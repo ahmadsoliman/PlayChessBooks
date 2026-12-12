@@ -87,6 +87,9 @@ test('read a board image by choosing a file', async ({ page }) => {
   )
   await page.goto('/board')
   await page.getByLabel('Board image').setInputFiles(image)
+  // The image waits in the crop frame first (PRD §25.3).
+  await expect(page.getByTestId('board-crop')).toBeVisible()
+  await page.getByRole('button', { name: 'Read the board' }).click()
   await expect(fen(page)).toHaveValue('8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1')
   await expect(page.getByTestId('unsure-note')).toContainText('d5')
   await expect(page.getByTestId('board-drop')).toContainText('Use another board image')
@@ -109,8 +112,9 @@ test('read a board image by dropping it on the zone', async ({ page }) => {
   await zone.dispatchEvent('dragenter', { dataTransfer: drop })
   await expect(zone).toHaveAttribute('data-over', 'true')
   await zone.dispatchEvent('drop', { dataTransfer: drop })
+  await page.getByRole('button', { name: 'Read the board' }).click()
   await expect(fen(page)).toHaveValue('4k3/8/8/8/8/8/8/4K2R w - - 0 1')
-  await expect(zone).toHaveAttribute('data-over', 'false')
+  await expect(page.getByTestId('board-drop')).toHaveAttribute('data-over', 'false')
 })
 
 test('a bad FEN is flagged and the URL keeps the position', async ({ page }) => {

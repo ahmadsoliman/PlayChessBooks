@@ -9,6 +9,7 @@ import { navigate } from '../../lib/router'
 import type { Group } from '../../types/lesson'
 import { Link, TopBar } from '../TopBar'
 import { BUTTON } from './ImportFlow'
+import { GroupPicker } from '../library/GroupPicker'
 import { PhotoCropper } from './PhotoCropper'
 
 export function ImportScreen() {
@@ -105,21 +106,15 @@ export function ImportScreen() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
-          <label className="flex items-center gap-2">
-            Group
-            <select
+          <div className="flex flex-wrap items-center gap-2">
+            <span aria-hidden="true">Group</span>
+            <GroupPicker
+              groups={groups}
               value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-              className="rounded-lg border border-line bg-surface px-2 py-1.5"
-            >
-              <option value="">No group</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setGroupId}
+              onCreated={(g) => setGroups((gs) => [...gs, g])}
+            />
+          </div>
           {/* A "Book style" choice comes back here once the server has a second style. */}
         </div>
 

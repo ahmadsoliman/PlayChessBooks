@@ -58,7 +58,7 @@ export function whiteShare(s: Score): number {
  * Opponent strength levels for Play vs computer. Skill level alone (or `UCI_Elo`) with a
  * time limit barely changed how well Stockfish played, so each level also limits the search
  * depth, as Lichess does. Measured with scripts/engine-strength.mjs (PRD §25.4): the average
- * loss per move falls from about 108 centipawns (Beginner) to 9 (Full strength).
+ * loss per move falls from about 87 centipawns (Beginner) to 10 (Full strength).
  */
 export interface Level {
   label: string

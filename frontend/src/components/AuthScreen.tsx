@@ -101,13 +101,26 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
             ? 'We’ll email you a link to choose a new password.'
             : 'Sign in to open your library, read pages and study your lessons.'}
       </p>
-      <form className="mt-6 space-y-4" onSubmit={submit}>
+      {/* name, id, autocomplete and a real form (method/action, never sent: submit is handled
+          here) let password managers offer and save the login. */}
+      <form
+        className="mt-6 space-y-4"
+        onSubmit={submit}
+        method="post"
+        action="/login"
+        name={mode === 'signUp' ? 'signup' : 'login'}
+      >
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Email</span>
           <input
             type="email"
+            id="email"
+            name="email"
             required
-            autoComplete="email"
+            autoComplete="username"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={INPUT}
@@ -118,6 +131,8 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
             <span className="mb-1 block text-sm font-medium">Password</span>
             <input
               type="password"
+              id="password"
+              name="password"
               required
               minLength={mode === 'signUp' ? MIN_PASSWORD : undefined}
               autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
@@ -193,11 +208,13 @@ export function NewPasswordScreen() {
 
   return (
     <Shell title="Choose a new password">
-      <form className="mt-6 space-y-4" onSubmit={submit}>
+      <form className="mt-6 space-y-4" onSubmit={submit} method="post" action="/login">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">New password</span>
           <input
             type="password"
+            id="new-password"
+            name="new-password"
             required
             minLength={MIN_PASSWORD}
             autoComplete="new-password"

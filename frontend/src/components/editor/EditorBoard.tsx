@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// chessground in editing mode: drag to move, drag off to delete, tap to place or erase.
+// chessground in editing mode: drag to move, drag off to delete, tap to place or erase, and
+// drag new pieces in from the trays (chessground's own dragNewPiece, as the Lichess editor).
 import { Chessground } from '@lichess-org/chessground'
+import { dragNewPiece } from '@lichess-org/chessground/drag'
+import { eventPosition } from '@lichess-org/chessground/util'
 import type { Api } from '@lichess-org/chessground/api'
 import type { Key, Piece } from '@lichess-org/chessground/types'
 import '@lichess-org/chessground/assets/chessground.base.css'
 import '../../styles/board.css'
 import '@lichess-org/chessground/assets/chessground.cburnett.css'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { Color } from '../../lib/position'
 
 /** What a tap on the board does: move pieces, place a piece, or erase. */
 export type Tool = { kind: 'move' } | { kind: 'place'; piece: Piece } | { kind: 'erase' }
 
+/** Starts dragging a new piece from outside the board (a tray) at a mouse or touch event. */
+export type StartDrag = (piece: Piece, e: MouseEvent | TouchEvent) => void
+
 export interface EditorBoardProps {
+  /** Set to a function that starts dragging a new piece onto this board. */
+  dragRef?: MutableRefObject<StartDrag | null>
   placement: string
   orientation: Color
   tool: Tool
@@ -26,6 +34,7 @@ export function EditorBoard({
   tool,
   unsure = [],
   onChange,
+  dragRef,
 }: EditorBoardProps) {
   const el = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
@@ -66,10 +75,29 @@ export function EditorBoard({
     // problem list above the board changes height as pieces are placed, which moves the board
     // without either, so a tap would land on the wrong square. Refresh before every press.
     const wrap = el.current
-    const refreshBounds = () => cg.state.dom.bounds.clear()
+    const refreshBounds = (e: MouseEvent | TouchEvent) => {
+      cg.state.dom.bounds.clear()
+      // Tap-to-place: chessground only drops on an empty square, so clear a different piece
+      // first and the new one replaces it.
+      const t = toolRef.current
+      if (t.kind !== 'place') return
+      const pos = eventPosition(e)
+      const key = pos && cg.getKeyAtDomPos(pos)
+      const there = key && cg.state.pieces.get(key)
+      if (key && there && (there.role !== t.piece.role || there.color !== t.piece.color)) {
+        cg.state.pieces.delete(key)
+      }
+    }
     wrap.addEventListener('mousedown', refreshBounds, { capture: true })
     wrap.addEventListener('touchstart', refreshBounds, { capture: true, passive: true })
+    if (dragRef)
+      dragRef.current = (piece, e) => {
+        cg.state.dom.bounds.clear()
+        // force: a dropped piece replaces one already on the square.
+        dragNewPiece(cg.state, piece, e, true)
+      }
     return () => {
+      if (dragRef) dragRef.current = null
       wrap.removeEventListener('mousedown', refreshBounds, { capture: true })
       wrap.removeEventListener('touchstart', refreshBounds, { capture: true })
       observer.disconnect()

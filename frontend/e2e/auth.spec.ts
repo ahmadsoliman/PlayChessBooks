@@ -74,5 +74,6 @@ test('an API answer that needs sign-in says so', async ({ page }) => {
   await page
     .getByLabel('Board image')
     .setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('png') })
+  await page.getByRole('button', { name: 'Read the board' }).click()
   await expect(page.getByText(/sign in/i).first()).toBeVisible()
 })

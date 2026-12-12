@@ -879,17 +879,17 @@ Added 2026-12-12 at the user's request. Fourteen changes in four areas. The rule
 - **Game result banner:** in Explore the result banner (checkmate, stalemate, draw) moves from the top of the panel to the end, after the moves and the "Your line" box. Reuses `GameEndNotice`.
 - **Analysis board:** **Analysis** in the header opens Explore on the starting position (`/analysis`), with the engine, the move tree and Copy PGN. Reuses `boardOnlyLesson` and the lesson screen.
 - **Full game vs Stockfish:** **Play** in the header opens Play vs computer from the starting position (`/play`): pick a side and a strength, play a whole game. At the end, **Analyse in Explore** opens the game's moves in Explore as your line, so it can be checked with the engine. Reuses `playStore`, `PlayPanel` and the end card.
-- **Computer strength:** checked on 2026-12-12 with `frontend/scripts/engine-strength.mjs` (70 positions, Stockfish 19 lite, moves scored by a depth-12 search). The old levels changed the engine's moves but were not graded: Beginner (skill 0, 100 ms) lost 69 centipawns a move on average, about the same as Expert 2000 (63), and Club 1400 (`UCI_Elo`) lost more (83) than Beginner. The levels now use **skill level plus a depth limit** (as Lichess does), which grades them cleanly:
+- **Computer strength:** checked on 2026-12-12 with `frontend/scripts/engine-strength.mjs` (Stockfish 19 lite, the app's own build; every level picks a move in test positions from engine self-play, and each move is scored by a depth-12 search). The old levels changed the engine's moves but were not graded (42 positions): Beginner (skill 0, 100 ms) lost 69 centipawns a move on average, about the same as Expert 2000 (63), and Club 1400 (`UCI_Elo`) lost more (83) than Beginner. The levels now use **skill level plus a depth limit** (as Lichess does), which grades them (140 positions):
 
 | Level | Stockfish settings | Avg loss per move | Moves losing > 2 pawns |
 |---|---|---|---|
-| Beginner | Skill 0, depth 1 | 108 cp | 13 / 70 |
-| Casual | Skill 3, depth 3 | 66 cp | 7 / 70 |
-| Club | Skill 6, depth 5 | 58 cp | 3 / 70 |
-| Strong club | Skill 10, depth 8 | 53 cp | 3 / 70 |
-| Expert | Skill 14, depth 10 | 37 cp | 0 / 70 |
-| Master | Skill 18, depth 14, ≤ 0.9 s | 15 cp | 0 / 70 |
-| Full strength | Skill 20, 1.5 s | 9 cp | 0 / 70 |
+| Beginner | Skill 0, depth 1 | 87 cp | 15 / 140 |
+| Casual | Skill 3, depth 3 | 58 cp | 8 / 140 |
+| Club | Skill 6, depth 5 | 54 cp | 7 / 140 |
+| Strong club | Skill 10, depth 8 | 34 cp | 2 / 140 |
+| Expert | Skill 14, depth 10 | 21 cp | 1 / 140 |
+| Master | Skill 18, depth 14, ≤ 0.9 s | 13 cp | 0 / 140 |
+| Full strength | Skill 20, 1.5 s | 10 cp | 0 / 140 |
 
   Labels no longer quote Elo numbers, because the levels are not calibrated in Elo.
 
