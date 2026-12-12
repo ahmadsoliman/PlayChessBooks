@@ -19,7 +19,7 @@ test('landing page explains the app and its calls to action open the app', async
   await page.getByRole('button', { name: 'Play animation' }).click()
 
   await page.getByRole('link', { name: 'Try the sample lesson' }).first().click()
-  await expect(page).toHaveURL(/\/lesson\/sample(\?|$)/)
+  await expect(page).toHaveURL(/\/sample(\?|$)/)
   await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
 
   await page.goto('/')
@@ -32,7 +32,7 @@ test('landing page explains the app and its calls to action open the app', async
 
   await page.goto('/')
   await page.getByRole('link', { name: 'Play the sample position' }).click()
-  await expect(page).toHaveURL(/\/lesson\/sample\?.*mode=play/)
+  await expect(page).toHaveURL(/\/sample\?.*mode=play/)
 
   await page.goto('/')
   await page.getByRole('banner').getByRole('link', { name: 'Library' }).click()

@@ -8,7 +8,7 @@ test('the landing page is open to everyone, the app asks to sign in', async ({ p
   await expect(page.getByRole('heading', { name: 'Play through your chess books.' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
 
-  for (const path of ['/library', '/import', '/board', '/book', '/lesson/sample']) {
+  for (const path of ['/library', '/import', '/board', '/book', '/lesson/abc']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`${path}$`))
@@ -18,18 +18,33 @@ test('the landing page is open to everyone, the app asks to sign in', async ({ p
 test('signing in opens the screen that was asked for, signing out locks it again', async ({
   page,
 }) => {
-  await page.goto('/lesson/sample?mode=explore')
+  await page.goto('/library?from=test')
   await page.getByLabel('Email').fill('reader@example.com')
   await page.getByLabel('Password').fill('a-long-password')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
-  await expect(page).toHaveURL(/\/lesson\/sample\?mode=explore/)
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+  await expect(page).toHaveURL(/\/library\?from=test$/)
 
   await page.goto('/library')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/$/)
   await page.goto('/library')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('the sample lesson opens without an account', async ({ page }) => {
+  for (const path of ['/sample', '/lesson/sample']) {
+    await page.goto(`${path}?mode=study`)
+    await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0)
+  }
+  // Signed out, the lesson leads back home, and saving it asks for an account.
+  await page.getByLabel('Lesson menu').click()
+  await page.getByRole('button', { name: 'Sign up to save it' }).click()
+  await expect(page).toHaveURL(/\/signup$/)
+  await page.goto('/sample')
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL(/\/$/)
 })
 
 test('sign up asks for a long enough password', async ({ page }) => {

@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../../lib/auth'
 import { listLessons } from '../../lib/library'
-import { SAMPLE_ID } from '../../lib/unsaved'
 import { Link, TopBar } from '../TopBar'
 import { BookDemo, EditorDemo, PlayDemo, StudyDemo } from './FeatureDemos'
 import { HeroDemo } from './HeroDemo'
@@ -77,7 +76,7 @@ export function LandingScreen() {
               position out against the computer.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to={`/lesson/${SAMPLE_ID}`} className={PRIMARY}>
+              <Link to={'/sample'} className={PRIMARY}>
                 Try the sample lesson
               </Link>
               <Link to="/import" className={SECONDARY}>
@@ -148,7 +147,7 @@ export function LandingScreen() {
             right one is played, and then you read why it works.
           </p>
           <p>
-            <Link to={`/lesson/${SAMPLE_ID}`} className={QUIET}>
+            <Link to={'/sample'} className={QUIET}>
               Try it on the sample lesson
             </Link>
           </p>
@@ -164,7 +163,7 @@ export function LandingScreen() {
             it off and find the plan yourself.
           </p>
           <p>
-            <Link to={`/lesson/${SAMPLE_ID}?mode=play`} className={QUIET}>
+            <Link to={'/sample?mode=play'} className={QUIET}>
               Play the sample position
             </Link>
           </p>
@@ -218,7 +217,7 @@ export function LandingScreen() {
             <Link to="/import" className={PRIMARY}>
               Import a book page
             </Link>
-            <Link to={`/lesson/${SAMPLE_ID}`} className={SECONDARY}>
+            <Link to={'/sample'} className={SECONDARY}>
               Try the sample lesson
             </Link>
           </div>

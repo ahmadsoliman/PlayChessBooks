@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
-import { parseRoute } from './router'
+import { isPublic, parseRoute } from './router'
 
 describe('parseRoute', () => {
   it('maps paths to screens', () => {
@@ -13,6 +13,14 @@ describe('parseRoute', () => {
     expect(parseRoute('/about')).toEqual({ name: 'about' })
     expect(parseRoute('/board')).toEqual({ name: 'board' })
     expect(parseRoute('/lesson/abc')).toEqual({ name: 'lesson', id: 'abc' })
+    expect(parseRoute('/sample')).toEqual({ name: 'sample' })
+    expect(parseRoute('/lesson/sample')).toEqual({ name: 'sample' })
     expect(parseRoute('/nope')).toEqual({ name: 'home' })
+  })
+
+  it('keeps only the landing, about, sign-in and sample screens public', () => {
+    expect(isPublic(parseRoute('/sample'))).toBe(true)
+    expect(isPublic(parseRoute('/lesson/abc'))).toBe(false)
+    expect(isPublic(parseRoute('/library'))).toBe(false)
   })
 })
