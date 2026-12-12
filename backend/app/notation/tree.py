@@ -72,6 +72,7 @@ class ReadingNote:
     message: str
     move: str | None = None
     sentence: str | None = None
+    at: int | None = None  # where the unread move is: characters into the page text
 
 
 @dataclass
@@ -148,8 +149,18 @@ class TreeBuilder:
                 error.message,
                 move=error.detail.get("move"),
                 sentence=error.detail.get("sentence"),
+                at=error.detail.get("at"),
             )
         )
+
+    def _offset(self, token: Token) -> int | None:
+        """Characters of page text before `token` (roughly: repaired SAN changes lengths)."""
+        offset = 0
+        for t in self.tokens:
+            if t is token:
+                return offset
+            offset += len(t.text)
+        return None
 
     # --- misread piece letters ----------------------------------------------------
 
@@ -367,6 +378,7 @@ class TreeBuilder:
                 f"Could not tell which move {num.text.strip()} {san.text} is an alternative to.",
                 move=f"{num.text.strip()} {san.text}",
                 sentence=self._sentence(tokens, i),
+                at=self._offset(num),
             )
             if not after_break:
                 self._note("unanchoredLine", (ctx.run or ctx.discussed).last, error)
@@ -488,6 +500,7 @@ class TreeBuilder:
             move=label,
             line=line_san(line),
             sentence=sentence,
+            at=self._offset(san),
         )
 
     # --- text placement -------------------------------------------------------------

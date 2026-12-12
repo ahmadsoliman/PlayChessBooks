@@ -11,7 +11,7 @@ import threading
 import time
 import weakref
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import httpx
 from PIL import Image
@@ -20,6 +20,9 @@ from app.pipeline.errors import PipelineError
 from app.providers.prompts import TRANSCRIBE_PAGE
 from app.settings import Settings
 from app.text.normalized import NormalizedText, parse_markdown
+
+if TYPE_CHECKING:
+    from google.genai import types
 
 log = logging.getLogger(__name__)
 
@@ -172,12 +175,30 @@ class GeminiReader:
 
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, cap: DailyCap) -> None:
+    def __init__(
+        self, api_key: str, model: str, cap: DailyCap, thinking_level: str | None = "minimal"
+    ) -> None:
         from google import genai
 
         self.client = genai.Client(api_key=api_key)
         self.model = model
         self.cap = cap
+        # Copying text needs little reasoning, and thinking tokens are billed as output.
+        self.thinking_level = thinking_level
+
+    def _thinking(self) -> "types.ThinkingConfig | None":
+        from google.genai import types
+
+        if not self.thinking_level:
+            return None
+        if self.model.startswith("gemini-2"):
+            # 2.x models take a token budget instead of a level; 0 turns thinking off.
+            return (
+                types.ThinkingConfig(thinking_budget=0)
+                if self.thinking_level == "minimal"
+                else None
+            )
+        return types.ThinkingConfig(thinking_level=types.ThinkingLevel(self.thinking_level.upper()))
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
         from google.genai import types
@@ -192,10 +213,22 @@ class GeminiReader:
             resp = await self.client.aio.models.generate_content(
                 model=self.model,
                 contents=types.Content(role="user", parts=parts),
-                config=types.GenerateContentConfig(temperature=0),
+                config=types.GenerateContentConfig(
+                    temperature=0,
+                    thinking_config=self._thinking(),
+                ),
             )
         except Exception as e:  # noqa: BLE001 - the SDK raises many error types
+            log.warning("Gemini failed: %r", e)
             raise PipelineError("PROVIDER_ERROR", "The Gemini text reader failed.") from e
+        usage = getattr(resp, "usage_metadata", None)
+        if usage is not None:
+            log.info(
+                "Gemini tokens: %s in, %s out, %s thinking",
+                usage.prompt_token_count,
+                usage.candidates_token_count,
+                usage.thoughts_token_count,
+            )
         if not resp.text:
             raise PipelineError("TEXT_UNREADABLE", "Gemini returned no text.")
         return resp.text
@@ -325,7 +358,10 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     if settings.gemini_api_key:
         # One client for the process: it keeps its HTTP connections between pages.
         _gemini = _gemini or GeminiReader(
-            settings.gemini_api_key.get_secret_value(), settings.gemini_model, _cap
+            settings.gemini_api_key.get_secret_value(),
+            settings.gemini_model,
+            _cap,
+            None if settings.gemini_thinking_level == "none" else settings.gemini_thinking_level,
         )
         gemini = _gemini
     if settings.text_reader == "llamaparse":

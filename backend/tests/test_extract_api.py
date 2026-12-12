@@ -106,6 +106,41 @@ def test_fallback_reader_used_when_the_first_reading_has_notes(tmp_path: Path) -
     assert job.analysis is not None and job.analysis.text_reader == "gemini"
 
 
+class FailingText(StubText):
+    async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+        if prompt == READ_MARKER:
+            return "25c\nB"
+        self.calls += 1
+        raise PipelineError("PROVIDER_ERROR", "The LlamaParse text reader failed.")
+
+
+def test_fallback_reader_used_when_the_first_reader_fails(tmp_path: Path) -> None:
+    down = FailingText("llamaparse", "")
+    good = StubText("gemini", SAMPLE_MD)
+    client, services = make_client(tmp_path, Readers(StubBoard(), down, good))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+        job = next(iter(services.jobs.jobs.values()))
+    assert body["status"] == "done", body
+    assert down.calls == 1 and good.calls == 1
+    assert job.analysis is not None and job.analysis.text_reader == "gemini"
+
+
+def test_two_readings_with_different_misreads_are_combined(tmp_path: Path) -> None:
+    first = StubText("llamaparse", SAMPLE_MD.replace("**6 g5! ♗c2", "**6 g6! ♗c2"))
+    second = StubText("gemini", SAMPLE_MD.replace("8 ♔g4 ♗b1", "8 ♔g4 ♗b7"))
+    client, services = make_client(tmp_path, Readers(StubBoard(), first, second))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+        job = next(iter(services.jobs.jobs.values()))
+    assert body["status"] == "done", body
+    assert body["lesson"]["readingNotes"] == []
+    assert job.analysis is not None
+    assert job.analysis.text_reader in ("llamaparse+gemini", "gemini+llamaparse")
+    assert "6. g5 $1 Bc2" in " ".join(body["pgn"].split())
+    assert "8. Kg4 Bb1" in " ".join(body["pgn"].split())
+
+
 def test_unreadable_move_gives_a_lesson_with_a_note(tmp_path: Path) -> None:
     text = StubText("local_ocr", "**1...Ke7 2 Kg5 Ke3**\n\nWhite wins.")
     client, _ = make_client(tmp_path, Readers(StubBoard(), text))

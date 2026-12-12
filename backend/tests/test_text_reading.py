@@ -140,6 +140,7 @@ def test_gemini_reader_with_fake_client() -> None:
     md = asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
     assert md == "**1…♔e7**"
     assert calls[0]["model"] == "gemini-test"
+    assert calls[0]["config"].thinking_config.thinking_level == "MINIMAL"
     # The daily cap of 1 is now used up.
     with pytest.raises(PipelineError) as e:
         asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
@@ -316,3 +317,13 @@ def test_build_readers_llamaparse() -> None:
     assert main.name == "llamaparse" and fallback is not None and fallback.name == "gemini"
     with pytest.raises(PipelineError):
         build_readers(Settings(text_reader="llamaparse", llama_cloud_api_key=None))
+
+
+def test_gemini_thinking_config_per_model() -> None:
+    new = GeminiReader("key", "gemini-3.5-flash-lite", DailyCap(1), "minimal")
+    cfg = new._thinking()
+    assert cfg is not None and cfg.thinking_level == "MINIMAL"
+    old = GeminiReader("key", "gemini-2.5-flash-lite", DailyCap(1), "minimal")
+    cfg = old._thinking()
+    assert cfg is not None and cfg.thinking_budget == 0 and cfg.thinking_level is None
+    assert GeminiReader("key", "gemini-3.5-flash-lite", DailyCap(1), None)._thinking() is None

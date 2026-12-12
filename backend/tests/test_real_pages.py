@@ -79,6 +79,7 @@ def test_side_to_move_from_the_first_move(name: str) -> None:  # pragma: no cove
 
 
 # Saved raw readings, one folder per reader: ocr-out/ (local OCR model), llamaparse-out/.
+# Gemini's readings (gemini-out/) bold too much to stand alone; they are tested combined.
 READINGS = (
     sorted(
         f"{p.parent.name}/{p.stem}"
@@ -106,6 +107,28 @@ def test_saved_reading_gives_the_main_line(reading: str) -> None:  # pragma: no 
     assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]
     lone_piece = re.compile(r"(?<!\w)[KQRBN](?!\w)")
     assert lone_piece.sub("?", repr(tree(got))) == lone_piece.sub("?", repr(tree(expected)))
+
+
+GEMINI = (
+    sorted(p.stem for p in (PAGES / "gemini-out").glob("*.md"))
+    if (PAGES / "llamaparse-out").exists()
+    else []
+)
+
+
+@pytest.mark.skipif(not GEMINI, reason="no saved Gemini reading")
+@pytest.mark.parametrize("name", GEMINI)
+def test_llamaparse_and_gemini_combined(name: str) -> None:  # pragma: no cover
+    """Combining LlamaParse's and Gemini's real readings, either one first, never loses the
+    main line that LlamaParse's reading gives (what the server does when neither is clean)."""
+    from app.notation.merge import merge_readings
+
+    fen = start_fen(name)
+    llama = STYLE.normalize(parse_markdown((PAGES / "llamaparse-out" / f"{name}.md").read_text()))
+    gemini = STYLE.normalize(parse_markdown((PAGES / "gemini-out" / f"{name}.md").read_text()))
+    expected = [m.uci() for m in golden(name).mainline_moves()]
+    got = parse_notation(fen, merge_readings(fen, llama, gemini), strict=False).game
+    assert [m.uci() for m in got.mainline_moves()] == expected
 
 
 @needs_fixtures
