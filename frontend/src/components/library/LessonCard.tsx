@@ -4,6 +4,7 @@ import { copyText } from '../../lib/clipboard'
 import { deleteLesson, moveLesson, renameLesson } from '../../lib/library'
 import { lessonToPgn } from '../../lib/pgn'
 import type { Group, Lesson } from '../../types/lesson'
+import { ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
 import { MiniBoard } from '../MiniBoard'
 import { Link } from '../TopBar'
 
@@ -41,6 +42,12 @@ export function LessonCard({
               setRenaming(false)
               await onChange()
             }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setTitle(lesson.title)
+                setRenaming(false)
+              }
+            }}
           >
             <input
               autoFocus
@@ -52,12 +59,50 @@ export function LessonCard({
             <button className="rounded border border-line px-2">Save</button>
           </form>
         ) : (
-          <Link
-            to={`/lesson/${lesson.id}`}
-            className="font-book leading-snug font-semibold hover:underline"
-          >
-            {lesson.title}
-          </Link>
+          <div className="flex items-start gap-1">
+            <Link
+              to={`/lesson/${lesson.id}`}
+              className="min-w-0 flex-1 pt-1 font-book leading-snug font-semibold hover:underline"
+            >
+              {lesson.title}
+            </Link>
+            <div className="-mr-1 flex shrink-0 items-center" data-testid="lesson-actions">
+              <button
+                className={ICON_BUTTON}
+                title="Rename lesson"
+                aria-label={`Rename ${lesson.title}`}
+                onClick={() => setRenaming(true)}
+              >
+                <PencilIcon />
+              </button>
+              <button
+                className={`${ICON_BUTTON} hover:text-red-700`}
+                title="Delete lesson"
+                aria-label={`Delete ${lesson.title}`}
+                onClick={() => setConfirm(true)}
+              >
+                <TrashIcon />
+              </button>
+            </div>
+          </div>
+        )}
+        {confirm && (
+          <div className="flex items-center gap-2" role="alert">
+            <span className="text-red-800">Delete this lesson?</span>
+            <button
+              autoFocus
+              className="rounded-full bg-red-700 px-2.5 py-0.5 text-xs font-semibold text-white"
+              onClick={async () => {
+                await deleteLesson(lesson.id)
+                await onChange()
+              }}
+            >
+              Delete
+            </button>
+            <button className="text-xs text-ink-soft underline" onClick={() => setConfirm(false)}>
+              Cancel
+            </button>
+          </div>
         )}
         <span className="text-ink-faint">
           {toMove} · {new Date(lesson.createdAt).toLocaleDateString()}
@@ -89,19 +134,6 @@ export function LessonCard({
               onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
             >
               {copied ? 'PGN copied' : 'Copy PGN'}
-            </button>
-            <button className="underline" onClick={() => setRenaming(true)}>
-              Rename
-            </button>
-            <button
-              className="text-red-700 underline"
-              onClick={async () => {
-                if (!confirm) return setConfirm(true)
-                await deleteLesson(lesson.id)
-                await onChange()
-              }}
-            >
-              {confirm ? 'Really delete?' : 'Delete'}
             </button>
           </div>
         </details>
