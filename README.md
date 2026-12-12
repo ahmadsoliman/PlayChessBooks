@@ -4,7 +4,7 @@ Turn a photo of a chess book page into an interactive lesson: the diagram become
 
 Features: a landing page at `/`, import a book page (with a check of the board before the text is read), Study, Explore, Play vs computer, a board editor to set up any position, and a library in the browser (`/library`).
 
-Status: v1 feature complete; the reading models still need benchmarking on real pages. What is left before v1.0.0 is in the [release checklist](docs/release-checklist.md). See the [PRD](docs/PRD.md), the [implementation tasks](tasks/README.md) and the [changelog](CHANGELOG.md).
+Status: v1 feature complete; the reading models still need benchmarking on real pages. What is left before v1.0.0 is in the [release checklist](docs/release-checklist.md). See the [PRD](docs/PRD.md), [how the app works](docs/architecture.md), the [implementation tasks](tasks/README.md) and the [changelog](CHANGELOG.md).
 
 ## Run it locally
 
