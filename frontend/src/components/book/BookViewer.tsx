@@ -8,11 +8,13 @@ import {
   keepFile,
   lessonCount,
   openBooks,
-  regionsTouching,
+  regionsByPage,
   saveEdit,
   saveLastPage,
   setBookmark,
   withBookmark,
+  withoutLastPart,
+  withPart,
   type Book,
   type BookRegion,
   type PageScan,
@@ -34,6 +36,7 @@ import { PageView, type RegionAction } from './PageView'
 import { useLessonFinder } from './useLessonFinder'
 import { usePageScroll } from './usePageScroll'
 
+const NONE: BookRegion[] = []
 const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2]
 const QUIET =
   'rounded-full px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-40'
@@ -54,6 +57,8 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [avail, setAvail] = useState(() => Math.min(window.innerWidth - 24, 900))
   const [selected, setSelected] = useState<string | null>(null)
   const [drawing, setDrawing] = useState(false)
+  /** The lesson whose next part the reader is drawing ("Add where it goes on"). */
+  const [extending, setExtending] = useState<BookRegion | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [menu, setMenu] = useState<'book' | 'bookmarks' | null>(null)
@@ -196,9 +201,19 @@ export function BookViewer({ initial }: { initial: Book }) {
     else if (action === 'lesson') void importRegion(region, false)
     else if (action === 'position') void importRegion(region, true)
     else if (action === 'remove') void updateRegion(region, true)
+    else if (action === 'extend') {
+      setDrawing(false)
+      setExtending(region)
+    } else if (action === 'shorten') void updateRegion(withoutLastPart(region))
   }
 
   const onDraw = (page: number, box: PageBox) => {
+    if (extending) {
+      void updateRegion(withPart(extending, { page, box }))
+      setExtending(null)
+      setSelected(extending.id)
+      return
+    }
     const region: BookRegion = {
       id: `p${page}-d${Date.now().toString(36)}`,
       page,
@@ -231,6 +246,7 @@ export function BookViewer({ initial }: { initial: Book }) {
     () => Array.from({ length: book.pageCount }, (_, i) => i + 1),
     [book.pageCount],
   )
+  const byPage = useMemo(() => regionsByPage(book), [book])
   const withLessons = pages.filter((p) => (lessonCount(book, p) ?? 0) > 0)
   const sizeMb = Math.max(1, Math.round(book.fileSize / 1024 / 1024))
 
@@ -305,6 +321,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             aria-pressed={drawing}
             onClick={() => {
               setDrawing(!drawing)
+              setExtending(null)
               setSelected(null)
             }}
           >
@@ -353,11 +370,21 @@ export function BookViewer({ initial }: { initial: Book }) {
           </div>
           <ThemeToggle />
         </div>
-        {(drawing || finder.error || message) && (
+        {(drawing || extending || finder.error || message) && (
           <p role="status" className="border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft">
-            {drawing
-              ? 'Drag over a page to draw a border around a lesson.'
-              : (message ?? finder.error)}
+            {extending ? (
+              <>
+                Drag over the text where the lesson from page {extending.page} goes on, on this or a
+                later page.{' '}
+                <button className="underline underline-offset-2" onClick={() => setExtending(null)}>
+                  Cancel
+                </button>
+              </>
+            ) : drawing ? (
+              'Drag over a page to draw a border around a lesson.'
+            ) : (
+              (message ?? finder.error)
+            )}
           </p>
         )}
       </header>
@@ -415,11 +442,11 @@ export function BookViewer({ initial }: { initial: Book }) {
                 aspect={aspect}
                 bookmarked={bookmarks.includes(p)}
                 returned={returned}
-                regions={regionsTouching(book, p)}
+                regions={byPage.get(p) ?? NONE}
                 status={finder.status[p]}
                 lessons={book.lessons}
                 selected={selected}
-                drawing={drawing}
+                drawing={drawing || extending !== null}
                 onVisible={onVisible}
                 onSelect={setSelected}
                 onAction={onAction}

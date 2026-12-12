@@ -13,12 +13,16 @@ import {
   keepFile,
   lessonCount,
   recordLesson,
+  MAX_PAGES,
+  regionsByPage,
   regionsOnPage,
   regionsTouching,
   saveEdit,
   saveScan,
   setBookmark,
   withBookmark,
+  withoutLastPart,
+  withPart,
   type Book,
   type BookRegion,
 } from './books'
@@ -72,6 +76,36 @@ describe('regions on a page', () => {
     expect(r2.parts[1]).toEqual({ page: 4, box: [0.1, 0.05, 0.9, 0.2] })
     // The continuation shows on page 4 too, before page 4's own lessons.
     expect(regionsTouching(b, 4).map((r) => r.id)).toEqual(['p3-r2'])
+  })
+
+  it('follow a lesson over columns and pages, up to a limit', () => {
+    const col1: [number, number, number, number] = [0.05, 0.05, 0.5, 0.95]
+    const col2: [number, number, number, number] = [0.5, 0.05, 0.95, 0.4]
+    const b = book({
+      pages: {
+        3: { regions: [found('r1', { continues: true })], lead: null },
+        4: { regions: [], lead: col1, leadParts: [col1, col2], leadContinues: true },
+        5: { regions: [], lead: col1, leadParts: [col1], leadContinues: true },
+        6: { regions: [], lead: col1, leadParts: [col1] },
+      },
+    })
+    const [r] = regionsOnPage(b, 3)
+    expect(r.parts.map((p) => p.page)).toEqual([3, 4, 4, 5])
+    expect(MAX_PAGES).toBe(3) // so page 6 is not reached
+    expect(regionsTouching(b, 4).map((x) => x.id)).toEqual(['p3-r1'])
+    expect(regionsTouching(b, 5).map((x) => x.id)).toEqual(['p3-r1'])
+    expect(regionsTouching(b, 6)).toEqual([])
+    expect([...regionsByPage(b).keys()]).toEqual([3, 4, 5])
+  })
+
+  it('a part the reader added can be on any later page, and taken away again', () => {
+    const b0 = book({ pages: { 3: { regions: [found('r1')], lead: null } } })
+    const [r] = regionsOnPage(b0, 3)
+    const longer = withPart(r, { page: 9, box: [0.1, 0.1, 0.5, 0.3] })
+    const b = book({ ...b0, edits: { [r.id]: { ...longer, origin: 'adjusted' } } })
+    expect(regionsTouching(b, 9).map((x) => x.id)).toEqual(['p3-r1'])
+    expect(withoutLastPart(longer).parts).toEqual(r.parts)
+    expect(withoutLastPart(r).parts).toEqual(r.parts) // never the diagram's own part
   })
 
   it('a continuation waits for the next page to be looked at', () => {

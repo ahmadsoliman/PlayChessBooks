@@ -76,7 +76,12 @@ export function useLessonFinder(
           const layer = await textOf(page)
           const text = looksScanned(layer.runs) ? undefined : forDetection(layer.runs)
           const found = await detectRegions(await pageImage(pdfPage), text)
-          const scan: PageScan = { regions: found.regions, lead: found.lead }
+          const scan: PageScan = {
+            regions: found.regions,
+            lead: found.lead,
+            leadParts: found.leadParts ?? (found.lead ? [found.lead] : []),
+            leadContinues: found.leadContinues ?? false,
+          }
           await saveScan(book.id, page, scan)
           if (stopped.current) return
           latest.current(page, scan)

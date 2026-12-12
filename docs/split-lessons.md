@@ -1,6 +1,9 @@
 # Lessons split across photos, pages and columns (plan)
 
-Status: proposal, 2026-12-12. No code yet. Milestone number when approved: M13.
+Status: step 1 of the plan (§4) is built (2026-12-13), tested on a scanned two-column
+book (*Attack with Mikhail Tal*, 23 pages in `fixtures-private/book-pages/tal`). Steps 2 and
+3 are next. Answers to §5: up to 3 pages; for an extra photo the app preselects the text and
+the user confirms; saved lessons may keep the text read from the book (option E).
 
 A lesson in a chess book often doesn't fit in one place. The notes run into the next
 column, over the page break, or, when the user photographs the book, onto a second photo.
