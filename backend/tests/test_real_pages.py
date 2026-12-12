@@ -91,8 +91,9 @@ READINGS = (
 )
 
 
-# A misread piece that is still a legal move: no parser can tell ("2 K d1" for 2 Bd1).
-LEGAL_MISREADS = {"llamaparse-out/ravn-vaitonis"}
+# A misread piece that is still a legal move ("2 K d1" for 2 Bd1), or one in a sentence
+# after the game ("now 9 Rxf4 wins" for Kxf4): no parser can tell.
+LEGAL_MISREADS = {"llamaparse-out/ravn-vaitonis", "llamaparse-out/stefansson-radulski-app"}
 
 
 @pytest.mark.skipif(not READINGS, reason="no saved reader output")

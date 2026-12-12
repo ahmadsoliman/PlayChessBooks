@@ -112,6 +112,17 @@ _MOVE_WORD = re.compile(
 )
 
 
+_EDGES = re.compile(r"^(\(?)(.*?)([),.;:]*)$")
+
+
+def _with_punctuation(new: str, old: str) -> str:
+    """`new`'s move with `old`'s brackets and punctuation around it: readers differ there
+    ("Bc4." vs "**Bc4**."), and that text belongs to the first reading."""
+    m_new, m_old = _EDGES.match(new), _EDGES.match(old)
+    assert m_new and m_old
+    return m_old.group(1) + m_new.group(2) + m_old.group(3)
+
+
 def _take_moves(
     fen: str, current: list[Word], donor: list[Word], best: Score
 ) -> tuple[list[Word], Score, bool]:
@@ -127,6 +138,9 @@ def _take_moves(
         for k in range(i2 - i1):
             (old, bold), (new, _) = current[i1 + k], donor[j1 + k]
             if not (_MOVE_WORD.match(old) and _MOVE_WORD.match(new)):
+                continue
+            new = _with_punctuation(new, old)
+            if new == old:
                 continue
             candidate = current[: i1 + k] + [(new, bold)] + current[i1 + k + 1 :]
             s = score(fen, from_words(candidate))

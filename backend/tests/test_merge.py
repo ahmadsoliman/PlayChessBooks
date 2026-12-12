@@ -77,3 +77,11 @@ def test_a_legal_misread_taken_from_a_reader_that_reads_moves_better() -> None:
     assert merge_readings(SAMPLE_FEN, a, b) is a  # not trusted: nothing to fix
     merged = merge_readings(SAMPLE_FEN, a, b, trust_other_moves=True)
     assert tree(parse_notation(SAMPLE_FEN, merged).game) == tree(EXPECTED)
+
+
+def test_taken_moves_keep_the_first_readings_punctuation() -> None:
+    from app.notation.merge import _with_punctuation
+
+    assert _with_punctuation("Bc4", "Bc4.") == "Bc4."
+    assert _with_punctuation("Bd1", "(Kd1),") == "(Bd1),"
+    assert _with_punctuation("Bd1!", "Kd1),") == "Bd1!),"
