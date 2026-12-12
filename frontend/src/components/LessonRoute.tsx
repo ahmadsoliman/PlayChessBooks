@@ -16,16 +16,18 @@ export function LessonRoute({ id }: { id: string }) {
   useEffect(() => {
     let live = true
     void (async () => {
+      const inMemory = memoryLesson(id)
       const lesson =
-        memoryLesson(id) ??
+        inMemory ??
         (id === SHARED_ID
           ? await decodeShare(window.location.hash.slice(1))
           : await getLesson(id).catch(() => undefined))
       if (!live) return
       if (!lesson) return setState('missing')
       const params = new URLSearchParams(window.location.search)
-      // Without a position in the URL, continue where this lesson was left.
-      const resume = params.has('node') ? null : await getResume(id).catch(() => null)
+      // Without a position in the URL, continue where this lesson was left. Lessons kept in
+      // memory (like the public sample) have no saved place, and may be open signed out.
+      const resume = params.has('node') || inMemory ? null : await getResume(id).catch(() => null)
       if (!live) return
       useLesson.getState().load(lesson, params.get('node') ?? resume?.nodeId)
       const mode = (params.get('mode') ?? resume?.mode ?? null) as Mode | null

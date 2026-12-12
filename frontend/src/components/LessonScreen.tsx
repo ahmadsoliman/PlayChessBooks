@@ -7,6 +7,7 @@ import { useAutoplay } from '../hooks/useAutoplay'
 import { useGameEnd } from '../hooks/useGameEnd'
 import { useKeyboard } from '../hooks/useKeyboard'
 import { useUrlSync } from '../hooks/useUrlSync'
+import { useAuth } from '../lib/auth'
 import { annotationShapes } from '../lib/brushes'
 import { resultShapes } from '../lib/resultMarks'
 import { moveNag } from '../lib/nag'
@@ -46,6 +47,7 @@ export function LessonScreen() {
   const s = useLesson()
   const lesson = s.lesson!
   const tree = s.tree!
+  const signedIn = useAuth().status === 'signedIn'
   const positionOnly = isPositionOnly(lesson)
   // A lesson from a PDF book, or a position opened from one, links back to its page.
   const book = lesson.source.book
@@ -135,10 +137,15 @@ export function LessonScreen() {
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">Set up</span>
             </Link>
-          ) : (
+          ) : signedIn ? (
             <Link to="/library" aria-label="Library" className={BACK}>
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">Library</span>
+            </Link>
+          ) : (
+            <Link to="/" aria-label="Home" className={BACK}>
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Home</span>
             </Link>
           )}
           <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:flex-initial">
