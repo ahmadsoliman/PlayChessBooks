@@ -78,12 +78,13 @@ def test_side_to_move_from_the_first_move(name: str) -> None:  # pragma: no cove
     assert STYLE.side_to_move(placement, None, first_move, first_san) == side
 
 
-# Saved raw readings, one folder per reader: ocr-out/ (local OCR model), llamaparse-out/.
+# Saved raw readings, one folder per reader: ocr-out/ (local OCR model), llamaparse-out/,
+# gemini-out/.
 READINGS = (
     sorted(
         f"{p.parent.name}/{p.stem}"
-        for out in ("ocr-out", "llamaparse-out")
-        for p in (PAGES / out).glob("*.md")
+        for out in sorted(PAGES.glob("*-out"))
+        for p in out.glob("*.md")
     )
     if ANSWERS
     else []

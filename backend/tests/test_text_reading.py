@@ -140,6 +140,7 @@ def test_gemini_reader_with_fake_client() -> None:
     md = asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
     assert md == "**1…♔e7**"
     assert calls[0]["model"] == "gemini-test"
+    assert calls[0]["config"].thinking_config.thinking_level == "MINIMAL"
     # The daily cap of 1 is now used up.
     with pytest.raises(PipelineError) as e:
         asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))

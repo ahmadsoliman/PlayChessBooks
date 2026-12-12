@@ -347,9 +347,31 @@ unset LLAMA_CLOUD_API_KEY
 - **A setting only:** edit `deploy/cloudrun.env.yaml` and run step 5's deploy command again, or
   change one value: `gcloud run services update "$SERVICE" --region="$REGION"
   --update-env-vars=LLAMAPARSE_TIER=cost_effective`.
-- **Fall back to Gemini when LlamaParse fails:** create a `gemini-api-key` secret like in step 3
-  (paid tier key), grant `pcb-backend` access, set `LLM_FALLBACK: gemini`, and add
-  `--set-secrets=LLAMA_CLOUD_API_KEY=llama-cloud-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest`.
+- **Gemini as a second reader (recommended):** when LlamaParse fails (an error, a timeout, no
+  credits) or its reading has moves that can't be played, the page is read again with Gemini
+  Flash-Lite (about $0.002 a page). When neither reading is clean, the two are combined move by
+  move: where they differ, the version that python-chess can play wins
+  (`backend/app/notation/merge.py`). Use a key from a Google Cloud project with **billing on**
+  (paid tier): on the free tier Google may use the page images to improve its products, and
+  book pages are copyrighted. One-time setup:
+
+  ```sh
+  read -rs GEMINI_KEY       # paste the key, press Enter (nothing is shown)
+  printf %s "$GEMINI_KEY" | gcloud secrets create gemini-api-key \
+    --replication-policy=automatic --data-file=-
+  unset GEMINI_KEY
+  gcloud secrets add-iam-policy-binding gemini-api-key \
+    --member="serviceAccount:pcb-backend@${PROJECT_ID}.iam.gserviceaccount.com" \
+    --role=roles/secretmanager.secretAccessor
+  gcloud run services update "$SERVICE" --region="$REGION" \
+    --update-secrets=GEMINI_API_KEY=gemini-api-key:latest \
+    --update-env-vars=LLM_FALLBACK=gemini
+  ```
+
+  Also set `LLM_FALLBACK: gemini` in `deploy/cloudrun.env.yaml` and add
+  `,GEMINI_API_KEY=gemini-api-key:latest` to step 5's `--set-secrets`, so a full redeploy keeps
+  it. The logs then show `"source": "llamaparse+gemini"` (combined) or `"gemini"` for pages
+  that needed it. Locally, put `GEMINI_API_KEY=...` in `backend/.env` (git-ignored).
 
 A deploy restarts the instance: a page being read at that moment fails and the user retries.
 

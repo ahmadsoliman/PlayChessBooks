@@ -172,12 +172,16 @@ class GeminiReader:
 
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, cap: DailyCap) -> None:
+    def __init__(
+        self, api_key: str, model: str, cap: DailyCap, thinking_level: str | None = "minimal"
+    ) -> None:
         from google import genai
 
         self.client = genai.Client(api_key=api_key)
         self.model = model
         self.cap = cap
+        # Copying text needs little reasoning, and thinking tokens are billed as output.
+        self.thinking_level = thinking_level
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
         from google.genai import types
@@ -192,10 +196,28 @@ class GeminiReader:
             resp = await self.client.aio.models.generate_content(
                 model=self.model,
                 contents=types.Content(role="user", parts=parts),
-                config=types.GenerateContentConfig(temperature=0),
+                config=types.GenerateContentConfig(
+                    temperature=0,
+                    thinking_config=(
+                        types.ThinkingConfig(
+                            thinking_level=types.ThinkingLevel(self.thinking_level.upper())
+                        )
+                        if self.thinking_level
+                        else None
+                    ),
+                ),
             )
         except Exception as e:  # noqa: BLE001 - the SDK raises many error types
+            log.warning("Gemini failed: %r", e)
             raise PipelineError("PROVIDER_ERROR", "The Gemini text reader failed.") from e
+        usage = getattr(resp, "usage_metadata", None)
+        if usage is not None:
+            log.info(
+                "Gemini tokens: %s in, %s out, %s thinking",
+                usage.prompt_token_count,
+                usage.candidates_token_count,
+                usage.thoughts_token_count,
+            )
         if not resp.text:
             raise PipelineError("TEXT_UNREADABLE", "Gemini returned no text.")
         return resp.text
@@ -325,7 +347,10 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     if settings.gemini_api_key:
         # One client for the process: it keeps its HTTP connections between pages.
         _gemini = _gemini or GeminiReader(
-            settings.gemini_api_key.get_secret_value(), settings.gemini_model, _cap
+            settings.gemini_api_key.get_secret_value(),
+            settings.gemini_model,
+            _cap,
+            None if settings.gemini_thinking_level == "none" else settings.gemini_thinking_level,
         )
         gemini = _gemini
     if settings.text_reader == "llamaparse":

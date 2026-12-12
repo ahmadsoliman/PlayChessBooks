@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     llm_fallback: Literal["gemini", "none"] = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Thinking tokens are billed as output. "none" leaves it to the model's default.
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high", "none"] = "minimal"
     # LlamaParse (LlamaIndex Cloud) as the text reader: TEXT_READER=llamaparse. The key goes in
     # LLAMA_CLOUD_API_KEY (a secret, never committed). EU accounts use
     # https://api.cloud.eu.llamaindex.ai. Tiers cost 1 (fast), 3 (cost_effective), 10 (agentic)
