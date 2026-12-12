@@ -82,9 +82,7 @@ def test_side_to_move_from_the_first_move(name: str) -> None:  # pragma: no cove
 # gemini-out/.
 READINGS = (
     sorted(
-        f"{p.parent.name}/{p.stem}"
-        for out in sorted(PAGES.glob("*-out"))
-        for p in out.glob("*.md")
+        f"{p.parent.name}/{p.stem}" for out in sorted(PAGES.glob("*-out")) for p in out.glob("*.md")
     )
     if ANSWERS
     else []
