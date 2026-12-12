@@ -13,6 +13,16 @@ import {
   moveLesson,
   renameGroup,
 } from '../../lib/library'
+import {
+  loadLibraryView,
+  saveCollapsed,
+  saveSort,
+  sortGroups,
+  sortLessons,
+  SORTS,
+  UNGROUPED,
+  type SortKey,
+} from '../../lib/librarySort'
 import { lastLessonId } from '../../lib/resume'
 import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
 import { repo } from '../../lib/repo'
@@ -20,11 +30,16 @@ import { isIosBrowserTab, keepStorage } from '../../lib/storage'
 import { listBooks, type Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
 import type { Group, Lesson } from '../../types/lesson'
+import { BookIcon, ChevronIcon, ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
 import { Link, TopBar } from '../TopBar'
 import { LessonCard } from './LessonCard'
+import { NewGroupForm } from './NewGroupForm'
 
 const BUTTON =
   'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
+/** The two main actions at the top, the same size side by side. */
+const TOP_ACTION =
+  'flex flex-1 items-center justify-center rounded-full px-4 py-2.5 text-center text-sm font-semibold whitespace-nowrap shadow-lift sm:w-44 sm:flex-none'
 
 export function LibraryScreen() {
   const [lessons, setLessons] = useState<Lesson[] | null>(null)
@@ -52,6 +67,27 @@ export function LibraryScreen() {
   useEffect(() => {
     void lastLessonId().then(setLastId)
   }, [])
+
+  const [sort, setSort] = useState<SortKey>('newest')
+  const [collapsed, setCollapsed] = useState<string[]>([])
+  useEffect(() => {
+    void loadLibraryView()
+      .then((v) => {
+        setSort(v.sort)
+        setCollapsed(v.collapsed)
+      })
+      .catch(() => undefined)
+  }, [])
+  const changeSort = (key: SortKey) => {
+    setSort(key)
+    void saveSort(key).catch(() => undefined)
+  }
+  const changeCollapsed = (ids: string[]) => {
+    setCollapsed(ids)
+    void saveCollapsed(ids).catch(() => undefined)
+  }
+  const toggleGroup = (id: string) =>
+    changeCollapsed(collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id])
 
   const refresh = useCallback(async () => {
     const [l, g] = await Promise.all([listLessons(), listGroups()])
@@ -108,11 +144,22 @@ export function LibraryScreen() {
     }
   }
 
-  const shown = (lessons ?? []).filter((l) => lessonMatches(l, groups, query))
+  const shown = sortLessons(
+    (lessons ?? []).filter((l) => lessonMatches(l, groups, query)),
+    sort,
+  )
+  // "Not in a group" always comes last, whatever the sort.
   const sections: { group: Group | null; items: Lesson[] }[] = [
-    ...groups.map((g) => ({ group: g, items: shown.filter((l) => l.groupId === g.id) })),
+    ...sortGroups(groups, sort).map((g) => ({
+      group: g,
+      items: shown.filter((l) => l.groupId === g.id),
+    })),
     { group: null, items: shown.filter((l) => !groups.some((g) => g.id === l.groupId)) },
   ]
+  const visible = sections.filter(({ group, items }) => (group && !query) || items.length)
+  const sectionId = (g: Group | null) => g?.id ?? UNGROUPED
+  const allCollapsed =
+    visible.length > 0 && visible.every((v) => collapsed.includes(sectionId(v.group)))
   const last = lessons?.find((l) => l.id === lastId)
 
   return (
@@ -159,46 +206,77 @@ export function LibraryScreen() {
             this app to your Home Screen (Share, then Add to Home Screen), or export a backup below.
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="mr-auto w-full font-book text-3xl font-semibold tracking-tight sm:w-auto">
             Your lessons
           </h1>
-          <Link
-            to="/import"
-            className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary shadow-lift hover:bg-primary-hover"
-          >
-            + Import a page
-          </Link>
-          <Link to="/book" className={BUTTON}>
-            Open a PDF book
-          </Link>
-          <Link
-            to="/board"
-            className={`${BUTTON} flex flex-col items-start !py-1 leading-tight !rounded-2xl`}
-          >
-            Set up a position
-            <span className="text-xs text-ink-faint">or upload a board image</span>
-          </Link>
-          <NewGroup onCreate={addGroup} />
+          <div className="flex w-full gap-2 sm:w-auto" data-testid="library-actions">
+            <Link
+              to="/import"
+              className={`${TOP_ACTION} bg-primary text-on-primary hover:bg-primary-hover`}
+            >
+              Import a page
+            </Link>
+            <Link
+              to="/book"
+              className={`${TOP_ACTION} border border-line bg-surface text-ink hover:border-line-strong hover:bg-hover`}
+            >
+              Open a PDF book
+            </Link>
+          </div>
         </div>
 
-        {lessons && lessons.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="library-search-row">
+          {lessons && lessons.length > 0 && (
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search lessons, players, books"
               aria-label="Search lessons"
-              className="w-full max-w-sm rounded-full border border-line bg-surface px-4 py-2 text-sm placeholder:text-ink-faint"
+              className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-sm placeholder:text-ink-faint sm:max-w-md"
             />
+          )}
+          <NewGroup onCreate={addGroup} />
+        </div>
+
+        {lessons && lessons.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-ink-soft">
+              Sort
+              <select
+                aria-label="Sort groups and lessons"
+                value={sort}
+                onChange={(e) => changeSort(e.target.value as SortKey)}
+                className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink"
+              >
+                {SORTS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!query && visible.length > 0 && (
+              <button
+                type="button"
+                className="rounded-full px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
+                onClick={() =>
+                  changeCollapsed(allCollapsed ? [] : visible.map((v) => sectionId(v.group)))
+                }
+              >
+                {allCollapsed ? 'Expand all' : 'Collapse all'}
+              </button>
+            )}
             {last && !query && (
               <Link
                 to={`/lesson/${encodeURIComponent(last.id)}`}
-                className="flex min-w-0 items-baseline gap-1.5 rounded-full px-3 py-2 text-sm hover:bg-hover"
+                className={`${BUTTON} ml-auto flex max-w-full min-w-0 items-baseline gap-1.5`}
+                aria-label={`Continue: ${last.title}`}
               >
                 <span className="shrink-0 text-ink-soft">Continue:</span>
-                <span className="truncate font-medium">{last.title}</span>
+                <span className="truncate font-semibold">{last.title}</span>
+                <span aria-hidden="true">→</span>
               </Link>
             )}
           </div>
@@ -234,18 +312,19 @@ export function LibraryScreen() {
           <p className="mt-6 text-ink-soft">No lessons match “{query}”.</p>
         )}
 
-        {sections.map(({ group, items }) =>
-          (group && !query) || items.length ? (
-            <GroupSection
-              key={group?.id ?? 'ungrouped'}
-              group={group}
-              book={books.find((b) => b.groupId === group?.id)}
-              lessons={items}
-              groups={groups}
-              onChange={refresh}
-            />
-          ) : null,
-        )}
+        {visible.map(({ group, items }) => (
+          <GroupSection
+            key={sectionId(group)}
+            group={group}
+            book={books.find((b) => b.groupId === group?.id)}
+            lessons={items}
+            groups={groups}
+            onChange={refresh}
+            // A search shows every match, so it opens every group.
+            open={!!query || !collapsed.includes(sectionId(group))}
+            onToggle={() => toggleGroup(sectionId(group))}
+          />
+        ))}
 
         <footer className="mt-10 border-t border-line pt-4 text-sm text-ink-soft">
           <p>
@@ -282,35 +361,21 @@ export function LibraryScreen() {
 
 function NewGroup({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
   if (!open)
     return (
       <button className={BUTTON} onClick={() => setOpen(true)}>
-        New group
+        + New group
       </button>
     )
   return (
-    <form
-      className="flex gap-1"
-      onSubmit={async (e) => {
-        e.preventDefault()
+    <NewGroupForm
+      className="w-full sm:w-auto"
+      onCreate={async (name) => {
         await onCreate(name)
-        setName('')
         setOpen(false)
       }}
-    >
-      <input
-        autoFocus
-        aria-label="Group name"
-        placeholder="Group name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        className="rounded-full border border-line px-3 py-2 text-sm"
-      />
-      <button className={BUTTON} type="submit">
-        Create
-      </button>
-    </form>
+      onCancel={() => setOpen(false)}
+    />
   )
 }
 
@@ -320,12 +385,16 @@ function GroupSection({
   lessons,
   groups,
   onChange,
+  open,
+  onToggle,
 }: {
   group: Group | null
   book?: Book
   lessons: Lesson[]
   groups: Group[]
   onChange: () => Promise<void>
+  open: boolean
+  onToggle: () => void
 }) {
   const [over, setOver] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -351,15 +420,30 @@ function GroupSection({
         }
       }}
     >
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`}
+          className={ICON_BUTTON}
+        >
+          <ChevronIcon open={open} />
+        </button>
         {editing && group ? (
           <form
-            className="flex gap-1"
+            className="flex min-w-0 flex-1 gap-1.5"
             onSubmit={async (e) => {
               e.preventDefault()
               if (name.trim()) await renameGroup(group.id, name)
               setEditing(false)
               await onChange()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setName(group.name)
+                setEditing(false)
+              }
             }}
           >
             <input
@@ -367,45 +451,80 @@ function GroupSection({
               aria-label="New group name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-md border border-line px-2 py-1"
+              className="min-w-0 flex-1 rounded-full border border-line bg-surface px-3 py-1.5 sm:max-w-sm"
             />
             <button className={BUTTON}>Save</button>
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={() => {
+                setName(group.name)
+                setEditing(false)
+              }}
+            >
+              Cancel
+            </button>
           </form>
         ) : (
-          <h2 className="font-book text-xl font-semibold tracking-tight">
+          <h2
+            className="min-w-0 cursor-pointer truncate font-book text-xl font-semibold tracking-tight"
+            onClick={onToggle}
+          >
             {title}{' '}
             <span className="ml-1 rounded-full bg-hover px-2 py-0.5 align-middle font-sans text-xs font-semibold text-ink-soft">
               {lessons.length}
             </span>
           </h2>
         )}
-        {book && !editing && (
-          <Link
-            to={bookPath(book.id, book.lastPage)}
-            className="rounded-full bg-primary px-3 py-1 text-sm font-semibold text-on-primary hover:bg-primary-hover"
-          >
-            Open book
-          </Link>
-        )}
-        {group && !editing && (
-          <>
-            <button className="text-sm text-ink-soft underline" onClick={() => setEditing(true)}>
-              Rename
-            </button>
-            <button
-              className="text-sm text-red-700 underline"
-              onClick={async () => {
-                if (!confirm) return setConfirm(true)
-                await deleteGroup(group.id)
-                await onChange()
-              }}
-            >
-              {confirm ? 'Delete group? Lessons are kept' : 'Delete'}
-            </button>
-          </>
+        {!editing && (
+          <div className="ml-auto flex shrink-0 items-center gap-0.5" data-testid="group-actions">
+            {book && (
+              <Link
+                to={bookPath(book.id, book.lastPage)}
+                className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+              >
+                <BookIcon />
+                Open book
+              </Link>
+            )}
+            {group && (
+              <>
+                <button
+                  className={ICON_BUTTON}
+                  title="Rename group"
+                  aria-label={`Rename ${group.name}`}
+                  onClick={() => setEditing(true)}
+                >
+                  <PencilIcon />
+                </button>
+                {confirm ? (
+                  <button
+                    className="rounded-full px-2.5 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
+                    onBlur={() => setConfirm(false)}
+                    autoFocus
+                    onClick={async () => {
+                      await deleteGroup(group.id)
+                      await onChange()
+                    }}
+                  >
+                    Delete group? Lessons are kept
+                  </button>
+                ) : (
+                  <button
+                    className={`${ICON_BUTTON} hover:text-red-700`}
+                    title="Delete group"
+                    aria-label={`Delete ${group.name}`}
+                    onClick={() => setConfirm(true)}
+                  >
+                    <TrashIcon />
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
-      {lessons.length === 0 ? (
+      {!open ? null : lessons.length === 0 ? (
         <p className="text-sm text-ink-faint">
           {book
             ? 'No lessons yet. Open the book and pick one.'

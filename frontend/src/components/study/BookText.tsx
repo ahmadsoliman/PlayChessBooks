@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { playSan } from '../../lib/position'
 import { DEPTH_BORDER, DEPTH_TEXT, moveLabel } from '../../lib/display'
 import { evalNags, moveNag } from '../../lib/nag'
+import { isUserNode } from '../../lib/exploreTree'
 import { noteNodeIds } from '../../lib/readingNotes'
 import { node as getNode, parentOf } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
@@ -31,11 +32,12 @@ export function MoveChip({
     <button
       ref={ref}
       data-node-id={n.id}
+      data-yours={isUserNode(n) || undefined}
       aria-current={current ? 'step' : undefined}
       onClick={() => goTo(n.id)}
       className={`mx-0.5 rounded px-1 py-0.5 whitespace-nowrap transition-colors hover:bg-hover ${
         bold ? 'font-bold' : ''
-      } ${current ? 'bg-marker text-on-marker shadow-[0_0_0_2px_var(--marker)] hover:bg-marker' : ''}`}
+      } ${isUserNode(n) && !current ? 'text-violet-700' : ''} ${current ? 'bg-marker text-on-marker shadow-[0_0_0_2px_var(--marker)] hover:bg-marker' : ''}`}
     >
       {moveLabel(tree, n, forceNumber)}
       {nag && (
@@ -177,7 +179,13 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
       needNumber = true
     }
     const parent = parentOf(tree, cur.id)
-    if (cur !== start && parent && parent.children[0] === cur && parent.children.length > 1) {
+    // The whole tree (depth -1) shows the alternatives to its first move right after it.
+    if (
+      (cur !== start || depth === -1) &&
+      parent &&
+      parent.children[0] === cur &&
+      parent.children.length > 1
+    ) {
       for (const alt of parent.children.slice(1)) {
         items.push(
           <span key={`${alt.id}-alt`} className={DEPTH_TEXT[(depth + 1) % DEPTH_TEXT.length]}>

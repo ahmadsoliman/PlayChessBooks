@@ -54,7 +54,7 @@ export const usePlay = create<PlayState>()((set, get) => {
     const engine = getOpponent()
     await engine.setOptions(level.options)
     const [best] = await Promise.all([
-      engine.search(fen, `movetime ${level.movetimeMs}`),
+      engine.search(fen, level.go),
       new Promise((r) => setTimeout(r, REPLY_DELAY_MS)),
     ])
     const now = get().game

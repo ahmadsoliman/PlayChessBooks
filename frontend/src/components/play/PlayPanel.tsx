@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react'
 import { LEVELS } from '../../lib/engine/uci'
+import { isUserNode } from '../../lib/exploreTree'
 import { gamePgn } from '../../lib/game'
 import { turnOf } from '../../lib/position'
 import { isPositionOnly } from '../../lib/positionOnly'
@@ -90,10 +91,24 @@ function GameView() {
   if (tree && game.bookNodeId) {
     let n = tree.byId.get(game.bookNodeId)
     for (const m of game.moves) {
-      n = n?.children.find((c) => c.uci === m.uci)
+      n = n?.children.find((c) => c.uci === m.uci && !isUserNode(c))
       if (!n) break
       bookPlies++
     }
+  }
+
+  // The game can be opened in Explore as your line when it started from a move of the tree.
+  const base = game.bookNodeId && tree?.byId.has(game.bookNodeId) ? game.bookNodeId : null
+  const analyse = () => {
+    if (!base) return
+    close()
+    const l = useLesson.getState()
+    const end = l.addLine(
+      base,
+      game.moves.map((m) => m.uci),
+    )
+    l.setMode('explore')
+    if (end) l.goTo(end)
   }
 
   const fen = gameFen(game)
@@ -182,6 +197,14 @@ function GameView() {
             >
               {copied ? 'Copied!' : 'Copy game PGN'}
             </button>
+            {base && game.moves.length > 0 && (
+              <button
+                onClick={analyse}
+                className="rounded-full border border-line hover:bg-hover px-3 py-1 text-sm"
+              >
+                Analyse in Explore
+              </button>
+            )}
             <button
               onClick={playAgain}
               className="rounded-full border border-line hover:bg-hover px-3 py-1 text-sm"

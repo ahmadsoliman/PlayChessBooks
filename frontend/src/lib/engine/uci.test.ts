@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
-import { formatScore, parseBestMove, parseInfo, pvToSan, whiteShare } from './uci'
+import {
+  formatScore,
+  FULL_STRENGTH,
+  LEVELS,
+  parseBestMove,
+  parseInfo,
+  pvToSan,
+  whiteShare,
+} from './uci'
 
 // Recorded from stockfish-19-lite-single on the fixture position (Black to move).
 const LINE =
@@ -44,5 +52,20 @@ describe('UCI parsing', () => {
   it('turns a PV into numbered SAN', () => {
     expect(pvToSan(START, ['d7e8', 'h5g6', 'e8f8'], 8)).toBe('1... Ke8 2. Kg6 Kf8')
     expect(pvToSan(START, ['d7e8', 'a1a2'], 8)).toBe('1... Ke8')
+  })
+})
+
+describe('computer levels', () => {
+  const depth = (go: string) => Number(go.match(/depth (\d+)/)?.[1] ?? Infinity)
+  it('get stronger in order: more skill and a deeper search', () => {
+    for (let i = 1; i < LEVELS.length; i++) {
+      const [a, b] = [LEVELS[i - 1], LEVELS[i]]
+      expect(Number(b.options['Skill Level'])).toBeGreaterThan(Number(a.options['Skill Level']))
+      expect(depth(b.go)).toBeGreaterThan(depth(a.go))
+    }
+  })
+  it('never use UCI_Elo, which did not grade the levels', () => {
+    for (const l of LEVELS) expect(l.options.UCI_LimitStrength).toBe(false)
+    expect(LEVELS[FULL_STRENGTH].label).toBe('Full strength')
   })
 })

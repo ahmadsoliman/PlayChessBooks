@@ -8,16 +8,19 @@ export function Link({
   to,
   children,
   className,
+  title,
   'aria-label': label,
 }: {
   to: string
   children: ReactNode
   className?: string
+  title?: string
   'aria-label'?: string
 }) {
   return (
     <a
       href={to}
+      title={title}
       aria-label={label}
       className={className}
       onClick={(e) => {
@@ -51,17 +54,39 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 export const NAV_LINK =
   'rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink'
 
-/** Header of the library, import, set up and about screens. */
-export function TopBar({ children }: { children?: ReactNode }) {
+/** The app's tools, in the header of every signed-in screen (PRD §25.1). */
+const TOOLS: { to: string; label: string; title?: string }[] = [
+  { to: '/analysis', label: 'Analysis', title: 'Analyse from the starting position' },
+  { to: '/play', label: 'Play', title: 'Play a full game against the computer' },
+  { to: '/board', label: 'Set up a position', title: 'Set up a position or upload a board image' },
+  { to: '/library', label: 'Library' },
+]
+
+/**
+ * Header of the library, import, set up and about screens. Signed in, it links the app's
+ * tools; the landing page (`landing`) and signed-out screens show none of them.
+ */
+export function TopBar({ children, landing = false }: { children?: ReactNode; landing?: boolean }) {
+  const signedIn = useAuth().status === 'signedIn'
+  const tools = signedIn && !landing
   return (
     <header className="sticky top-0 z-30 border-b border-line-soft bg-canvas/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center gap-x-1 px-3 py-2 sm:px-5">
         <Logo compact />
-        <nav className="ml-auto flex items-center gap-0.5">
+        <nav className="ml-auto flex items-center gap-0.5" aria-label="Main">
           {children}
-          <Link to="/library" className={NAV_LINK}>
-            Library
-          </Link>
+          {tools && (
+            <>
+              <div className="hidden items-center gap-0.5 md:flex" data-testid="nav-tools">
+                {TOOLS.map((t) => (
+                  <Link key={t.to} to={t.to} className={NAV_LINK} title={t.title}>
+                    {t.label}
+                  </Link>
+                ))}
+              </div>
+              <ToolsMenu />
+            </>
+          )}
           <Link to="/about" className={NAV_LINK}>
             About
           </Link>
@@ -70,6 +95,26 @@ export function TopBar({ children }: { children?: ReactNode }) {
         </nav>
       </div>
     </header>
+  )
+}
+
+/** On phones the tool links fold into one Menu button. */
+function ToolsMenu() {
+  return (
+    <details className="relative md:hidden">
+      <summary className={`${NAV_LINK} cursor-pointer list-none`}>Menu</summary>
+      <div className="absolute right-0 z-40 mt-1 flex w-56 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-float">
+        {TOOLS.map((t) => (
+          <Link
+            key={t.to}
+            to={t.to}
+            className="rounded-lg px-2.5 py-2 text-sm font-medium text-ink hover:bg-hover"
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+    </details>
   )
 }
 

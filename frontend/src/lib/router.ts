@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
-// /book, /book/:id, /lesson/:id, /sample, /login, /signup.
+// /book, /book/:id, /lesson/:id, /sample, /analysis, /play, /login, /signup.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -13,6 +13,8 @@ export type Route =
   | { name: 'board' }
   | { name: 'lesson'; id: string }
   | { name: 'sample' }
+  | { name: 'analysis' }
+  | { name: 'play' }
   | { name: 'login'; signUp: boolean }
 
 export function parseRoute(path: string): Route {
@@ -30,6 +32,8 @@ export function parseRoute(path: string): Route {
   if (path.startsWith('/about')) return { name: 'about' }
   if (path.startsWith('/board')) return { name: 'board' }
   if (path.startsWith('/library')) return { name: 'library' }
+  if (/^\/analysis\/?$/.test(path)) return { name: 'analysis' }
+  if (/^\/play\/?$/.test(path)) return { name: 'play' }
   if (path.startsWith('/login')) return { name: 'login', signUp: false }
   if (path.startsWith('/signup')) return { name: 'login', signUp: true }
   return { name: 'home' }

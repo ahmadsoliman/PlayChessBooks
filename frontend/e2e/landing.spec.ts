@@ -27,17 +27,14 @@ test('landing page explains the app and its calls to action open the app', async
   await expect(page).toHaveURL(/\/import$/)
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Set up a position' }).click()
-  await expect(page).toHaveURL(/\/board/)
-
-  await page.goto('/')
   await page.getByRole('link', { name: 'Play the sample position' }).click()
   await expect(page).toHaveURL(/\/sample\?.*mode=play/)
 
+  // The app's own links are in the signed-in header, never on the landing page (PRD §25.1).
   await page.goto('/')
-  await page.getByRole('banner').getByRole('link', { name: 'Library' }).click()
-  await expect(page).toHaveURL(/\/library$/)
-  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Library' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Set up a position/ })).toHaveCount(0)
+  await expect(page.getByRole('banner').getByText('Menu')).toHaveCount(0)
 })
 
 test('reduced motion shows the final frames and no pause button', async ({ page }) => {

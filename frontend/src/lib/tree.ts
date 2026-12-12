@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pure helpers for navigating a lesson's move tree. No React, fully unit-tested.
 import type { Lesson, MoveNode } from '../types/lesson'
+import { isUserNode } from './exploreTree'
 
 export interface TreeIndex {
   root: MoveNode
@@ -11,7 +12,7 @@ export interface TreeIndex {
   mainIndex: Map<string, number>
 }
 
-export function indexTree(lesson: Lesson): TreeIndex {
+export function indexTree(lesson: Pick<Lesson, 'root'>): TreeIndex {
   const byId = new Map<string, MoveNode>()
   const parent = new Map<string, MoveNode | null>()
   const visit = (n: MoveNode, p: MoveNode | null) => {
@@ -21,7 +22,9 @@ export function indexTree(lesson: Lesson): TreeIndex {
   }
   visit(lesson.root, null)
   const mainLine: MoveNode[] = []
-  for (let n: MoveNode | undefined = lesson.root; n; n = n.children[0]) mainLine.push(n)
+  // Your moves in Explore can continue the main line's last move; they never join it.
+  for (let n: MoveNode | undefined = lesson.root; n && !isUserNode(n); n = n.children[0])
+    mainLine.push(n)
   const mainIndex = new Map(mainLine.map((n, i) => [n.id, i]))
   return { root: lesson.root, byId, parent, mainLine, mainIndex }
 }
@@ -97,6 +100,10 @@ export function endOfLine(t: TreeIndex, id: string): MoveNode {
  * Returns its index in `mainLine` (0 for the root).
  */
 export function anchorIndex(t: TreeIndex, id: string): number {
+  // Your moves count as the book move they were played from.
+  let n = node(t, id)
+  while (isUserNode(n)) n = parentOf(t, n.id)!
+  id = n.id
   const own = t.mainIndex.get(id)
   if (own !== undefined) return own
   const outer = variationStarts(t, id)[0]

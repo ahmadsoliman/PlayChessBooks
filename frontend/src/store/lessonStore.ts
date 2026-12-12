@@ -11,6 +11,13 @@ import {
   type TreeIndex,
 } from '../lib/tree'
 import { playUci, turnOf, type Color, type PlayedMove } from '../lib/position'
+import {
+  deleteFrom,
+  graftMoves,
+  isUserNode,
+  newUserMoveId,
+  type UserMove,
+} from '../lib/exploreTree'
 import { isPositionOnly } from '../lib/positionOnly'
 import type { Lesson, MoveNode } from '../types/lesson'
 
@@ -35,7 +42,15 @@ export type RefHighlight =
 
 export interface LessonState {
   lesson: Lesson | null
+  /**
+   * The tree on the board: the book's tree in Study, the book's tree with your moves in
+   * Explore and Play (PRD §25.4).
+   */
   tree: TreeIndex | null
+  /** The book's tree alone. */
+  bookTree: TreeIndex | null
+  /** Moves you played in Explore, kept across lines (and saved for saved lessons). */
+  userMoves: UserMove[]
   currentId: string
   mode: Mode
   orientation: Color
@@ -82,11 +97,20 @@ export interface LessonState {
   playReply: () => void
   setRefHighlight: (h: RefHighlight | null) => void
   setShowIdeas: (v: boolean) => void
+  /** Replace your moves (e.g. with the saved ones when the lesson opens). */
+  setUserMoves: (moves: UserMove[]) => void
+  /** Remove your move `id` and every move after it; the board goes to the move before it. */
+  deleteLine: (id: string) => void
+  clearUserMoves: () => void
+  /** Add moves as your line from node `baseId` (reusing moves already there); returns its end. */
+  addLine: (baseId: string, ucis: string[]) => string | null
 }
 
 const initial = {
   lesson: null,
   tree: null,
+  bookTree: null,
+  userMoves: [] as UserMove[],
   currentId: '',
   mode: 'study' as Mode,
   orientation: 'white' as Color,
@@ -102,7 +126,51 @@ const initial = {
   showIdeas: true,
 }
 
+/** The tree for a mode: Study reads the book alone. */
+function treeFor(
+  mode: Mode,
+  lesson: Lesson,
+  bookTree: TreeIndex,
+  userMoves: UserMove[],
+): TreeIndex {
+  if (mode === 'study' || !userMoves.length) return bookTree
+  return indexTree({ root: graftMoves(lesson.root, userMoves) })
+}
+
+/** The nearest book node at or before `id`. */
+function bookNodeOf(t: TreeIndex, id: string): string {
+  let n = t.byId.get(id)
+  while (n && isUserNode(n)) n = parentOf(t, n.id) ?? undefined
+  return n?.id ?? t.root.id
+}
+
 export const useLesson = create<LessonState>()((set, get) => {
+  /** Rebuild the tree after your moves or the mode changed, keeping the board where it is. */
+  const setMoves = (userMoves: UserMove[], currentId = get().currentId) => {
+    const { lesson, bookTree, mode } = get()
+    if (!lesson || !bookTree) return
+    const tree = treeFor(mode, lesson, bookTree, userMoves)
+    set({
+      userMoves,
+      tree,
+      currentId: tree.byId.has(currentId) ? currentId : bookNodeOf(get().tree!, currentId),
+    })
+  }
+
+  /** Your move `uci` from node `fromId`: the existing child if there is one, else a new move. */
+  const extend = (fromId: string, uci: string): string | null => {
+    const { tree, userMoves } = get()
+    if (!tree) return null
+    const from = node(tree, fromId)
+    const played = playUci(from.fenAfter, uci)
+    if (!played) return null
+    const have = from.children.find((c) => c.uci === played.uci)
+    if (have) return have.id
+    const id = newUserMoveId(userMoves)
+    setMoves([...userMoves, { id, parentId: fromId, uci: played.uci }])
+    return id
+  }
+
   /** Move to a book node: clears off-book moves and reveals the text up to it. */
   const goTo = (id: string) => {
     const { tree, revealedMain } = get()
@@ -125,6 +193,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         ...initial,
         lesson,
         tree,
+        bookTree: tree,
         // Nothing to study when no moves were read: open the position and its text.
         mode: isPositionOnly(lesson) || !lesson.root.children.length ? 'explore' : 'study',
         currentId: lesson.root.id,
@@ -225,9 +294,26 @@ export const useLesson = create<LessonState>()((set, get) => {
     flip: () => set((s) => ({ orientation: s.orientation === 'white' ? 'black' : 'white' })),
     setMode: (mode) => {
       // A position with no book has nothing to study: Explore stands in for it.
-      const lesson = get().lesson
+      const s = get()
+      const lesson = s.lesson
       if (mode === 'study' && lesson && isPositionOnly(lesson)) mode = 'explore'
-      set({ mode, autoplay: { ...get().autoplay, running: false } })
+      set({ mode, autoplay: { ...s.autoplay, running: false } })
+      if (!lesson || !s.bookTree || !s.tree) return
+      if (mode === 'study') {
+        // Study reads the book alone: step back to the book move your line started from.
+        set({ tree: s.bookTree, currentId: bookNodeOf(s.tree, s.currentId) })
+      } else {
+        setMoves(s.userMoves)
+        // A line tried off the book in Study is kept as your line.
+        if (s.temp && s.mode === 'study') {
+          const end = get().addLine(
+            s.temp.baseId,
+            s.temp.moves.map((m) => m.uci),
+          )
+          set({ temp: null })
+          if (end) goTo(end)
+        }
+      }
     },
     showIntro: () => set({ introShown: true }),
     setRevealAll: (revealAll) => set({ revealAll, introShown: get().introShown || revealAll }),
@@ -240,6 +326,15 @@ export const useLesson = create<LessonState>()((set, get) => {
       if (!played) return
       if (s.temp) {
         set({ temp: { ...s.temp, moves: [...s.temp.moves, played] } })
+        return
+      }
+      // Explore keeps every line you try in the move tree.
+      if (s.mode !== 'study') {
+        const id = extend(s.currentId, played.uci)
+        if (id) {
+          set({ guessFeedback: null })
+          goTo(id)
+        }
         return
       }
       const cur = node(s.tree, s.currentId)
@@ -306,8 +401,43 @@ export const useLesson = create<LessonState>()((set, get) => {
 
     setRefHighlight: (refHighlight) => set({ refHighlight }),
     setShowIdeas: (showIdeas) => set({ showIdeas }),
+
+    setUserMoves: (moves) => setMoves(moves),
+
+    deleteLine: (id) => {
+      const s = get()
+      if (!s.tree || !isUserNode({ id })) return
+      const parent = parentOf(s.tree, id)
+      const inside = s.tree.byId.has(s.currentId) && pathIds(s.tree, s.currentId).has(id)
+      setMoves(deleteFrom(s.userMoves, id), inside && parent ? parent.id : s.currentId)
+      if (inside && parent) goTo(parent.id)
+    },
+
+    clearUserMoves: () => {
+      const s = get()
+      if (!s.tree) return
+      const at = bookNodeOf(s.tree, s.currentId)
+      setMoves([], at)
+      goTo(at)
+    },
+
+    addLine: (baseId, ucis) => {
+      let at: string | null = get().tree?.byId.has(baseId) ? baseId : null
+      for (const uci of ucis) {
+        if (!at) return null
+        at = extend(at, uci)
+      }
+      return at
+    },
   }
 })
+
+/** Ids of the node and every node before it. */
+function pathIds(t: TreeIndex, id: string): Set<string> {
+  const out = new Set<string>()
+  for (let n: MoveNode | null = node(t, id); n; n = parentOf(t, n.id)) out.add(n.id)
+  return out
+}
 
 /** FEN of the position on the board (book node or end of the off-book line). */
 export function currentFen(s: Pick<LessonState, 'tree' | 'currentId' | 'temp'>): string {

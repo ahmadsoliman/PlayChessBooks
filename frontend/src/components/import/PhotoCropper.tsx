@@ -39,11 +39,13 @@ const KEYS: Record<string, [number, number]> = {
 
 interface Props {
   src: string
+  /** Text for the image; the page import shows a page, the board editor a board. */
+  alt?: string
   crop: Crop
   onChange: (crop: Crop) => void
 }
 
-export function PhotoCropper({ src, crop, onChange }: Props) {
+export function PhotoCropper({ src, crop, onChange, alt = 'Selected page' }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const drag = useRef<{ grip: Grip; x: number; y: number; start: Crop; id: number } | null>(null)
   const [active, setActive] = useState<Grip | null>(null)
@@ -104,7 +106,7 @@ export function PhotoCropper({ src, crop, onChange }: Props) {
       <div ref={frame} className="relative">
         <img
           src={src}
-          alt="Selected page"
+          alt={alt}
           draggable={false}
           onError={() => setBroken(true)}
           className="block max-h-[min(65dvh,36rem)] w-auto max-w-full rounded-lg shadow-lift"

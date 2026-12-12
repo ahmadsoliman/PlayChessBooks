@@ -54,25 +54,29 @@ export function whiteShare(s: Score): number {
   return 1 / (1 + Math.exp(-0.00368208 * s.cp))
 }
 
-/** Opponent strength levels for Play vs computer. */
+/**
+ * Opponent strength levels for Play vs computer. Skill level alone (or `UCI_Elo`) with a
+ * time limit barely changed how well Stockfish played, so each level also limits the search
+ * depth, as Lichess does. Measured with scripts/engine-strength.mjs (PRD §25.4): the average
+ * loss per move falls from about 87 centipawns (Beginner) to 10 (Full strength).
+ */
 export interface Level {
   label: string
   options: Record<string, string | number | boolean>
-  movetimeMs: number
+  /** Arguments of the UCI `go` command. */
+  go: string
 }
 
+const skill = (n: number) => ({ UCI_LimitStrength: false, 'Skill Level': n })
+
 export const LEVELS: Level[] = [
-  { label: 'Beginner', options: { UCI_LimitStrength: false, 'Skill Level': 0 }, movetimeMs: 100 },
-  { label: 'Casual', options: { UCI_LimitStrength: false, 'Skill Level': 5 }, movetimeMs: 200 },
-  { label: 'Club 1400', options: { UCI_LimitStrength: true, UCI_Elo: 1400 }, movetimeMs: 400 },
-  { label: 'Club 1700', options: { UCI_LimitStrength: true, UCI_Elo: 1700 }, movetimeMs: 500 },
-  { label: 'Expert 2000', options: { UCI_LimitStrength: true, UCI_Elo: 2000 }, movetimeMs: 700 },
-  { label: 'Master 2400', options: { UCI_LimitStrength: true, UCI_Elo: 2400 }, movetimeMs: 900 },
-  {
-    label: 'Full strength',
-    options: { UCI_LimitStrength: false, 'Skill Level': 20 },
-    movetimeMs: 1500,
-  },
+  { label: 'Beginner', options: skill(0), go: 'depth 1' },
+  { label: 'Casual', options: skill(3), go: 'depth 3' },
+  { label: 'Club', options: skill(6), go: 'depth 5' },
+  { label: 'Strong club', options: skill(10), go: 'depth 8' },
+  { label: 'Expert', options: skill(14), go: 'depth 10' },
+  { label: 'Master', options: skill(18), go: 'depth 14 movetime 900' },
+  { label: 'Full strength', options: skill(20), go: 'movetime 1500' },
 ]
 
 export const FULL_STRENGTH = LEVELS.length - 1

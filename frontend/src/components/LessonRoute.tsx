@@ -2,16 +2,40 @@
 // /lesson/:id — loads the lesson from memory or the library, then shows the lesson screen.
 // Its own module so the lesson screen, the stores and the chess code load only when needed.
 import { useEffect, useState } from 'react'
-import { getLesson } from '../lib/library'
 import { getResume } from '../lib/resume'
 import { decodeShare, SHARED_ID } from '../lib/share'
-import { memoryLesson } from '../lib/unsaved'
+import { Chess } from 'chess.js'
+import { boardOnlyLesson, getLesson } from '../lib/library'
+import { memoryLesson, setUnsaved, UNSAVED_ID } from '../lib/unsaved'
+
+const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+import { loadUserMoves } from '../hooks/useSaveUserMoves'
 import { useLesson, type Mode } from '../store/lessonStore'
 import { usePlay } from '../store/playStore'
 import { LessonScreen } from './LessonScreen'
 import { Link } from './TopBar'
 
-export function LessonRoute({ id }: { id: string }) {
+/**
+ * /analysis and /play (PRD §25.1): a board on its own, from the starting position or
+ * `?fen=`, opened in Explore or Play vs computer. Not saved unless the user saves it.
+ */
+export function BoardRoute({ mode }: { mode: 'explore' | 'play' }) {
+  useState(() => {
+    const asked = new URLSearchParams(window.location.search).get('fen')
+    let fen = INITIAL_FEN
+    try {
+      if (asked) fen = new Chess(asked).fen()
+    } catch {
+      // Not a legal position: start from the beginning.
+    }
+    setUnsaved(
+      boardOnlyLesson(fen, mode === 'play' ? 'Game against the computer' : 'Analysis board'),
+    )
+  })
+  return <LessonRoute id={UNSAVED_ID} mode={mode} />
+}
+
+export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }) {
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
   useEffect(() => {
     let live = true
@@ -28,12 +52,17 @@ export function LessonRoute({ id }: { id: string }) {
       // Without a position in the URL, continue where this lesson was left. Lessons kept in
       // memory (like the public sample) have no saved place, and may be open signed out.
       const resume = params.has('node') || inMemory ? null : await getResume(id).catch(() => null)
+      const moves = inMemory ? [] : await loadUserMoves(lesson.id).catch(() => [])
       if (!live) return
-      useLesson.getState().load(lesson, params.get('node') ?? resume?.nodeId)
-      const mode = (params.get('mode') ?? resume?.mode ?? null) as Mode | null
+      useLesson.getState().load(lesson)
+      // Your Explore moves first, so a saved place inside one of your lines is found.
+      useLesson.getState().setUserMoves(moves)
+      const mode = (params.get('mode') ?? forceMode ?? resume?.mode ?? null) as Mode | null
       if (mode === 'study' || mode === 'explore') useLesson.getState().setMode(mode)
+      const nodeId = params.get('node') ?? resume?.nodeId
+      if (nodeId) useLesson.getState().goTo(nodeId)
       if (mode === 'play') {
-        usePlay.getState().openSetup(lesson.startFen, null)
+        usePlay.getState().openSetup(lesson.startFen, lesson.root.id)
         useLesson.getState().setMode('play')
       }
       setState('ready')
@@ -41,6 +70,7 @@ export function LessonRoute({ id }: { id: string }) {
     return () => {
       live = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
   if (state === 'missing')
     return (

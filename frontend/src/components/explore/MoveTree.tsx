@@ -9,14 +9,8 @@ export function MoveTree() {
   if (!first.length) return <p className="text-ink-faint">No moves.</p>
   return (
     <div className="leading-loose" data-testid="move-tree">
+      {/* Alternatives to the first move follow it, like every other variation. */}
       <InlineLine start={first[0]} depth={-1} />
-      {first.slice(1).map((alt) => (
-        <span key={alt.id} className="text-sky-800">
-          {' ('}
-          <InlineLine start={alt} depth={0} />
-          {') '}
-        </span>
-      ))}
     </div>
   )
 }

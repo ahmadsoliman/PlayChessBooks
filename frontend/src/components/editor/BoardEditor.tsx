@@ -15,7 +15,7 @@ import {
 } from '../../lib/boardEdit'
 import type { Color } from '../../lib/position'
 import { copyText } from '../../lib/clipboard'
-import { EditorBoard, type Tool } from './EditorBoard'
+import { EditorBoard, type StartDrag, type Tool } from './EditorBoard'
 import './editor.css'
 
 const ROLES: Role[] = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn']
@@ -74,6 +74,10 @@ export function BoardEditor({
   const [orientation, setOrientation] = useState<Color>('white')
   const [fenText, setFenText] = useState<string | null>(null) // null: show the current FEN
   const [copied, setCopied] = useState(false)
+  const startDrag = useRef<StartDrag | null>(null)
+  // On touch, chessground ends a drag by cancelling the tap's click, so a tap that did not
+  // move is picked up here instead, and the click that may still follow is ignored.
+  const touchTapUntil = useRef(0)
   const fen = buildFen(value)
   const issues = useMemo(() => problems(value), [value])
   const allowed = castlingAllowed(value.placement)
@@ -106,8 +110,35 @@ export function BoardEditor({
             aria-label={`${color} ${role}`}
             aria-pressed={active}
             title={`Place a ${color} ${role}`}
-            className="tray-piece h-11 w-11 rounded-md p-1 lg:h-10 lg:w-10 ring-1 ring-transparent hover:bg-hover hover:ring-rule focus-visible:outline-2 focus-visible:outline-ink aria-pressed:ring-ink"
-            onClick={() => pick({ role, color })}
+            className="tray-piece h-11 w-11 cursor-grab touch-none rounded-md p-1 lg:h-10 lg:w-10 ring-1 ring-transparent hover:bg-hover hover:ring-rule focus-visible:outline-2 focus-visible:outline-ink aria-pressed:ring-ink"
+            onClick={() => {
+              if (Date.now() > touchTapUntil.current) pick({ role, color })
+            }}
+            // Drag the piece straight onto a square (PRD §25.4).
+            onMouseDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              startDrag.current?.({ role, color }, e.nativeEvent)
+            }}
+            onTouchStart={(e) => {
+              const t0 = e.touches[0]
+              startDrag.current?.({ role, color }, e.nativeEvent)
+              document.addEventListener(
+                'touchend',
+                (end) => {
+                  const t1 = end.changedTouches[0]
+                  if (
+                    t0 &&
+                    t1 &&
+                    Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) < 10
+                  ) {
+                    touchTapUntil.current = Date.now() + 700
+                    pick({ role, color })
+                  }
+                },
+                { once: true },
+              )
+            }}
           >
             <TrayPiece color={color} role={role} />
           </button>
@@ -118,10 +149,10 @@ export function BoardEditor({
 
   const hint =
     tool.kind === 'place'
-      ? `Tap squares to place the ${tool.piece.color} ${tool.piece.role}. Tap it in the tray again to stop.`
+      ? `Tap squares to place the ${tool.piece.color} ${tool.piece.role}; it replaces what is there. Tap it in the tray again to stop.`
       : tool.kind === 'erase'
         ? 'Tap pieces to remove them.'
-        : 'Drag pieces to move them, or drag one off the board to remove it. Tap a piece in a tray to add it.'
+        : 'Drag pieces to move them, or off the board to remove them. Drag a piece from a tray onto a square, or tap it and then tap squares.'
 
   return (
     <div
@@ -138,6 +169,7 @@ export function BoardEditor({
             tool={tool}
             unsure={unsure}
             onChange={setPlacement}
+            dragRef={startDrag}
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
