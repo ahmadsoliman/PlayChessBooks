@@ -105,6 +105,36 @@ test('guess the move can auto-play the book reply', async ({ page }) => {
   await expect(page.getByText('Your guess:')).toBeVisible()
 })
 
+test('next and end are off while a guess is due, and guessing works again after the end', async ({
+  page,
+}) => {
+  await page.goto('/lesson/sample')
+  await expect(page.getByTestId('turn')).toHaveText(/Black to move/)
+  const end = page.getByRole('button', { name: 'End of line (End)' })
+  const next = page.getByRole('button', { name: 'Next move (→)' })
+  await end.click() // read the whole lesson first
+  await openOptions(page)
+  await page.getByLabel('Guess the move as').filter({ visible: true }).check()
+  await page.getByRole('button', { name: 'Start (Home)' }).click()
+  await expect(page.getByText('Your guess:')).toBeVisible()
+  await expect(page.getByTestId('turn')).toHaveText(/Black to move\s*· your guess/)
+  await expect(next).toBeDisabled()
+  await expect(end).toBeDisabled()
+  await page.getByRole('button', { name: 'Show the move' }).click()
+  await expect(current(page)).toHaveText('1... Ke7')
+  await expect(next).toBeEnabled()
+  await expect(page.getByTestId('turn')).toHaveText(/White to move/)
+})
+
+test('restart lesson hides the text again', async ({ page }) => {
+  await page.goto('/lesson/sample')
+  await page.getByRole('button', { name: 'End of line (End)' }).click()
+  await expect(page.getByTestId('study-text')).toContainText('Kg5')
+  await page.getByRole('button', { name: 'Restart lesson' }).click()
+  await expect(page.getByRole('button', { name: "Read the author's intro" })).toBeVisible()
+  await expect(page.getByTestId('study-text')).not.toContainText('Kg5')
+})
+
 test('explore off-book moves and come back', async ({ page }) => {
   await page.goto('/lesson/sample?mode=explore')
   await expect(page.getByTestId('move-tree')).toBeVisible()
