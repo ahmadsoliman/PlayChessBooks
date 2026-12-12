@@ -91,10 +91,16 @@ export const localRepo: Repo = {
       await db.books.delete(id)
     })
   },
-  getBookFile: async (id) => (await db.bookFiles.get(id))?.file,
+  getBookFile: async (id) => {
+    const file = (await db.bookFiles.get(id))?.file
+    if (!file || file instanceof Blob) return file
+    return new Blob([file], { type: 'application/pdf' })
+  },
   setBookFile: async (id, file) => {
+    // Read the bytes before the transaction: awaiting anything else inside it ends it.
+    const bytes = file ? await file.arrayBuffer() : null
     await db.transaction('rw', db.books, db.bookFiles, async () => {
-      if (file) await db.bookFiles.put({ id, file })
+      if (bytes) await db.bookFiles.put({ id, file: bytes })
       else await db.bookFiles.delete(id)
       await db.books
         .where('id')
