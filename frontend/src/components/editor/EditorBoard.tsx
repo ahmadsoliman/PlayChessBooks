@@ -77,19 +77,23 @@ export function EditorBoard({
     const wrap = el.current
     const refreshBounds = (e: MouseEvent | TouchEvent) => {
       cg.state.dom.bounds.clear()
-      // Tap-to-place: chessground only drops on an empty square, so clear a different piece
-      // first and the new one replaces it.
+      // Tap-to-place is done here, not by chessground's drop mode, which only drops on an
+      // empty square and can be swallowed by a drag left over from a tray: a new piece
+      // replaces whatever stands on the square, the same in every browser.
       const t = toolRef.current
-      if (t.kind !== 'place') return
+      if (t.kind !== 'place' || ('button' in e && e.button !== 0)) return
       const pos = eventPosition(e)
       const key = pos && cg.getKeyAtDomPos(pos)
-      const there = key && cg.state.pieces.get(key)
-      if (key && there && (there.role !== t.piece.role || there.color !== t.piece.color)) {
-        cg.state.pieces.delete(key)
-      }
+      if (!key) return
+      e.preventDefault() // a touch makes no mouse events after it
+      e.stopPropagation()
+      const there = cg.state.pieces.get(key)
+      if (there?.role === t.piece.role && there.color === t.piece.color) return
+      cg.setPieces(new Map([[key, t.piece]]))
+      onChangeRef.current(cg.getFen())
     }
     wrap.addEventListener('mousedown', refreshBounds, { capture: true })
-    wrap.addEventListener('touchstart', refreshBounds, { capture: true, passive: true })
+    wrap.addEventListener('touchstart', refreshBounds, { capture: true, passive: false })
     if (dragRef)
       dragRef.current = (piece, e) => {
         cg.state.dom.bounds.clear()
@@ -115,13 +119,10 @@ export function EditorBoard({
     api.current?.set({ orientation })
   }, [orientation])
 
-  // Placing uses chessground's drop mode; moving and erasing don't.
+  // Placing is handled by the press listener above; moving and erasing use chessground.
   useEffect(() => {
     const cg = api.current
     if (!cg) return
-    // dropmode is not part of chessground's typed Config, so set it on the state.
-    cg.state.dropmode =
-      tool.kind === 'place' ? { active: true, piece: tool.piece } : { active: false }
     cg.set({
       selectable: { enabled: tool.kind === 'move' },
       draggable: { enabled: tool.kind === 'move' },

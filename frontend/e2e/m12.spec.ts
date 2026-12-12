@@ -73,6 +73,7 @@ test('the header links the tools, and the library sorts, collapses and renames',
   // Collapse all hides the lessons, and the choice is kept.
   await page.getByRole('button', { name: 'Collapse all' }).click()
   await expect(page.getByRole('listitem', { name: 'Zugzwang study' })).toHaveCount(0)
+  await page.waitForTimeout(500) // let the choice reach the settings before reloading
   await page.reload()
   await expect(page.getByRole('button', { name: 'Expand all' })).toBeVisible()
   await expect(page.getByRole('listitem', { name: 'Zugzwang study' })).toHaveCount(0)
@@ -81,6 +82,7 @@ test('the header links the tools, and the library sorts, collapses and renames',
 
   // Sort by name puts Endgames (A) before ... and the choice is kept.
   await page.getByLabel('Sort groups and lessons').selectOption('za')
+  await page.waitForTimeout(500)
   await page.reload()
   await expect(page.getByLabel('Sort groups and lessons')).toHaveValue('za')
 
@@ -134,11 +136,17 @@ test('the analysis board starts from the beginning and shows the result after th
 }) => {
   await page.goto('/analysis')
   await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
-  // Fool's mate: the result comes after the moves.
-  await move(page, 'f2', 'f3')
-  await move(page, 'e7', 'e5')
-  await move(page, 'g2', 'g4')
-  await move(page, 'd8', 'h4')
+  await expect(page.getByTestId('no-moves-yet')).toBeVisible()
+  // Fool's mate: the result comes after the moves. Each move is checked before the next.
+  for (const [from, to, n] of [
+    ['f2', 'f3', 1],
+    ['e7', 'e5', 2],
+    ['g2', 'g4', 3],
+    ['d8', 'h4', 4],
+  ] as const) {
+    await move(page, from, to)
+    await expect(page.getByTestId('move-tree').locator('[data-yours]')).toHaveCount(n)
+  }
   const panel = page.getByRole('region', { name: 'Explore' })
   await expect(panel.getByTestId('game-end')).toContainText('Checkmate')
   const treeBox = (await panel.getByTestId('move-tree').boundingBox())!

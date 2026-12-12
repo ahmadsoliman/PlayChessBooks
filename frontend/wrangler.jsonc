@@ -11,5 +11,8 @@
     "directory": "./dist/",
     // Unknown paths such as /library or /book/123 get index.html; the app routes them.
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Pull request previews (Workers Builds runs `wrangler preview` on non-production
+  // branches); an empty block keeps the settings above.
+  "previews": {}
 }
