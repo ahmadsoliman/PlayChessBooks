@@ -70,7 +70,10 @@ def make_reader(kind: str) -> TextReader:
     if kind == "gemini":
         if s.gemini_api_key is None:
             raise SystemExit("GEMINI_API_KEY is not set")
-        return GeminiReader(s.gemini_api_key.get_secret_value(), s.gemini_model, DailyCap(10_000))
+        level = None if s.gemini_thinking_level == "none" else s.gemini_thinking_level
+        return GeminiReader(
+            s.gemini_api_key.get_secret_value(), s.gemini_model, DailyCap(10_000), level
+        )
     if kind == "llamaparse":
         if s.llama_cloud_api_key is None:
             raise SystemExit("LLAMA_CLOUD_API_KEY is not set")

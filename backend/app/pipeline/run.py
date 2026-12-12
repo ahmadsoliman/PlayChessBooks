@@ -15,6 +15,7 @@ from app.annotate.resolver import annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
 from app.metrics import METRICS
 from app.models.lesson import Lesson, ReadingNote
+from app.notation.merge import merge_readings
 from app.notation.tokens import tokenize
 from app.notation.tree import parse_notation
 from app.pipeline.board import (
@@ -249,26 +250,38 @@ async def analyze(
             lesson = annotate_lesson(lesson)
             return lesson, lesson_to_pgn(lesson)
 
-        # Each source in turn until one reads cleanly; the best reading is kept.
+        # Each source in turn until one reads cleanly; the best reading is kept. When none
+        # is clean, the readings are combined move by move (notation/merge.py).
         best: tuple[Lesson, str, str] | None = None
-        for src in text_sources(source, readers, layout):
+        readings: list[tuple[str, NormalizedText]] = []
+        sources = text_sources(source, readers, layout)
+        for n, src in enumerate(sources):
             progress("text")
             try:
                 doc = style.normalize(await src.read(layout))
             except PipelineError as e:
-                if best is None and isinstance(src, ReaderSource):
+                # A reader that fails (down, timed out, out of credits) hands over to the next.
+                last = n == len(sources) - 1
+                if best is None and isinstance(src, ReaderSource) and last:
                     raise
-                log.info("text source %s failed (%s)", src.name, e.code)
+                log.warning("text source %s failed (%s)", src.name, e.code)
                 continue
             if best is not None and not doc.paragraphs:
                 continue
             progress("tree")
             lesson, pgn = await asyncio.to_thread(build, doc)
+            readings.append((src.name, doc))
             if best is None or _worse(best[0], lesson):
                 best = (lesson, pgn, src.name)
             if not best[0].reading_notes:
                 break
             log.info("%d reading notes with %s", len(lesson.reading_notes), src.name)
+            if len(readings) > 1:
+                merged = await asyncio.to_thread(_merge, best[0].start_fen, readings, build)
+                if merged and _worse(best[0], merged[0]):
+                    best = merged
+                if not best[0].reading_notes:
+                    break
         if best is None:  # every source failed: a lesson on the position, with a note
             lesson, pgn = await asyncio.to_thread(build, NormalizedText())
             best = (lesson, pgn, "none")
@@ -276,6 +289,29 @@ async def analyze(
         e.partial = {"startFen": partial_fen}
         raise
     return Analysis(*best)
+
+
+def _merge(
+    fen: str,
+    readings: list[tuple[str, NormalizedText]],
+    build: Callable[[NormalizedText], tuple[Lesson, str]],
+) -> tuple[Lesson, str, str] | None:
+    """The newest reading combined with each earlier one, both ways round; the best result.
+    None when combining fixes nothing."""
+    best: tuple[Lesson, str, str] | None = None
+    new_name, new = readings[-1]
+    for old_name, old in readings[:-1]:
+        for (base_name, base), (other_name, other) in (
+            ((old_name, old), (new_name, new)),
+            ((new_name, new), (old_name, old)),
+        ):
+            doc = merge_readings(fen, base, other)
+            if doc is base:
+                continue
+            lesson, pgn = build(doc)
+            if best is None or _worse(best[0], lesson):
+                best = (lesson, pgn, f"{base_name}+{other_name}")
+    return best
 
 
 def _worse(a: Lesson, b: Lesson) -> bool:
