@@ -110,12 +110,43 @@ describe('guess the move', () => {
     expect(cur().san).toBe('Kg5')
   })
 
-  it('does not ask again for moves already revealed', () => {
-    s().next()
-    s().next()
-    s().home()
+  it('asks again for moves already seen when the user steps back', () => {
+    s().end() // the whole lesson has been read
     s().setGuess({ enabled: true, side: 'black' })
-    expect(awaitingGuess(s())).toBe(false)
+    s().home()
+    expect(awaitingGuess(s())).toBe(true)
+    s().next() // blocked
+    expect(cur()).toBe(s().tree!.root)
+    s().playMove('d7e7')
+    expect(s().guessFeedback?.kind).toBe('match')
+    s().prev()
+    expect(awaitingGuess(s())).toBe(true)
+  })
+
+  it('end stops at the next guess', () => {
+    s().end()
+    s().setGuess({ enabled: true, side: 'black' })
+    s().home()
+    s().end()
+    expect(cur()).toBe(s().tree!.root)
+  })
+})
+
+describe('restart', () => {
+  it('goes back to the start and hides the text again, keeping the settings', () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().playMove('d7e7')
+    s().next()
+    s().flip()
+    expect(s().revealedMain).toBeGreaterThan(0)
+    s().restart()
+    expect(cur()).toBe(s().tree!.root)
+    expect(s().revealedMain).toBe(0)
+    expect(s().introShown).toBe(false)
+    expect(s().guessFeedback).toBeNull()
+    expect(s().guess).toEqual({ enabled: true, side: 'black' })
+    expect(s().orientation).toBe('black')
+    expect(awaitingGuess(s())).toBe(true)
   })
 })
 
@@ -152,6 +183,18 @@ describe('auto-play replies in guess the move', () => {
     s().prev()
     expect(cur().san).toBe('Ke7')
     expect(replyDue(s())).toBe(false)
+  })
+
+  it('replies again after the lesson was read to the end and the user steps back', () => {
+    s().end()
+    s().setGuess({ enabled: true, side: 'black' })
+    s().setAutoplay({ reply: true })
+    s().home()
+    s().playMove('d7e7')
+    expect(replyDue(s())).toBe(true)
+    s().playReply()
+    expect(cur().san).toBe('Kg5')
+    expect(awaitingGuess(s())).toBe(true)
   })
 
   it('stops a running play-through when guess mode turns on', () => {

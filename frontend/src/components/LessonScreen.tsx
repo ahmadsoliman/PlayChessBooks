@@ -221,7 +221,7 @@ export function LessonScreen() {
               />
             </div>
           </div>
-          <Controls />
+          <Controls fen={fen} over={!!result} />
         </section>
 
         <section
