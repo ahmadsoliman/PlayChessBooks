@@ -334,7 +334,9 @@ unset LLAMA_CLOUD_API_KEY
 ## 10. Updating
 
 - **Frontend:** merge to `main`; Cloudflare builds and deploys by itself (option A).
-- **Backend:** build and deploy again:
+- **Backend:** once the one-time setup in [Automatic backend deploys](#automatic-backend-deploys)
+  is done, every push to `main` that changes `backend/` deploys by itself. To deploy by hand
+  (or before that setup), build and deploy again:
 
   ```sh
   gcloud builds submit backend --config deploy/cloudbuild.yaml \
@@ -350,6 +352,82 @@ unset LLAMA_CLOUD_API_KEY
   `--set-secrets=LLAMA_CLOUD_API_KEY=llama-cloud-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest`.
 
 A deploy restarts the instance: a page being read at that moment fails and the user retries.
+
+---
+
+## Automatic backend deploys (GitHub Actions)
+
+`.github/workflows/deploy-backend.yml` runs on every push to `main` that changes `backend/`
+(and from **Actions** > **Deploy backend** > **Run workflow**). It runs the backend tests,
+builds the image with the ChessQ model inside, pushes it to the private registry, points the
+Cloud Run service at it and checks `/api/v1/health`. It only changes the image: settings,
+secrets and scaling flags stay as step 5 set them, so `deploy/cloudrun.env.yaml` stays on your
+Mac and settings changes are still made with step 5's command.
+
+GitHub signs in to Google with **Workload Identity Federation**: Google trusts GitHub's
+short-lived token for this repository's `main` branch only. There is no key to copy or store.
+
+Until the repository variables below are set, the workflow skips itself.
+
+### One-time setup (5 minutes, on your Mac)
+
+```sh
+export PROJECT_ID=playchessbooks-20199
+export REGION=europe-west1
+export SERVICE=playchessbooks-api
+gcloud config set project "$PROJECT_ID"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com
+
+# 1. The account GitHub deploys as. It can push images and update this one service, nothing else.
+gcloud iam service-accounts create pcb-deployer --display-name="PlayChessBooks GitHub deploys"
+DEPLOYER="pcb-deployer@${PROJECT_ID}.iam.gserviceaccount.com"
+
+gcloud artifacts repositories add-iam-policy-binding playchessbooks --location="$REGION" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/artifactregistry.writer
+gcloud run services add-iam-policy-binding "$SERVICE" --region="$REGION" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/run.developer
+# A new revision runs as pcb-backend, so the deployer must be allowed to "act as" it.
+gcloud iam service-accounts add-iam-policy-binding "pcb-backend@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/iam.serviceAccountUser
+
+# 2. Trust GitHub: only this repository (by its fixed id, 1490143751) and only its main branch.
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub"
+gcloud iam workload-identity-pools providers create-oidc playchessbooks \
+  --location=global --workload-identity-pool=github \
+  --display-name="PlayChessBooks repo" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository_id=='1490143751' && assertion.ref=='refs/heads/main'"
+
+gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/1490143751"
+
+# 3. Print the values for GitHub.
+echo "GCP_PROJECT_ID                 = $PROJECT_ID"
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER = projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/playchessbooks"
+echo "GCP_DEPLOY_SERVICE_ACCOUNT     = $DEPLOYER"
+[ -f backend/models/chessq-nano.onnx ] && echo "CHESSQ_SHA256                  = $(shasum -a 256 backend/models/chessq-nano.onnx | cut -d' ' -f1)"
+```
+
+Then on GitHub: <https://github.com/ahmadsoliman/PlayChessBooks/settings/variables/actions>
+> **Variables** tab > **New repository variable**, once for each line printed above (name on
+the left, value on the right). These are not secrets: none of them lets anyone in without
+GitHub's signed token for `main`. `CHESSQ_SHA256` is optional and pins the model download.
+
+Try it: **Actions** > **Deploy backend** > **Run workflow** (branch `main`). It takes about
+5 minutes. The workflow's last step prints `{"status":"ok",...}`.
+
+If a step fails:
+
+| Step | Cause and fix |
+| --- | --- |
+| *auth*: `Permission 'iam.serviceAccounts.getAccessToken' denied` | The `workloadIdentityUser` binding is missing or still propagating. Re-run its command, wait 5 minutes, re-run the job. |
+| *auth*: `The given credential is rejected by the attribute condition` | The run was not on `main` (only `main` may deploy). |
+| *Push*: `denied: Permission "artifactregistry.repositories.uploadArtifacts"` | Re-run the `artifacts repositories add-iam-policy-binding` command. |
+| *Deploy*: `iam.serviceaccounts.actAs` | Re-run the `service-accounts add-iam-policy-binding ... serviceAccountUser` command. |
 
 ---
 
