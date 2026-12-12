@@ -38,7 +38,7 @@
 
 ### Tests and docs
 - [x] **M12-19** e2e: library sort and collapse, header links (none on the landing page), board editor drag from tray, Explore keeps two variations and copies a PGN with both, /analysis and /play open.
-- [x] **M12-20** PRD §9, §12, §14, §22 and §25 (done with this file), README feature list, CHANGELOG.
+- [x] **M12-20** PRD §9, §12, §14 and §25 (done with this file), CHANGELOG.
 
 ## Status notes
 - 2026-12-12: all tasks done on branch `claude/project-thread-1qjojp` (one PR, one commit per area). e2e: `e2e/m12.spec.ts` (desktop and mobile).
