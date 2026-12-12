@@ -93,7 +93,8 @@ def game_to_lesson(
         if k not in _SETUP_HEADERS and v not in _UNKNOWN_VALUES
     }
     white, black = headers.get("White"), headers.get("Black")
-    title = f"{white} – {black}" if white and black else diagram_label or "Untitled lesson"
+    # A study has only its composer (White).
+    title = f"{white} – {black}" if white and black else white or diagram_label or "Untitled lesson"
 
     return Lesson(
         id=lesson_id or str(uuid4()),
