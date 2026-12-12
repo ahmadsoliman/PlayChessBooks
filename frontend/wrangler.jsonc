@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Cloudflare Workers with static assets: serves the built app (dist/) with no Worker code.
+// Used by Cloudflare's Git integration (Workers Builds) and by `npx wrangler deploy` from
+// this folder. See docs/deploy.md, step 6. dist/_headers (written by the build) sets the
+// security and cache headers.
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "playchessbooks",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/",
+    // Unknown paths such as /library or /book/123 get index.html; the app routes them.
+    "not_found_handling": "single-page-application"
+  }
+}

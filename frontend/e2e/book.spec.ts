@@ -160,6 +160,8 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
 test('a border can be drawn by hand and removed', async ({ page }) => {
   await mockApi(page)
   await page.goto('/book')
+  // Not kept in the account: reopening asks for the PDF again.
+  await page.getByLabel(/Keep this PDF in my account/).uncheck()
   await page.getByLabel('PDF book').setInputFiles(PDF)
   await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
 
@@ -181,6 +183,7 @@ test('a border can be drawn by hand and removed', async ({ page }) => {
   // Reopening the book (same PDF) keeps what was found: no new requests for page 1.
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
+  await expect(page.getByText("It wasn't kept in your account.")).toBeVisible()
   await page.getByLabel('PDF book').setInputFiles(PDF)
   await expect(p1.getByTestId('region')).toHaveCount(1)
 })
@@ -230,10 +233,10 @@ test('the page counter follows the scroll; bookmarks; back from a lesson to its 
   await expect(counter).toHaveValue('4')
   await expect(list).toBeHidden()
 
-  // Bookmarks are kept with the book.
+  // Bookmarks are kept with the book, and the PDF kept in the account (the default) opens
+  // the book again without choosing it.
   await expect(page).toHaveURL(/page=4/)
   await page.reload()
-  await page.getByLabel('PDF book').setInputFiles(LONG_PDF)
   await expect(counter).toHaveValue('4')
   await page.getByRole('button', { name: /Bookmarks|Marks/ }).click()
   await expect(list.getByRole('button', { name: /^Page/ })).toHaveText(['Page 4', 'Page 11'])

@@ -1,10 +1,10 @@
-# Deploying to Cloudflare Pages + Google Cloud Run (+ LlamaParse)
+# Deploying to Cloudflare + Google Cloud Run (+ LlamaParse)
 
 This guide puts PlayChessBooks online with no server to look after:
 
 | Part | Where | Cost for a small private instance |
 | --- | --- | --- |
-| Frontend (the React app) | Cloudflare Pages | free |
+| Frontend (the React app) | Cloudflare Workers static assets (or Pages) | free |
 | Backend (FastAPI, ChessQ board model) | Google Cloud Run, one instance at most | free tier covers about 60 hours awake a month |
 | Reading the text of a page | LlamaParse API (LlamaIndex Cloud) | `agentic` tier: 10 credits a page, about $0.015 |
 | Accounts and libraries | Supabase (already set up) | free tier |
@@ -40,7 +40,6 @@ Pick names now; the guide uses these:
 export PROJECT_ID=playchessbooks-$RANDOM       # must be unique across Google Cloud; write it down
 export REGION=europe-west1                     # Belgium: close to Supabase (Ireland), free tier
 export SERVICE=playchessbooks-api              # the Cloud Run service
-export PAGES_PROJECT=playchessbooks            # gives https://playchessbooks.pages.dev
 ```
 
 If you open a new terminal later, run these `export` lines again (with the same `PROJECT_ID`).
@@ -151,8 +150,9 @@ cp deploy/cloudrun.env.example.yaml deploy/cloudrun.env.yaml
 open -e deploy/cloudrun.env.yaml
 ```
 
-- `CORS_ORIGINS` / `CORS_ORIGIN_REGEX`: replace `playchessbooks` with your `PAGES_PROJECT` if
-  you picked another name. Add your own domain later if you use one (step 8).
+- `CORS_ORIGINS` / `CORS_ORIGIN_REGEX`: put in your site's address from step 6
+  (`https://playchessbooks.<your-subdomain>.workers.dev`). If you don't know it yet, deploy
+  now and fix this afterwards with step 5's command. Add your own domain later (step 8).
 - `LLAMAPARSE_BASE_URL`: `https://api.cloud.eu.llamaindex.ai` if your LlamaIndex account is in
   the EU region.
 - `LLAMAPARSE_TIER`: `agentic` (default) follows our transcription prompt (bold moves, figurine
@@ -202,40 +202,47 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API_URL/api/v1/board"   # 401
 
 ---
 
-## 6. Frontend on Cloudflare Pages
+## 6. Frontend on Cloudflare (Workers static assets)
+
+Cloudflare's Git integration now deploys new sites as a **Worker with static assets** (built
+with `npm run build`, deployed with `npx wrangler deploy`). There is no Worker code: the
+settings are in `frontend/wrangler.jsonc` (the `dist/` folder, and `index.html` for app routes
+like `/library`). The site's address is `https://playchessbooks.<your-subdomain>.workers.dev`;
+your subdomain is shown under **Workers & Pages** > **Account details** (right side).
 
 ### Option A: connected to GitHub (recommended: every push to `main` deploys)
 
-1. <https://dash.cloudflare.com> > **Workers & Pages** > **Create application**. At the bottom,
-   choose the link to **Pages** (**Get started** / **Continue to Pages**), then **Import an
-   existing Git repository**. (Cloudflare now also offers Workers for new sites; this guide uses
-   Pages.)
-2. **GitHub** > authorize Cloudflare for `ahmadsoliman/PlayChessBooks` > **Begin setup**.
-3. Set up builds and deployments:
-   - **Project name:** `playchessbooks` (your `PAGES_PROJECT`; it becomes
-     `https://playchessbooks.pages.dev`)
-   - **Production branch:** `main`
-   - **Framework preset:** `None`
+1. <https://dash.cloudflare.com> > **Workers & Pages** > **Create application** > **Import a
+   repository** (Continue with GitHub) > authorize Cloudflare for `ahmadsoliman/PlayChessBooks`.
+2. Set up your application:
+   - **Project name:** `playchessbooks`. It must match `"name"` in `frontend/wrangler.jsonc`;
+     if you pick another name, change that line too.
    - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **Root directory (advanced) > Path:** `frontend`
-4. **Environment variables** (add each, as plain text; all of them are public values that end
-   up in the browser anyway):
+   - **Deploy command:** `npx wrangler deploy`
+   - **Non-production branch deploy command:** `npx wrangler versions upload` (the default)
+   - **Advanced settings > Path (root directory):** `frontend`
+   - **Advanced settings > Build variables** (these go into the app at build time, so they must
+     be *build* variables, not the Worker's runtime variables):
 
-   | Name | Value |
-   | --- | --- |
-   | `NODE_VERSION` | `22` |
-   | `VITE_API_BASE` | the `API_URL` from step 5, e.g. `https://playchessbooks-api-abc123-ew.a.run.app` |
-   | `VITE_SUPABASE_URL` | `https://zozuecpvrtxhiucodnah.supabase.co` |
-   | `VITE_SUPABASE_PUBLISHABLE_KEY` | the `sb_publishable_...` key from `.env.example` |
-   | `SITE_URL` | `https://playchessbooks.pages.dev` (for link previews) |
+     | Name | Value |
+     | --- | --- |
+     | `NODE_VERSION` | `22` |
+     | `VITE_API_BASE` | your Cloud Run URL from step 5, e.g. `https://playchessbooks-api-503979440856.europe-west1.run.app` |
+     | `VITE_SUPABASE_URL` | `https://zozuecpvrtxhiucodnah.supabase.co` |
+     | `VITE_SUPABASE_PUBLISHABLE_KEY` | the `sb_publishable_...` key from `.env.example` |
+     | `SITE_URL` | `https://playchessbooks.<your-subdomain>.workers.dev` (for link previews) |
 
-   Never set `VITE_FAKE_AUTH` here.
-5. **Save and Deploy**. The first build takes 2 to 3 minutes.
+     Never set `VITE_FAKE_AUTH` here.
+3. **Deploy**. The first build takes 2 to 3 minutes.
 
-Later changes to these variables: project > **Settings** > **Variables and Secrets**, then
-**Deployments** > latest > **Retry deployment** (the values are built into the app, so a new
-build is needed).
+If you already created the project and the build failed with `WorkerResource.getWorkerResult:
+response missing default_environment.script`, the deploy step ran before
+`frontend/wrangler.jsonc` existed. Check the settings above under the Worker > **Settings** >
+**Build** (root directory `frontend`, deploy command `npx wrangler deploy`, build variables),
+then **Deployments** > **Retry build** (or push a commit).
+
+Later changes to build variables: Worker > **Settings** > **Build** > **Variables and secrets**,
+then retry the latest build (the values are built into the app, so a new build is needed).
 
 ### Option B: upload from your Mac with Wrangler
 
@@ -245,22 +252,28 @@ npm ci
 VITE_API_BASE="$API_URL" \
 VITE_SUPABASE_URL=https://zozuecpvrtxhiucodnah.supabase.co \
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_... \
-SITE_URL="https://${PAGES_PROJECT}.pages.dev" \
+SITE_URL="https://playchessbooks.<your-subdomain>.workers.dev" \
 npm run build
 npx wrangler login
-npx wrangler pages project create "$PAGES_PROJECT" --production-branch=main
-npx wrangler pages deploy dist --project-name="$PAGES_PROJECT" --branch=main
+npx wrangler deploy
 cd ..
 ```
 
-### What the build adds for Pages
+### What the build adds
 
 - `VITE_API_BASE` makes the app call the Cloud Run URL instead of its own `/api/v1`.
 - The build writes `dist/_headers`: the same security headers as the Caddy setup
   (Content-Security-Policy with the API's origin in `connect-src`, HSTS, nosniff, referrer and
-  permissions policies) and cache rules. Pages applies it automatically.
-- Routes like `/library` work on reload: Pages serves `index.html` for unknown paths when the
-  site has no `404.html`.
+  permissions policies) and cache rules. Cloudflare applies it to the static assets.
+- `not_found_handling: "single-page-application"` in `wrangler.jsonc` makes routes like
+  `/library` work on reload.
+
+### Classic Cloudflare Pages instead
+
+If your dashboard still offers **Pages** (Create application > the Pages link > Import an
+existing Git repository), the same build works there: root directory `frontend`, build command
+`npm run build`, output directory `dist`, the same variables, and the address is
+`https://playchessbooks.pages.dev`. Pages serves `index.html` for app routes by itself.
 
 ---
 
@@ -268,10 +281,10 @@ cd ..
 
 <https://supabase.com/dashboard/project/zozuecpvrtxhiucodnah/auth/url-configuration>
 
-- **Site URL:** `https://playchessbooks.pages.dev`
+- **Site URL:** your site's address, `https://playchessbooks.<your-subdomain>.workers.dev`
 - **Redirect URLs** > **Add URL**, one at a time:
-  - `https://playchessbooks.pages.dev/**`
-  - `https://*.playchessbooks.pages.dev/**` (preview deployments; optional)
+  - `https://playchessbooks.<your-subdomain>.workers.dev/**`
+  - `https://*-playchessbooks.<your-subdomain>.workers.dev/**` (preview versions; optional)
   - keep `http://localhost:5173/**` and `http://localhost:4173/**` for local development
 
 Confirmation and password-reset emails link to `/library` on the address the user signed up
@@ -284,18 +297,18 @@ server. Supabase's built-in sender sends only a few emails an hour (see `docs/ac
 
 ## 8. Optional: your own domain
 
-- Cloudflare: Pages project > **Custom domains** > **Set up a custom domain**, e.g.
-  `chess.example.com` (easiest when the domain's DNS is on Cloudflare).
+- Cloudflare: the Worker > **Settings** > **Domains & Routes** > **Add** > **Custom domain**,
+  e.g. `chess.example.com` (the domain's DNS must be on Cloudflare).
 - Then add `https://chess.example.com` to `CORS_ORIGINS` in `deploy/cloudrun.env.yaml`
-  (`'["https://playchessbooks.pages.dev","https://chess.example.com"]'`) and redeploy the
-  backend (step 5's command), set `SITE_URL` in Pages, and add the domain to Supabase's Site URL
+  (`'["https://playchessbooks.<your-subdomain>.workers.dev","https://chess.example.com"]'`) and
+  redeploy the backend (step 5's command), set the `SITE_URL` build variable, and add the domain to Supabase's Site URL
   and Redirect URLs (step 7).
 
 ---
 
 ## 9. Check that it works
 
-1. Open `https://playchessbooks.pages.dev`, sign up, confirm the email, sign in.
+1. Open your site's address, sign up, confirm the email, sign in.
 2. Import a photo of a book page. The first read after a pause can take 10 to 20 s longer while
    Cloud Run starts. A LlamaParse page takes roughly 5 to 30 s.
 3. Backend logs:
@@ -320,8 +333,10 @@ unset LLAMA_CLOUD_API_KEY
 
 ## 10. Updating
 
-- **Frontend:** merge to `main`; Pages builds and deploys by itself (option A).
-- **Backend:** build and deploy again:
+- **Frontend:** merge to `main`; Cloudflare builds and deploys by itself (option A).
+- **Backend:** once the one-time setup in [Automatic backend deploys](#automatic-backend-deploys)
+  is done, every push to `main` that changes `backend/` deploys by itself. To deploy by hand
+  (or before that setup), build and deploy again:
 
   ```sh
   gcloud builds submit backend --config deploy/cloudbuild.yaml \
@@ -340,13 +355,89 @@ A deploy restarts the instance: a page being read at that moment fails and the u
 
 ---
 
+## Automatic backend deploys (GitHub Actions)
+
+`.github/workflows/deploy-backend.yml` runs on every push to `main` that changes `backend/`
+(and from **Actions** > **Deploy backend** > **Run workflow**). It runs the backend tests,
+builds the image with the ChessQ model inside, pushes it to the private registry, points the
+Cloud Run service at it and checks `/api/v1/health`. It only changes the image: settings,
+secrets and scaling flags stay as step 5 set them, so `deploy/cloudrun.env.yaml` stays on your
+Mac and settings changes are still made with step 5's command.
+
+GitHub signs in to Google with **Workload Identity Federation**: Google trusts GitHub's
+short-lived token for this repository's `main` branch only. There is no key to copy or store.
+
+Until the repository variables below are set, the workflow skips itself.
+
+### One-time setup (5 minutes, on your Mac)
+
+```sh
+export PROJECT_ID=playchessbooks-20199
+export REGION=europe-west1
+export SERVICE=playchessbooks-api
+gcloud config set project "$PROJECT_ID"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com
+
+# 1. The account GitHub deploys as. It can push images and update this one service, nothing else.
+gcloud iam service-accounts create pcb-deployer --display-name="PlayChessBooks GitHub deploys"
+DEPLOYER="pcb-deployer@${PROJECT_ID}.iam.gserviceaccount.com"
+
+gcloud artifacts repositories add-iam-policy-binding playchessbooks --location="$REGION" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/artifactregistry.writer
+gcloud run services add-iam-policy-binding "$SERVICE" --region="$REGION" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/run.developer
+# A new revision runs as pcb-backend, so the deployer must be allowed to "act as" it.
+gcloud iam service-accounts add-iam-policy-binding "pcb-backend@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --member="serviceAccount:$DEPLOYER" --role=roles/iam.serviceAccountUser
+
+# 2. Trust GitHub: only this repository (by its fixed id, 1490143751) and only its main branch.
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub"
+gcloud iam workload-identity-pools providers create-oidc playchessbooks \
+  --location=global --workload-identity-pool=github \
+  --display-name="PlayChessBooks repo" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository_id=='1490143751' && assertion.ref=='refs/heads/main'"
+
+gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/1490143751"
+
+# 3. Print the values for GitHub.
+echo "GCP_PROJECT_ID                 = $PROJECT_ID"
+echo "GCP_WORKLOAD_IDENTITY_PROVIDER = projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/playchessbooks"
+echo "GCP_DEPLOY_SERVICE_ACCOUNT     = $DEPLOYER"
+[ -f backend/models/chessq-nano.onnx ] && echo "CHESSQ_SHA256                  = $(shasum -a 256 backend/models/chessq-nano.onnx | cut -d' ' -f1)"
+```
+
+Then on GitHub: <https://github.com/ahmadsoliman/PlayChessBooks/settings/variables/actions>
+> **Variables** tab > **New repository variable**, once for each line printed above (name on
+the left, value on the right). These are not secrets: none of them lets anyone in without
+GitHub's signed token for `main`. `CHESSQ_SHA256` is optional and pins the model download.
+
+Try it: **Actions** > **Deploy backend** > **Run workflow** (branch `main`). It takes about
+5 minutes. The workflow's last step prints `{"status":"ok",...}`.
+
+If a step fails:
+
+| Step | Cause and fix |
+| --- | --- |
+| *auth*: `Permission 'iam.serviceAccounts.getAccessToken' denied` | The `workloadIdentityUser` binding is missing or still propagating. Re-run its command, wait 5 minutes, re-run the job. |
+| *auth*: `The given credential is rejected by the attribute condition` | The run was not on `main` (only `main` may deploy). |
+| *Push*: `denied: Permission "artifactregistry.repositories.uploadArtifacts"` | Re-run the `artifacts repositories add-iam-policy-binding` command. |
+| *Deploy*: `iam.serviceaccounts.actAs` | Re-run the `service-accounts add-iam-policy-binding ... serviceAccountUser` command. |
+
+---
+
 ## Troubleshooting
 
 | What you see | Cause and fix |
 | --- | --- |
 | Browser console: *blocked by CORS policy* | The page's address isn't in `CORS_ORIGINS` / `CORS_ORIGIN_REGEX`. Fix `deploy/cloudrun.env.yaml`, redeploy the backend. |
-| Browser console: *violates Content Security Policy ... connect-src* | `VITE_API_BASE` was missing or wrong when Pages built the app. Fix it in Pages settings and retry the deployment. |
-| App says *The server answered 404* on import | `VITE_API_BASE` is unset, so the app called Pages instead of Cloud Run. Same fix. |
+| Browser console: *violates Content Security Policy ... connect-src* | `VITE_API_BASE` was missing or wrong when Cloudflare built the app. Fix the build variable and retry the build. |
+| App says *The server answered 404* on import | `VITE_API_BASE` is unset, so the app called Cloudflare instead of Cloud Run. Same fix. |
 | *Accounts are not set up on this server* (503) | `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` missing in `deploy/cloudrun.env.yaml`. |
 | *The LlamaParse text reader failed* | `gcloud run services logs read ...`: `LlamaParse answered 401` = wrong key (step 3), `402` = out of credits, `429` = too many requests. |
 | *The daily limit for AI reading has been reached* | `LLAMAPARSE_DAILY_CAP` or `GEMINI_DAILY_CAP_PER_IP` reached; counts reset at midnight UTC or when the instance restarts. |

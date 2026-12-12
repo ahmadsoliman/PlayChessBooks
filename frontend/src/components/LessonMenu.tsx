@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react'
+import { useAuth } from '../lib/auth'
 import { copyText } from '../lib/clipboard'
 import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
@@ -22,6 +23,7 @@ export function LessonMenu() {
       live = false
     }
   }, [lesson])
+  const signedIn = useAuth().status === 'signedIn'
   const inMemory = lesson.id === SAMPLE_ID || lesson.id === UNSAVED_ID || lesson.id === SHARED_ID
   return (
     <details className="relative text-sm">
@@ -59,11 +61,13 @@ export function LessonMenu() {
           <button
             className="rounded-lg px-2.5 py-2 text-left hover:bg-hover"
             onClick={async () => {
+              // The public sample can be open signed out: saving needs an account.
+              if (!signedIn) return navigate('/signup')
               const saved = await saveLesson({ ...lesson, id: crypto.randomUUID() })
               navigate(`/lesson/${saved.id}`, true)
             }}
           >
-            Save to library
+            {signedIn ? 'Save to library' : 'Sign up to save it'}
           </button>
         )}
       </div>

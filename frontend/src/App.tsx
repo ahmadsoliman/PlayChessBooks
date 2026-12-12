@@ -2,6 +2,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
 import { useAuth } from './lib/auth'
+import { SAMPLE_ID } from './lib/unsaved'
 import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
@@ -69,6 +70,7 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonRoute key={route.id} id={route.id} />
+  if (route.name === 'sample') return <LessonRoute key={SAMPLE_ID} id={SAMPLE_ID} />
   if (route.name === 'library') return <LibraryScreen />
   return <LandingScreen />
 }

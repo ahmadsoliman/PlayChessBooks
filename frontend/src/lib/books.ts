@@ -46,7 +46,9 @@ export interface Book {
 
 export interface BookFile {
   id: string
-  file: Blob
+  /** The PDF's bytes. Older records hold a Blob; WebKit can't always store one (e.g. in
+   * private windows), so new ones hold an ArrayBuffer. */
+  file: Blob | ArrayBuffer
 }
 
 /** Below this score a border is drawn dashed: check it before using it. */

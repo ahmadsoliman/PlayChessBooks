@@ -66,6 +66,8 @@ export interface LessonState {
   enterVariation: () => void
   nextAlt: () => void
   home: () => void
+  /** Back to the start with the author's text hidden again; settings are kept. */
+  restart: () => void
   end: () => void
   flip: () => void
   setMode: (mode: Mode) => void
@@ -197,6 +199,21 @@ export const useLesson = create<LessonState>()((set, get) => {
       if (tree) goTo(tree.root.id)
     },
 
+    restart: () => {
+      const { tree, autoplay } = get()
+      if (!tree) return
+      set({
+        currentId: tree.root.id,
+        revealedMain: 0,
+        introShown: false,
+        temp: null,
+        guessFeedback: null,
+        replyAfter: null,
+        refHighlight: null,
+        autoplay: { ...autoplay, running: false },
+      })
+    },
+
     end: () => {
       const s = get()
       if (!s.tree) return
@@ -304,20 +321,17 @@ export function moverOf(n: MoveNode): Color {
 }
 
 /**
- * Guess the move: the next book move is an unrevealed main-line move of the user's side,
- * so the board waits for the user's guess.
+ * Guess the move: the next book move is a main-line move of the user's side, so the board
+ * waits for the user's guess. This holds for moves already seen too: stepping back after the
+ * end of the lesson asks for the moves again.
  */
 export function awaitingGuess(
-  s: Pick<
-    LessonState,
-    'tree' | 'currentId' | 'temp' | 'guess' | 'mode' | 'revealedMain' | 'revealAll'
-  >,
+  s: Pick<LessonState, 'tree' | 'currentId' | 'temp' | 'guess' | 'mode' | 'revealAll'>,
 ): boolean {
   if (!s.tree || !s.guess.enabled || s.mode !== 'study' || s.temp || s.revealAll) return false
   const main = node(s.tree, s.currentId).children[0]
   if (!main || !main.isMainLine) return false
-  const idx = s.tree.mainIndex.get(main.id) ?? 0
-  return moverOf(main) === s.guess.side && idx > s.revealedMain
+  return moverOf(main) === s.guess.side
 }
 
 /**

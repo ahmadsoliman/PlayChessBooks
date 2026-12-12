@@ -17,7 +17,6 @@ import { lastLessonId } from '../../lib/resume'
 import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
 import { repo } from '../../lib/repo'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
-import { SAMPLE_ID } from '../../lib/unsaved'
 import { listBooks, type Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
 import type { Group, Lesson } from '../../types/lesson'
@@ -224,7 +223,7 @@ export function LibraryScreen() {
               <Link to="/book" className={BUTTON}>
                 Open a PDF book
               </Link>
-              <Link to={`/lesson/${SAMPLE_ID}`} className={BUTTON}>
+              <Link to={'/sample'} className={BUTTON}>
                 Try the sample lesson
               </Link>
             </div>
@@ -270,7 +269,7 @@ export function LibraryScreen() {
               onChange={(e) => void onRestore(e.target.files?.[0])}
             />
             {lessons && lessons.length > 0 && (
-              <Link to={`/lesson/${SAMPLE_ID}`} className={BUTTON}>
+              <Link to={'/sample'} className={BUTTON}>
                 Open the sample lesson
               </Link>
             )}
