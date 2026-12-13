@@ -24,6 +24,7 @@ import {
   type SortKey,
 } from '../../lib/librarySort'
 import { lastLessonId } from '../../lib/resume'
+import { countFinished, loadProgress, type ProgressMap } from '../../lib/progress'
 import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
 import { repo } from '../../lib/repo'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
@@ -32,7 +33,10 @@ import { bookPath } from '../../lib/importSource'
 import type { Group, Lesson } from '../../types/lesson'
 import { BookIcon, ChevronIcon, ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
 import { Link, TopBar } from '../TopBar'
+import { BookHome } from './BookHome'
 import { LessonCard } from './LessonCard'
+import { ProgressBar } from './Progress'
+import { FirstRunTour } from './FirstRunTour'
 import { NewGroupForm } from './NewGroupForm'
 
 const BUTTON =
@@ -66,6 +70,12 @@ export function LibraryScreen() {
   const [lastId, setLastId] = useState<string | null>(null)
   useEffect(() => {
     void lastLessonId().then(setLastId)
+  }, [])
+  const [progress, setProgress] = useState<ProgressMap>({})
+  useEffect(() => {
+    void loadProgress()
+      .then(setProgress)
+      .catch(() => undefined)
   }, [])
 
   const [sort, setSort] = useState<SortKey>('newest')
@@ -288,6 +298,8 @@ export function LibraryScreen() {
           </p>
         )}
 
+        {lessons?.length === 0 && <FirstRunTour />}
+
         {lessons?.length === 0 && (
           <div className="mt-8 rounded-2xl border-2 border-dashed border-line bg-surface p-10 text-center">
             <p className="font-book text-xl font-semibold">No lessons yet</p>
@@ -319,6 +331,7 @@ export function LibraryScreen() {
             book={books.find((b) => b.groupId === group?.id)}
             lessons={items}
             groups={groups}
+            progress={progress}
             onChange={refresh}
             // A search shows every match, so it opens every group.
             open={!!query || !collapsed.includes(sectionId(group))}
@@ -389,6 +402,7 @@ function GroupSection({
   book,
   lessons,
   groups,
+  progress,
   onChange,
   open,
   onToggle,
@@ -397,6 +411,7 @@ function GroupSection({
   book?: Book
   lessons: Lesson[]
   groups: Group[]
+  progress: ProgressMap
   onChange: () => Promise<void>
   open: boolean
   onToggle: () => void
@@ -481,9 +496,25 @@ function GroupSection({
             </span>
           </h2>
         )}
+        {!editing &&
+          !book &&
+          countFinished(
+            progress,
+            lessons.map((l) => l.id),
+          ) > 0 && (
+            <span className="ml-2 hidden sm:inline-flex">
+              <ProgressBar
+                done={countFinished(
+                  progress,
+                  lessons.map((l) => l.id),
+                )}
+                total={lessons.length}
+              />
+            </span>
+          )}
         {!editing && (
           <div className="ml-auto flex shrink-0 items-center gap-0.5" data-testid="group-actions">
-            {book && (
+            {book && !open && (
               <Link
                 to={bookPath(book.id, book.lastPage)}
                 className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
@@ -529,6 +560,7 @@ function GroupSection({
           </div>
         )}
       </div>
+      {open && book && <BookHome book={book} lessons={lessons} progress={progress} />}
       {!open ? null : lessons.length === 0 ? (
         <p className="text-sm text-ink-faint">
           {book
@@ -538,7 +570,13 @@ function GroupSection({
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {lessons.map((l) => (
-            <LessonCard key={l.id} lesson={l} groups={groups} onChange={onChange} />
+            <LessonCard
+              key={l.id}
+              lesson={l}
+              groups={groups}
+              progress={progress[l.id]}
+              onChange={onChange}
+            />
           ))}
         </ul>
       )}

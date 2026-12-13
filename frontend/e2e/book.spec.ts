@@ -154,7 +154,11 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   // The library shows the book as a group with its lesson.
   await page.getByRole('link', { name: 'Library' }).click()
   const group = page.getByRole('region', { name: 'Endgame Studies (sample)' })
-  await expect(group.getByRole('listitem')).toHaveCount(1)
+  // Its lesson card, and the book's home: contents in page order and where to go on.
+  await expect(group.locator('ul > li')).toHaveCount(1)
+  const home = group.getByTestId('book-home')
+  await expect(home.getByRole('list', { name: /contents/ }).getByRole('listitem')).toHaveCount(1)
+  await expect(home.getByRole('link', { name: /^Start:/ })).toBeVisible()
   await expect(group.getByRole('link', { name: 'Open book' })).toBeVisible()
   expect(seen.regions).toBe(2) // each page was looked at once
 })

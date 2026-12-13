@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fixture from '../fixtures/bishop-vs-pawns.lesson.json'
 import { node } from '../lib/tree'
 import type { Lesson } from '../types/lesson'
-import { awaitingGuess, currentFen, replyDue, useLesson } from './lessonStore'
+import {
+  atLessonEnd,
+  awaitingGuess,
+  currentFen,
+  guessScore,
+  replyDue,
+  useLesson,
+} from './lessonStore'
 
 const s = () => useLesson.getState()
 const cur = () => node(s().tree!, s().currentId)
@@ -159,6 +166,52 @@ describe('guess the move', () => {
     s().home()
     s().end()
     expect(cur()).toBe(s().tree!.root)
+  })
+})
+
+describe('guess score and hints', () => {
+  it('counts first tries only: a miss, a side line or "Show the move" is not found', () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().playMove('d7c7') // miss
+    s().playMove('d7e7') // then right: still a miss for the score
+    s().next() // Kg5
+    s().playMove('e7f7') // first try
+    expect(guessScore(s().guessLog)).toEqual({ found: 1, hinted: 0, asked: 2 })
+    s().next() // g4
+    s().skipGuess()
+    expect(guessScore(s().guessLog)).toEqual({ found: 1, hinted: 0, asked: 3 })
+  })
+
+  it('a hint marks the piece, a second hint shows the move, and neither counts as found', () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().showHint()
+    expect(s().hint).toEqual({ nodeId: s().tree!.root.id, level: 1 })
+    expect(cur()).toBe(s().tree!.root)
+    s().playMove('d7e7')
+    expect(s().hint).toBeNull()
+    expect(guessScore(s().guessLog)).toEqual({ found: 0, hinted: 1, asked: 1 })
+    s().next()
+    s().showHint()
+    s().showHint() // shows the move
+    expect(cur().san).toBe('Kf7')
+  })
+
+  it('stepping back keeps the first result; restart clears the score', () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().playMove('d7e7')
+    s().prev()
+    s().playMove('d7c7')
+    expect(guessScore(s().guessLog)).toEqual({ found: 1, hinted: 0, asked: 1 })
+    s().restart()
+    expect(s().guessLog).toEqual({})
+  })
+
+  it('knows when the lesson is at its end', () => {
+    expect(atLessonEnd(s())).toBe(false)
+    s().end()
+    expect(atLessonEnd(s())).toBe(true)
+    s().setMode('explore')
+    expect(atLessonEnd(s())).toBe(false)
   })
 })
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { forgetProgress } from './progress'
 import { forgetResume } from './resume'
 import { repo } from './repo'
 import { keepStorage } from './storage'
@@ -61,6 +62,7 @@ export const renameLesson = (id: string, title: string) =>
 export async function deleteLesson(id: string): Promise<void> {
   await repo().deleteLesson(id)
   await forgetResume(id)
+  await forgetProgress(id).catch(() => undefined)
 }
 
 export async function exportAll(): Promise<Backup> {
