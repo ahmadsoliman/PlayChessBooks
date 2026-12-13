@@ -23,7 +23,7 @@ test('landing page explains the app and its calls to action open the app', async
   await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Import a book page' }).first().click()
+  await page.getByRole('link', { name: 'Upload a book page' }).first().click()
   await expect(page).toHaveURL(/\/import$/)
 
   await page.goto('/')

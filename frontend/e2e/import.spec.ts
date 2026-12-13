@@ -224,6 +224,8 @@ test('a lesson that goes on: add a photo of the next page, its text preselected'
   await expect(more.getByText('The text goes on in 1 more part')).toBeVisible()
   await more.getByRole('button', { name: 'Add this part' }).click()
   await expect(more.getByText('The text goes on in 2 more parts')).toBeVisible()
+  await expect(more.getByRole('button', { name: 'Move part 3 later' })).toBeDisabled()
+  await more.getByRole('button', { name: 'Move part 3 earlier' }).click()
   await more.getByRole('button', { name: 'Remove part 3' }).click()
   await expect(more.getByText('The text goes on in 1 more part')).toBeVisible()
 
@@ -233,5 +235,52 @@ test('a lesson that goes on: add a photo of the next page, its text preselected'
     2,
   )
   await expect(page).toHaveURL(/\/lesson\/two-photos/)
+  expect(extract.match(/name="continuations"/g)).toHaveLength(1)
+})
+
+test('upload several photos at once, put them in order, take one out', async ({ page }) => {
+  let extract = ''
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({ json: { fen: START_FEN, lowConfidence: [], flipped: false, sideKnown: true } }),
+  )
+  await page.route('**/api/v1/extract', (route) => {
+    extract = route.request().postData() ?? ''
+    return route.fulfill({ status: 202, json: { jobId: 'job1' } })
+  })
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'three-photos' } } }),
+  )
+  await page.goto('/import')
+  await expect(page.getByRole('heading', { name: 'Upload a book page' })).toBeVisible()
+  const photo = await page.screenshot()
+  await page
+    .getByLabel('Page image')
+    .setInputFiles(
+      ['a.png', 'b.png', 'c.png'].map((name) => ({ name, mimeType: 'image/png', buffer: photo })),
+    )
+  const parts = page.getByRole('list', { name: 'Photos in reading order' })
+  await expect(parts.getByRole('listitem')).toHaveCount(3)
+  // The last photo chosen is the one being cropped.
+  await expect(parts.getByRole('button', { name: 'Crop part 3' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(parts.getByRole('button', { name: 'Move part 1 earlier' })).toBeDisabled()
+  await parts.getByRole('button', { name: 'Move part 3 earlier' }).click()
+  await expect(parts.getByRole('button', { name: 'Crop part 2' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await parts.getByRole('button', { name: 'Remove part 1' }).click()
+  await expect(parts.getByRole('listitem')).toHaveCount(2)
+  await expect(parts.getByRole('listitem').first()).toHaveAccessibleName('1 · Diagram')
+
+  await page.getByRole('button', { name: 'Read the lesson' }).click()
+  const review = page.getByRole('region', { name: 'Check the board' })
+  await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
+  const more = page.getByRole('region', { name: 'Where the lesson goes on' })
+  await expect(more.getByText('The text goes on in 1 more part')).toBeVisible()
+  await review.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page).toHaveURL(/\/lesson\/three-photos/)
   expect(extract.match(/name="continuations"/g)).toHaveLength(1)
 })

@@ -114,8 +114,8 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   ).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Position on page 2' })).toHaveCount(1)
 
-  // Turn into a lesson → position review → Study.
-  await lessonBorder.click()
+  // Turn into a lesson → position review → Study. A right-click opens the same menu.
+  await lessonBorder.click({ button: 'right' })
   const menu = page.getByRole('dialog', { name: 'Lesson' })
   await menu.getByRole('button', { name: 'Turn into a lesson' }).click()
   await expect(page).toHaveURL(/\/import\/review$/)

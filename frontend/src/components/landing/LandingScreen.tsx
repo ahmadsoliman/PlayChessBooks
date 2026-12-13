@@ -80,7 +80,7 @@ export function LandingScreen() {
                 Try the sample lesson
               </Link>
               <Link to="/import" className={SECONDARY}>
-                Import a book page
+                Upload a book page
               </Link>
               <Link to="/book" className={SECONDARY}>
                 Open a PDF book
@@ -204,7 +204,7 @@ export function LandingScreen() {
           </h2>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link to="/import" className={PRIMARY}>
-              Import a book page
+              Upload a book page
             </Link>
             <Link to={'/sample'} className={SECONDARY}>
               Try the sample lesson

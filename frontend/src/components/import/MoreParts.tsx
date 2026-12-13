@@ -5,11 +5,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { detectRegions, downscale, type PageBox } from '../../lib/api'
 import { cropImage, FULL, type Crop } from '../../lib/crop'
+import { MAX_PARTS, moveItem, removeItem } from '../../lib/parts'
 import { BUTTON, PRIMARY_BUTTON } from './ImportFlow'
+import { PartList } from './PartList'
 import { PhotoCropper } from './PhotoCropper'
 
 /** A lesson and up to 5 more parts (backend MAX_CONTINUATIONS). */
-export const MAX_MORE = 5
+export const MAX_MORE = MAX_PARTS - 1
 
 interface Props {
   parts: Blob[]
@@ -54,6 +56,8 @@ export function LessonImages({ preview, parts }: { preview: string; parts: Blob[
 
 export function MoreParts({ parts, canAdd, onChange }: Props) {
   const [pending, setPending] = useState<Pending | null>(null)
+  // More photos chosen at once: each is cropped in turn.
+  const [queue, setQueue] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const thumbs = usePartUrls(parts)
   const shown = pending?.preview
@@ -84,16 +88,35 @@ export function MoreParts({ parts, canAdd, onChange }: Props) {
     )
   }
 
+  const chooseMany = (files: File[]) => {
+    const room = MAX_MORE - parts.length
+    const [first, ...rest] = files.slice(0, room)
+    if (!first) return
+    setQueue(rest)
+    void choose(first)
+  }
+
+  /** Done with the photo being cropped: the next chosen one, if any. */
+  const next = (count: number) => {
+    const [file, ...rest] = queue
+    setQueue(rest)
+    if (file && count < MAX_MORE) void choose(file)
+    else {
+      setPending(null)
+      setQueue([])
+    }
+  }
+
   const confirm = async () => {
     if (!pending || busy) return
     setBusy(true)
     try {
-      const next = [...parts, await cropImage(pending.file, pending.crop)]
-      onChange(next)
+      const added = [...parts, await cropImage(pending.file, pending.crop)]
+      onChange(added)
       // The text may go on in the next column of the same photo too.
-      if (pending.boxes.length && next.length < MAX_MORE)
+      if (pending.boxes.length && added.length < MAX_MORE)
         setPending({ ...pending, crop: pending.boxes[0], boxes: pending.boxes.slice(1) })
-      else setPending(null)
+      else next(added.length)
     } finally {
       setBusy(false)
     }
@@ -106,25 +129,14 @@ export function MoreParts({ parts, canAdd, onChange }: Props) {
           <h3 className="text-sm font-semibold">
             The text goes on in {parts.length} more {parts.length === 1 ? 'part' : 'parts'}
           </h3>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {thumbs.map((url, i) => (
-              <li key={url} className="relative">
-                <img
-                  src={url}
-                  alt={`Part ${i + 2}`}
-                  className="h-24 rounded-md border border-line bg-white object-contain"
-                />
-                <button
-                  type="button"
-                  aria-label={`Remove part ${i + 2}`}
-                  onClick={() => onChange(parts.filter((_, k) => k !== i))}
-                  className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs text-canvas shadow-lift"
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2">
+            <PartList
+              parts={thumbs.map((url, i) => ({ key: url, url, label: `Part ${i + 2}` }))}
+              first={2}
+              onMove={(i, delta) => onChange(moveItem(parts, i, delta))}
+              onRemove={(i) => onChange(removeItem(parts, i))}
+            />
+          </div>
         </>
       )}
 
@@ -150,8 +162,8 @@ export function MoreParts({ parts, canAdd, onChange }: Props) {
             >
               Add this part
             </button>
-            <button className={BUTTON} onClick={() => setPending(null)}>
-              Cancel
+            <button className={BUTTON} onClick={() => next(parts.length)}>
+              {queue.length ? 'Skip this photo' : 'Cancel'}
             </button>
           </div>
         </div>
@@ -159,16 +171,17 @@ export function MoreParts({ parts, canAdd, onChange }: Props) {
         canAdd &&
         parts.length < MAX_MORE && (
           <label className={`${BUTTON} mt-3 inline-block cursor-pointer`}>
-            The lesson goes on: add a photo
+            The lesson goes on: add photos
             <input
               type="file"
               accept="image/*"
+              multiple
               className="sr-only"
               aria-label="Next page photo"
               onChange={(e) => {
-                const f = e.target.files?.[0]
+                const files = Array.from(e.target.files ?? [])
                 e.target.value = ''
-                if (f) void choose(f)
+                chooseMany(files)
               }}
             />
           </label>
