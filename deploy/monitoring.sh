@@ -3,7 +3,7 @@
 # Alerts for the hosted app (docs/deploy.md, "Alerts"). Run once on your Mac, signed in with
 # gcloud as the project owner. Running it again changes nothing that already exists.
 #
-#   ALERT_EMAIL=you@example.com SITE_HOST=playchessbooks.example.workers.dev ./deploy/monitoring.sh
+#   ALERT_EMAIL=you@example.com SITE_HOST=playchessbooks.site ./deploy/monitoring.sh
 #
 # It creates:
 #   - an email notification channel for ALERT_EMAIL,

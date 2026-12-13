@@ -65,13 +65,84 @@ In the project's dashboard (Authentication):
 2. **Sign In / Providers > Email:** keep *Confirm email* on. Keep *Allow anonymous sign-ins* off
    (the app and the backend refuse anonymous users anyway).
 3. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is
-   meant for testing. Before inviting people, set up your own SMTP server.
+   meant for testing. Before inviting people, set up your own SMTP server: steps for
+   `playchessbooks.site` with Resend are under [Email from your domain](#email-from-your-domain).
 4. **Attack Protection:** a CAPTCHA (Cloudflare Turnstile; the app sends its token when
    `VITE_TURNSTILE_SITE_KEY` is set) and *Leaked password protection* (paid plans). Steps in
    [security.md](security.md).
 
 Limits per account, the paid-read counts and account deletion are in
 [security.md](security.md).
+
+## Email from your domain
+
+Sign-up confirmations and password resets come from Supabase Auth. To send them as
+`no-reply@playchessbooks.site`, use an email sending service and give Supabase its SMTP login.
+Cloudflare only *receives* mail on the free plan (Email Routing); its own sending service
+(Email Sending, SMTP `smtp.mx.cloudflare.net:465`) sends only to verified addresses unless the
+account is on Workers Paid, so it doesn't suit sign-up emails on a free account.
+
+### Namecheap Private Email (the mailbox that came with the domain)
+
+Paid plans send up to 500 emails an hour per mailbox (trial: 20), enough for sign-ups.
+
+1. Namecheap > **Private Email** > your mailbox: create `no-reply@playchessbooks.site` if
+   needed. In the mailbox's settings, **Connect third-party apps**: turn on SMTP, and create an
+   **app password** (Supabase uses it, not the mailbox's own password).
+2. The domain's DNS is on Cloudflare, so Namecheap's mail records must be there too (Cloudflare
+   > **DNS** > **Records**, all **DNS only**, grey cloud):
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | `MX` (priority 10) | `@` | `mx1.privateemail.com` |
+   | `MX` (priority 10) | `@` | `mx2.privateemail.com` |
+   | `TXT` | `@` | `v=spf1 include:spf.privateemail.com ~all` |
+   | `TXT` | `privateemail._domainkey` (`default._domainkey` for plans bought before 2 June 2026) | the DKIM key from Private Email's DKIM settings |
+   | `TXT` | `_dmarc` | `v=DMARC1; p=none;` |
+
+   Only one SPF `TXT` may exist at `@`; merge any others into it. Don't turn on Cloudflare
+   Email Routing: its `MX` records would replace these.
+3. Supabase > **Authentication** > **Emails** > **SMTP Settings**: host
+   `mail.privateemail.com`, port `465`, username the full address, password the app password,
+   sender `no-reply@playchessbooks.site`, sender name `PlayChessBooks`.
+4. Raise **Rate Limits** > *emails sent per hour*, and test as in step 6 below.
+
+### Resend
+
+Resend (free plan: 3,000 emails a month, 100 a day):
+
+1. Sign up at <https://resend.com> > **Domains** > **Add domain** > `playchessbooks.site`,
+   region *Ireland (eu-west-1)* (next to the Supabase project).
+2. Add the DNS records it shows in Cloudflare (**DNS** > **Records**), or use its
+   *Auto configure* button for Cloudflare. They are a DKIM `TXT` at `resend._domainkey`, and an
+   `MX` and SPF `TXT` at `send` (the bounce address), so they don't clash with Email Routing's
+   records on the domain itself. Keep them **DNS only** (grey cloud). Click **Verify**; it
+   usually takes a few minutes.
+3. Optional but good for delivery: a DMARC record, `TXT` named `_dmarc` with
+   `v=DMARC1; p=none;`.
+4. Either Resend > **Settings** > **Integrations** > *Supabase* > **Connect** (it fills in
+   Supabase's SMTP settings), or **API Keys** > **Create API key** (*Sending access*, domain
+   `playchessbooks.site`) and fill in Supabase > **Authentication** > **Emails** >
+   **SMTP Settings** by hand:
+
+   | Field | Value |
+   | --- | --- |
+   | Enable custom SMTP | on |
+   | Sender email | `no-reply@playchessbooks.site` |
+   | Sender name | `PlayChessBooks` |
+   | Host | `smtp.resend.com` |
+   | Port | `465` |
+   | Username | `resend` |
+   | Password | the API key (`re_...`); it stays in Supabase, never in the repo |
+
+5. **Authentication** > **Rate Limits**: with your own SMTP, *emails sent per hour* can go
+   up from the default; keep it under Resend's 100 a day.
+6. Test: sign up with a new address and use *Forgot password*; both emails should come from
+   `no-reply@playchessbooks.site` and link to `https://playchessbooks.site/library`.
+
+To receive mail at the domain (e.g. `hello@playchessbooks.site` for the privacy page), turn on
+Cloudflare **Email** > **Email Routing** and forward the address to your own inbox. Its `MX`
+records go on the domain itself, which is fine next to Resend's records on `send`.
 
 ## Moving a library saved in the browser
 
