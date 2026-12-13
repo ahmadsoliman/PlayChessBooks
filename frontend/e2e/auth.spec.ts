@@ -125,11 +125,49 @@ test('the password-reset link opens a form for the new password, then the librar
 test('a reset link that didn’t work says so and offers a new one', async ({ page }) => {
   await page.goto('/reset-password#error=access_denied&error_code=otp_expired')
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible()
-  await expect(page.getByRole('alert')).toContainText('This reset link didn’t work.')
+  await expect(page.getByRole('alert')).toContainText('This link didn’t work.')
   await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible()
   await expect(page).toHaveURL(/\/reset-password$/)
   // Without a link, the page asks for one.
   await page.goto('/reset-password')
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('sign-in links: asking for one, and the links in the account emails', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Email me a sign-in link instead' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in with an email link' })).toBeVisible()
+  await expect(page.getByLabel('Password')).toHaveCount(0)
+  await page.getByLabel('Email').fill('reader@example.com')
+  await page.getByRole('button', { name: 'Email me a sign-in link' }).click()
+  await expect(page.getByRole('status')).toContainText('we sent it a link that signs you in')
+  // The emails link to /login?with=link.
+  await page.goto('/login?with=link')
+  await expect(page.getByRole('heading', { name: 'Sign in with an email link' })).toBeVisible()
+
+  // A sign-in or sign-up confirmation link opens the library, without the token in the address.
+  await page.goto('/auth/confirm?token_hash=pkce_abc&type=email')
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+  // An email change link opens the account page.
+  await page.goto('/auth/confirm?token_hash=pkce_abc&type=email_change')
+  await expect(page).toHaveURL(/\/account$/)
+})
+
+test('an invitation link asks the new user to choose a password', async ({ page }) => {
+  await page.goto('/auth/confirm?token_hash=pkce_abc&type=invite')
+  await expect(page.getByRole('heading', { name: 'Welcome! Choose your password' })).toBeVisible()
+  await expect(page).toHaveURL(/\/reset-password$/)
+  await page.getByLabel('New password', { exact: true }).fill('a-new-long-password')
+  await page.getByLabel('New password again').fill('a-new-long-password')
+  await page.getByRole('button', { name: 'Save password' }).click()
+  await expect(page).toHaveURL(/\/library$/)
+})
+
+test('an email link that didn’t work offers a new sign-in link', async ({ page }) => {
+  await page.goto('/auth/confirm#error=access_denied&error_code=otp_expired')
+  await expect(page.getByRole('heading', { name: 'Sign in with an email link' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('This link didn’t work.')
+  await expect(page).toHaveURL(/\/auth\/confirm$/)
 })
