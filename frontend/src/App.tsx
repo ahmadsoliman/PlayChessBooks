@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
 import { OfflineNotice } from './components/OfflineNotice'
-import { useAuth } from './lib/auth'
+import { resetLinkProblem, useAuth } from './lib/auth'
 import { SAMPLE_ID } from './lib/unsaved'
 import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
@@ -61,7 +61,13 @@ export default function App() {
 
   let screen = <Screen route={route} />
   if (auth.status === 'recovery') screen = <NewPasswordScreen />
-  else if (route.name === 'login')
+  // The password-reset email's link: the new-password form once the link has signed the user
+  // in (lib/auth.ts), else a fresh link to ask for.
+  else if (route.name === 'resetPassword') {
+    if (auth.status === 'loading') screen = BLANK
+    else if (signedIn) screen = <NewPasswordScreen />
+    else screen = <AuthScreen key="reset" initial="forgot" problem={resetLinkProblem()} />
+  } else if (route.name === 'login')
     screen = signedIn ? BLANK : <AuthScreen initial={route.signUp ? 'signUp' : 'signIn'} />
   // Screens that need an account wait for the saved session, then ask to sign in in place, so
   // the address (a lesson, a book page, a share link) opens once the user is in.

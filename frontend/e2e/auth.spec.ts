@@ -104,3 +104,32 @@ test('an account can be deleted from the account page', async ({ page }) => {
   await page.goto('/library')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })
+
+test('the password-reset link opens a form for the new password, then the library', async ({
+  page,
+}) => {
+  await page.goto('/reset-password?token_hash=pkce_abc&type=recovery')
+  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
+  // The one-time token leaves the address at once.
+  await expect(page).toHaveURL(/\/reset-password$/)
+  await page.getByLabel('New password', { exact: true }).fill('a-new-long-password')
+  await page.getByLabel('New password again').fill('a-different-one')
+  await page.getByRole('button', { name: 'Save password' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The two passwords don’t match.')
+  await page.getByLabel('New password again').fill('a-new-long-password')
+  await page.getByRole('button', { name: 'Save password' }).click()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+})
+
+test('a reset link that didn’t work says so and offers a new one', async ({ page }) => {
+  await page.goto('/reset-password#error=access_denied&error_code=otp_expired')
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('This reset link didn’t work.')
+  await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible()
+  await expect(page).toHaveURL(/\/reset-password$/)
+  // Without a link, the page asks for one.
+  await page.goto('/reset-password')
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
