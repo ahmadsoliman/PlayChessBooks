@@ -16,6 +16,7 @@ export function StudyPanel() {
   const revealAll = useLesson((s) => s.revealAll)
   const introShown = useLesson((s) => s.introShown)
   const showIntro = useLesson((s) => s.showIntro)
+  const seen = useLesson((s) => s.seenAlternatives)
   const blocks = useMemo(() => mainBlocks(tree.mainLine, tree.parent), [tree])
 
   const visible = (n: MoveNode) => revealAll || (tree.mainIndex.get(n.id) ?? 0) <= revealedMain
@@ -51,16 +52,22 @@ export function StudyPanel() {
           ))}
         {blocks.map((b) => {
           const shown = b.moves.filter(visible)
-          if (!shown.length) return null
           const complete = shown.length === b.moves.length
+          // Side lines opened by a guess show before the main move beside them.
+          const early = complete ? [] : b.alternatives.filter((a) => seen.includes(a.id))
+          if (!shown.length && !early.length) return null
           return (
             <section key={b.moves[0].id} className="my-3">
-              <CommentBlocks blocks={shown[0].preComment} />
-              <p className="leading-relaxed">
-                {shown.map((n, i) => (
-                  <MoveChip key={n.id} n={n} forceNumber={i === 0} bold />
-                ))}
-              </p>
+              {shown.length > 0 && (
+                <>
+                  <CommentBlocks blocks={shown[0].preComment} />
+                  <p className="leading-relaxed">
+                    {shown.map((n, i) => (
+                      <MoveChip key={n.id} n={n} forceNumber={i === 0} bold />
+                    ))}
+                  </p>
+                </>
+              )}
               {complete && (
                 <>
                   <CommentBlocks blocks={b.moves[b.moves.length - 1].comment} />
@@ -69,6 +76,9 @@ export function StudyPanel() {
                   ))}
                 </>
               )}
+              {early.map((alt) => (
+                <VariationParagraph key={alt.id} start={alt} />
+              ))}
             </section>
           )
         })}

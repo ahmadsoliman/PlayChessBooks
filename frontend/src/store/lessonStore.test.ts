@@ -8,7 +8,11 @@ import { awaitingGuess, currentFen, replyDue, useLesson } from './lessonStore'
 const s = () => useLesson.getState()
 const cur = () => node(s().tree!, s().currentId)
 
-beforeEach(() => s().load(fixture as Lesson))
+beforeEach(() => {
+  // Most tests read the book without Guess the move; its own tests turn it on.
+  useLesson.setState({ guess: { enabled: false, side: 'white' } })
+  s().load(fixture as Lesson)
+})
 
 describe('navigation', () => {
   it('steps forward and back along the main line', () => {
@@ -91,10 +95,15 @@ describe('guess the move', () => {
     expect(awaitingGuess(s())).toBe(true)
     s().next() // blocked
     expect(cur()).toBe(s().tree!.root)
-    s().playMove('d7c7') // wrong guess
-    expect(cur().san).toBe('Ke7')
-    expect(s().guessFeedback).toMatchObject({ kind: 'miss', played: 'Kc7', book: 'Ke7' })
+    s().playMove('d7c7') // in no line of the book: guess again
+    expect(cur()).toBe(s().tree!.root)
+    expect(s().guessFeedback).toMatchObject({ kind: 'miss', played: 'Kc7' })
+    expect(s().guessMisses).toBe(1)
     expect(s().temp).toBeNull()
+    expect(awaitingGuess(s())).toBe(true)
+    s().playMove('d7e7')
+    expect(cur().san).toBe('Ke7')
+    expect(s().guessFeedback?.kind).toBe('match')
     s().next() // White's move: no guess needed
     expect(cur().san).toBe('Kg5')
     expect(awaitingGuess(s())).toBe(true)
@@ -107,7 +116,28 @@ describe('guess the move', () => {
     s().setGuess({ enabled: true, side: 'white' })
     s().playMove('h5g6')
     expect(s().guessFeedback).toMatchObject({ kind: 'alternative', played: 'Kg6', book: 'Kg5' })
-    expect(cur().san).toBe('Kg5')
+    // The side line opens; the main move stays hidden so it can still be guessed.
+    expect(cur().san).toBe('Kg6')
+    expect(cur().isMainLine).toBe(false)
+    expect(s().revealedMain).toBe(1)
+    expect(s().seenAlternatives).toEqual([cur().id])
+    expect(awaitingGuess(s())).toBe(false)
+    s().next() // step through the side line
+    expect(cur().san).toBe('Kf8')
+    expect(s().revealedMain).toBe(1)
+    s().backToMainLine()
+    expect(cur().san).toBe('Ke7')
+    expect(awaitingGuess(s())).toBe(true)
+    s().playMove('h5g5')
+    expect(s().guessFeedback?.kind).toBe('match')
+    expect(s().revealedMain).toBe(2)
+  })
+
+  it('is on by default', () => {
+    useLesson.setState(useLesson.getInitialState())
+    s().load(fixture as Lesson)
+    expect(s().guess.enabled).toBe(true)
+    expect(awaitingGuess(s())).toBe(true)
   })
 
   it('asks again for moves already seen when the user steps back', () => {
@@ -156,14 +186,26 @@ describe('auto-play replies in guess the move', () => {
   it("plays the other side's book move after a guess and keeps the feedback", () => {
     s().setGuess({ enabled: true, side: 'black' })
     s().setAutoplay({ reply: true })
-    s().playMove('d7c7') // wrong guess, book move 1...Ke7
+    s().playMove('d7c7') // in no line of the book: no reply
+    expect(replyDue(s())).toBe(false)
+    s().playMove('d7e7')
     expect(cur().san).toBe('Ke7')
     expect(replyDue(s())).toBe(true)
     s().playReply()
     expect(cur().san).toBe('Kg5')
-    expect(s().guessFeedback?.kind).toBe('miss')
+    expect(s().guessFeedback?.kind).toBe('match')
     expect(replyDue(s())).toBe(false) // Black's turn: wait for the next guess
     expect(awaitingGuess(s())).toBe(true)
+  })
+
+  it('replies inside a side line opened by a guess', () => {
+    s().next()
+    s().setGuess({ enabled: true, side: 'white' })
+    s().setAutoplay({ reply: true })
+    s().playMove('h5g6') // 2. Kg6, a side line
+    expect(replyDue(s())).toBe(true)
+    s().playReply()
+    expect(cur().san).toBe('Kf8')
   })
 
   it('replies after "Show the move" too', () => {

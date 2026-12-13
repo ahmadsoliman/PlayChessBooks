@@ -384,7 +384,7 @@ The goal: the page reads like the book, but the board always shows exactly what 
 - Each nesting depth has its own subtle color, used both in the panel and in the move tree.
 
 ### 10.3 Learning-focused extras (v1)
-- **Guess the move**: an optional toggle. Before each main-line move of the side the user chose, the board waits for the user to try the move. Any attempt is accepted; then the book move is shown with its comment, and the user sees whether they matched it. Nothing is scored or stored.
+- **Guess the move**: a toggle, on by default (the side to move at the start is the default side). Before each main-line move of the side the user chose, the board waits for the user to try the move. The main move is shown with its comment and a "you found it" note. A move the author gives as a side line opens that line (highlighted in the text, with a note that it isn't the main line); the main move stays hidden, and "Back to main line" returns to guess it. A move in no line of the book is taken back with "This move isn't mentioned in the book. Guess again." "Show the move" reveals the main move. Nothing is scored or stored.
 - **Auto-play**: plays through the current line at a chosen speed, pausing on every comment.
 - **Threat preview**: move references in comments ("Threatening to draw by ...Kf7") are clickable; tapping one shows the move as a ghost arrow, and a second tap plays it on a temporary branch (§9, Explore).
 - **Key moments**: moves marked `!!`, `!`, `?`, `??` are listed as jump targets in a small "Key moments" strip.
