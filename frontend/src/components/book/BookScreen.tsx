@@ -16,16 +16,29 @@ import { openPdf, PasswordNeeded } from '../../lib/pdf'
 import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
 import { BookViewer } from './BookViewer'
+import { OpenSteps } from './OpenSteps'
 
 const MAX_PDF_MB = 500
 
+const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1)
+
+/** Steps shown while a book opens, in order. */
+type Phase = 'download' | 'open' | 'library' | 'upload'
+
 /** Open a PDF: a book seen before (same fingerprint) is reopened with what was found. */
-async function openFile(file: File, password?: string, expect?: Book): Promise<Book> {
+async function openFile(
+  file: File,
+  password?: string,
+  expect?: Book,
+  onPhase?: (phase: Phase, detail?: string) => void,
+): Promise<Book> {
   if (file.size > MAX_PDF_MB * 1024 * 1024)
     throw new Error(`This PDF is larger than ${MAX_PDF_MB} MB.`)
+  onPhase?.('open')
   const open = await openPdf(file, file.name, password)
   if (expect && expect.fingerprint !== open.fingerprint)
     throw new Error(`This is not “${expect.title}”. Choose the same PDF as before.`)
+  onPhase?.('library', `${open.pageCount} ${open.pageCount === 1 ? 'page' : 'pages'}`)
   const book =
     expect ?? (await bookByFingerprint(open.fingerprint)) ?? (await createBook(open, file.size))
   openBooks.set(book.id, { ...open, file })
@@ -33,10 +46,15 @@ async function openFile(file: File, password?: string, expect?: Book): Promise<B
 }
 
 /** Keep the PDF in the user's account, so the book opens without choosing it again. */
-async function keepInAccount(book: Book, file: File, again = false): Promise<Book> {
+async function keepInAccount(
+  book: Book,
+  file: File,
+  again = false,
+  onProgress?: (share: number) => void,
+): Promise<Book> {
   if ((book.keepFile && !again) || file.size > MAX_BOOK_FILE) return book
   try {
-    await keepFile(book.id, file)
+    await keepFile(book.id, file, onProgress)
     return { ...book, keepFile: true }
   } catch (e) {
     // The book still opens; "Keep this PDF" in its Book menu can try again.
@@ -64,16 +82,30 @@ function PdfPicker({
   const [locked, setLocked] = useState<{ file: File; wrong: boolean } | null>(null)
   const [password, setPassword] = useState('')
   const [keep, setKeep] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const [progress, setProgress] = useState<{
+    phase: Phase
+    pages?: string
+    size: number
+    upload: boolean
+    share?: number
+  } | null>(null)
 
   const open = async (file: File, pw?: string) => {
     setBusy(true)
     setError(null)
+    // Uploading is a step only when the PDF will be kept (and is small enough to keep).
+    const upload = keep && file.size <= MAX_BOOK_FILE
+    setProgress({ phase: 'open', size: file.size, upload })
     try {
-      let book = await openFile(file, pw, expect)
+      let book = await openFile(file, pw, expect, (phase, pages) =>
+        setProgress((p) => p && { ...p, phase, pages: pages ?? p.pages }),
+      )
       if (keep) {
-        setSaving(true)
-        book = await keepInAccount(book, file, keepAgain)
+        if (upload && (!book.keepFile || keepAgain))
+          setProgress((p) => p && { ...p, phase: 'upload', share: 0 })
+        book = await keepInAccount(book, file, keepAgain, (share) =>
+          setProgress((p) => p && { ...p, share }),
+        )
       }
       onOpen(book)
     } catch (e) {
@@ -81,7 +113,7 @@ function PdfPicker({
       else setError(e instanceof Error ? e.message : 'This file could not be opened.')
     } finally {
       setBusy(false)
-      setSaving(false)
+      setProgress(null)
     }
   }
   const { over, dropProps, onInputChange } = useFileDrop((f) => void open(f), {
@@ -101,18 +133,38 @@ function PdfPicker({
           over ? 'border-ink bg-marker/20' : 'border-line bg-surface'
         }`}
       >
-        <span className="font-book text-lg font-semibold">
-          {saving
-            ? 'Keeping the PDF in your account…'
-            : busy
-              ? 'Opening the book…'
-              : 'Drop a PDF here, or choose one'}
-        </span>
-        <span className="text-sm text-ink-soft">
-          The PDF stays on this device unless you choose to keep it in your account. Pages you look
-          at are sent to find their lessons, and the lessons you pick are sent to be read. The
-          server deletes them right after.
-        </span>
+        {progress ? (
+          <OpenSteps
+            current={progress.phase}
+            steps={[
+              { id: 'open', label: 'Opening the PDF', detail: progress.pages },
+              { id: 'library', label: 'Adding the book to your library' },
+              ...(progress.upload
+                ? [
+                    {
+                      id: 'upload',
+                      label: 'Uploading the PDF to your account',
+                      share: progress.share,
+                      detail:
+                        progress.share !== undefined
+                          ? `${mb(progress.share * progress.size)} of ${mb(progress.size)} MB`
+                          : `${mb(progress.size)} MB`,
+                    },
+                  ]
+                : []),
+              { id: 'pages', label: 'Showing the pages and looking for lessons' },
+            ]}
+          />
+        ) : (
+          <>
+            <span className="font-book text-lg font-semibold">Drop a PDF here, or choose one</span>
+            <span className="text-sm text-ink-soft">
+              The PDF stays on this device unless you choose to keep it in your account. Pages you
+              look at are sent to find their lessons, and the lessons you pick are sent to be read.
+              The server deletes them right after.
+            </span>
+          </>
+        )}
         <input
           type="file"
           accept="application/pdf,.pdf"
@@ -179,6 +231,8 @@ export function BookScreen({ id }: { id: string | null }) {
   const [ready, setReady] = useState(() => Boolean(id && openBooks.has(id)))
   // The book says its PDF is kept, but it could not be loaded from the account.
   const [keptMissing, setKeptMissing] = useState(false)
+  // Loading the kept PDF from the account: which step, and how far the download got.
+  const [fetching, setFetching] = useState<{ phase: Phase; share?: number } | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -192,19 +246,28 @@ export function BookScreen({ id }: { id: string | null }) {
       // A PDF the user kept in their account opens without asking for it again. Only ask the
       // account for books whose PDF was kept: for the others there is nothing to load.
       if (!b.keepFile) return
-      const file = await bookFile(id)
+      setFetching({ phase: 'download' })
+      const file = await bookFile(id, (share) => {
+        if (live) setFetching({ phase: 'download', share })
+      })
       if (!live) return
-      if (!file) return setKeptMissing(true)
+      if (!file) {
+        setFetching(null)
+        return setKeptMissing(true)
+      }
       try {
         await openFile(
           new File([file], `${b.title}.pdf`, { type: 'application/pdf' }),
           undefined,
           b,
+          (phase) => live && setFetching({ phase }),
         )
         if (live) setReady(true)
       } catch {
         // fall through to asking for the file
         if (live) setKeptMissing(true)
+      } finally {
+        if (live) setFetching(null)
       }
     })()
     return () => {
@@ -233,6 +296,37 @@ export function BookScreen({ id }: { id: string | null }) {
       </div>
     )
   if (!book) return null
+  if (fetching && !ready)
+    return (
+      <div className="min-h-dvh bg-canvas text-ink">
+        <TopBar />
+        <main className="mx-auto max-w-2xl px-4 pt-6 pb-10 sm:px-5">
+          <h1 className="font-book text-3xl font-semibold tracking-tight">{book.title}</h1>
+          <div
+            aria-busy
+            className="mt-4 flex flex-col items-center rounded-2xl border border-line bg-surface p-8"
+          >
+            <OpenSteps
+              current={fetching.phase}
+              steps={[
+                {
+                  id: 'download',
+                  label: 'Getting the PDF from your account',
+                  share: fetching.share,
+                  detail: book.fileSize
+                    ? fetching.share !== undefined
+                      ? `${mb(fetching.share * book.fileSize)} of ${mb(book.fileSize)} MB`
+                      : `${mb(book.fileSize)} MB`
+                    : undefined,
+                },
+                { id: 'open', label: 'Opening the PDF' },
+                { id: 'library', label: 'Showing the pages' },
+              ]}
+            />
+          </div>
+        </main>
+      </div>
+    )
   if (!ready)
     return (
       <div className="min-h-dvh bg-canvas text-ink">

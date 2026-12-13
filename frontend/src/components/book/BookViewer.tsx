@@ -72,6 +72,11 @@ export function BookViewer({ initial }: { initial: Book }) {
   }, [])
   const finder = useLessonFinder(book, open, onScan)
   const { want } = finder
+  // Pages being searched for lessons now, for the line under the header.
+  const finding = Object.entries(finder.status)
+    .filter(([, st]) => st === 'finding')
+    .map(([p]) => Number(p))
+    .sort((a, b) => a - b)
 
   // Page size from page 1 (books keep one size); the column decides the width. Pages are
   // laid out only once both are known, so opening at a page lands on it.
@@ -375,6 +380,23 @@ export function BookViewer({ initial }: { initial: Book }) {
           </div>
           <ThemeToggle />
         </div>
+        {!drawing && !extending && !finder.error && !message && finding.length > 0 && (
+          <p
+            role="status"
+            data-testid="finding-status"
+            className="flex items-center gap-2 border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft"
+          >
+            <span
+              aria-hidden
+              className="h-3 w-3 animate-spin rounded-full border-2 border-ink-soft border-t-transparent motion-reduce:animate-none"
+            />
+            Looking for lessons on{' '}
+            {finding.length === 1
+              ? `page ${finding[0]}`
+              : `pages ${finding.slice(0, -1).join(', ')} and ${finding[finding.length - 1]}`}
+            …
+          </p>
+        )}
         {(drawing || extending || finder.error || message) && (
           <p role="status" className="border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft">
             {extending ? (

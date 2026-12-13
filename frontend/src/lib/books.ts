@@ -2,7 +2,7 @@
 // PDF books in the library (PRD §24.6). A book is a group of lessons plus what was found on
 // its pages; the PDF itself is saved only if the user keeps it.
 import type { FoundRegion, PageBox } from './api'
-import { repo } from './repo'
+import { repo, type Progress } from './repo'
 import { createGroup } from './library'
 import type { OpenBook, RegionPart } from './pdf'
 
@@ -145,7 +145,7 @@ export function lessonCount(book: Book, page: number): number | null {
 export const findBook = (id: string) => repo().getBook(id)
 export const listBooks = () => repo().listBooks()
 export const bookByFingerprint = (fp: string) => repo().bookByFingerprint(fp)
-export const bookFile = (id: string) => repo().getBookFile(id)
+export const bookFile = (id: string, onProgress?: Progress) => repo().getBookFile(id, onProgress)
 
 /** A new book (and its group) for a PDF that was just opened. */
 export async function createBook(open: OpenBook, size: number): Promise<Book> {
@@ -209,7 +209,8 @@ export const setBookmark = (id: string, page: number, on: boolean) =>
   })
 
 /** Keep the PDF with the book (or stop keeping it). */
-export const keepFile = (id: string, file: Blob | null) => repo().setBookFile(id, file)
+export const keepFile = (id: string, file: Blob | null, onProgress?: Progress) =>
+  repo().setBookFile(id, file, onProgress)
 
 /** Remove the book (and its kept PDF). Its lessons and group stay in the library. */
 export const deleteBook = (id: string) => repo().deleteBook(id)
