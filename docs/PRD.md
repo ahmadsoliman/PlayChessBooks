@@ -568,7 +568,7 @@ v1 ships one style. Contributors add more with a fixture page and its expected P
 
 - **Performance**: lesson screen interactive in < 1 s after open; stepping a move < 16 ms; engine starts in < 2 s on desktop.
 - **Accessibility**: keyboard control for everything, screen-reader text for moves ("Black king to e7"), color is never the only signal for NAGs, WCAG AA contrast.
-- **PWA from v1**: installable (manifest, icons, splash screen) so it can be added to a phone's home screen. Offline use is **not** required; the service worker only caches the app shell and engine files for speed.
+- **PWA from v1**: installable (manifest, icons, splash screen) so it can be added to a phone's home screen. The service worker caches the app shell and engine files; a signed-in library can be read offline from a copy in the browser, but changes and imports need a connection.
 - **Browsers**: latest two versions of Chrome, Firefox, Safari, Edge; iOS Safari 17+, Android Chrome.
 - **Self-hosting**: one `docker compose up` brings up frontend + backend with the local OCR model and ChessQ Nano; setting `GEMINI_API_KEY` enables the Gemini fallback.
 - **Tests**: backend unit tests per pipeline step, golden-page tests (image → PGN must equal fixture), frontend unit tests for tree navigation and play-vs-computer game flow, a Playwright smoke test for import → study → play vs computer.
@@ -621,7 +621,7 @@ Decided 2026-12-09:
 - **Guess the move** is in v1. "Practice all book replies" is dropped.
 - Failed text extraction → the board alone opens in Explore with the engine and Play vs computer.
 - Unreached Study text is **hidden**, including the intro.
-- **PWA** from v1, no offline mode.
+- **PWA** from v1; the library is readable offline, changes need a connection.
 - Text: **local OCR vision model**; LLM when needed: **Gemini Flash-Lite** with an API key.
 - Board: **ChessQ V6 Nano** for now (non-commercial license, to be replaced before monetizing).
 - Reference server 4 vCPU / 8 GB, no GPU; analysis ≤ 60 s.

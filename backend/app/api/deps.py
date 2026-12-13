@@ -34,6 +34,10 @@ class Services:
     regions_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("600/hour"))
     # Reading the board for the review step: separate from the lesson budget.
     board_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("60/hour"))
+    # Error reports from the browser (POST /client-errors): per IP, and for everyone together,
+    # so they can't flood the logs.
+    error_report_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("30/hour"))
+    error_report_total: RateLimiter = field(default_factory=lambda: RateLimiter("600/hour"))
     gemini_per_ip: DailyCapPerKey = field(default_factory=lambda: DailyCapPerKey(100))
     # Checks access tokens; None when SUPABASE_URL isn't set (see require_user).
     auth: SupabaseAuth | None = None

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { ApiError, downscale, readBoard, startExtract, waitForJob, type JobError } from '../lib/api'
+import {
+  ApiError,
+  downscale,
+  extractAndWait,
+  readBoard,
+  startExtract,
+  type JobError,
+} from '../lib/api'
 import type { EditorPosition } from '../lib/boardEdit'
 import { importReducer, START, type ImportPhase } from '../lib/importFlow'
 import { bookRef, returnPath, type ImportSource } from '../lib/importSource'
@@ -58,15 +65,9 @@ export function useImportFlow(source: ImportSource) {
     dispatch({ type: 'readText' })
     try {
       const continuations = await Promise.all(more.map(downscale))
-      const jobId = await startExtract(
-        await image(),
-        'figurine-wb',
-        startFen,
-        source.textLayer,
-        continuations,
-      )
-      const job = await waitForJob(
-        jobId,
+      const page = await image()
+      const job = await extractAndWait(
+        () => startExtract(page, 'figurine-wb', startFen, source.textLayer, continuations),
         (j) => !ctrl.signal.aborted && dispatch({ type: 'step', step: j.step ?? null }),
         ctrl.signal,
       )

@@ -9,7 +9,7 @@ import '@lichess-org/chessground/assets/chessground.cburnett.css'
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from '../../hooks/useMotion'
 import { BRUSHES } from '../../lib/brushes'
-import type { Color } from '../../lib/position'
+import type { Color } from '../../lib/fen'
 
 /** A view-only board for the landing page demos. Decorative: the text beside it says the same. */
 export function DemoBoard({

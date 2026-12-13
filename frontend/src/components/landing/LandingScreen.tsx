@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The landing page at / (PRD §23).
-import { type ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Link, TopBar } from '../TopBar'
-import { BookDemo, EditorDemo, PlayDemo, StudyDemo } from './FeatureDemos'
 import { HeroDemo } from './HeroDemo'
+
+// The feature demos are below the fold and bring the rules engine (the editor demo checks
+// positions), so they load after the first screen.
+const demos = () => import('./FeatureDemos')
+const BookDemo = lazy(() => demos().then((m) => ({ default: m.BookDemo })))
+const StudyDemo = lazy(() => demos().then((m) => ({ default: m.StudyDemo })))
+const PlayDemo = lazy(() => demos().then((m) => ({ default: m.PlayDemo })))
+const EditorDemo = lazy(() => demos().then((m) => ({ default: m.EditorDemo })))
+const DEMO_SPACE = <div className="mx-auto aspect-square w-full max-w-[19rem]" />
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
 const FOCUS = ''
@@ -43,7 +51,9 @@ function Feature({
         <h2 className="font-book text-3xl font-semibold tracking-tight text-ink">{title}</h2>
         <div className="mt-4 max-w-prose space-y-3 leading-relaxed text-ink-soft">{children}</div>
       </div>
-      <div className={flip ? 'md:order-1' : ''}>{demo}</div>
+      <div className={flip ? 'md:order-1' : ''}>
+        <Suspense fallback={DEMO_SPACE}>{demo}</Suspense>
+      </div>
     </section>
   )
 }

@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Sends errors in the browser to the API (POST /client-errors), which logs them for the
+// alerts in deploy/monitoring.sh. Only the error's message, its stack and the page's path go:
+// no query string, no lesson content, no account. Off in development and in the e2e build.
+
+type Kind = 'error' | 'unhandledrejection' | 'react'
+
+const API = `${((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')}/api/v1`
+const ON =
+  import.meta.env.PROD &&
+  import.meta.env.VITE_FAKE_AUTH !== '1' &&
+  import.meta.env.VITE_ERROR_REPORTS !== '0'
+/** At most this many reports per page load, and each distinct error once. */
+const MAX_REPORTS = 5
+
+const sent = new Set<string>()
+
+/** Errors from browser extensions and other scripts, which the app can't fix. */
+function foreign(stack: string, message: string): boolean {
+  if (/chrome-extension:|moz-extension:|safari-(web-)?extension:/.test(stack)) return true
+  return message === 'Script error.' || message === 'ResizeObserver loop limit exceeded'
+}
+
+export function reportError(error: unknown, kind: Kind = 'error', send = ON): void {
+  if (!send || sent.size >= MAX_REPORTS) return
+  const e = error instanceof Error ? error : null
+  const message = (e?.message ?? String(error)).slice(0, 1000)
+  const stack = (e?.stack ?? '').slice(0, 4000)
+  if (foreign(stack, message)) return
+  const key = `${kind}:${message}`
+  if (sent.has(key)) return
+  sent.add(key)
+  const body = JSON.stringify({
+    kind,
+    message,
+    stack,
+    path: window.location.pathname.slice(0, 300),
+    release: __RELEASE__,
+  })
+  void fetch(`${API}/client-errors`, {
+    method: 'POST',
+    body,
+    headers: { 'Content-Type': 'application/json' },
+    keepalive: true,
+  }).catch(() => {})
+}
+
+/** Report uncaught errors and rejected promises from now on. */
+export function startErrorReports(): void {
+  if (!ON) return
+  window.addEventListener('error', (ev) => reportError(ev.error ?? ev.message, 'error'))
+  window.addEventListener('unhandledrejection', (ev) =>
+    reportError(ev.reason, 'unhandledrejection'),
+  )
+}
+
+/** For tests. */
+export function resetErrorReports(): void {
+  sent.clear()
+}

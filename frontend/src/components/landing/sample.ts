@@ -2,7 +2,7 @@
 // The public sample lesson's main line, used by the landing page demos.
 import fixture from '../../fixtures/bishop-vs-pawns.lesson.json'
 import { NAGS } from '../../lib/nag'
-import { moveNumberOf, turnOf } from '../../lib/position'
+import { moveNumberOf, turnOf } from '../../lib/fen'
 import type { Lesson, MoveNode } from '../../types/lesson'
 
 const lesson = fixture as Lesson

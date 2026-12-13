@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Chess, type Square } from 'chess.js'
 
-export type Color = 'white' | 'black'
-
-/** Side to move in a FEN. */
-export function turnOf(fen: string): Color {
-  return fen.split(' ')[1] === 'b' ? 'black' : 'white'
-}
-
-export function moveNumberOf(fen: string): number {
-  return Number(fen.split(' ')[5] ?? 1)
-}
+// FEN helpers that don't need the rules engine live in lib/fen.ts, so the landing page can use
+// them without loading chess.js.
+import type { Color } from './fen'
+export { moveNumberOf, turnOf, type Color } from './fen'
 
 /** Legal destinations in chessground's format. */
 export function legalDests(fen: string): Map<Square, Square[]> {
