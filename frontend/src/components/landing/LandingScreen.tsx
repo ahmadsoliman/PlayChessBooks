@@ -51,7 +51,7 @@ function Feature({
 export function LandingScreen() {
   return (
     <div className="min-h-dvh bg-page text-ink">
-      {/* No app links here: Library, Analysis and the rest are in the signed-in header. */}
+      {/* Only the Library link here, when signed in: the other tools are in the app's header. */}
       <TopBar landing />
 
       <main className="mx-auto max-w-6xl px-5">

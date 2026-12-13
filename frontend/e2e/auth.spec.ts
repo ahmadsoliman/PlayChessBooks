@@ -7,6 +7,7 @@ test('the landing page is open to everyone, the app asks to sign in', async ({ p
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Play through your chess books.' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Library' })).toHaveCount(0)
 
   for (const path of ['/library', '/import', '/board', '/book', '/lesson/abc']) {
     await page.goto(path)
