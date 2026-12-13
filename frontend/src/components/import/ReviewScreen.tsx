@@ -7,7 +7,7 @@ import { pendingImport, returnPath, type ImportSource } from '../../lib/importSo
 import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
 import { BUTTON, ImportError, ImportProgress, ReviewStep } from './ImportFlow'
-import { MoreParts } from './MoreParts'
+import { LessonImages, MoreParts } from './MoreParts'
 
 export function ReviewScreen() {
   const source = pendingImport()
@@ -40,8 +40,8 @@ function Review({ source }: { source: ImportSource }) {
         </p>
 
         {phase.kind === 'reading-board' && (
-          <div className="mt-6 flex items-center gap-4" aria-live="polite">
-            <img src={source.preview} alt="" className="max-h-40 rounded-lg shadow-lift" />
+          <div className="mt-6 flex flex-wrap items-center gap-4" aria-live="polite">
+            <LessonImages preview={source.preview} parts={source.positionOnly ? [] : flow.more} />
             <p className="text-ink-soft">Reading the board…</p>
           </div>
         )}
@@ -66,7 +66,14 @@ function Review({ source }: { source: ImportSource }) {
           />
         )}
 
-        {phase.kind === 'working' && <ImportProgress step={phase.step} onCancel={flow.cancel} />}
+        {phase.kind === 'working' && (
+          <>
+            <div className="mt-6">
+              <LessonImages preview={source.preview} parts={flow.more} />
+            </div>
+            <ImportProgress step={phase.step} onCancel={flow.cancel} />
+          </>
+        )}
 
         {phase.kind === 'error' && (
           <ImportError

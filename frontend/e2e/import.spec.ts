@@ -193,8 +193,14 @@ test('a lesson that goes on: add a photo of the next page, its text preselected'
     extract = route.request().postData() ?? ''
     return route.fulfill({ status: 202, json: { jobId: 'job1' } })
   })
+  let polls = 0
   await page.route('**/api/v1/jobs/job1', (route) =>
-    route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'two-photos' } } }),
+    route.fulfill({
+      json:
+        polls++ === 0
+          ? { status: 'running', step: 'text' }
+          : { status: 'done', lesson: { ...lesson, id: 'two-photos' } },
+    }),
   )
   await page.goto('/import')
   const photo = await page.screenshot() // any real image will do
@@ -222,6 +228,10 @@ test('a lesson that goes on: add a photo of the next page, its text preselected'
   await expect(more.getByText('The text goes on in 1 more part')).toBeVisible()
 
   await review.getByRole('button', { name: 'Looks right, read the text' }).click()
+  // While the text is read, every part of the lesson is shown.
+  await expect(page.getByRole('list', { name: "The lesson's parts" }).getByRole('img')).toHaveCount(
+    2,
+  )
   await expect(page).toHaveURL(/\/lesson\/two-photos/)
   expect(extract.match(/name="continuations"/g)).toHaveLength(1)
 })

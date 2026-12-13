@@ -27,11 +27,35 @@ interface Pending {
   finding: boolean
 }
 
+/** Object URLs for the parts, revoked when they change. */
+function usePartUrls(parts: Blob[]) {
+  const urls = useMemo(() => parts.map((p) => URL.createObjectURL(p)), [parts])
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls])
+  return urls
+}
+
+/** Every image of the lesson while it is being read: the first part, then the rest. */
+export function LessonImages({ preview, parts }: { preview: string; parts: Blob[] }) {
+  const urls = usePartUrls(parts)
+  return (
+    <ul className="flex flex-wrap items-start gap-2" aria-label="The lesson's parts">
+      {[preview, ...urls].map((url, i) => (
+        <li key={url}>
+          <img
+            src={url}
+            alt={parts.length ? `Part ${i + 1}` : ''}
+            className="max-h-40 rounded-lg border border-line bg-white object-contain shadow-lift"
+          />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function MoreParts({ parts, canAdd, onChange }: Props) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
-  const thumbs = useMemo(() => parts.map((p) => URL.createObjectURL(p)), [parts])
-  useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs])
+  const thumbs = usePartUrls(parts)
   const shown = pending?.preview
   useEffect(
     () => () => {

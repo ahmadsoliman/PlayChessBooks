@@ -34,9 +34,12 @@ interface Props {
   status?: PageStatus
   lessons: Record<string, string>
   selected: string | null
+  /** The lesson under the pointer: all its parts light up, on every page. */
+  hovered: string | null
   drawing: boolean
   onVisible: (page: number, ratio: number) => void
   onSelect: (id: string | null) => void
+  onHover: (id: string | null) => void
   onAction: (region: BookRegion, action: RegionAction) => void
   onDraw: (page: number, box: PageBox) => void
   onAdjust: (region: BookRegion, box: PageBox) => void
@@ -196,10 +199,17 @@ export function PageView(p: Props) {
                   data-testid="region"
                   data-kind={r.kind}
                   disabled={p.drawing}
+                  data-linked={p.hovered === r.id ? 'true' : undefined}
                   onClick={() => p.onSelect(p.selected === r.id ? null : r.id)}
+                  onPointerEnter={() => p.onHover(r.id)}
+                  onPointerLeave={() => p.onHover(null)}
+                  onFocus={() => p.onHover(r.id)}
+                  onBlur={() => p.onHover(null)}
                   className={`region-border absolute inset-0 rounded-md ${
                     r.kind === 'lesson' ? 'region-lesson' : 'region-position'
                   } ${low ? 'region-low' : ''} ${p.selected === r.id ? 'region-selected' : ''} ${
+                    p.hovered === r.id ? 'region-linked' : ''
+                  } ${
                     mine ? '' : 'region-continued'
                   } ${p.returned === r.id ? 'region-returned' : ''}`}
                 />
