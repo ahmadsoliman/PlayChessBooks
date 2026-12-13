@@ -82,6 +82,33 @@ Cloudflare only *receives* mail on the free plan (Email Routing); its own sendin
 (Email Sending, SMTP `smtp.mx.cloudflare.net:465`) sends only to verified addresses unless the
 account is on Workers Paid, so it doesn't suit sign-up emails on a free account.
 
+### Namecheap Private Email (the mailbox that came with the domain)
+
+Paid plans send up to 500 emails an hour per mailbox (trial: 20), enough for sign-ups.
+
+1. Namecheap > **Private Email** > your mailbox: create `no-reply@playchessbooks.site` if
+   needed. In the mailbox's settings, **Connect third-party apps**: turn on SMTP, and create an
+   **app password** (Supabase uses it, not the mailbox's own password).
+2. The domain's DNS is on Cloudflare, so Namecheap's mail records must be there too (Cloudflare
+   > **DNS** > **Records**, all **DNS only**, grey cloud):
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | `MX` (priority 10) | `@` | `mx1.privateemail.com` |
+   | `MX` (priority 10) | `@` | `mx2.privateemail.com` |
+   | `TXT` | `@` | `v=spf1 include:spf.privateemail.com ~all` |
+   | `TXT` | `privateemail._domainkey` (`default._domainkey` for plans bought before 2 June 2026) | the DKIM key from Private Email's DKIM settings |
+   | `TXT` | `_dmarc` | `v=DMARC1; p=none;` |
+
+   Only one SPF `TXT` may exist at `@`; merge any others into it. Don't turn on Cloudflare
+   Email Routing: its `MX` records would replace these.
+3. Supabase > **Authentication** > **Emails** > **SMTP Settings**: host
+   `mail.privateemail.com`, port `465`, username the full address, password the app password,
+   sender `no-reply@playchessbooks.site`, sender name `PlayChessBooks`.
+4. Raise **Rate Limits** > *emails sent per hour*, and test as in step 6 below.
+
+### Resend
+
 Resend (free plan: 3,000 emails a month, 100 a day):
 
 1. Sign up at <https://resend.com> > **Domains** > **Add domain** > `playchessbooks.site`,
