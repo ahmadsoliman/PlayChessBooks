@@ -130,8 +130,9 @@ reading-board ──boardRead──► review ──readText──► working �
 4. **Then one of two things:**
    - **Just load the position** opens the board in Explore with no book text
      ([lib/positionOnly.ts](../frontend/src/lib/positionOnly.ts)).
-   - **Turn into a lesson** sends `POST /extract` with the image, the confirmed `startFen`
-     and, for PDFs, the region's text layer. The browser polls `GET /jobs/{id}`, retrying
+   - **Turn into a lesson** sends `POST /extract` with the image, the confirmed `startFen`,
+     any `continuations` (a PDF region's other parts, or photos added in the review with
+     **The lesson goes on: add a photo**) and, for PDFs, the region's text layer. The browser polls `GET /jobs/{id}`, retrying
      through short network drops (`pollJob` in [lib/api.ts](../frontend/src/lib/api.ts)),
      and shows the job's current step: layout → board → text → tree.
 5. **Save and open.** The lesson is saved to the user's library and opens in Study.
@@ -195,12 +196,14 @@ draws one more part on this or any later page (stored like a moved border, in
 
 `cropRegion` in [lib/pdf.ts](../frontend/src/lib/pdf.ts):
 
-1. For each part of the region (one box, or two when the text continues in another column
-   or on the next page), the page is rendered at a scale that makes the widest part about
-   2500 px wide, capped at about 300 dpi.
-2. The box is cut out into its own canvas.
-3. All parts are stacked top to bottom on a white canvas and sent as a JPEG (quality 0.92),
-   scaled so the long side stays within 2500 px, just like a photo.
+1. For each part of the region (one box, or more when the text continues in other columns
+   or on the next pages), the page is rendered at a scale that makes that part about 2500
+   px wide, capped at about 300 dpi.
+2. The box is cut out into its own image (JPEG, quality 0.92), scaled so the long side
+   stays within 2500 px, just like a photo.
+3. The first image (with the diagram) is the lesson image; the others are sent to
+   `/extract` as `continuations` and read one by one (§8), so a long lesson's text is not
+   shrunk into one tall image.
 
 `regionText` collects the PDF text runs inside the same parts. It drops the runs beside or
 above the bottom of the diagram (the diagram label and the W/B marker) and converts
@@ -379,7 +382,10 @@ in order (`text_sources`):
 
 1. **The PDF's own text** (`TextLayerSource`), when the browser sent it. It is free and
    exact.
-2. **The main text reader** on the text part of the image (`ReaderSource`).
+2. **The main text reader** on the text part of the image, then on each continuation image,
+   one call per part, the readings joined by `join_parts` ([text/parts.py](../backend/app/text/parts.py)):
+   a part break is a line break, a word hyphenated over it is put back together
+   (`ReaderSource`).
 3. **The fallback reader** (Gemini), if configured.
 
 Each source's reading is turned into a lesson. The loop stops at the first one with no

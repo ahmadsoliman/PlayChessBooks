@@ -163,3 +163,65 @@ test('a page with a move that could not be read still opens, with the problem sh
   await page.getByRole('tab', { name: 'Explore' }).click()
   await expect(page.getByTestId('move-tree').getByTestId('reading-stop')).toHaveCount(1)
 })
+
+test('a lesson that goes on: add a photo of the next page, its text preselected', async ({
+  page,
+}) => {
+  let extract = ''
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({ json: { fen: START_FEN, lowConfidence: [], flipped: false, sideKnown: true } }),
+  )
+  // The next page: the end of the lesson at the top of its two columns.
+  await page.route('**/api/v1/regions', (route) =>
+    route.fulfill({
+      json: {
+        regions: [],
+        columns: [
+          [0.05, 0.48],
+          [0.52, 0.95],
+        ],
+        lead: [0.05, 0.05, 0.48, 0.95],
+        leadParts: [
+          [0.05, 0.05, 0.48, 0.95],
+          [0.52, 0.05, 0.95, 0.3],
+        ],
+        leadContinues: false,
+      },
+    }),
+  )
+  await page.route('**/api/v1/extract', (route) => {
+    extract = route.request().postData() ?? ''
+    return route.fulfill({ status: 202, json: { jobId: 'job1' } })
+  })
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'two-photos' } } }),
+  )
+  await page.goto('/import')
+  const photo = await page.screenshot() // any real image will do
+  await page.getByLabel('Page image').setInputFiles({
+    name: 'page.png',
+    mimeType: 'image/png',
+    buffer: photo,
+  })
+  await page.getByRole('button', { name: 'Read the page' }).click()
+  const review = page.getByRole('region', { name: 'Check the board' })
+  await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
+
+  const more = page.getByRole('region', { name: 'Where the lesson goes on' })
+  await more.getByLabel('Next page photo').setInputFiles({
+    name: 'next.png',
+    mimeType: 'image/png',
+    buffer: photo,
+  })
+  // Both columns' text is offered in turn; the reader confirms each.
+  await more.getByRole('button', { name: 'Add this part' }).click()
+  await expect(more.getByText('The text goes on in 1 more part')).toBeVisible()
+  await more.getByRole('button', { name: 'Add this part' }).click()
+  await expect(more.getByText('The text goes on in 2 more parts')).toBeVisible()
+  await more.getByRole('button', { name: 'Remove part 3' }).click()
+  await expect(more.getByText('The text goes on in 1 more part')).toBeVisible()
+
+  await review.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page).toHaveURL(/\/lesson\/two-photos/)
+  expect(extract.match(/name="continuations"/g)).toHaveLength(1)
+})

@@ -1,9 +1,8 @@
 # Lessons split across photos, pages and columns (plan)
 
-Status: step 1 of the plan (§4) is built (2026-12-13), tested on a scanned two-column
-book (*Attack with Mikhail Tal*, 23 pages in `fixtures-private/book-pages/tal`). Steps 2 and
-3 are next. Answers to §5: up to 3 pages; for an extra photo the app preselects the text and
-the user confirms; saved lessons may keep the text read from the book (option E).
+Status: steps 1–3 of the plan (§4) are built (2026-12-13), tested on a scanned two-column
+book (*Attack with Mikhail Tal*, 23 pages in `fixtures-private/book-pages/tal`). See §6 and
+§7 for what changed. Option E (continue a saved lesson) is next when wanted.
 
 A lesson in a chess book often doesn't fit in one place. The notes run into the next
 column, over the page break, or, when the user photographs the book, onto a second photo.
@@ -167,9 +166,60 @@ Why this order: 1 fixes the most common case (born-digital PDFs, where the text 
 already joins parts correctly) with no change to reading; 2 is the shared base that 3
 needs; 3 is the most visible feature but depends on 2.
 
-## 5. Open questions
+## 5. Decisions (2026-12-13)
 
-1. How far may a lesson run on? The plan caps it at 3 pages / 6 parts.
-2. For an extra photo, should the app preselect the lead and let the user confirm (the
-   plan), or ask the user to crop every time?
-3. Keep the reading text in saved lessons (option E)?
+1. A lesson may run over at most 3 pages and 6 parts (`MAX_PAGES`, `MAX_PARTS` in
+   [lib/books.ts](../frontend/src/lib/books.ts); `MAX_CONTINUATIONS` = 5 in the API).
+2. For an extra photo the app preselects the text at the top of it, and the user confirms
+   or adjusts it.
+3. Saved lessons may keep the text read from the book, so a lesson can be continued later
+   (option E, not built yet).
+
+## 6. Step 1: PDF chaining (PR 55)
+
+Found on the Tal book (scanned, two columns, every game over several columns and pages):
+
+| Problem on the real book | Fix |
+|---|---|
+| A dotted shadow along the page edge joined every line of the outer column into one "heading", so lessons stopped at once | `_ink` drops ink at the image border and specks under 4 px |
+| Tight line spacing: descenders touching the next line made double-height "headings" | `_split_touching` |
+| Running heads ("4   Attack with Mikhail Tal") counted as lesson text | `_page_furniture` |
+| A new game starting mid-column ("Tal-Larsen", event, opening) was glued onto the lesson before it | `_mark_titles` |
+| Lessons over column 1 → column 2 → next page → its two columns | `run_on`, `lead_parts`, `lead_continues`; the browser follows up to 3 pages |
+| A diagram at the foot of a column with only its caption was "position only" and went nowhere | continues from the board's bottom; a continuing region is a lesson |
+| Two-line continuations were dropped (3-line minimum) | one line is enough now that running heads are removed |
+
+Plus **Add where it goes on** and **Remove its last part** in the region menu. Tests:
+`tests/test_regions.py` (drawn pages, CI) and `tests/test_real_book_pages.py` (the Tal
+pages against hand-checked answers; skips without the private fixtures).
+
+## 7. Steps 2 and 3: parts read separately, more photos
+
+- **`POST /extract`** takes `continuations`: up to 5 more images holding text only.
+  `analyze` reads the text part of the lesson image, then each continuation, one call per
+  part (`ReaderSource`), and joins the readings with `join_parts`
+  ([text/parts.py](../backend/app/text/parts.py)): a part break is a line break, a word
+  hyphenated over the break is put back together, and a new paragraph starts only after a
+  sentence end followed by a heading or a bold main-line move (a new sentence alone often
+  goes on the same paragraph, and a wrong break moves the author's text). The cross-check and the
+  move-by-move merge then work on the joined text as before. Each part counts toward the
+  daily AI-reading cap.
+- **PDF lessons** are cut out one image per part (`cropRegion` returns a list), each at up
+  to 300 dpi, instead of one stacked image that shrank scanned text. The first image holds
+  the diagram and goes to `/board`; the rest go as continuations.
+- **Photos:** the review shows **The lesson goes on: add a photo**. The new photo is sent to
+  `/regions`, and its lead (the text at the top of each column, before the next diagram or
+  heading) is preselected in the crop tool; the reader confirms each box with **Add this
+  part** (for a two-column page, the second column follows). Added parts show as
+  thumbnails and can be removed ([components/import/MoreParts.tsx](../frontend/src/components/import/MoreParts.tsx)).
+- One deviation from §3 C: every reader, Gemini included, gets one call per part rather
+  than one call for all parts, so the readers, the cap and the merge stay the same.
+
+Tests: `tests/test_parts.py` (the public sample page, and each hand-checked private page, cut at a side line, between sentences,
+between paragraphs, inside the bold main line and inside a hyphenated word reads exactly
+like the whole page), `tests/test_extract_api.py` (continuations read one by one and
+joined; more than 5 refused), e2e for a PDF lesson's parts and for adding a photo.
+
+Known limits: a lone single top line on a one-column page is taken for a running head;
+the reading of a whole continued lesson by LlamaParse/Gemini was not run in the sandbox
+(no keys); option E (continue a saved lesson) is not built.

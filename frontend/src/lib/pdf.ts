@@ -104,54 +104,45 @@ export interface RegionPart {
   box: PageBox
 }
 
-/** The region cut out at reading resolution, parts stacked top to bottom (PRD §24.4). */
+/**
+ * The region cut out at reading resolution (PRD §24.4): one image per part, so text that
+ * goes on in the next column or on the next page is read at full size, not shrunk into one
+ * tall stack (docs/split-lessons.md). The first image holds the diagram.
+ */
 export async function cropRegion(
   doc: PDFDocumentProxy,
   parts: RegionPart[],
   maxSide = 2500,
-): Promise<Blob> {
-  const crops: HTMLCanvasElement[] = []
-  for (const part of parts) {
-    const page = await doc.getPage(part.page)
-    const base = page.getViewport({ scale: 1 })
-    const [x0, y0, x1, y1] = part.box
-    // Scale so the widest part is about `maxSide` wide, at most ~300 dpi.
-    const widest = Math.max(...parts.map((p) => p.box[2] - p.box[0]))
-    const scale = Math.min(maxSide / (widest * base.width), 300 / 72)
-    const full = await pageCanvas(page, Math.max(base.width, base.height) * scale)
-    const sx = x0 * full.width
-    const sy = y0 * full.height
-    const w = Math.max(1, Math.round((x1 - x0) * full.width))
-    const h = Math.max(1, Math.round((y1 - y0) * full.height))
-    const crop = document.createElement('canvas')
-    crop.width = w
-    crop.height = h
-    crop.getContext('2d')!.drawImage(full, sx, sy, w, h, 0, 0, w, h)
-    full.width = full.height = 0
-    crops.push(crop)
-  }
-  const out = document.createElement('canvas')
-  out.width = Math.max(...crops.map((c) => c.width))
-  out.height = crops.reduce((n, c) => n + c.height, 0)
-  const ctx = out.getContext('2d')!
-  ctx.fillStyle = 'white'
-  ctx.fillRect(0, 0, out.width, out.height)
-  let y = 0
-  for (const c of crops) {
-    ctx.drawImage(c, 0, y)
-    y += c.height
-    c.width = c.height = 0
-  }
+): Promise<Blob[]> {
+  const out: Blob[] = []
+  for (const part of parts) out.push(await cropPart(doc, part, maxSide))
+  return out
+}
+
+/** One box of a page at about `maxSide` px wide, at most ~300 dpi, long side ≤ `maxSide`. */
+async function cropPart(doc: PDFDocumentProxy, part: RegionPart, maxSide: number) {
+  const page = await doc.getPage(part.page)
+  const base = page.getViewport({ scale: 1 })
+  const [x0, y0, x1, y1] = part.box
+  const scale = Math.min(maxSide / ((x1 - x0) * base.width), 300 / 72)
+  const full = await pageCanvas(page, Math.max(base.width, base.height) * scale)
+  const sx = x0 * full.width
+  const sy = y0 * full.height
+  const w = Math.max(1, Math.round((x1 - x0) * full.width))
+  const h = Math.max(1, Math.round((y1 - y0) * full.height))
   // Keep the long side within maxSide, like a photo (MAX_SIDE).
-  const k = Math.min(1, maxSide / Math.max(out.width, out.height))
-  let final = out
-  if (k < 1) {
-    final = document.createElement('canvas')
-    final.width = Math.round(out.width * k)
-    final.height = Math.round(out.height * k)
-    final.getContext('2d')!.drawImage(out, 0, 0, final.width, final.height)
-  }
-  return toJpeg(final, 0.92)
+  const k = Math.min(1, maxSide / Math.max(w, h))
+  const crop = document.createElement('canvas')
+  crop.width = Math.round(w * k)
+  crop.height = Math.round(h * k)
+  const ctx = crop.getContext('2d')!
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, crop.width, crop.height)
+  ctx.drawImage(full, sx, sy, w, h, 0, 0, crop.width, crop.height)
+  full.width = full.height = 0
+  const blob = await toJpeg(crop, 0.92)
+  crop.width = crop.height = 0
+  return blob
 }
 
 /** One run of the page's own text, in page fractions (0..1). */
