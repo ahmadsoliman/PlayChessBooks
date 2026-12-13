@@ -61,22 +61,13 @@ In the project's dashboard (Authentication):
 1. **URL Configuration:** set *Site URL* to the app's address (e.g. `https://chess.example.com`)
    and add *Redirect URLs* for every address the app runs on, e.g.
    `http://localhost:5173/**`, `http://localhost:4173/**` and `https://chess.example.com/**`.
-   The confirmation email links back to `/library`, the password-reset email to
-   `/reset-password`.
-2. **Emails > Reset Password** (the email template): replace the link so it opens the app
-   directly with a one-time token, which works in any browser (Supabase's default link only
-   works in the browser where the reset was asked for, because of PKCE):
-
-   ```html
-   <h2>Reset your password</h2>
-   <p>Follow this link to choose a new password for PlayChessBooks:</p>
-   <p><a href="{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a></p>
-   <p>If you didn't ask for this, you can ignore this email.</p>
-   ```
-
-   The app reads both kinds of link on `/reset-password` (`frontend/src/lib/auth.ts`), shows a
-   form for the new password, then opens the library. A link that expired or was used shows a
-   form to send a new one.
+   With the templates below, the emails link to `/auth/confirm` and `/reset-password`.
+2. **Emails:** paste the templates from [supabase/templates](../supabase/templates/README.md)
+   (subject and body for each email). Their links carry a one-time token to the app
+   (`/auth/confirm`, `/reset-password`), which works in any browser; Supabase's default links
+   only work in the browser that asked for the email (PKCE). The app opens both kinds
+   (`frontend/src/lib/auth.ts`). Sign-in links ("magic links") need nothing turned on; the
+   sign-in screen offers them under *Email me a sign-in link instead*, for existing accounts only.
 3. **Sign In / Providers > Email:** keep *Confirm email* on. Keep *Allow anonymous sign-ins* off
    (the app and the backend refuse anonymous users anyway).
 4. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is

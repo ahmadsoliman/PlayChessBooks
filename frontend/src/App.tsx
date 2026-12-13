@@ -60,15 +60,21 @@ export default function App() {
   }, [signedIn, route.name])
 
   let screen = <Screen route={route} />
-  if (auth.status === 'recovery') screen = <NewPasswordScreen />
+  if (auth.status === 'recovery') screen = <NewPasswordScreen invited={auth.invited} />
   // The password-reset email's link: the new-password form once the link has signed the user
   // in (lib/auth.ts), else a fresh link to ask for.
   else if (route.name === 'resetPassword') {
     if (auth.status === 'loading') screen = BLANK
     else if (signedIn) screen = <NewPasswordScreen />
     else screen = <AuthScreen key="reset" initial="forgot" problem={resetLinkProblem()} />
+  }
+  // The other account emails' links (lib/auth.ts opens them, then moves on to the library).
+  else if (route.name === 'confirm') {
+    if (auth.status === 'signedOut')
+      screen = <AuthScreen key="confirm" initial="magic" problem={resetLinkProblem()} />
+    else screen = BLANK
   } else if (route.name === 'login')
-    screen = signedIn ? BLANK : <AuthScreen initial={route.signUp ? 'signUp' : 'signIn'} />
+    screen = signedIn ? BLANK : <AuthScreen initial={route.signUp ? 'signUp' : loginMode()} />
   // Screens that need an account wait for the saved session, then ask to sign in in place, so
   // the address (a lesson, a book page, a share link) opens once the user is in.
   else if (!isPublic(route)) {
@@ -84,6 +90,10 @@ export default function App() {
     </>
   )
 }
+
+/** `/login?with=link` (linked from the emails) opens the sign-in-link form. */
+const loginMode = () =>
+  new URLSearchParams(window.location.search).get('with') === 'link' ? 'magic' : 'signIn'
 
 function Screen({ route }: { route: Route }) {
   if (route.name === 'import') return <ImportScreen />

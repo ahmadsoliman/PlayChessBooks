@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { setRepo } from './repo'
+import { navigate } from './router'
 
 export interface Account {
   id: string
@@ -18,8 +19,9 @@ export type AuthState =
   | { status: 'loading' }
   | { status: 'signedOut' }
   | { status: 'signedIn'; account: Account }
-  /** Opened from a password-reset email: signed in, and asked for a new password. */
-  | { status: 'recovery'; account: Account }
+  /** Opened from a password-reset email (or an invitation, `invited`): signed in, and asked
+   * for a new password. */
+  | { status: 'recovery'; account: Account; invited?: boolean }
 
 export type AuthMode = 'supabase' | 'fake' | 'unconfigured'
 
@@ -40,37 +42,61 @@ export const getAuth = () => state
 
 /** Where the password-reset email leads: a form for the new password (App.tsx). */
 export const RESET_PATH = '/reset-password'
+/** Where the other account emails lead (sign-up, invitation, sign-in link, email change). Their
+ * templates are in supabase/templates. */
+export const CONFIRM_PATH = '/auth/confirm'
 
 let linkProblem: string | null = null
 /** Why the reset link that opened the app didn't work, when it didn't. */
 export const resetLinkProblem = () => linkProblem
 
 const LINK_FAILED =
-  'This reset link didn’t work. It may have expired or been used already, or it was opened in ' +
-  'a different browser from the one you asked for it in. Send yourself a new link below.'
+  'This link didn’t work. It may have expired or been used already, or it was opened in ' +
+  'a different browser from the one you asked for it in.'
 
 function reportLinkProblem(message: string) {
   linkProblem = message
   set({ ...state }) // a new snapshot, so the screens read the problem
+  // Already signed in on this browser: the link isn't needed, carry on to the library.
+  if (state.status === 'signedIn' && window.location.pathname === CONFIRM_PATH)
+    navigate('/library', true)
 }
 
-interface ResetLink {
+/** What an email link asks for: `type` as in Supabase's `verifyOtp`. */
+type LinkType = 'recovery' | 'email' | 'signup' | 'magiclink' | 'invite' | 'email_change'
+const LINK_TYPES: readonly LinkType[] = [
+  'recovery',
+  'email',
+  'signup',
+  'magiclink',
+  'invite',
+  'email_change',
+]
+
+interface EmailLink {
+  path: string
   tokenHash: string | null
+  type: LinkType
   code: string | null
   error: string | null
 }
 
-/** The parts of a password-reset link in the address, on the reset page only. Two kinds of link
- * reach it: `?token_hash=…&type=recovery` (our email template, docs/accounts.md: works in any
- * browser) and Supabase's default `?code=…` (PKCE: works only in the browser that asked for it). A
- * link that failed on Supabase's side arrives with `error_code` in the query or the hash. */
-function readResetLink(): ResetLink | null {
-  if (window.location.pathname.replace(/\/+$/, '') !== RESET_PATH) return null
+/** The parts of an account email's link in the address, on the reset and confirm pages only.
+ * Two kinds of link reach them: `?token_hash=…&type=…` (our templates, supabase/templates: work in
+ * any browser) and Supabase's default `?code=…` (PKCE: works only in the browser that asked for
+ * it). A link that failed on Supabase's side arrives with `error_code` in the query or the hash. */
+function readEmailLink(): EmailLink | null {
+  const path = window.location.pathname.replace(/\/+$/, '')
+  if (path !== RESET_PATH && path !== CONFIRM_PATH) return null
   const query = new URLSearchParams(window.location.search)
   const hash = new URLSearchParams(window.location.hash.slice(1))
   const get = (key: string) => query.get(key) ?? hash.get(key)
+  const asked = query.get('type') as LinkType | null
+  const type = asked && LINK_TYPES.includes(asked) ? asked : path === RESET_PATH ? 'recovery' : null
   const link = {
-    tokenHash: query.get('type') === 'recovery' ? query.get('token_hash') : null,
+    path,
+    tokenHash: type ? query.get('token_hash') : null,
+    type: type ?? 'email',
     code: query.get('code'),
     error: get('error_code') ?? get('error_description') ?? get('error'),
   }
@@ -78,8 +104,16 @@ function readResetLink(): ResetLink | null {
 }
 
 /** Takes the one-time token out of the address, so a reload or a shared screenshot can't reuse it. */
-function clearResetLink() {
-  window.history.replaceState(window.history.state, '', RESET_PATH)
+function clearLink(link: EmailLink) {
+  window.history.replaceState(window.history.state, '', link.path)
+}
+
+/** Where a link goes once it has signed the user in. A new password is asked on the reset page. */
+function afterLink(link: EmailLink, account: Account) {
+  if (link.type === 'recovery' || link.type === 'invite') {
+    set({ status: 'recovery', account, invited: link.type === 'invite' })
+    navigate(RESET_PATH, true)
+  } else navigate(link.type === 'email_change' ? '/account' : '/library', true)
 }
 
 export function useAuth(): AuthState {
@@ -119,7 +153,7 @@ async function startSupabase() {
     },
   })
   client = sb
-  const link = readResetLink()
+  const link = readEmailLink()
   // Don't call Supabase from inside this callback (supabase-js can deadlock); only record it.
   sb.auth.onAuthStateChange((event, session) => {
     const user = session?.user
@@ -140,43 +174,38 @@ async function startSupabase() {
       set({ status: 'signedIn', account })
     }
   })
-  if (link) await openResetLink(sb, link)
+  if (link) await openEmailLink(sb, link)
 }
 
-async function openResetLink(sb: SupabaseClient, link: ResetLink) {
+async function openEmailLink(sb: SupabaseClient, link: EmailLink) {
   // supabase-js reads a `?code=` link by itself (detectSessionInUrl); this waits for it.
   const { error: initError } = await sb.auth.initialize()
+  clearLink(link)
   if (link.tokenHash) {
-    clearResetLink()
-    // Signs in and sends PASSWORD_RECOVERY, which opens the new-password form.
-    const { error } = await sb.auth.verifyOtp({ token_hash: link.tokenHash, type: 'recovery' })
-    if (error) reportLinkProblem(LINK_FAILED)
-    return
+    // Signs in (a reset link sends PASSWORD_RECOVERY, which opens the new-password form).
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
+    const user = data.user
+    if (error || !user) return reportLinkProblem(LINK_FAILED)
+    return afterLink(link, { id: user.id, email: user.email ?? null })
   }
-  clearResetLink()
-  if (link.error || initError) reportLinkProblem(LINK_FAILED)
+  if (link.error || initError) return reportLinkProblem(LINK_FAILED)
+  if (link.path === CONFIRM_PATH) navigate('/library', true)
 }
 
 // ---- Stand-in for the e2e tests ------------------------------------------------------------
 
 const FAKE_KEY = 'pcb-e2e-account'
 
-async function startFake(resetLink: ResetLink | null = null) {
-  if (resetLink?.tokenHash) {
-    // A stand-in reset link: signs in its account and asks for a new password.
-    clearResetLink()
+async function startFake(link: EmailLink | null = null) {
+  if (link) clearLink(link)
+  if (link?.tokenHash) {
+    // A stand-in email link: signs in its account, then goes where the real link would.
     localStorage.setItem(FAKE_KEY, localStorage.getItem(FAKE_KEY) ?? 'reader@example.com')
-    const { localRepo } = await import('./localRepo')
-    setRepo(localRepo)
-    return set({
-      status: 'recovery',
-      account: { id: 'e2e-user', email: localStorage.getItem(FAKE_KEY) },
-    })
+    await startFake()
+    if (state.status === 'signedIn') afterLink(link, state.account)
+    return
   }
-  if (resetLink) {
-    clearResetLink()
-    linkProblem = LINK_FAILED
-  }
+  if (link) linkProblem = LINK_FAILED
   const email = localStorage.getItem(FAKE_KEY)
   const { localRepo } = await import('./localRepo')
   setRepo(email ? localRepo : null)
@@ -193,7 +222,7 @@ function fakeSignIn(email: string): Promise<void> {
 /** Restores the saved session (once). The app waits for it before showing a screen. */
 export function startAuth(): Promise<void> {
   started ??= (async () => {
-    if (authMode === 'fake') return startFake(readResetLink())
+    if (authMode === 'fake') return startFake(readEmailLink())
     if (authMode === 'unconfigured') return set({ status: 'signedOut' })
     try {
       await startSupabase()
@@ -255,6 +284,23 @@ export async function sendPasswordReset(email: string, captchaToken?: string): P
     captchaToken,
   })
   if (error) throw new Error(friendly(error.message))
+}
+
+/** Emails a link that signs in without a password (Supabase "magic link"). Only for existing
+ * accounts: creating one goes through sign-up, which shows the terms. Says nothing about whether
+ * the email has an account. */
+export async function sendSignInLink(email: string, captchaToken?: string): Promise<void> {
+  if (authMode === 'fake') return
+  const { error } = await supabase().auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: false,
+      emailRedirectTo: `${window.location.origin}/library`,
+      captchaToken,
+    },
+  })
+  if (error && !/signups? not allowed|user not found/i.test(error.message))
+    throw new Error(friendly(error.message))
 }
 
 export async function setNewPassword(password: string): Promise<void> {

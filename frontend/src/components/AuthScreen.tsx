@@ -4,12 +4,19 @@
 // screen opens once the user is in.
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { navigate } from '../lib/router'
-import { authMode, sendPasswordReset, setNewPassword, signIn, signUp } from '../lib/auth'
+import {
+  authMode,
+  sendPasswordReset,
+  sendSignInLink,
+  setNewPassword,
+  signIn,
+  signUp,
+} from '../lib/auth'
 import { Link, TopBar } from './TopBar'
 import { TURNSTILE_SITE_KEY } from '../lib/turnstile'
 import { Turnstile } from './Turnstile'
 
-type Mode = 'signIn' | 'signUp' | 'forgot'
+type Mode = 'signIn' | 'signUp' | 'forgot' | 'magic'
 
 const INPUT =
   'w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-ink-faint focus:border-line-strong'
@@ -22,6 +29,7 @@ const TITLES: Record<Mode, string> = {
   signIn: 'Sign in',
   signUp: 'Create your account',
   forgot: 'Reset your password',
+  magic: 'Sign in with an email link',
 }
 
 function Shell({ title, children }: { title: string; children: ReactNode }) {
@@ -97,6 +105,12 @@ export function AuthScreen({
           setMode('signIn')
           setPassword('')
         }
+      } else if (mode === 'magic') {
+        await sendSignInLink(email.trim(), token)
+        setNotice(
+          `If there is an account for ${email.trim()}, we sent it a link that signs you in. ` +
+            'It works on any device and only once.',
+        )
       } else {
         await sendPasswordReset(email.trim(), token)
         setNotice(
@@ -119,7 +133,9 @@ export function AuthScreen({
           ? 'Your lessons and books are saved in your account, on every device you sign in on.'
           : mode === 'forgot'
             ? 'We’ll email you a link to choose a new password.'
-            : 'Sign in to open your library, read pages and study your lessons.'}
+            : mode === 'magic'
+              ? 'No password needed: we’ll email you a link that signs you in.'
+              : 'Sign in to open your library, read pages and study your lessons.'}
       </p>
       {/* name, id, autocomplete and a real form (method/action, never sent: submit is handled
           here) let password managers offer and save the login. */}
@@ -146,7 +162,7 @@ export function AuthScreen({
             className={INPUT}
           />
         </label>
-        {mode !== 'forgot' && (
+        {mode !== 'forgot' && mode !== 'magic' && (
           <label className="block">
             <span className="mb-1 block text-sm font-medium">Password</span>
             <input
@@ -193,7 +209,9 @@ export function AuthScreen({
               ? 'Sign in'
               : mode === 'signUp'
                 ? 'Create account'
-                : 'Send reset link'}
+                : mode === 'magic'
+                  ? 'Email me a sign-in link'
+                  : 'Send reset link'}
         </button>
       </form>
       <div className="mt-6 flex flex-col items-start gap-2">
@@ -204,10 +222,15 @@ export function AuthScreen({
         )}
         {mode !== 'signIn' && (
           <button type="button" className={TEXT_BUTTON} onClick={() => go('signIn')}>
-            Already have an account? Sign in
+            {mode === 'magic' ? 'Sign in with your password' : 'Already have an account? Sign in'}
           </button>
         )}
         {mode === 'signIn' && (
+          <button type="button" className={TEXT_BUTTON} onClick={() => go('magic')}>
+            Email me a sign-in link instead
+          </button>
+        )}
+        {(mode === 'signIn' || mode === 'magic') && (
           <button type="button" className={TEXT_BUTTON} onClick={() => go('forgot')}>
             Forgot your password?
           </button>
@@ -219,7 +242,7 @@ export function AuthScreen({
 
 /** Opened from the password-reset email (or /reset-password while signed in). Saving it opens
  * the library. */
-export function NewPasswordScreen() {
+export function NewPasswordScreen({ invited = false }: { invited?: boolean }) {
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
@@ -248,7 +271,7 @@ export function NewPasswordScreen() {
   }
 
   return (
-    <Shell title="Choose a new password">
+    <Shell title={invited ? 'Welcome! Choose your password' : 'Choose a new password'}>
       <form className="mt-6 space-y-4" onSubmit={submit} method="post" action="/login">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">New password</span>
