@@ -6,7 +6,7 @@ import { DEPTH_BORDER, DEPTH_TEXT, moveLabel } from '../../lib/display'
 import { evalNags, moveNag } from '../../lib/nag'
 import { isUserNode } from '../../lib/exploreTree'
 import { noteNodeIds } from '../../lib/readingNotes'
-import { node as getNode, parentOf } from '../../lib/tree'
+import { node as getNode, parentOf, variationStarts } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import type { MoveNode, TextBlock } from '../../types/lesson'
 
@@ -204,10 +204,18 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
 
 /** One alternative to a main-line move, shown as an indented paragraph. */
 export function VariationParagraph({ start }: { start: MoveNode }) {
+  // The line the board is in stands out, so a guess that opened it is easy to find.
+  const active = useLesson(
+    (s) =>
+      !!s.tree && s.tree.byId.has(s.currentId) && variationStarts(s.tree, s.currentId)[0] === start,
+  )
   return (
     <div
-      className={`my-2 border-l-4 pl-3 leading-relaxed ${DEPTH_BORDER[0]} ${DEPTH_TEXT[0]}`}
+      className={`my-2 border-l-4 pl-3 leading-relaxed ${DEPTH_BORDER[0]} ${DEPTH_TEXT[0]} ${
+        active ? 'rounded-r-lg bg-sunken py-1' : ''
+      }`}
       data-variation={start.id}
+      data-active={active || undefined}
     >
       <InlineLine start={start} depth={0} />
     </div>

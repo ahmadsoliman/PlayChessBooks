@@ -3,6 +3,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 const current = (page: Page) => page.locator('[aria-current="step"]')
 
+/** Guess the move is on by default: turn it off to step through the moves. */
+async function guessOff(page: Page) {
+  await expect(page.getByTestId('board')).toBeVisible()
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
+  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
+}
+
 async function saveSample(page: Page) {
   await page.goto('/lesson/sample?mode=explore')
   await page.getByLabel('Lesson menu').click()
@@ -14,6 +22,7 @@ test('a lesson opens where it was left, and the library offers to continue it', 
   page,
 }) => {
   await saveSample(page)
+  await guessOff(page)
   const next = page.getByRole('button', { name: 'Next move (→)' })
   await next.click()
   await next.click()
@@ -47,6 +56,7 @@ test('a share link opens the moves without the book text', async ({ page, browse
 
   await page.goto(link)
   await expect(page.getByRole('heading', { name: 'Nakamura – Hillarp Persson' })).toBeVisible()
+  await guessOff(page)
   await page.getByRole('button', { name: 'Next move (→)' }).click()
   await expect(current(page)).toHaveText('1... Ke7')
   await expect(page.getByText('Bishop against three connected pawns')).toHaveCount(0)

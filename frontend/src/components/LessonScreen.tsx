@@ -220,6 +220,7 @@ export function LessonScreen() {
                 movableColor={movableColor}
                 shapes={shapes}
                 onMove={playing ? usePlay.getState().userMove : s.playMove}
+                resetKey={s.guessMisses}
               />
             </div>
           </div>

@@ -8,6 +8,7 @@ import {
   nextAlternative,
   node,
   parentOf,
+  variationStarts,
   type TreeIndex,
 } from '../lib/tree'
 import { playUci, turnOf, type Color, type PlayedMove } from '../lib/position'
@@ -61,6 +62,13 @@ export interface LessonState {
   temp: TempLine | null
   guess: { enabled: boolean; side: Color }
   guessFeedback: GuessFeedback | null
+  /** Counts guesses that are in no line of the book, so the board can take the move back. */
+  guessMisses: number
+  /**
+   * First moves of side lines opened before the main move they stand beside was revealed
+   * (a guess that matched a side line). Their text shows while the main move stays hidden.
+   */
+  seenAlternatives: string[]
   /**
    * running: step through the line. reply: with Guess the move on, play the book's reply for
    * the other side after each guess (the toolbar shows this toggle instead of Auto-play).
@@ -118,8 +126,10 @@ const initial = {
   introShown: false,
   revealAll: false,
   temp: null,
-  guess: { enabled: false, side: 'white' as Color },
+  guess: { enabled: true, side: 'white' as Color },
   guessFeedback: null,
+  guessMisses: 0,
+  seenAlternatives: [] as string[],
   autoplay: { running: false, delayMs: 1500, reply: false },
   replyAfter: null as string | null,
   refHighlight: null,
@@ -173,14 +183,27 @@ export const useLesson = create<LessonState>()((set, get) => {
 
   /** Move to a book node: clears off-book moves and reveals the text up to it. */
   const goTo = (id: string) => {
-    const { tree, revealedMain } = get()
+    const { tree, revealedMain, seenAlternatives, guess, mode, revealAll } = get()
     if (!tree || !tree.byId.has(id)) return
+    // Guess the move: a side line opened before its main move was reached keeps that main
+    // move hidden. The text shows the side line alone, and the main move can still be guessed.
+    const guessing = guess.enabled && mode === 'study' && !revealAll
+    const outer = guessing ? variationStarts(tree, bookNodeOf(tree, id))[0] : undefined
+    const mainSibling = outer ? parentOf(tree, outer.id)!.children[0] : null
+    const mainIdx = mainSibling ? tree.mainIndex.get(mainSibling.id) : undefined
+    const early = !!outer && mainIdx !== undefined && mainIdx > revealedMain
     set({
       currentId: id,
       replyAfter: null,
       temp: null,
       refHighlight: null,
-      revealedMain: Math.max(revealedMain, anchorIndex(tree, id)),
+      revealedMain: early
+        ? Math.max(revealedMain, mainIdx - 1)
+        : Math.max(revealedMain, anchorIndex(tree, id)),
+      seenAlternatives:
+        early && !seenAlternatives.includes(outer.id)
+          ? [...seenAlternatives, outer.id]
+          : seenAlternatives,
     })
   }
 
@@ -197,7 +220,8 @@ export const useLesson = create<LessonState>()((set, get) => {
         // Nothing to study when no moves were read: open the position and its text.
         mode: isPositionOnly(lesson) || !lesson.root.children.length ? 'explore' : 'study',
         currentId: lesson.root.id,
-        guess: { enabled: false, side: turnOf(lesson.startFen) },
+        // Guess the move is on unless the user turned it off (kept across lessons).
+        guess: { enabled: get().guess.enabled, side: turnOf(lesson.startFen) },
         // The reply toggle is a preference: keep it across lessons.
         autoplay: { ...initial.autoplay, reply: get().autoplay.reply },
       })
@@ -277,6 +301,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         introShown: false,
         temp: null,
         guessFeedback: null,
+        seenAlternatives: [],
         replyAfter: null,
         refHighlight: null,
         autoplay: { ...autoplay, running: false },
@@ -341,16 +366,25 @@ export const useLesson = create<LessonState>()((set, get) => {
       const book = cur.children.find((c) => c.uci === played.uci)
       if (awaitingGuess(s)) {
         const main = cur.children[0]
+        if (!book) {
+          // In no line of the book: say so and let the user guess again.
+          set({
+            guessFeedback: { kind: 'miss', played: played.san, book: main.san, nodeId: cur.id },
+            guessMisses: s.guessMisses + 1,
+          })
+          return
+        }
+        // The main move or a side line the author looks at: open it.
+        goTo(book.id)
         set({
           guessFeedback: {
-            kind: book === main ? 'match' : book ? 'alternative' : 'miss',
+            kind: book === main ? 'match' : 'alternative',
             played: played.san,
             book: main.san,
-            nodeId: main.id,
+            nodeId: book.id,
           },
+          replyAfter: book.id,
         })
-        goTo(main.id)
-        set({ replyAfter: main.id })
         return
       }
       if (book) {
@@ -479,5 +513,6 @@ export function replyDue(
   }
   if (s.replyAfter !== s.currentId) return false
   const next = node(s.tree, s.currentId).children[0]
-  return !!next && next.isMainLine && moverOf(next) !== s.guess.side
+  // In a side line opened by a guess too: the reply is that line's next move.
+  return !!next && moverOf(next) !== s.guess.side
 }

@@ -19,6 +19,8 @@ export interface BoardProps {
   movableColor: Color | 'both' | null
   shapes?: DrawShape[]
   onMove?: (uci: string) => void
+  /** Change it to put the pieces back on `fen` after a move that was not taken. */
+  resetKey?: number
 }
 
 const PROMOTIONS = [
@@ -28,7 +30,15 @@ const PROMOTIONS = [
   ['n', '♞', 'Knight'],
 ] as const
 
-export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove }: BoardProps) {
+export function Board({
+  fen,
+  orientation,
+  lastMove,
+  movableColor,
+  shapes,
+  onMove,
+  resetKey,
+}: BoardProps) {
   const el = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const onMoveRef = useRef(onMove)
@@ -79,7 +89,7 @@ export function Board({ fen, orientation, lastMove, movableColor, shapes, onMove
         },
       },
     })
-  }, [fen, orientation, lastMove, movableColor])
+  }, [fen, orientation, lastMove, movableColor, resetKey])
 
   useEffect(() => {
     api.current?.setAutoShapes(shapes ?? [])
