@@ -66,3 +66,23 @@ def test_annotate_lesson_on_fixture() -> None:
     assert found["Ke71"] == ["e7-f7 idea"]  # "Black wants ...Kf7 to blockade the pawns."
     assert found["Be49"] == ["g4-g5 prevented"]  # "stopping g5 was the only drawing move."
     assert found["Kf818"] == ["g7-g8 good"]  # "and the g-pawn queens."
+
+
+def test_threat_named_a_turn_early_is_an_arrow() -> None:
+    from app.annotate.resolver import add_threat_arrows, annotate_lesson
+    from app.lesson.pgn import game_to_lesson
+    from app.notation.tree import parse_notation
+    from app.text.normalized import parse_markdown
+
+    parsed = parse_notation(
+        chess.STARTING_FEN,
+        parse_markdown("**1 e4 e5 2 ♕h5 ♘c6 3 ♗c4** (otherwise 4 ♕xf7#) **3...g6**"),
+        strict=False,
+    )
+    ids: dict[int, str] = {}
+    lesson = annotate_lesson(game_to_lesson(parsed.game, node_ids=ids))
+    add_threat_arrows(lesson, [(ids[id(t.node)], t.move) for t in parsed.threats])
+    bc4 = lesson.root.children[0].children[0].children[0].children[0].children[0]
+    assert bc4.san == "Bc4"
+    arrows = [(a.from_, a.to, a.style) for a in bc4.annotations if a.kind == "arrow"]
+    assert arrows == [("h5", "f7", "threat")]

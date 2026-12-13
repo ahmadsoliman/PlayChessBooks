@@ -30,6 +30,8 @@ from app.text.normalized import NormalizedText
 
 _SENTENCE_END = re.compile(r"[.;:!?](?=\s|$)")
 _NAMES = re.compile(r"^\s*([^\d–—-][^–—]*?)\s+[–—-]\s+([^\d].*?)\s*$")
+# "Tal-Sveshnikov": names joined by a dash without spaces (each starts with a capital).
+_NAMES_TIGHT = re.compile(r"^\s*([A-Z][^\d–—-]*?[a-z.])[–—-]([A-Z][^\d–—-]*?)\s*$")
 _PLACE_YEAR = re.compile(r"^\s*(.*?)[,\s]+(\d{4})\s*$")
 _LABEL = re.compile(r"^\s*(\d{1,3}[a-z]?)\s*$")
 _MEANINGFUL = re.compile(r"[A-Za-z0-9]")
@@ -76,10 +78,21 @@ class ReadingNote:
 
 
 @dataclass
+class Threat:
+    """A move the book names a turn too early: "4 Bd3 (threatening 5 Bxe4)", "20 e6 Qxd5
+    (otherwise 21 Nc7+)". The side that just moved at `node` plays `move` if the other
+    side lets it. Shown as an arrow on `node`, not as a line of the tree."""
+
+    node: chess.pgn.GameNode
+    move: chess.Move
+
+
+@dataclass
 class ParseResult:
     game: chess.pgn.Game
     diagram_label: str | None
     notes: list[ReadingNote] = field(default_factory=list)
+    threats: list[Threat] = field(default_factory=list)
 
 
 class TreeBuilder:
@@ -88,6 +101,8 @@ class TreeBuilder:
         noted, the text is kept as a comment, and reading goes on (what users get)."""
         self.strict = strict
         self.notes: list[ReadingNote] = []
+        self.threats: list[Threat] = []
+        self.past_main = False  # every bold move of the game has been read
         self.main_broken_at: int | None = None  # depth where the main line stopped
         self.main_over = False  # the game's result was printed after the main line
         self.doc = doc
@@ -125,7 +140,7 @@ class TreeBuilder:
             self.game.setup(self.board0)
             self._read_caption(self.tokens)
             self.notes.append(ReadingNote("noMainLine", self.game, error.message))
-            return ParseResult(self.game, self.label, self.notes)
+            return ParseResult(self.game, self.label, self.notes, self.threats)
         first = bold_moves[0]
         if first > 0 and self.tokens[first - 1].kind == "NUMBER":
             num = self.tokens[first - 1]
@@ -139,7 +154,7 @@ class TreeBuilder:
         main = Line([self.game], is_main=True)
         self.lines.append(main)
         self._walk(self.tokens[first:], main)
-        return ParseResult(self.game, self.label, self.notes)
+        return ParseResult(self.game, self.label, self.notes, self.threats)
 
     def _note(self, kind: NoteKind, node: chess.pgn.GameNode, error: PipelineError) -> None:
         if self.strict:
@@ -219,6 +234,7 @@ class TreeBuilder:
                 and len(p) < 50
                 and not re.search(r"\d|[,;:!?]$", p)
                 and not _NAMES.match(p)
+                and not _NAMES_TIGHT.match(p)
                 and _PLACE_YEAR.match(following)
             ):
                 self.game.headers["White"] = p
@@ -227,8 +243,9 @@ class TreeBuilder:
                 if (m := _LABEL.match(p)) and not self.label:
                     self.label = m.group(1)
                     continue
-                if (m := _NAMES.match(p)) and "White" not in self.game.headers.get("White", ""):
-                    self.game.headers["White"], self.game.headers["Black"] = m.group(1), m.group(2)
+                names = _NAMES.match(p) or _NAMES_TIGHT.match(p)
+                if names and "White" not in self.game.headers.get("White", ""):
+                    self.game.headers["White"], self.game.headers["Black"] = names.groups()
                     continue
                 if m := _PLACE_YEAR.match(p):
                     if m.group(1):
@@ -244,9 +261,11 @@ class TreeBuilder:
 
     def _walk(self, tokens: list[Token], main: Line) -> None:
         stack: list[Context] = []  # commentary contexts; empty while reading bold moves
+        last_bold = max((k for k, t in enumerate(tokens) if t.bold and t.kind == "SAN"), default=-1)
         i = 0
         while i < len(tokens):
             t = tokens[i]
+            self.past_main = i > last_bold
             if t.kind == "RESULT":
                 self.game.headers["Result"] = t.text.strip()
                 if t.bold or not stack:
@@ -415,6 +434,17 @@ class TreeBuilder:
         else:
             anchor = self._anchor(ctx, depth, self._run_tokens(tokens, i + 1, depth))
         skipped_reply = anchor is None and ctx.run is not None and depth == len(ctx.run.nodes)
+        if anchor is None and not after_break and not after_game:
+            threat = self._threat(ctx, depth, san)
+            if threat is not None:
+                self.threats.append(threat)
+                ctx.text.extend([num.text, san.text])
+                ctx.broken = True
+                i += 2
+                while i < len(tokens) and tokens[i].kind == "NAG":
+                    ctx.text.append(tokens[i].text)
+                    i += 1
+                return i
         if anchor is None:
             error = PipelineError(
                 "VARIATION_UNANCHORED",
@@ -445,6 +475,31 @@ class TreeBuilder:
             self._add_nag(node, tokens[i])
             i += 1
         return i
+
+    def _threat(self, ctx: Context, depth: int, san: Token) -> Threat | None:
+        """The move as a threat: played from the position one move earlier, by the side that
+        has just moved there, as if the other side passed (the move number skips a reply)."""
+        if depth < 1:
+            return None
+        first = [ctx.run] if ctx.run is not None else []
+        candidates = (
+            first
+            + [ctx.discussed]
+            + [ln for ln in reversed(self.lines) if ln is not ctx.discussed and ln not in first]
+        )
+        for line in candidates:
+            if depth - 1 >= len(line.nodes):
+                continue
+            node = line.nodes[depth - 1]
+            board = node.board()
+            if board.is_check():
+                continue  # the other side can't pass while in check
+            board.push(chess.Move.null())
+            moves = resolve_lookalikes(board, [san.text], self.kings_as_bishops)
+            if moves:
+                san.text = board.san(moves[0])
+                return Threat(node, moves[0])
+        return None
 
     def _continue_run(self, tokens: list[Token], i: int, ctx: Context) -> int:
         assert ctx.run is not None
@@ -583,6 +638,10 @@ class TreeBuilder:
 
     def _flush_text(self, ctx: Context) -> None:
         target = ctx.run.last if ctx.run else ctx.discussed.last
+        if ctx.run is None and self.past_main and self.lines and ctx.discussed is self.lines[0]:
+            # Text after the game, when commentary went on past its last bold move ("and
+            # now White had a win by 19 Bxd7+ ..."): it follows that line, so it ends it.
+            target = target.end()
         _comment(target, "".join(ctx.text))
         ctx.text = []
 

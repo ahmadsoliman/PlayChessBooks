@@ -14,6 +14,9 @@ _CUT = re.compile(r"[A-Za-z]-$")
 _STARTS_LOWER = re.compile(r"^[a-z]")
 # A heading, or a main-line move in bold ("**14 0-0**"): books set those as paragraphs.
 _STARTS_BLOCK = re.compile(r"^(#|\*\*\d|__\d)")
+# A caption line: all in italics or bold ("*41st USSR Ch., Moscow 1973*"), or ending with
+# a year. The text under a diagram starts a paragraph after it.
+_CAPTION = re.compile(r"^\s*([*_]{1,2})[^*_\n]+\1\s*$|(?:1[5-9]|20)\d\d[*_\s]*$")
 
 
 def join_parts(parts: list[str]) -> str:
@@ -32,7 +35,7 @@ def join_parts(parts: list[str]) -> str:
         last_line = out.rsplit("\n", 1)[-1]
         if _CUT.search(last_line) and _STARTS_LOWER.match(nxt):
             out = out[:-1] + nxt
-        elif _ENDS.search(last_line) and _STARTS_BLOCK.match(nxt):
+        elif (_ENDS.search(last_line) and _STARTS_BLOCK.match(nxt)) or _CAPTION.search(last_line):
             out = out + "\n\n" + nxt
         else:
             out = out + "\n" + nxt

@@ -50,9 +50,15 @@ _LATEX_PROMOTION = re.compile(r"(?<=[a-h][18])[ \t]*=?[ \t]*\$([^$\n]{1,120}?)\$
 _SPACED_NAG = re.compile(r"(?<=[a-h][1-8])([+#]?)[ \t]+(\?\?|!!|\?!|!\?|\?|!)(?=\s|$|[),;.])")
 
 
+# A piece letter set apart from its square by spaces, a line break, or the end and start
+# of two bold runs ("K e2", "N\nxf7", "**12 N** **xf7**").
 _SPACED_PIECE = re.compile(
-    rf"(?<![A-Za-z])([KQRBN{UNKNOWN_PIECE}])[ \t]+(?=x?[a-h][1-8](?![a-z0-9]))"
+    rf"(?<![A-Za-z])([KQRBN{UNKNOWN_PIECE}])"
+    r"(?:[ \t]*\n[ \t]*|[ \t]+|[ \t]*\*\*[ \t]*\n?[ \t]*\*\*[ \t]*)"
+    r"(?=x?[a-h][1-8](?![a-z0-9]))"
 )
+# The multiplication sign (and lookalikes) printed or read for "takes": "R×d7", "e×d5".
+_TIMES = re.compile(r"(?<=[KQRBNa-h1-8X])[ \t]*[×✕⨯][ \t]*(?=[a-h][1-8])")
 
 
 def _flatten(inner: str) -> str:
@@ -88,6 +94,7 @@ def normalize_text(s: str) -> str:
     s = _MATH.sub(_latex_piece, s)
     for glyph, letter in FIGURINES.items():
         s = s.replace(glyph, letter)
+    s = _TIMES.sub("x", s)
     s = s.replace(" ", " ").replace(" ", " ")
     s = re.sub(r"[‘’]", "'", s)
     s = re.sub(r"[“”]", '"', s)
@@ -125,7 +132,9 @@ _BOLD_RE = re.compile(r"\*\*(.+?)\*\*|__(.+?)__", re.DOTALL)
 
 
 # LlamaParse sometimes bolds only the square of a move: "**1** K**g6** **3...**K**h8**".
-_PIECE_BEFORE_BOLD = re.compile(rf"(?<![A-Za-z0-9])([KQRBN{UNKNOWN_PIECE}])\*\*{_SQUARE_AHEAD}")
+_PIECE_BEFORE_BOLD = re.compile(
+    rf"(?<![A-Za-z0-9])([KQRBN{UNKNOWN_PIECE}])[ \t]*\*\*{_SQUARE_AHEAD}"
+)
 _BOLD_GAP = re.compile(r"\*\*([ \t]+)\*\*(?=\S)")
 
 

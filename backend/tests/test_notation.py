@@ -383,3 +383,64 @@ def test_king_read_as_rook_is_repaired() -> None:
     # The rook on c7 is pinned by the rook on c6, so "Rd7" can only be the king.
     g = parse("**1 Rc6 Rd7**", "2k5/2r5/4R3/2KP4/8/8/8/8 w - - 0 1")
     assert [m.uci() for m in g.mainline_moves()] == ["e6c6", "c8d7"]
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "**1 e4 e5 2 ♘ f3**",
+        "**1 e4 e5 2 ♘\nf3**",
+        "**1 e4 e5 2 ♘** **f3**",
+        "**1 e4 e5 2 ♘**\n**f3**",
+    ],
+)
+def test_piece_set_apart_from_its_square(printed: str) -> None:
+    assert [m.uci() for m in parse(printed).mainline_moves()] == ["e2e4", "e7e5", "g1f3"]
+
+
+def test_times_sign_read_as_takes() -> None:
+    game = parse("**1 e4 d5 2 e×d5 ♕×d5**")
+    assert [m.uci() for m in game.mainline_moves()][-2:] == ["e4d5", "d8d5"]
+
+
+def test_move_a_turn_early_is_a_threat_not_a_problem() -> None:
+    """ "3 Bc4 (threatening 4 Qxf7#)": the move number skips Black's reply."""
+    result = parse_notation(
+        START,
+        parse_markdown("**1 e4 e5 2 ♕h5 ♘c6 3 ♗c4** (threatening 4 ♕xf7#) **3...g6**"),
+        strict=False,
+    )
+    assert not result.notes
+    assert len(result.threats) == 1
+    threat = result.threats[0]
+    assert threat.node.san() == "Bc4"  # type: ignore[attr-defined]
+    assert threat.move.uci() == "h5f7"
+    assert [m.uci() for m in result.game.mainline_moves()][-1] == "g7g6"
+    bc4 = result.game.end().parent
+    assert bc4 is not None and "threatening 4 Qxf7#" in " ".join(bc4.comments)
+
+
+def test_threat_inside_a_side_line() -> None:
+    """ "3 Qf5 Bxf5 (otherwise 4 Qxf7+)": an alternative to Black's move that names White's
+    next move without Black's reply; after the reply it can't be played."""
+    result = parse_notation(
+        START,
+        parse_markdown("**1 e4 e5 2 ♕g4 d5** Also 3 ♕f5 ♗xf5 (otherwise 4 ♕xf7+) 4 exf5."),
+        strict=False,
+    )
+    assert not result.notes
+    assert [(t.node.san(), t.move.uci()) for t in result.threats] == [("Qf5", "f5f7")]  # type: ignore[attr-defined]
+
+
+def test_names_joined_by_a_dash_without_spaces() -> None:
+    game = parse("**Tal-Sveshnikov**\n\n*41st USSR Ch., Moscow 1973*\n\n**1 e4**")
+    assert (game.headers["White"], game.headers["Black"]) == ("Tal", "Sveshnikov")
+    assert game.headers["Date"] == "1973.??.??"
+
+
+def test_text_after_the_game_ends_the_line_that_continued_it() -> None:
+    """Commentary that plays on past the last bold move continues the game; a paragraph
+    after it closes that line, not the last bold move."""
+    game = parse("**1 e4 e5**, and now 2 ♘f3 ♘c6 wins.\n\nA famous game.")
+    assert game.end().san() == "Nc6"  # type: ignore[attr-defined]
+    assert game.end().comments[-1] == "A famous game."
