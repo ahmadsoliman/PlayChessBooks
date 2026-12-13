@@ -4,7 +4,8 @@
 import Dexie from 'dexie'
 import { db } from './db'
 import { MAX_BOOK_FILE } from './cloudRepo'
-import { localRepo, type Repo } from './repo'
+import { localRepo } from './localRepo'
+import type { Repo } from './repo'
 
 const DB_NAME = 'playchessbooks'
 

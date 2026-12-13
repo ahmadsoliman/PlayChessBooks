@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
+import re
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -26,6 +28,7 @@ from app.styles import STYLES
 from app.text.text_layer import LayerItem
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 class Health(BaseModel):
@@ -123,6 +126,50 @@ def metrics(request: Request, services: Annotated[Services, Depends(get_services
     if not hmac.compare_digest(sent.encode(), f"Bearer {token.get_secret_value()}".encode()):
         raise HTTPException(401, "Unauthorized")
     return PlainTextResponse(METRICS.render(), media_type="text/plain; version=0.0.4")
+
+
+class ClientError(BaseModel):
+    """An error in the browser (frontend lib/errorReport.ts). Text only: no page content, no
+    query strings, no user ids."""
+
+    kind: Literal["error", "unhandledrejection", "react"] = "error"
+    message: str = Field(max_length=1000)
+    stack: str = Field(default="", max_length=4000)
+    path: str = Field(default="", max_length=300)
+    release: str = Field(default="", max_length=64)
+
+
+MAX_REPORT_BYTES = 8192
+_QUERY = re.compile(r"[?#].*$")
+
+
+@router.post("/client-errors", status_code=204, include_in_schema=False)
+async def client_errors(
+    request: Request, services: Annotated[Services, Depends(get_services)]
+) -> Response:
+    """Log an error report from the browser as one line that starts with CLIENT_ERROR, which
+    a log-based alert counts (deploy/monitoring.sh). Open to signed-out visitors (the landing
+    page can fail too), so it is limited per IP and in total, and answers 204 either way."""
+    ip = _client_ip(request, services.settings.trust_proxy_headers)
+    if not services.error_report_limiter.allow(ip) or not services.error_report_total.allow("all"):
+        return Response(status_code=204)
+    body = await request.body()
+    if len(body) > MAX_REPORT_BYTES:
+        return Response(status_code=204)
+    try:
+        report = ClientError.model_validate_json(body)
+    except ValidationError:
+        return Response(status_code=204)
+    one_line = (report.stack or report.message).replace("\n", " | ")[:2000]
+    log.error(
+        "CLIENT_ERROR kind=%s path=%s release=%s message=%r stack=%r",
+        report.kind,
+        _QUERY.sub("", report.path),
+        report.release,
+        report.message,
+        one_line,
+    )
+    return Response(status_code=204)
 
 
 @router.get("/styles")

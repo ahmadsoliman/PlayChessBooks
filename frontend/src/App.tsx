@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { lazy, Suspense, useEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
+import { OfflineNotice } from './components/OfflineNotice'
 import { useAuth } from './lib/auth'
 import { SAMPLE_ID } from './lib/unsaved'
 import { isPublic, navigate, useRoute, type Route } from './lib/router'
@@ -69,9 +70,12 @@ export default function App() {
     else if (!signedIn) screen = <AuthScreen key="auth" />
   }
   return (
-    <div key={route.name === 'lesson' ? route.id : route.name} className="screen">
-      <Suspense fallback={BLANK}>{screen}</Suspense>
-    </div>
+    <>
+      <div key={route.name === 'lesson' ? route.id : route.name} className="screen">
+        <Suspense fallback={BLANK}>{screen}</Suspense>
+      </div>
+      {signedIn && <OfflineNotice />}
+    </>
   )
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, waitForJob, type JobView } from './api'
+import { ApiError, extractAndWait, waitForJob, type JobView } from './api'
 
 const ok = (body: JobView) => new Response(JSON.stringify(body), { status: 200 })
 
@@ -34,5 +34,56 @@ describe('waitForJob', () => {
     vi.stubGlobal('fetch', fetchMock)
     await expect(waitForJob('j1', () => {}, undefined, 1, 1000)).rejects.toBeInstanceOf(ApiError)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('extractAndWait', () => {
+  it('sends the page again once when the server lost the reading', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response('', { status: 404 }))
+        .mockResolvedValueOnce(ok({ status: 'done' })),
+    )
+    const start = vi.fn().mockResolvedValueOnce('j1').mockResolvedValueOnce('j2')
+    const job = await extractAndWait(start, () => {}, undefined, { intervalMs: 1 })
+    expect(job.status).toBe('done')
+    expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up when the reading is lost twice', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
+    const start = vi.fn().mockResolvedValue('j')
+    await expect(
+      extractAndWait(start, () => {}, undefined, { intervalMs: 1 }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits while the account is busy, then starts', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ status: 'done' })))
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('BUSY', 'busy'))
+      .mockRejectedValueOnce(new ApiError('BUSY', 'busy'))
+      .mockResolvedValueOnce('j1')
+    const job = await extractAndWait(start, () => {}, undefined, { busyWaitMs: 1, intervalMs: 1 })
+    expect(job.status).toBe('done')
+    expect(start).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops waiting for a busy account after the last retry', async () => {
+    const start = vi.fn().mockRejectedValue(new ApiError('BUSY', 'busy'))
+    await expect(
+      extractAndWait(start, () => {}, undefined, { busyRetries: 2, busyWaitMs: 1 }),
+    ).rejects.toMatchObject({ code: 'BUSY' })
+    expect(start).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not send again for other errors', async () => {
+    const start = vi.fn().mockRejectedValue(new ApiError('RATE_LIMITED', 'slow down'))
+    await expect(extractAndWait(start, () => {})).rejects.toMatchObject({ code: 'RATE_LIMITED' })
+    expect(start).toHaveBeenCalledTimes(1)
   })
 })

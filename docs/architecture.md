@@ -62,7 +62,12 @@ The key choices behind this split:
   `/board`.
 - **The server keeps no images.** Uploads stay in memory or in a temp file that is deleted
   when the job ends ([jobs.py](../backend/app/jobs.py), `JobManager.sweep_files`). Results
-  live for 10 minutes.
+  live for 10 minutes. A deploy or a scale-down therefore loses a reading in progress; the
+  browser then sends the page again, once (`extractAndWait` in
+  [lib/api.ts](../frontend/src/lib/api.ts)).
+- **The library is readable offline.** Each read of the cloud library keeps a copy in the
+  browser, per account, and offline reads answer from it; writes need the network
+  ([lib/offlineRepo.ts](../frontend/src/lib/offlineRepo.ts)). Signing out deletes the copy.
 
 ## 2. Services and libraries
 

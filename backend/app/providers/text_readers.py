@@ -156,6 +156,13 @@ class DailyCapPerKey:
             return True
 
 
+def limit_reached(reader: str, scope: str, message: str) -> PipelineError:
+    """Log a reached daily limit in a fixed form (a log-based alert matches
+    "DAILY_LIMIT_REACHED", deploy/monitoring.sh) and make the error the user sees."""
+    log.warning("DAILY_LIMIT_REACHED reader=%s scope=%s", reader, scope)
+    return PipelineError("RATE_LIMITED", message)
+
+
 class CappedReader:
     """A paid text reader that counts each call against the caller's daily budget."""
 
@@ -166,7 +173,9 @@ class CappedReader:
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
         if not await self.budget.take(self.name):
-            raise PipelineError("RATE_LIMITED", "Your daily limit for AI reading has been reached.")
+            raise limit_reached(
+                self.name, "budget", "Your daily limit for AI reading has been reached."
+            )
         return await self.inner.read_markdown(image, prompt)
 
 
@@ -204,7 +213,9 @@ class GeminiReader:
         from google.genai import types
 
         if not self.cap.take():
-            raise PipelineError("RATE_LIMITED", "The daily limit for AI reading has been reached.")
+            raise limit_reached(
+                self.name, "process", "The daily limit for AI reading has been reached."
+            )
         try:
             parts: list[types.Part] = [
                 types.Part.from_bytes(data=_png(image), mime_type="image/png"),
@@ -307,7 +318,9 @@ class LlamaParseReader:
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
         if not self.cap.take():
-            raise PipelineError("RATE_LIMITED", "The daily limit for AI reading has been reached.")
+            raise limit_reached(
+                self.name, "process", "The daily limit for AI reading has been reached."
+            )
         headers = {"Authorization": f"Bearer {self.api_key}", "Accept": "application/json"}
         deadline = time.monotonic() + self.timeout_s
         try:

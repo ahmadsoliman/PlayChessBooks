@@ -458,6 +458,114 @@ If a step fails:
 
 ---
 
+## Alerts
+
+`deploy/monitoring.sh` sets up email alerts in Google Cloud Monitoring. Run it once on your Mac:
+
+```sh
+ALERT_EMAIL=you@example.com SITE_HOST=playchessbooks.ahmadadel92.workers.dev ./deploy/monitoring.sh
+```
+
+It is safe to run again. You get an email when:
+
+| Alert | What it means |
+| --- | --- |
+| Website is down | The uptime check on the website failed from several regions (checked every 15 minutes). |
+| API server errors | The backend answered HTTP 5xx. At most one email every 30 minutes. |
+| Backend errors | The backend logged an error: a reading that crashed, a failed request to LlamaParse or Gemini. |
+| Browser errors | A browser sent an error report (`POST /api/v1/client-errors`, lib/errorReport.ts). |
+| Daily AI-reading limit reached | Someone used up a daily limit. If it is often you, raise it in `private.limits` (docs/security.md). |
+
+The log alerts send at most one email an hour each. To see what happened, open
+[Logs Explorer](https://console.cloud.google.com/logs/query) and search, for example,
+`textPayload:"CLIENT_ERROR"`. A browser report holds the error message, its stack, the page's
+path without its query string, and the release (the commit the website was built from); it
+holds no account and no lesson content. Reports are limited to 30 an hour per IP address and
+600 an hour in total.
+
+The backend's `/api/v1/health` is not checked by default. Cloud Run bills the instance while it
+runs, and checks every 15 minutes would keep it running all day. Add `API_UPTIME=1` to the
+command if you want that check anyway. The *Deploy backend* workflow already checks the health
+after each deploy.
+
+## Database backups
+
+The Supabase project is on the **free plan**, which keeps no backups you can download. The
+*Back up database* workflow (`.github/workflows/backup-db.yml`) dumps the database every day at
+02:17 UTC into a private Cloud Storage bucket. It saves the accounts (`auth`), the library
+(`public`) and the limits (`private`). The PDFs that users keep are files in Supabase Storage,
+not in the database, so they are not in the dump.
+
+The bucket keeps each backup for 30 days. GitHub signs in as `pcb-backup`, which can only add
+files to this bucket: it can't read, replace or delete a backup, so a leaked token can't wipe
+them.
+
+### One-time setup (5 minutes, on your Mac)
+
+This reuses the GitHub trust from "Automatic backend deploys" above, so do that first.
+
+```sh
+export PROJECT_ID=playchessbooks-20199
+gcloud config set project "$PROJECT_ID"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+BUCKET="${PROJECT_ID}-db-backups"
+
+# 1. A private bucket in the EU. Backups are deleted after 30 days.
+gcloud storage buckets create "gs://$BUCKET" --location=europe-west1 \
+  --uniform-bucket-level-access --public-access-prevention
+echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}' > /tmp/lifecycle.json
+gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=/tmp/lifecycle.json
+
+# 2. The account GitHub backs up as: it may only add files to this bucket.
+gcloud iam service-accounts create pcb-backup --display-name="PlayChessBooks DB backups"
+BACKUP="pcb-backup@${PROJECT_ID}.iam.gserviceaccount.com"
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --member="serviceAccount:$BACKUP" --role=roles/storage.objectCreator
+gcloud iam service-accounts add-iam-policy-binding "$BACKUP" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/1490143751"
+
+# 3. The values for GitHub.
+echo "GCP_BACKUP_SERVICE_ACCOUNT = $BACKUP"
+echo "GCP_BACKUP_BUCKET          = $BUCKET"
+```
+
+Then on GitHub, <https://github.com/ahmadsoliman/PlayChessBooks/settings/variables/actions>:
+
+1. **Variables** tab: add `GCP_BACKUP_SERVICE_ACCOUNT` and `GCP_BACKUP_BUCKET` with the values
+   printed above. `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER` are already there.
+2. **Secrets** tab: add `SUPABASE_DB_URL`. In the Supabase dashboard, click **Connect**, pick
+   **Session pooler** (GitHub's machines have no IPv6, so the direct address doesn't work from
+   there), copy the URI and put the database password in it. If you don't know the password,
+   reset it under **Project Settings > Database**; the app doesn't use it.
+
+Try it: **Actions** > **Back up database** > **Run workflow**. It takes about 2 minutes and
+ends with `Saved gs://.../YYYY/MM/....dump`.
+
+### Restoring
+
+Download a backup and restore it into a Postgres database, for example a new Supabase project
+(its SQL editor shows the connection string under **Connect**):
+
+```sh
+gcloud storage ls "gs://${PROJECT_ID}-db-backups/**"
+gcloud storage cp "gs://${PROJECT_ID}-db-backups/2026/12/<file>.dump" backup.dump
+pg_restore --list backup.dump | head                       # what is in it
+pg_restore --no-owner --no-privileges --data-only --schema=public \
+  --dbname "$TARGET_DB_URL" backup.dump                    # e.g. only the library tables
+```
+
+Restoring into the live project overwrites newer data, so restore into a new project first and
+copy over only what you need. The table definitions come from `supabase/migrations`, so a new
+project gets them by applying the migrations before the data.
+
+| Step | Cause and fix |
+| --- | --- |
+| *Dump*: `password authentication failed` | The password in `SUPABASE_DB_URL` is wrong, or it is the direct address. Copy the Session pooler URI again. |
+| *Dump*: `server version mismatch` | Supabase moved to a newer Postgres. Change `postgresql-client-17` and the `17` paths in the workflow. |
+| *Upload*: `does not have storage.objects.create` | Re-run the `buckets add-iam-policy-binding` command. |
+
+
 ## Troubleshooting
 
 | What you see | Cause and fix |

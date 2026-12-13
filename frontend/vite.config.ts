@@ -77,14 +77,19 @@ function pagesHeaders(csp: string): Plugin {
 export default defineConfig(({ mode }) => {
   // VITE_* from .env files and the environment, as the app itself sees them.
   const csp = cspFor(cspOptions(loadEnv(mode, process.cwd(), 'VITE_')))
+  // Which build an error report came from (lib/errorReport.ts): the commit Cloudflare or
+  // GitHub Actions builds.
+  const release = (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? '').slice(0, 12)
   return {
+    define: { __RELEASE__: JSON.stringify(release) },
     plugins: [
       react(),
       linkPreview(),
       pagesHeaders(csp),
       tailwindcss(),
-      // Installable app (PRD: PWA from the start, no offline requirement). The service worker
-      // caches the app shell and the engine for speed; the API is never cached.
+      // Installable app (PRD: PWA from the start). The service worker caches the app shell and
+      // the engine, so a signed-in library opens offline too (lib/offlineRepo.ts keeps the
+      // data). The API is never cached.
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
@@ -143,6 +148,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       include: ['src/**/*.test.{ts,tsx}'],
+      setupFiles: ['src/test-setup.ts'],
     },
   }
 })

@@ -145,6 +145,45 @@ export async function waitForJob(
   }
 }
 
+/** How often, and how long apart, starting a reading is retried while the account's other
+ * reading still runs (BUSY). */
+export const BUSY_RETRIES = 6
+export const BUSY_WAIT_MS = 5000
+
+/** Start reading a page and wait for the result.
+ *
+ * The server keeps running readings in memory, so a deploy or a scale-down loses them and the
+ * poll answers 404. The page is then sent again, once, before giving up. When the account's
+ * other reading is still running (BUSY), it waits a little and tries again. */
+export async function extractAndWait(
+  start: () => Promise<string>,
+  onUpdate: (job: JobView) => void,
+  signal?: AbortSignal,
+  opts: { busyRetries?: number; busyWaitMs?: number; intervalMs?: number } = {},
+): Promise<JobView> {
+  const { busyRetries = BUSY_RETRIES, busyWaitMs = BUSY_WAIT_MS, intervalMs } = opts
+  const startOnce = async (): Promise<string> => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await start()
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'BUSY') || attempt >= busyRetries) throw e
+        await sleep(busyWaitMs, signal)
+        if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
+      }
+    }
+  }
+  for (let sent = 1; ; sent++) {
+    const id = await startOnce()
+    try {
+      return await waitForJob(id, onUpdate, signal, intervalMs)
+    } catch (e) {
+      const lost = e instanceof ApiError && e.code === 'NOT_FOUND'
+      if (!lost || sent >= 2 || signal?.aborted) throw e
+    }
+  }
+}
+
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const t = setTimeout(done, ms)

@@ -7,7 +7,7 @@
 // run time can switch it on.
 import { useSyncExternalStore } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { localRepo, setRepo } from './repo'
+import { setRepo } from './repo'
 
 export interface Account {
   id: string
@@ -61,9 +61,10 @@ export function supabase(): SupabaseClient {
 }
 
 async function startSupabase() {
-  const [{ createClient }, { cloudRepo }] = await Promise.all([
+  const [{ createClient }, { cloudRepo }, { withOfflineCopy }] = await Promise.all([
     import('@supabase/supabase-js'),
     import('./cloudRepo'),
+    import('./offlineRepo'),
   ])
   const sb = createClient(URL!, KEY!, {
     auth: {
@@ -85,7 +86,8 @@ async function startSupabase() {
     }
     if (repoUser !== user.id) {
       repoUser = user.id
-      setRepo(cloudRepo(sb, user.id))
+      // Readable offline: reads keep a copy in this browser (lib/offlineRepo.ts).
+      setRepo(withOfflineCopy(cloudRepo(sb, user.id), user.id))
     }
     const account = { id: user.id, email: user.email ?? null }
     if (event === 'PASSWORD_RECOVERY') set({ status: 'recovery', account })
@@ -99,15 +101,16 @@ async function startSupabase() {
 
 const FAKE_KEY = 'pcb-e2e-account'
 
-function startFake() {
+async function startFake() {
   const email = localStorage.getItem(FAKE_KEY)
+  const { localRepo } = await import('./localRepo')
   setRepo(email ? localRepo : null)
   set(email ? { status: 'signedIn', account: { id: 'e2e-user', email } } : { status: 'signedOut' })
 }
 
-function fakeSignIn(email: string) {
+function fakeSignIn(email: string): Promise<void> {
   localStorage.setItem(FAKE_KEY, email)
-  startFake()
+  return startFake()
 }
 
 // ---- What the screens call -----------------------------------------------------------------
@@ -158,7 +161,7 @@ export async function signUp(
   captchaToken?: string,
 ): Promise<boolean> {
   if (authMode === 'fake') {
-    fakeSignIn(email)
+    await fakeSignIn(email)
     return false
   }
   const { data, error } = await supabase().auth.signUp({
@@ -192,7 +195,16 @@ export async function signOut(): Promise<void> {
     localStorage.removeItem(FAKE_KEY)
     return startFake()
   }
+  await dropOfflineCopy()
   await supabase().auth.signOut()
+}
+
+/** This browser's copy of the signed-in library goes on sign-out, so the next person on a
+ * shared device can't read it. */
+async function dropOfflineCopy() {
+  if (!repoUser) return
+  const { deleteOfflineCopy } = await import('./offlineRepo')
+  await deleteOfflineCopy(repoUser)
 }
 
 /** Deletes the account and everything in it: first the kept PDFs (files can only be removed
@@ -218,7 +230,8 @@ export async function deleteAccount(): Promise<void> {
   }
   const { error } = await sb.rpc('delete_my_account')
   if (error) throw new Error(error.message)
-  // The account is gone on the server; drop this browser's session too.
+  // The account is gone on the server; drop this browser's copy and session too.
+  await dropOfflineCopy()
   await sb.auth.signOut({ scope: 'local' })
 }
 
