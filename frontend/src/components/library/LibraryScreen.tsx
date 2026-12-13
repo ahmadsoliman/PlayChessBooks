@@ -225,7 +225,7 @@ export function LibraryScreen() {
               to="/import"
               className={`${TOP_ACTION} bg-primary text-on-primary hover:bg-primary-hover`}
             >
-              Import a page
+              Upload a book page
             </Link>
             <Link
               to="/book"
@@ -308,7 +308,7 @@ export function LibraryScreen() {
             </p>
             <div className="mt-4 flex justify-center gap-2">
               <Link to="/import" className={BUTTON}>
-                Import a page
+                Upload a book page
               </Link>
               <Link to="/book" className={BUTTON}>
                 Open a PDF book

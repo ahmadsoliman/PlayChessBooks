@@ -12,7 +12,7 @@ from typing import Literal, Protocol
 import chess
 from PIL import Image
 
-from app.annotate.resolver import annotate_lesson
+from app.annotate.resolver import add_threat_arrows, annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
 from app.metrics import METRICS
 from app.models.lesson import Lesson, ReadingNote
@@ -275,6 +275,7 @@ async def analyze(
                     )
                 ]
             lesson = annotate_lesson(lesson)
+            add_threat_arrows(lesson, [(node_ids[id(t.node)], t.move) for t in parsed.threats])
             return lesson, lesson_to_pgn(lesson)
 
         # Each source in turn until one reads cleanly; the best reading is kept. When none

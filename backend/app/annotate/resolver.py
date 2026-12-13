@@ -336,3 +336,37 @@ def annotate_lesson(lesson: Lesson) -> Lesson:
 
     visit(lesson.root, lesson.intro)
     return lesson
+
+
+def add_threat_arrows(lesson: Lesson, threats: list[tuple[str, chess.Move]]) -> Lesson:
+    """Arrows for moves the book names a turn early ("4 Bd3 (threatening 5 Bxe4)"): the
+    notation parser found them (`notation.tree.Threat`); each goes on its node."""
+    nodes: dict[str, MoveNode] = {}
+
+    def collect(n: MoveNode) -> None:
+        nodes[n.id] = n
+        for c in n.children:
+            collect(c)
+
+    collect(lesson.root)
+    for node_id, move in threats:
+        node = nodes.get(node_id)
+        if node is None:
+            continue
+        frm, to = chess.square_name(move.from_square), chess.square_name(move.to_square)
+        if any(
+            isinstance(a, ArrowAnnotation) and (a.from_, a.to) == (frm, to)
+            for a in node.annotations
+        ):
+            continue
+        node.annotations.append(
+            ArrowAnnotation.model_validate(
+                {
+                    "from": frm,
+                    "to": to,
+                    "style": "threat",
+                    "source": {"segmentIndex": -1, "rule": "skipped-turn"},
+                }
+            )
+        )
+    return lesson

@@ -86,3 +86,11 @@ def test_real_pages_cut_in_two_read_like_the_whole_page(name: str, where: str) -
         return str(parse_notation(fen, doc, strict=False).game)
 
     assert read(join_parts([md[:at], md[at:]])) == read(md)
+
+
+def test_caption_under_the_diagram_ends_a_paragraph() -> None:
+    assert (
+        join_parts(["**Tal-Sveshnikov**\n\n*41st USSR Ch., Moscow 1973*", "Objectively speaking"])
+        == "**Tal-Sveshnikov**\n\n*41st USSR Ch., Moscow 1973*\n\nObjectively speaking"
+    )
+    assert join_parts(["Moscow 1973", "White to move"]) == "Moscow 1973\n\nWhite to move"

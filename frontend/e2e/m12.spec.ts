@@ -48,7 +48,7 @@ test('the header links the tools, and the library sorts, collapses and renames',
 
   // Only two top actions.
   const actions = page.getByTestId('library-actions').getByRole('link')
-  await expect(actions).toHaveText(['Import a page', 'Open a PDF book'])
+  await expect(actions).toHaveText(['Upload a book page', 'Open a PDF book'])
 
   // New group can be cancelled, then made.
   await page.getByRole('button', { name: '+ New group' }).click()

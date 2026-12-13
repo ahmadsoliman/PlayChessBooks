@@ -31,7 +31,7 @@ function Review({ source }: { source: ImportSource }) {
         className={`mx-auto px-4 pt-6 pb-10 sm:px-5 ${phase.kind === 'review' ? 'max-w-6xl' : 'max-w-2xl'}`}
       >
         <h1 className="font-book text-3xl font-semibold tracking-tight">
-          {origin.kind === 'pdf' ? origin.title : 'Import a book page'}
+          {origin.kind === 'pdf' ? origin.title : 'Upload a book page'}
         </h1>
         <p className="mt-1 text-ink-soft">
           {origin.kind === 'pdf'

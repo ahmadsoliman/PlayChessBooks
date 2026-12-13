@@ -201,6 +201,12 @@ export function PageView(p: Props) {
                   disabled={p.drawing}
                   data-linked={p.hovered === r.id ? 'true' : undefined}
                   onClick={() => p.onSelect(p.selected === r.id ? null : r.id)}
+                  onContextMenu={(e) => {
+                    // A right-click opens the same menu as a click (and not the browser's).
+                    if (p.drawing) return
+                    e.preventDefault()
+                    p.onSelect(r.id)
+                  }}
                   onPointerEnter={() => p.onHover(r.id)}
                   onPointerLeave={() => p.onHover(null)}
                   onFocus={() => p.onHover(r.id)}
