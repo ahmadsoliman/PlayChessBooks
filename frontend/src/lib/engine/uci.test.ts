@@ -6,6 +6,7 @@ import {
   LEVELS,
   parseBestMove,
   parseInfo,
+  pvMoves,
   pvToSan,
   whiteShare,
 } from './uci'
@@ -67,5 +68,15 @@ describe('computer levels', () => {
   it('never use UCI_Elo, which did not grade the levels', () => {
     for (const l of LEVELS) expect(l.options.UCI_LimitStrength).toBe(false)
     expect(LEVELS[FULL_STRENGTH].label).toBe('Full strength')
+  })
+})
+
+describe('engine line moves for the move preview', () => {
+  it('gives each move with the position after it', () => {
+    const START = '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1'
+    const moves = pvMoves(START, ['d7e8', 'h5g6'], 8)
+    expect(moves.map((m) => m.text)).toEqual(['1... Ke8', '2. Kg6'])
+    expect(moves[1].uci).toBe('h5g6')
+    expect(moves[1].fen.split(' ')[0]).toBe('4k3/8/6K1/3b1P2/7P/6P1/8/8')
   })
 })

@@ -9,6 +9,7 @@ import { useKeyboard } from '../hooks/useKeyboard'
 import { useProgress } from '../hooks/useProgress'
 import { useMoveSound } from '../hooks/useMoveSound'
 import { ShortcutsSheet } from './ShortcutsSheet'
+import { MovePreview } from './MovePreview'
 import { useSaveUserMoves } from '../hooks/useSaveUserMoves'
 import { useUrlSync } from '../hooks/useUrlSync'
 import { useAuth } from '../lib/auth'
@@ -262,6 +263,7 @@ export function LessonScreen() {
       </main>
       <LiveRegion />
       <ShortcutsSheet />
+      <MovePreview orientation={s.orientation} />
     </div>
   )
 }

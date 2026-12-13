@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { previewProps } from '../../lib/movePreview'
 import { useState } from 'react'
 import { LEVELS } from '../../lib/engine/uci'
 import { isUserNode } from '../../lib/exploreTree'
@@ -147,7 +148,7 @@ function GameView() {
           const white = turnOf(before) === 'white'
           const num = Number(before.split(' ')[5])
           return (
-            <li key={i} className="flex items-center">
+            <li key={i} className="flex items-center" {...previewProps(m.fen, m.uci)}>
               {(white || i === 0) && (
                 <span className="mr-1 text-ink-faint">
                   {num}

@@ -82,18 +82,30 @@ export const LEVELS: Level[] = [
 export const FULL_STRENGTH = LEVELS.length - 1
 
 /** A principal variation in SAN with move numbers, e.g. "1... Ke8 2. Kg6 Kf8". */
-export function pvToSan(fen: string, pv: string[], max: number): string {
+/** A line's moves one by one: the text to show, the move and the position after it. */
+export function pvMoves(
+  fen: string,
+  pv: string[],
+  max: number,
+): { text: string; uci: string; fen: string }[] {
   const chess = new Chess(fen)
-  const out: string[] = []
+  const out: { text: string; uci: string; fen: string }[] = []
   for (const uci of pv.slice(0, max)) {
     try {
       const white = chess.turn() === 'w'
       const num = chess.moveNumber()
       const m = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-      out.push(white ? `${num}. ${m.san}` : out.length ? m.san : `${num}... ${m.san}`)
+      const text = white ? `${num}. ${m.san}` : out.length ? m.san : `${num}... ${m.san}`
+      out.push({ text, uci: m.lan, fen: chess.fen() })
     } catch {
       break
     }
   }
-  return out.join(' ')
+  return out
+}
+
+export function pvToSan(fen: string, pv: string[], max: number): string {
+  return pvMoves(fen, pv, max)
+    .map((m) => m.text)
+    .join(' ')
 }

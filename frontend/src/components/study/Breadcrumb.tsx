@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { previewProps } from '../../lib/movePreview'
 import { variationStarts } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import { DEPTH_TEXT, moveLabel } from '../../lib/display'
@@ -26,6 +27,7 @@ export function Breadcrumb() {
           <button
             className={`hover:underline ${DEPTH_TEXT[i % DEPTH_TEXT.length]}`}
             onClick={() => goTo(s.id)}
+            {...previewProps(s.fenAfter, s.uci)}
           >
             {moveLabel(tree, s, true)}
           </button>
