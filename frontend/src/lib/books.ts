@@ -217,3 +217,39 @@ export const deleteBook = (id: string) => repo().deleteBook(id)
 
 /** Open PDFs, kept in memory while the app runs, so going to a lesson and back is quick. */
 export const openBooks = new Map<string, OpenBook & { file: Blob }>()
+
+/** Lessons on a page in reading order: the left column top to bottom, then the right. */
+export function lessonsInReadingOrder(book: Book, page: number): BookRegion[] {
+  const key = (r: BookRegion) => {
+    const [x0, y0, x1] = r.parts[0].box
+    return [(x0 + x1) / 2 < 0.5 ? 0 : 1, y0] as const
+  }
+  return regionsOnPage(book, page)
+    .filter((r) => r.kind === 'lesson')
+    .sort((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1])
+}
+
+/** How far on "Next lesson" looks for the next lesson in a book. */
+export const NEXT_LESSON_PAGES = 6
+
+/**
+ * The lesson after `regionId` in the book, in reading order. `scanned(page)` says whether a
+ * page has been looked at; an unscanned page on the way gives { wait: page }.
+ */
+export function nextRegion(
+  book: Book,
+  regionId: string,
+  scanned: (page: number) => boolean,
+): { region: BookRegion } | { wait: number } | null {
+  const from = Number(/^p(\d+)-/.exec(regionId)?.[1] ?? 0)
+  if (!from) return null
+  const last = Math.min(book.pageCount, from + NEXT_LESSON_PAGES)
+  for (let page = from; page <= last; page++) {
+    if (!scanned(page)) return { wait: page }
+    const list = lessonsInReadingOrder(book, page)
+    const after = page === from ? list.slice(list.findIndex((r) => r.id === regionId) + 1) : list
+    if (page === from && !list.some((r) => r.id === regionId)) continue
+    if (after.length) return { region: after[0] }
+  }
+  return null
+}

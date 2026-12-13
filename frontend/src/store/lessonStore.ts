@@ -568,3 +568,20 @@ export function atLessonEnd(s: Pick<LessonState, 'tree' | 'currentId' | 'temp' |
   const last = s.tree.mainLine[s.tree.mainLine.length - 1]
   return s.tree.mainLine.length > 1 && last.id === s.currentId
 }
+
+/** At the start, before "Read the author's intro": the intro's text and ideas stay hidden. */
+export function introHidden(
+  s: Pick<
+    LessonState,
+    'tree' | 'lesson' | 'currentId' | 'introShown' | 'revealAll' | 'revealedMain'
+  >,
+): boolean {
+  return (
+    !!s.tree &&
+    !!s.lesson?.intro.length &&
+    s.currentId === s.tree.root.id &&
+    !s.introShown &&
+    !s.revealAll &&
+    s.revealedMain === 0
+  )
+}

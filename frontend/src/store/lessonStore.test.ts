@@ -8,6 +8,7 @@ import {
   awaitingGuess,
   currentFen,
   guessScore,
+  introHidden,
   replyDue,
   useLesson,
 } from './lessonStore'
@@ -212,6 +213,19 @@ describe('guess score and hints', () => {
     expect(atLessonEnd(s())).toBe(true)
     s().setMode('explore')
     expect(atLessonEnd(s())).toBe(false)
+  })
+})
+
+describe('intro', () => {
+  it("hides the intro's text and ideas until it is read or a move is made", () => {
+    expect(introHidden(s())).toBe(true)
+    s().showIntro()
+    expect(introHidden(s())).toBe(false)
+    s().restart()
+    expect(introHidden(s())).toBe(true)
+    s().next()
+    s().prev()
+    expect(introHidden(s())).toBe(false)
   })
 })
 

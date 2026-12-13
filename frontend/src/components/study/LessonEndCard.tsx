@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { listLessons } from '../../lib/library'
 import { nextLesson } from '../../lib/nextLesson'
 import { navigate } from '../../lib/router'
-import { atLessonEnd, currentFen, guessScore, useLesson } from '../../store/lessonStore'
+import { atLessonEnd, guessScore, useLesson } from '../../store/lessonStore'
 import { usePlay } from '../../store/playStore'
 import type { Lesson } from '../../types/lesson'
 
@@ -17,8 +17,11 @@ export function LessonEndCard() {
   const log = useLesson((s) => s.guessLog)
   const guessing = useLesson((s) => s.guess.enabled)
   const [next, setNext] = useState<Lesson | null>(null)
+  // A lesson from a PDF book goes on with the next lesson on the book's pages, made into a
+  // lesson if it isn't one yet (the book viewer finds it and opens its board review).
+  const book = lesson.source.book
   useEffect(() => {
-    if (!atEnd) return
+    if (!atEnd || book) return
     let live = true
     // Lessons open from memory (the sample, a share link) have no library around them.
     void Promise.resolve()
@@ -30,13 +33,14 @@ export function LessonEndCard() {
     return () => {
       live = false
     }
-  }, [atEnd, lesson])
+  }, [atEnd, lesson, book])
   if (!atEnd) return null
 
   const score = guessScore(log)
+  // From the lesson's first position: play the whole thing out against the computer.
   const playOut = () => {
     const s = useLesson.getState()
-    usePlay.getState().openSetup(currentFen(s), s.currentId)
+    usePlay.getState().openSetup(lesson.startFen, s.tree!.root.id)
     s.setMode('play')
   }
   return (
@@ -54,7 +58,19 @@ export function LessonEndCard() {
         )}
       </p>
       <div className="flex flex-wrap gap-2">
-        {next && (
+        {book && (
+          <button
+            onClick={() =>
+              navigate(
+                `/book/${encodeURIComponent(book.bookId)}?page=${book.page}&after=${encodeURIComponent(book.regionId)}`,
+              )
+            }
+            className="rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
+          >
+            Next lesson in the book →
+          </button>
+        )}
+        {next && !book && (
           <button
             onClick={() => navigate(`/lesson/${encodeURIComponent(next.id)}`)}
             className="flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
@@ -67,7 +83,7 @@ export function LessonEndCard() {
         <button
           onClick={playOut}
           className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium hover:bg-hover"
-          title="Play the final position against the computer"
+          title="Play this lesson from its first position against the computer"
         >
           Play it out vs the computer
         </button>

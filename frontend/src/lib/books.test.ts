@@ -14,6 +14,7 @@ import {
   lessonCount,
   recordLesson,
   MAX_PAGES,
+  nextRegion,
   regionsByPage,
   regionsOnPage,
   regionsTouching,
@@ -200,5 +201,42 @@ describe('bookPath', () => {
     expect(bookPath('b 1')).toBe('/book/b%201')
     expect(bookPath('b1', 12)).toBe('/book/b1?page=12')
     expect(bookPath('b1', 12, 'p12-r2')).toBe('/book/b1?page=12&region=p12-r2')
+  })
+})
+
+describe('next lesson in a book', () => {
+  const region = (id: string, box: [number, number, number, number], kind = 'lesson') => ({
+    id,
+    boxes: [box],
+    boardBox: box,
+    kind: kind as 'lesson',
+    score: 1,
+    continues: false,
+  })
+  const book = {
+    id: 'b',
+    pageCount: 30,
+    pages: {
+      3: {
+        regions: [region('r2', [0.55, 0.1, 0.95, 0.5]), region('r1', [0.05, 0.6, 0.45, 0.9])],
+        lead: null,
+      },
+      4: { regions: [region('r1', [0.1, 0.1, 0.9, 0.3], 'position')], lead: null },
+      5: { regions: [region('r1', [0.1, 0.1, 0.9, 0.3])], lead: null },
+    },
+    edits: {},
+    drawn: {},
+    lessons: {},
+  } as unknown as Book
+  const all = () => true
+
+  it('takes the left column before the right, then later pages, skipping positions', () => {
+    expect(nextRegion(book, 'p3-r1', all)).toMatchObject({ region: { id: 'p3-r2' } })
+    expect(nextRegion(book, 'p3-r2', all)).toMatchObject({ region: { id: 'p5-r1' } })
+  })
+
+  it('waits for a page not yet looked at, and gives up after a few pages', () => {
+    expect(nextRegion(book, 'p3-r2', (p) => p !== 4)).toEqual({ wait: 4 })
+    expect(nextRegion(book, 'p5-r1', (p) => p <= 11)).toBeNull()
   })
 })

@@ -9,7 +9,6 @@ import { navigate } from '../lib/router'
 import { SHARED_ID, shareUrl } from '../lib/share'
 import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
 import { currentFen, useLesson } from '../store/lessonStore'
-import { useShortcutsSheet } from '../store/shortcutsSheet'
 
 /** Library link, Copy PGN, and "Save to library" for lessons opened from memory. */
 export function LessonMenu() {
@@ -62,16 +61,6 @@ export function LessonMenu() {
         >
           Edit this position
           <span className="text-xs text-ink-faint">or upload a board image</span>
-        </button>
-        <button
-          className="flex flex-col rounded-lg px-2.5 py-2 text-left leading-tight hover:bg-hover"
-          onClick={(e) => {
-            e.currentTarget.closest('details')?.removeAttribute('open')
-            useShortcutsSheet.getState().setOpen(true)
-          }}
-        >
-          Shortcuts and sound
-          <span className="text-xs text-ink-faint">Press ? on a keyboard</span>
         </button>
         {inMemory && (
           <button
