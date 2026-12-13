@@ -7,6 +7,7 @@ import { pendingImport, returnPath, type ImportSource } from '../../lib/importSo
 import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
 import { BUTTON, ImportError, ImportProgress, ReviewStep } from './ImportFlow'
+import { MoreParts } from './MoreParts'
 
 export function ReviewScreen() {
   const source = pendingImport()
@@ -53,6 +54,15 @@ function Review({ source }: { source: ImportSource }) {
             onEdit={flow.edit}
             onReadText={(fen) => void flow.readText(fen)}
             onOpen={flow.openBoard}
+            more={
+              source.positionOnly ? undefined : (
+                <MoreParts
+                  parts={flow.more}
+                  canAdd={origin.kind === 'photo'}
+                  onChange={flow.setMore}
+                />
+              )
+            }
           />
         )}
 

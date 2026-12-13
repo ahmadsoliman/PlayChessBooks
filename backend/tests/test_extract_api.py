@@ -493,3 +493,58 @@ def test_unclear_marker_goes_only_to_a_free_reader(reader: str, asked: int) -> N
     layout = Layout(quad, blank, blank, None, (0, 0, 1, 1))  # type: ignore[arg-type]
     asyncio.run(_read_marker(Readers(StubBoard(), Text(reader, "")), layout))
     assert marker_calls == asked
+
+
+class PartsText(StubText):
+    """A reader that reads each image as the next part of the page."""
+
+    def __init__(self, parts: list[str]) -> None:
+        super().__init__("parts", "")
+        self.parts = parts
+
+    async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+        if prompt == READ_MARKER:
+            return "25c\nB"
+        self.calls += 1
+        return self.parts[self.calls - 1]
+
+
+def test_continuations_are_read_one_by_one_and_joined(tmp_path: Path) -> None:
+    at = SAMPLE_MD.index("Black must hurry.")
+    reader = PartsText([SAMPLE_MD[:at], SAMPLE_MD[at:]])
+    client, _ = make_client(tmp_path, Readers(StubBoard(), reader))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": SAMPLE_FEN},
+            files=[
+                ("image", ("p.png", page_png(), "image/png")),
+                ("continuations", ("c1.png", png_of_text(), "image/png")),
+            ],
+        )
+        body = wait(client, r.json()["jobId"])
+    assert body["status"] == "done", body
+    assert reader.calls == 2
+    assert not body["lesson"]["readingNotes"]
+    assert "17. Kg6 1-0" in " ".join(body["pgn"].split())
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_extract_caps_the_continuations(tmp_path: Path) -> None:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    with client:
+        files = [("image", ("p.png", page_png(), "image/png"))] + [
+            ("continuations", (f"c{i}.png", png_of_text(), "image/png")) for i in range(6)
+        ]
+        r = client.post("/api/v1/extract", files=files)
+    assert r.status_code == 400
+
+
+def png_of_text() -> bytes:
+    from PIL import ImageDraw
+
+    img = Image.new("RGB", (600, 200), "white")
+    ImageDraw.Draw(img).text((10, 10), "the rest of the notes", fill="black")
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()

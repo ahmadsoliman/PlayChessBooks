@@ -40,11 +40,15 @@ async function authHeaders(): Promise<Record<string, string>> {
 export const MAX_SIDE = 2500
 
 /** POST a form to the API; an error answer becomes an ApiError with the server's code. */
-async function postForm<T>(path: string, fields: Record<string, string | Blob | undefined>) {
+async function postForm<T>(
+  path: string,
+  fields: Record<string, string | Blob | Blob[] | undefined>,
+) {
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) {
     if (v === undefined) continue
-    if (v instanceof Blob) form.append(k, v, 'page')
+    if (Array.isArray(v)) v.forEach((blob, i) => form.append(k, blob, `part-${i + 2}`))
+    else if (v instanceof Blob) form.append(k, v, 'page')
     else form.append(k, v)
   }
   const r = await fetch(`${BASE}${path}`, {
@@ -78,13 +82,16 @@ export async function startExtract(
   style = 'figurine-wb',
   startFen?: string,
   textLayer?: TextRun[],
+  continuations: Blob[] = [],
 ): Promise<string> {
   // A position confirmed in the review step: the server skips reading the board.
+  // Continuations hold where the text goes on (next column, next page, more photos).
   const body = await postForm<{ jobId: string }>('/extract', {
     image,
     style,
     startFen,
     textLayer: textLayer?.length ? JSON.stringify(textLayer) : undefined,
+    continuations: continuations.length ? continuations : undefined,
   })
   return body.jobId
 }

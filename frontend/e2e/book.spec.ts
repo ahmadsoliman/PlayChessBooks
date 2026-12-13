@@ -124,8 +124,10 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
   await review.getByRole('button', { name: 'Looks right, read the text' }).click()
   await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
-  // The PDF's own text went with the crop, so the server can skip OCR.
+  // The PDF's own text went with the crop, so the server can skip OCR. The part on page 2
+  // goes as its own image.
   expect(seen.extract).toContain('textLayer')
+  expect(seen.extract.match(/name="continuations"/g)).toHaveLength(1)
   expect(seen.extract).toContain('Kg5')
   expect(seen.extract).toContain(START_FEN)
 

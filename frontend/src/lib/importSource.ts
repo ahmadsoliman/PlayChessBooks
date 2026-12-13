@@ -10,6 +10,8 @@ export interface ImportSource {
   image: Blob
   /** Object URL of `image` for the review; revoked when the source is replaced. */
   preview: string
+  /** Where the lesson's text goes on: the region's other parts, or more photos (text only). */
+  continuations?: Blob[]
   /** The PDF's own text for the region, read before any OCR. */
   textLayer?: TextRun[]
   groupId: string | null

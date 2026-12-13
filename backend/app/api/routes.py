@@ -61,6 +61,8 @@ class BoardView(Camel):
 LAYER_ITEMS = TypeAdapter(list[LayerItem])
 MAX_ITEMS = 5000
 MAX_ACTIVE_JOBS = 1  # queued or running reads per account
+# A lesson and up to 5 more parts (frontend MAX_PARTS = 6).
+MAX_CONTINUATIONS = 5
 
 
 class PageText(Camel):
@@ -222,6 +224,7 @@ async def extract(
     style: Annotated[str, Form()] = "figurine-wb",
     start_fen: Annotated[str | None, Form(alias="startFen")] = None,
     text_layer: Annotated[str | None, Form(alias="textLayer")] = None,
+    continuations: Annotated[list[UploadFile] | None, File()] = None,
 ) -> JobCreated | JSONResponse:
     # One read at a time per account: the server reads only a couple of pages at once, so
     # one account mustn't keep everyone else waiting. Checked before the rate limit token.
@@ -232,6 +235,20 @@ async def extract(
     data = await _read_upload(request, services, image, style, user)
     if isinstance(data, JSONResponse):
         return data
+    # Where the text goes on: the next column or page, or more photos (text only).
+    if len(continuations or []) > MAX_CONTINUATIONS:
+        return _error(400, "BAD_REQUEST", "A lesson can go on over at most 5 more parts.")
+    more: list[bytes] = []
+    for part in continuations or []:
+        limit = services.settings.max_upload_mb * 1024 * 1024
+        part_data = await part.read(limit + 1)
+        if len(part_data) > limit:
+            return _error(
+                413, "BAD_IMAGE", f"An image is larger than {services.settings.max_upload_mb} MB."
+            )
+        if not part_data:
+            return _error(400, "BAD_IMAGE", "An upload is empty.")
+        more.append(part_data)
     try:
         items = LAYER_ITEMS.validate_json(text_layer) if text_layer else None
     except ValidationError:
@@ -251,7 +268,7 @@ async def extract(
     book_style = STYLES[style]
 
     async def runner(payload: bytes, progress: Any) -> Any:
-        source = LessonSource(payload, start_fen=start_fen, text_layer=items)
+        source = LessonSource(payload, start_fen=start_fen, text_layer=items, continuations=more)
         return await analyze(source, readers, book_style, progress)
 
     job = services.jobs.submit(data, runner, owner=user.id)

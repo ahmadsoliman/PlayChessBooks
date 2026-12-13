@@ -6,10 +6,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 import chess
+from PIL import Image
 
 from app.annotate.resolver import annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
@@ -34,6 +35,7 @@ from app.providers.prompts import READ_MARKER
 from app.providers.text_readers import PAID_READERS, TextReader
 from app.styles import BookStyle
 from app.text.normalized import NormalizedText, parse_markdown
+from app.text.parts import join_parts
 from app.text.text_layer import LayerItem, read_text_layer
 
 log = logging.getLogger(__name__)
@@ -152,18 +154,22 @@ class LessonSource:
     image: bytes
     start_fen: str | None = None  # confirmed in the review step
     text_layer: list[LayerItem] | None = None  # the PDF's own text for the region
+    # Where the lesson's text goes on: crops of the next column or page, or more photos,
+    # holding text only (docs/split-lessons.md). Each is read on its own, at full size.
+    continuations: list[bytes] = field(default_factory=list)
 
 
 class TextSource(Protocol):
     @property
     def name(self) -> str: ...
 
-    async def read(self, layout: Layout) -> NormalizedText: ...
+    async def read(self, texts: list[Image.Image]) -> NormalizedText: ...
 
 
 @dataclass
 class ReaderSource:
-    """OCR of the text part of the image with a text reader."""
+    """OCR of the text images (the text part of the lesson image, then its continuations)
+    with a text reader. Each image is read on its own; the readings are joined."""
 
     reader: TextReader
 
@@ -171,10 +177,13 @@ class ReaderSource:
     def name(self) -> str:
         return self.reader.name
 
-    async def read(self, layout: Layout) -> NormalizedText:
-        if layout.text is None:
+    async def read(self, texts: list[Image.Image]) -> NormalizedText:
+        if not texts:
             return NormalizedText()
-        return parse_markdown(await self.reader.read_markdown(layout.text))
+        # One after the other: a local reader takes one page at a time anyway, and a part
+        # that fails stops the reading before the next costs a paid call.
+        parts = [await self.reader.read_markdown(t) for t in texts]
+        return parse_markdown(join_parts(parts))
 
 
 @dataclass
@@ -182,18 +191,25 @@ class TextLayerSource:
     items: list[LayerItem]
     name: str = "text_layer"
 
-    async def read(self, layout: Layout) -> NormalizedText:
+    async def read(self, texts: list[Image.Image]) -> NormalizedText:
         return read_text_layer(self.items)
 
 
-def text_sources(source: LessonSource, readers: Readers, layout: Layout) -> list[TextSource]:
+def text_images(layout: Layout, continuations: list[Image.Image]) -> list[Image.Image]:
+    """What a reader reads: the text around the diagram, then every continuation."""
+    return ([layout.text] if layout.text is not None else []) + continuations
+
+
+def text_sources(
+    source: LessonSource, readers: Readers, texts: list[Image.Image]
+) -> list[TextSource]:
     """In order: the PDF's own text (free and exact), the local reader, the fallback."""
     sources: list[TextSource] = []
     if source.text_layer:
         sources.append(TextLayerSource(source.text_layer))
-    if layout.text is not None or not sources:
+    if texts or not sources:
         sources.append(ReaderSource(readers.text))
-        if readers.fallback is not None and layout.text is not None:
+        if readers.fallback is not None and texts:
             sources.append(ReaderSource(readers.fallback))
     return sources
 
@@ -210,6 +226,8 @@ async def analyze(
     progress("layout")
     img = await asyncio.to_thread(load_image, source.image)
     layout = await asyncio.to_thread(style.locate_regions, img)
+    more = [await asyncio.to_thread(load_image, data) for data in source.continuations]
+    texts = text_images(layout, more)
 
     if confirmed:
         placement = confirmed.split()[0]
@@ -263,12 +281,12 @@ async def analyze(
         # is clean, the readings are combined move by move (notation/merge.py).
         best: tuple[Lesson, str, str] | None = None
         readings: list[tuple[str, NormalizedText]] = []
-        sources = text_sources(source, readers, layout)
+        sources = text_sources(source, readers, texts)
         checking = False
         for n, src in enumerate(sources):
             progress("text")
             try:
-                doc = style.normalize(await src.read(layout))
+                doc = style.normalize(await src.read(texts))
             except PipelineError as e:
                 # A reader that fails (down, timed out, out of credits) hands over to the next.
                 last = n == len(sources) - 1
