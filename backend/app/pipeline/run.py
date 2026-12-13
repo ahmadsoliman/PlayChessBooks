@@ -31,7 +31,7 @@ from app.pipeline.layout import Layout
 from app.pipeline.marker import read_marker_glyph
 from app.pipeline.side import side_from_marker
 from app.providers.prompts import READ_MARKER
-from app.providers.text_readers import TextReader
+from app.providers.text_readers import PAID_READERS, TextReader
 from app.styles import BookStyle
 from app.text.normalized import NormalizedText, parse_markdown
 from app.text.text_layer import LayerItem, read_text_layer
@@ -96,6 +96,12 @@ async def _read_marker(readers: Readers, layout: Layout) -> str | None:
     if side is not None:
         METRICS.count("pcb_marker_total", via="shape")
         return "W" if side == "w" else "B"
+    if readers.text.name in PAID_READERS:
+        # A paid reader (LlamaParse: 10 credits a call) for one letter isn't worth it, and it
+        # would spend the account's daily budget for reading pages. The first move and
+        # legality decide instead, and the review lets the user fix the side.
+        METRICS.count("pcb_marker_total", via="none")
+        return None
     try:
         text = await asyncio.wait_for(
             readers.text.read_markdown(layout.side_marker, READ_MARKER), MARKER_TIMEOUT_S

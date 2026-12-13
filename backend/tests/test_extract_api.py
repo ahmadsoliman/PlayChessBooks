@@ -468,3 +468,28 @@ def test_extract_caps_the_text_layer(tmp_path: Path) -> None:
         data={"textLayer": json.dumps([run] * 5001)},
     )
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize(("reader", "asked"), [("local_ocr", 1), ("llamaparse", 0), ("gemini", 0)])
+def test_unclear_marker_goes_only_to_a_free_reader(reader: str, asked: int) -> None:
+    import asyncio
+
+    import numpy as np
+
+    from app.pipeline.layout import Layout
+    from app.pipeline.run import _read_marker
+
+    marker_calls = 0
+
+    class Text(StubText):
+        async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+            nonlocal marker_calls
+            if prompt == READ_MARKER:
+                marker_calls += 1
+            return await super().read_markdown(image, prompt)
+
+    blank = Image.new("RGB", (80, 120), "white")  # its shape says nothing
+    quad = np.zeros((4, 2), dtype=np.float32)
+    layout = Layout(quad, blank, blank, None, (0, 0, 1, 1))  # type: ignore[arg-type]
+    asyncio.run(_read_marker(Readers(StubBoard(), Text(reader, "")), layout))
+    assert marker_calls == asked

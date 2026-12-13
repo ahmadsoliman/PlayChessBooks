@@ -4,7 +4,9 @@
 // screen opens once the user is in.
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { authMode, sendPasswordReset, setNewPassword, signIn, signUp } from '../lib/auth'
-import { TopBar } from './TopBar'
+import { Link, TopBar } from './TopBar'
+import { TURNSTILE_SITE_KEY } from '../lib/turnstile'
+import { Turnstile } from './Turnstile'
 
 type Mode = 'signIn' | 'signUp' | 'forgot'
 
@@ -40,6 +42,8 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [captcha, setCaptcha] = useState<string | null>(null)
+  const [captchaRound, setCaptchaRound] = useState(0)
 
   if (authMode === 'unconfigured') {
     return (
@@ -67,11 +71,17 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
       setError(`Please use at least ${MIN_PASSWORD} characters for your password.`)
       return
     }
+    const needsCaptcha = Boolean(TURNSTILE_SITE_KEY) && authMode === 'supabase'
+    if (needsCaptcha && !captcha) {
+      setError('Please complete the check above first.')
+      return
+    }
+    const token = captcha ?? undefined
     setBusy(true)
     try {
-      if (mode === 'signIn') await signIn(email.trim(), password)
+      if (mode === 'signIn') await signIn(email.trim(), password, token)
       else if (mode === 'signUp') {
-        const confirm = await signUp(email.trim(), password)
+        const confirm = await signUp(email.trim(), password, token)
         if (confirm) {
           setNotice(
             `We sent a link to ${email.trim()}. Open it to confirm your email, then sign in here.`,
@@ -80,7 +90,7 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
           setPassword('')
         }
       } else {
-        await sendPasswordReset(email.trim())
+        await sendPasswordReset(email.trim(), token)
         setNotice(
           'If there is an account with this email, we sent it a link to reset the password.',
         )
@@ -89,6 +99,8 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
+      // Each check works once: get a fresh one for the next try.
+      if (needsCaptcha) setCaptchaRound((n) => n + 1)
     }
   }
 
@@ -141,6 +153,20 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
               className={INPUT}
             />
           </label>
+        )}
+        {authMode === 'supabase' && <Turnstile onToken={setCaptcha} resetKey={captchaRound} />}
+        {mode === 'signUp' && (
+          <p className="text-sm text-ink-soft">
+            By creating an account you agree to the{' '}
+            <Link to="/terms" className="text-link underline">
+              terms
+            </Link>{' '}
+            and the{' '}
+            <Link to="/privacy" className="text-link underline">
+              privacy policy
+            </Link>
+            .
+          </p>
         )}
         {error && (
           <p role="alert" className="text-sm text-red-700">

@@ -17,11 +17,17 @@ describe('parseRoute', () => {
     expect(parseRoute('/lesson/sample')).toEqual({ name: 'sample' })
     expect(parseRoute('/analysis')).toEqual({ name: 'analysis' })
     expect(parseRoute('/play')).toEqual({ name: 'play' })
+    expect(parseRoute('/account')).toEqual({ name: 'account' })
+    expect(parseRoute('/privacy')).toEqual({ name: 'privacy' })
+    expect(parseRoute('/terms/')).toEqual({ name: 'terms' })
     expect(parseRoute('/nope')).toEqual({ name: 'home' })
   })
 
-  it('keeps only the landing, about, sign-in and sample screens public', () => {
+  it('keeps only the landing, about, legal, sign-in and sample screens public', () => {
     expect(isPublic(parseRoute('/sample'))).toBe(true)
+    expect(isPublic(parseRoute('/privacy'))).toBe(true)
+    expect(isPublic(parseRoute('/terms'))).toBe(true)
+    expect(isPublic(parseRoute('/account'))).toBe(false)
     expect(isPublic(parseRoute('/lesson/abc'))).toBe(false)
     expect(isPublic(parseRoute('/library'))).toBe(false)
     expect(isPublic(parseRoute('/analysis'))).toBe(false)

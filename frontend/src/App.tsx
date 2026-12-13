@@ -34,6 +34,15 @@ const AuthScreen = lazy(() =>
 const NewPasswordScreen = lazy(() =>
   import('./components/AuthScreen').then((m) => ({ default: m.NewPasswordScreen })),
 )
+const AccountScreen = lazy(() =>
+  import('./components/AccountScreen').then((m) => ({ default: m.AccountScreen })),
+)
+const PrivacyScreen = lazy(() =>
+  import('./components/LegalScreen').then((m) => ({ default: m.PrivacyScreen })),
+)
+const TermsScreen = lazy(() =>
+  import('./components/LegalScreen').then((m) => ({ default: m.TermsScreen })),
+)
 const LibraryScreen = lazy(() =>
   import('./components/library/LibraryScreen').then((m) => ({ default: m.LibraryScreen })),
 )
@@ -71,6 +80,9 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'review') return <ReviewScreen />
   if (route.name === 'book') return <BookScreen key={route.id ?? ''} id={route.id} />
   if (route.name === 'about') return <AboutScreen />
+  if (route.name === 'account') return <AccountScreen />
+  if (route.name === 'privacy') return <PrivacyScreen />
+  if (route.name === 'terms') return <TermsScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonRoute key={route.id} id={route.id} />
   if (route.name === 'sample') return <LessonRoute key={SAMPLE_ID} id={SAMPLE_ID} />

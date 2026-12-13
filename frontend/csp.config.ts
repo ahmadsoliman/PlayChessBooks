@@ -1,30 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Content-Security-Policy. Production sends it from deploy/Caddyfile; `vite preview` sends
-// the same one so the e2e tests run under it. src/csp.test.ts checks the two match.
+// The Content-Security-Policy, built from the same settings as the app (VITE_* at build
+// time). The build writes it to dist/_headers (Cloudflare) and build/csp.caddy (the Caddy
+// image), and `vite preview` sends it too, so the e2e tests run under it.
 //   'wasm-unsafe-eval': Stockfish and pdf.js decoders are WebAssembly.
 //   style-src 'unsafe-inline': the board and React set inline styles.
 //   blob:/data: images: photo previews and the board's piece images.
-//   connect-src *.supabase.co: accounts and the library (Supabase Auth, Data API, Storage).
-/** The policy, with `apiBase`'s origin allowed for fetch when the API is on another host. */
-export function cspFor(apiBase?: string): string {
-  const api = apiBase ? ` ${new URL(apiBase).origin}` : ''
-  return directives(`connect-src 'self'${api} https://*.supabase.co`)
+//   connect-src: the API when it is on another host, and only this app's Supabase project
+//     (accounts and the library), so injected script can't send data to another project.
+//   challenges.cloudflare.com: the Turnstile check at sign-up, only when it is turned on.
+
+export interface CspOptions {
+  /** VITE_API_BASE: the API's address when it isn't on this site. */
+  apiBase?: string
+  /** VITE_SUPABASE_URL: the project. Without it, any Supabase project (a build for tests). */
+  supabaseUrl?: string
+  /** VITE_TURNSTILE_SITE_KEY is set: allow Cloudflare Turnstile's script and frame. */
+  turnstile?: boolean
 }
 
-const directives = (connect: string) =>
-  [
+const TURNSTILE = 'https://challenges.cloudflare.com'
+
+export function cspFor({ apiBase, supabaseUrl, turnstile }: CspOptions = {}): string {
+  const origin = (u?: string) => (u ? ` ${new URL(u).origin}` : '')
+  const supabase = supabaseUrl ? origin(supabaseUrl) : ' https://*.supabase.co'
+  const extra = turnstile ? ` ${TURNSTILE}` : ''
+  return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
+    `script-src 'self' 'wasm-unsafe-eval'${extra}`,
     "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    connect,
+    `connect-src 'self'${origin(apiBase)}${supabase}`,
+    ...(turnstile ? [`frame-src ${TURNSTILE}`] : []),
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; ')
+}
+
+/** The options from the build's environment (VITE_* variables). */
+export function cspOptions(env: Record<string, string | undefined>): CspOptions {
+  return {
+    apiBase: env.VITE_API_BASE || undefined,
+    supabaseUrl: env.VITE_SUPABASE_URL || undefined,
+    turnstile: Boolean(env.VITE_TURNSTILE_SITE_KEY),
+  }
+}
+
+/** The header line Caddy imports (deploy/Caddyfile: `import csp.caddy`). */
+export const caddySnippet = (csp: string) => `header Content-Security-Policy "${csp}"\n`
 
 export const CSP = cspFor()

@@ -185,6 +185,7 @@ export const ERROR_HELP: Record<string, string> = {
     'A move in the text is not legal in its position, so the text was probably misread.',
   VARIATION_UNANCHORED: 'A variation in the text could not be matched to a move.',
   RATE_LIMITED: 'Too many pages for now. Please try again later.',
+  BUSY: 'A page from your account is still being read. Please wait a minute and try again.',
   TIMEOUT: 'Reading the page took too long. Please try again.',
   MODEL_MISSING: 'The server is not set up yet (the board model is missing).',
   AUTH_REQUIRED: 'Please sign in again to read pages.',

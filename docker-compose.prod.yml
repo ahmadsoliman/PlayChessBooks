@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Production stack: Caddy (frontend + HTTPS + /api proxy), backend, local OCR model.
 #   cp .env.example .env   # then edit DOMAIN, GEMINI_API_KEY, limits
-#   docker compose -f docker-compose.prod.yml run --rm --no-deps backend uv run python -m scripts.fetch_models
+#   docker compose -f docker-compose.prod.yml run --rm --no-deps --user root backend python -m scripts.fetch_models
 #   docker compose -f docker-compose.prod.yml up -d --build
 services:
   web:
@@ -13,6 +13,7 @@ services:
         # Public values, built into the frontend (see .env.example).
         VITE_SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in .env}
         VITE_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?set SUPABASE_PUBLISHABLE_KEY in .env}
+        VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
     ports: ["80:80", "443:443"]
     environment:
       DOMAIN: ${DOMAIN:-:80}

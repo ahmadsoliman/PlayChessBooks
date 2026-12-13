@@ -17,6 +17,7 @@ import httpx
 from PIL import Image
 
 from app.pipeline.errors import PipelineError
+from app.providers.budget import PaidBudget
 from app.providers.prompts import TRANSCRIBE_PAGE
 from app.settings import Settings
 from app.text.normalized import NormalizedText, parse_markdown
@@ -156,16 +157,15 @@ class DailyCapPerKey:
 
 
 class CappedReader:
-    """A text reader that one client may call at most `cap.limit` times a day."""
+    """A paid text reader that counts each call against the caller's daily budget."""
 
-    def __init__(self, inner: TextReader, cap: DailyCapPerKey, key: str) -> None:
+    def __init__(self, inner: TextReader, budget: PaidBudget) -> None:
         self.inner = inner
-        self.cap = cap
-        self.key = key
+        self.budget = budget
         self.name = inner.name
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
-        if not self.cap.take(self.key):
+        if not await self.budget.take(self.name):
             raise PipelineError("RATE_LIMITED", "Your daily limit for AI reading has been reached.")
         return await self.inner.read_markdown(image, prompt)
 
@@ -293,6 +293,18 @@ class LlamaParseReader:
             await asyncio.sleep(delay)
             delay = min(delay * 1.5, 5.0)
 
+    @staticmethod
+    async def _delete(client: httpx.AsyncClient, job_id: str) -> None:
+        """Delete the job and its results from LlamaCloud once read: book pages are
+        copyrighted and the user's, so nothing is kept there. Best effort: a job that is
+        still running can't be deleted (it then expires on LlamaParse's side)."""
+        try:
+            r = await client.delete(f"/api/v2/parse/{job_id}")
+            if r.status_code >= 400:
+                log.warning("could not delete LlamaParse job %s: %s", job_id, r.status_code)
+        except httpx.HTTPError as e:
+            log.warning("could not delete LlamaParse job %s: %r", job_id, e)
+
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
         if not self.cap.take():
             raise PipelineError("RATE_LIMITED", "The daily limit for AI reading has been reached.")
@@ -309,10 +321,13 @@ class LlamaParseReader:
                 )
                 r.raise_for_status()
                 job_id = str(r.json()["id"])
-                await self._wait(client, job_id, deadline)
-                r = await client.get(f"/api/v2/parse/{job_id}", params={"expand": "markdown"})
-                r.raise_for_status()
-                md = _llamaparse_markdown(r.json())
+                try:
+                    await self._wait(client, job_id, deadline)
+                    r = await client.get(f"/api/v2/parse/{job_id}", params={"expand": "markdown"})
+                    r.raise_for_status()
+                    md = _llamaparse_markdown(r.json())
+                finally:
+                    await self._delete(client, job_id)
         except httpx.HTTPStatusError as e:
             # 401/403: a wrong or revoked key; 402: out of credits; 429: too many requests.
             log.warning("LlamaParse answered %s: %s", e.response.status_code, e.response.text[:300])

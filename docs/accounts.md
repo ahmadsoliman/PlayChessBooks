@@ -66,7 +66,12 @@ In the project's dashboard (Authentication):
    (the app and the backend refuse anonymous users anyway).
 3. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is
    meant for testing. Before inviting people, set up your own SMTP server.
-4. Optional: **Attack Protection > Leaked password protection** (paid plans) and a CAPTCHA.
+4. **Attack Protection:** a CAPTCHA (Cloudflare Turnstile; the app sends its token when
+   `VITE_TURNSTILE_SITE_KEY` is set) and *Leaked password protection* (paid plans). Steps in
+   [security.md](security.md).
+
+Limits per account, the paid-read counts and account deletion are in
+[security.md](security.md).
 
 ## Moving a library saved in the browser
 

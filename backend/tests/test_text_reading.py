@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 from pydantic import SecretStr
 
+from app.api.deps import LOCAL_USER
 from app.pipeline.errors import PipelineError
 from app.providers.text_readers import (
     DailyCap,
@@ -159,6 +160,7 @@ def test_build_readers_from_settings() -> None:
 
 
 def test_gemini_is_capped_per_client() -> None:
+    from app.providers.budget import MemoryBudget
     from app.providers.text_readers import CappedReader, DailyCapPerKey
 
     class Fake:
@@ -169,7 +171,8 @@ def test_gemini_is_capped_per_client() -> None:
 
     cap = DailyCapPerKey(2)
     img = Image.new("RGB", (4, 4))
-    alice, bob = CappedReader(Fake(), cap, "1.1.1.1"), CappedReader(Fake(), cap, "2.2.2.2")
+    alice = CappedReader(Fake(), MemoryBudget(cap, "1.1.1.1"))
+    bob = CappedReader(Fake(), MemoryBudget(cap, "2.2.2.2"))
     assert asyncio.run(alice.read_markdown(img)) == "ok"
     assert asyncio.run(alice.read_markdown(img)) == "ok"
     with pytest.raises(PipelineError) as e:
@@ -182,6 +185,7 @@ def test_requests_get_gemini_capped_and_the_local_reader_untouched(tmp_path: Any
     from app.api.deps import Services
     from app.jobs import JobStore, RateLimiter
     from app.pipeline.run import Readers
+    from app.providers.budget import MemoryBudget
     from app.providers.text_readers import CappedReader
 
     local, gemini = SimpleNamespace(name="local_ocr"), SimpleNamespace(name="gemini")
@@ -191,9 +195,63 @@ def test_requests_get_gemini_capped_and_the_local_reader_untouched(tmp_path: Any
         RateLimiter("5/hour"),
         lambda: Readers(SimpleNamespace(), local, gemini),  # type: ignore[arg-type]
     )
-    readers = services.readers_for("1.1.1.1")
+    readers = services.readers_for("1.1.1.1", LOCAL_USER)
     assert readers.text is local
     assert isinstance(readers.fallback, CappedReader)
+    assert isinstance(readers.fallback.budget, MemoryBudget)
+
+
+def test_signed_in_users_paid_reads_are_counted_in_the_database(tmp_path: Any) -> None:
+    from app.api.deps import Services
+    from app.auth import SupabaseAuth, User
+    from app.jobs import JobStore, RateLimiter
+    from app.pipeline.run import Readers
+    from app.providers.budget import MemoryBudget, SupabaseBudget
+    from app.providers.text_readers import CappedReader
+
+    def services(budget: str) -> Services:
+        settings = Settings(
+            tmp_dir=str(tmp_path),
+            supabase_url="https://ref.supabase.co",
+            supabase_publishable_key="sb_publishable_x",
+            paid_read_budget=budget,  # type: ignore[arg-type]
+        )
+        return Services(
+            settings,
+            JobStore(str(tmp_path), 5),
+            RateLimiter("5/hour"),
+            lambda: Readers(SimpleNamespace(), SimpleNamespace(name="llamaparse")),  # type: ignore[arg-type]
+            auth=SupabaseAuth("https://ref.supabase.co", "sb_publishable_x"),
+        )
+
+    user = User(id="u1", token="tok")
+    text = services("database").readers_for("user:u1", user).text
+    assert isinstance(text, CappedReader) and isinstance(text.budget, SupabaseBudget)
+    assert text.budget.token == "tok"
+    text = services("memory").readers_for("user:u1", user).text
+    assert isinstance(text, CappedReader) and isinstance(text.budget, MemoryBudget)
+
+
+def test_database_budget_calls_take_paid_read_as_the_user() -> None:
+    from app.providers.budget import SupabaseBudget
+
+    seen: list[tuple[str, dict[str, str], dict[str, Any]]] = []
+    answers: list[tuple[int, Any]] = [(200, True), (200, False), (500, {"message": "x"})]
+
+    async def post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
+        seen.append((url, headers, body))
+        return answers.pop(0)
+
+    budget = SupabaseBudget("https://ref.supabase.co/", "sb_publishable_x", "tok", post=post)
+    assert asyncio.run(budget.take("llamaparse")) is True
+    assert asyncio.run(budget.take("llamaparse")) is False
+    with pytest.raises(PipelineError):  # fails closed when the count can't be checked
+        asyncio.run(budget.take("llamaparse"))
+    url, headers, body = seen[0]
+    assert url == "https://ref.supabase.co/rest/v1/rpc/take_paid_read"
+    assert headers["Authorization"] == "Bearer tok"
+    assert headers["apikey"] == "sb_publishable_x"
+    assert body == {"p_reader": "llamaparse"}
 
 
 def _llamaparse_api(
@@ -207,6 +265,8 @@ def _llamaparse_api(
         if request.method == "POST" and request.url.path == "/api/v2/parse/upload":
             return httpx.Response(200, json={"id": "job-1", "status": "PENDING"})
         if request.url.path == "/api/v2/parse/job-1":
+            if request.method == "DELETE":
+                return httpx.Response(200, json={"id": "job-1", "project_id": "p"})
             if request.url.params.get("expand") == "markdown":
                 return httpx.Response(200, json={"job": {"status": "COMPLETED"}, **result})
             return httpx.Response(200, json={"job": {"id": "job-1", "status": next(polls)}})
@@ -246,7 +306,24 @@ def test_llamaparse_reader_uploads_polls_and_reads_markdown() -> None:
         "version": "latest",
         "agentic_options": {"custom_prompt": "my prompt"},
     }
-    assert len(seen) == 5  # upload, 3 polls, result
+    assert len(seen) == 6  # upload, 3 polls, result, delete
+    assert seen[-1].method == "DELETE" and seen[-1].url.path == "/api/v2/parse/job-1"
+
+
+def test_llamaparse_jobs_are_deleted_even_when_reading_fails() -> None:
+    from app.providers.text_readers import LlamaParseReader
+
+    seen: list[httpx.Request] = []
+    reader = LlamaParseReader(
+        "k",
+        DailyCap(5),
+        base_url="https://llama.test",
+        poll_s=0,
+        transport=_llamaparse_api(["FAILED"], {}, seen),
+    )
+    with pytest.raises(PipelineError):
+        asyncio.run(reader.read_markdown(Image.new("RGB", (5, 5))))
+    assert [r.method for r in seen][-1] == "DELETE"
 
 
 def test_llamaparse_reader_failures() -> None:

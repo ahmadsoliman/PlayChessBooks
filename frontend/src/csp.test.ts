@@ -1,22 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import caddy from '../../deploy/Caddyfile?raw'
-import { CSP, cspFor } from '../csp.config'
+import { CSP, caddySnippet, cspFor, cspOptions } from '../csp.config'
+
+const directive = (csp: string, name: string) =>
+  csp.split('; ').find((d) => d.startsWith(`${name} `))
 
 describe('Content-Security-Policy', () => {
-  it('is the same in production (Caddy) and in vite preview (e2e)', () => {
-    expect(caddy).toContain(`Content-Security-Policy "${CSP}"`)
+  it('reaches Caddy from the build (the same policy as dist/_headers)', () => {
+    expect(caddy).toContain('import /etc/caddy/csp.caddy')
+    expect(caddy).not.toContain('Content-Security-Policy "')
+    expect(caddySnippet(CSP)).toBe(`header Content-Security-Policy "${CSP}"\n`)
   })
 
   it('allows no inline scripts and no eval', () => {
-    const script = CSP.split('; ').find((d) => d.startsWith('script-src'))
-    expect(script).toBe("script-src 'self' 'wasm-unsafe-eval'")
+    expect(directive(CSP, 'script-src')).toBe("script-src 'self' 'wasm-unsafe-eval'")
   })
 
-  it('allows the API origin when the API is on another host (Cloudflare Pages + Cloud Run)', () => {
-    const connect = cspFor('https://api.example.run.app/')
-      .split('; ')
-      .find((d) => d.startsWith('connect-src'))
-    expect(connect).toBe("connect-src 'self' https://api.example.run.app https://*.supabase.co")
+  it('allows only this app’s Supabase project and API', () => {
+    const csp = cspFor(
+      cspOptions({
+        VITE_API_BASE: 'https://api.example.run.app/',
+        VITE_SUPABASE_URL: 'https://abcdefgh.supabase.co',
+      }),
+    )
+    expect(directive(csp, 'connect-src')).toBe(
+      "connect-src 'self' https://api.example.run.app https://abcdefgh.supabase.co",
+    )
+    expect(directive(csp, 'frame-src')).toBeUndefined()
+  })
+
+  it('allows Cloudflare Turnstile only when a site key is set', () => {
+    const csp = cspFor(cspOptions({ VITE_TURNSTILE_SITE_KEY: '0x4AAA' }))
+    expect(directive(csp, 'script-src')).toBe(
+      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+    )
+    expect(directive(csp, 'frame-src')).toBe('frame-src https://challenges.cloudflare.com')
   })
 })

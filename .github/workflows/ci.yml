@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only token: CI only reads the code.
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -74,6 +78,22 @@ jobs:
       - run: cd frontend && npm ci
       - run: make schema
       - run: git diff --exit-code
+
+  backend-image:
+    name: backend image builds and starts as a non-root user
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build backend --tag pcb-backend
+      - name: The API answers /health
+        run: |
+          docker run -d --name api -p 8000:8000 -e AUTH_REQUIRED=false pcb-backend
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8000/api/v1/health; then echo; break; fi
+            sleep 1
+          done
+          test "$(docker exec api id -u)" != "0"
+          curl -fsS http://localhost:8000/api/v1/health
 
   spdx:
     runs-on: ubuntu-latest

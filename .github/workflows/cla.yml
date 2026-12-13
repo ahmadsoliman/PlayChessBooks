@@ -47,4 +47,5 @@ jobs:
           path-to-signatures: signatures/cla.json
           path-to-document: https://github.com/ahmadsoliman/playchessbooks/blob/main/CLA.md
           branch: cla-signatures
-          allowlist: ahmadsoliman,bot*,dependabot[bot]
+          # Bots only by their [bot] suffix: `bot*` would also skip any person named bot-something.
+          allowlist: ahmadsoliman,*[bot]
