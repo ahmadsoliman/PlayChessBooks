@@ -165,7 +165,10 @@ export function BookViewer({ initial }: { initial: Book }) {
     setBusy(region.id)
     setMessage(null)
     try {
-      const image = await cropRegion(open.doc, region.parts)
+      const [image, ...continuations] = await cropRegion(
+        open.doc,
+        positionOnly ? region.parts.slice(0, 1) : region.parts,
+      )
       const layers = new Map<number, PageTextLayer>()
       for (const part of region.parts) layers.set(part.page, await finder.textOf(part.page))
       const scanned = [...layers.values()].some((l) => looksScanned(l.runs))
@@ -175,6 +178,7 @@ export function BookViewer({ initial }: { initial: Book }) {
       setPendingImport({
         image,
         preview: URL.createObjectURL(image),
+        continuations,
         textLayer,
         groupId: book.groupId,
         origin: {

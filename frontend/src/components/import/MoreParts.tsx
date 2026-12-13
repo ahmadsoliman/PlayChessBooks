@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Where the lesson's text goes on (docs/split-lessons.md): the other parts of a PDF lesson,
+// or more photos. A new photo is checked for the text at its top (the end of the lesson,
+// before the next diagram or heading); that box is preselected for the reader to confirm.
+import { useEffect, useMemo, useState } from 'react'
+import { detectRegions, downscale, type PageBox } from '../../lib/api'
+import { cropImage, FULL, type Crop } from '../../lib/crop'
+import { BUTTON, PRIMARY_BUTTON } from './ImportFlow'
+import { PhotoCropper } from './PhotoCropper'
+
+/** A lesson and up to 5 more parts (backend MAX_CONTINUATIONS). */
+export const MAX_MORE = 5
+
+interface Props {
+  parts: Blob[]
+  /** Photos can take more parts here; a PDF lesson's parts come from the book viewer. */
+  canAdd: boolean
+  onChange: (parts: Blob[]) => void
+}
+
+interface Pending {
+  file: File
+  preview: string
+  /** Boxes still to confirm on this photo: the text at the top of each column. */
+  boxes: Crop[]
+  crop: Crop
+  finding: boolean
+}
+
+export function MoreParts({ parts, canAdd, onChange }: Props) {
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [busy, setBusy] = useState(false)
+  const thumbs = useMemo(() => parts.map((p) => URL.createObjectURL(p)), [parts])
+  useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs])
+  const shown = pending?.preview
+  useEffect(
+    () => () => {
+      if (shown) URL.revokeObjectURL(shown)
+    },
+    [shown],
+  )
+
+  if (!canAdd && parts.length === 0) return null
+
+  const choose = async (file: File) => {
+    const preview = URL.createObjectURL(file)
+    setPending({ file, preview, boxes: [], crop: FULL, finding: true })
+    let boxes: Crop[] = []
+    try {
+      const found = await detectRegions(await downscale(file))
+      const lead: PageBox[] = found.leadParts ?? (found.lead ? [found.lead] : [])
+      boxes = lead.map((b) => [...b] as Crop)
+    } catch {
+      // No preselection: the reader crops it by hand.
+    }
+    setPending((p) =>
+      p && p.file === file
+        ? { ...p, boxes: boxes.slice(1), crop: boxes[0] ?? FULL, finding: false }
+        : p,
+    )
+  }
+
+  const confirm = async () => {
+    if (!pending || busy) return
+    setBusy(true)
+    try {
+      const next = [...parts, await cropImage(pending.file, pending.crop)]
+      onChange(next)
+      // The text may go on in the next column of the same photo too.
+      if (pending.boxes.length && next.length < MAX_MORE)
+        setPending({ ...pending, crop: pending.boxes[0], boxes: pending.boxes.slice(1) })
+      else setPending(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-label="Where the lesson goes on" className="mt-4">
+      {parts.length > 0 && (
+        <>
+          <h3 className="text-sm font-semibold">
+            The text goes on in {parts.length} more {parts.length === 1 ? 'part' : 'parts'}
+          </h3>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {thumbs.map((url, i) => (
+              <li key={url} className="relative">
+                <img
+                  src={url}
+                  alt={`Part ${i + 2}`}
+                  className="h-24 rounded-md border border-line bg-white object-contain"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove part ${i + 2}`}
+                  onClick={() => onChange(parts.filter((_, k) => k !== i))}
+                  className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs text-canvas shadow-lift"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {pending ? (
+        <div className="mt-3 rounded-xl border border-line bg-surface p-3">
+          <p className="mb-2 text-sm text-ink-soft" aria-live="polite">
+            {pending.finding
+              ? 'Looking for where the text goes on…'
+              : 'Drag the yellow handles so only the rest of this lesson is inside.'}
+          </p>
+          <PhotoCropper
+            key={pending.preview}
+            src={pending.preview}
+            alt="Next page"
+            crop={pending.crop}
+            onChange={(crop) => setPending({ ...pending, crop })}
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              className={PRIMARY_BUTTON}
+              disabled={pending.finding || busy}
+              onClick={() => void confirm()}
+            >
+              Add this part
+            </button>
+            <button className={BUTTON} onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        canAdd &&
+        parts.length < MAX_MORE && (
+          <label className={`${BUTTON} mt-3 inline-block cursor-pointer`}>
+            The lesson goes on: add a photo
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="Next page photo"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void choose(f)
+              }}
+            />
+          </label>
+        )
+      )}
+    </section>
+  )
+}

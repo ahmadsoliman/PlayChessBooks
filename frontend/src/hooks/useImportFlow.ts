@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ApiError, downscale, readBoard, startExtract, waitForJob, type JobError } from '../lib/api'
 import type { EditorPosition } from '../lib/boardEdit'
 import { importReducer, START, type ImportPhase } from '../lib/importFlow'
@@ -20,6 +20,8 @@ export function useImportFlow(source: ImportSource) {
   const abort = useRef<AbortController | null>(null)
   const upload = useRef<{ for: Blob; blob: Blob } | null>(null)
   const lastReview = useRef<ImportPhase | null>(null)
+  /** Where the text goes on: the PDF region's other parts, or photos added in the review. */
+  const [more, setMore] = useState<Blob[]>(source.continuations ?? [])
   useEffect(() => {
     if (phase.kind === 'review') lastReview.current = phase
   }, [phase])
@@ -55,7 +57,14 @@ export function useImportFlow(source: ImportSource) {
     abort.current = ctrl
     dispatch({ type: 'readText' })
     try {
-      const jobId = await startExtract(await image(), 'figurine-wb', startFen, source.textLayer)
+      const continuations = await Promise.all(more.map(downscale))
+      const jobId = await startExtract(
+        await image(),
+        'figurine-wb',
+        startFen,
+        source.textLayer,
+        continuations,
+      )
       const job = await waitForJob(
         jobId,
         (j) => !ctrl.signal.aborted && dispatch({ type: 'step', step: j.step ?? null }),
@@ -106,6 +115,8 @@ export function useImportFlow(source: ImportSource) {
     readText,
     openBoard,
     cancel,
+    more,
+    setMore,
     edit: (position: EditorPosition) => dispatch({ type: 'edit', position }),
   }
 }

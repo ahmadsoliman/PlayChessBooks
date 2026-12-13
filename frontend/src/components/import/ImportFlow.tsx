@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The parts of the import flow (PRD §22.3, §24.4): position review, progress and errors.
 // The review page shows them for photos and for lessons cut out of a PDF alike.
+import type { ReactNode } from 'react'
 import { ERROR_HELP, type JobError, type JobStep } from '../../lib/api'
 import type { ImportPhase } from '../../lib/importFlow'
 import type { EditorPosition } from '../../lib/boardEdit'
@@ -26,10 +27,13 @@ export function ReviewStep({
   onEdit,
   onReadText,
   onOpen,
+  more,
 }: {
   phase: Extract<ImportPhase, { kind: 'review' }>
   preview: string
   positionOnly?: boolean
+  /** Shown under the photo: where the lesson's text goes on. */
+  more?: ReactNode
   onEdit: (p: EditorPosition) => void
   onReadText: (fen: string) => void
   onOpen: (fen: string, mode: 'explore' | 'play') => void
@@ -46,7 +50,12 @@ export function ReviewStep({
         value={phase.position}
         unsure={phase.unsure}
         onChange={onEdit}
-        extra={<BoardPhoto src={preview} box={phase.boardBox} />}
+        extra={
+          <>
+            <BoardPhoto src={preview} box={phase.boardBox} />
+            {more}
+          </>
+        }
         actions={(fen) =>
           positionOnly ? (
             <>
