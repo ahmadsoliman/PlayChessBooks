@@ -41,7 +41,7 @@ export function GuessBar() {
         role="status"
         data-testid="guess-bar"
       >
-        <span className="flex-1 text-sm">
+        <span className="min-w-0 flex-1 text-sm leading-snug">
           {miss ? (
             <>
               <strong>{feedback.played} isn't mentioned in the book.</strong> Guess again.
@@ -49,7 +49,7 @@ export function GuessBar() {
           ) : (
             <>
               <strong>Your guess:</strong> what does {side === 'white' ? 'White' : 'Black'} play
-              here? Make a move on the board.
+              here?<span className="hidden sm:inline"> Make a move on the board.</span>
             </>
           )}
           {from && (
@@ -92,7 +92,7 @@ export function GuessBar() {
       <div
         role="status"
         data-testid="side-line-bar"
-        className="flex flex-wrap items-center gap-2 border-t border-sky-300 bg-sky-50 px-4 py-3 text-sm"
+        className="flex flex-wrap items-center gap-2 border-t border-sky-300 bg-sky-50 px-3 py-2 text-sm lg:px-4 lg:py-3"
       >
         <span className="flex-1">
           {guessed && '✓ '}
@@ -116,7 +116,7 @@ export function GuessBar() {
   return (
     <div
       role="status"
-      className="flex items-center gap-3 border-t border-green-300 bg-green-50 px-4 py-3 text-sm"
+      className="flex items-center gap-3 border-t border-green-300 bg-green-50 px-3 py-2 text-sm lg:px-4 lg:py-3"
     >
       <span className="flex-1">✓ You found the book move {feedback.book}.</span>
       {tally}

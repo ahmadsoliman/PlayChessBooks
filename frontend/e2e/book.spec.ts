@@ -367,3 +367,38 @@ test('at the end of a book lesson, Next lesson takes the next one on the pages t
   const review = page.getByRole('region', { name: 'Check the board' })
   await expect(review.getByLabel('FEN')).toHaveValue(EXERCISE_FEN)
 })
+
+test('menus stay on screen on a narrow page', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+  const width = page.viewportSize()!.width
+  const onScreen = async (name: string) => {
+    const box = (await page.getByRole('dialog', { name }).boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+  }
+
+  // A border in the left column: its menu opens at the border's right edge.
+  await page.getByRole('button', { name: 'Draw a border' }).click()
+  const p1 = page.getByTestId('page-1')
+  await p1.scrollIntoViewIfNeeded()
+  const box = (await p1.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.04, box.y + box.height * 0.1)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: 'Lesson' })).toBeVisible()
+  await onScreen('Lesson')
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Remove this border' })
+    .click()
+
+  await page.getByRole('button', { name: /Bookmarks|Marks/ }).click()
+  await onScreen('Bookmarks')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Book ▾' }).click()
+  await onScreen('Book')
+})

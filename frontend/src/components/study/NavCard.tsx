@@ -98,7 +98,7 @@ function Card({
   return (
     <div
       data-testid={testId}
-      className={`flex flex-wrap items-center gap-2 border-t px-4 py-3 text-sm ${tones[tone]}`}
+      className={`flex flex-wrap items-center gap-2 border-t px-3 py-2 text-sm leading-snug lg:px-4 lg:py-3 ${tones[tone]}`}
     >
       {children}
     </div>
@@ -121,7 +121,7 @@ function Btn({
     <button
       onClick={onClick}
       {...previewProps(preview?.fenAfter, preview?.uci)}
-      className={`rounded-full px-3 py-1.5 font-medium ${
+      className={`rounded-full px-3 py-1 font-medium lg:py-1.5 ${
         primary
           ? 'bg-primary text-on-primary hover:bg-primary-hover'
           : 'border border-line bg-surface hover:bg-hover'

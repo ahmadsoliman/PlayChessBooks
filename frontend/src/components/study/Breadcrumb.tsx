@@ -16,7 +16,7 @@ export function Breadcrumb() {
   return (
     <nav
       aria-label="Variation path"
-      className="flex flex-wrap items-center gap-1 border-b border-line-soft bg-sunken px-4 py-2 text-sm"
+      className="flex flex-wrap items-center gap-1 border-b border-line-soft bg-sunken px-4 py-1.5 text-sm lg:py-2"
     >
       <button className="font-semibold hover:underline" onClick={() => goTo(tree.mainLine[0].id)}>
         Main

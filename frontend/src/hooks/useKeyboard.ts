@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react'
 import { useEngine } from '../store/engineStore'
 import { useShortcutsSheet } from '../store/shortcutsSheet'
 import { useLesson } from '../store/lessonStore'
+import { usePlay } from '../store/playStore'
 
 /** ← → ↑ ↓ Home End F E H ? (PRD §9). Ignored while typing in a form field. */
 export function useKeyboard() {
@@ -35,7 +36,17 @@ export function useKeyboard() {
         h: s.showHint,
         H: s.showHint,
       }
-      const action = always[e.key] ?? (s.mode === 'play' ? undefined : book[e.key])
+      // Play: the arrows look back through the game (read only).
+      const p = usePlay.getState()
+      const game: Record<string, () => void> = p.game
+        ? {
+            ArrowRight: () => p.viewStep(1),
+            ArrowLeft: () => p.viewStep(-1),
+            Home: () => p.viewAt(0),
+            End: () => p.viewAt(null),
+          }
+        : {}
+      const action = always[e.key] ?? (s.mode === 'play' ? game[e.key] : book[e.key])
       if (action) {
         e.preventDefault()
         action()

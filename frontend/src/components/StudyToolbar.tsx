@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useLesson } from '../store/lessonStore'
 
-/** Guess the move, auto-play and "Reveal all" (PRD §10.1, §10.3). */
-export function StudyToolbar() {
+/**
+ * Guess the move, auto-play and "Reveal all" (PRD §10.1, §10.3). Always shown on wide
+ * screens; on phones only while `open` (the "Study options" button above the text).
+ */
+export function StudyToolbar({ open }: { open: boolean }) {
   return (
-    <>
-      <details className="border-b border-line-soft lg:hidden">
-        <summary className="cursor-pointer px-4 py-1.5 text-sm font-medium text-ink-soft">
-          Study options
-        </summary>
-        <ToolbarItems />
-      </details>
-      <div className="hidden border-b border-line-soft lg:block">
-        <ToolbarItems />
-      </div>
-    </>
+    <div
+      id="study-options"
+      className={`border-b border-line-soft bg-sunken lg:block lg:bg-transparent ${open ? '' : 'hidden'}`}
+    >
+      <ToolbarItems />
+    </div>
   )
 }
 
@@ -31,7 +29,7 @@ function ToolbarItems() {
   const showIdeas = useLesson((s) => s.showIdeas)
   const setShowIdeas = useLesson((s) => s.setShowIdeas)
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-1.5 text-sm lg:py-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm">
       <label className="flex items-center gap-1.5">
         <input
           type="checkbox"

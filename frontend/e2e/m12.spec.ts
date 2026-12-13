@@ -159,7 +159,7 @@ test('Play opens a full game against the computer with graded levels', async ({ 
   await expect(page.getByTestId('play-setup')).toBeVisible()
   const slider = page.getByLabel('Computer strength')
   await slider.fill('0')
-  await expect(page.getByText('Computer strength: Beginner')).toBeVisible()
+  await expect(page.getByTestId('play-level')).toHaveText('Beginner')
   await page.getByRole('button', { name: 'Start game' }).click()
   await move(page, 'e2', 'e4')
   await expect(page.getByLabel('Game moves').locator('li')).toHaveCount(2, { timeout: 15000 })

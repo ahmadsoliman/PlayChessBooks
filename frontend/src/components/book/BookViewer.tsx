@@ -36,6 +36,7 @@ import { BookmarkList, BookmarkToggle, BookmarksMenu } from './Bookmarks'
 import { PageView, type RegionAction } from './PageView'
 import { useLessonFinder } from './useLessonFinder'
 import { usePageScroll } from './usePageScroll'
+import { keepInView } from '../../lib/keepInView'
 
 const NONE: BookRegion[] = []
 const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2]
@@ -382,7 +383,12 @@ export function BookViewer({ initial }: { initial: Book }) {
               Book ▾
             </button>
             {menu === 'book' && (
-              <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-line bg-surface p-3 text-sm shadow-lift">
+              <div
+                role="dialog"
+                aria-label="Book"
+                ref={keepInView}
+                className="absolute right-0 z-40 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-surface p-3 text-sm shadow-lift"
+              >
                 <label className="flex items-start gap-2">
                   <input
                     type="checkbox"

@@ -109,3 +109,25 @@ test('a finished game shows its result on the board, the eval bar and the engine
   await expect(page.getByTestId('engine-result')).toContainText('Checkmate')
   await expect(page.getByTestId('eval-bar')).toHaveAttribute('aria-valuenow', '100')
 })
+
+test('the game moves can be looked back at without replaying them', async ({ page }) => {
+  await page.goto('/lesson/sample')
+  await page.getByRole('tab', { name: 'Play vs computer' }).click()
+  await page.getByLabel('Computer strength').fill('0')
+  await page.getByRole('button', { name: 'Start game' }).click()
+  await clickSquare(page, 'd7', 'black')
+  await clickSquare(page, 'e7', 'black')
+  const moves = page.getByRole('list', { name: 'Game moves' })
+  await expect(moves.locator('li')).toHaveCount(2, { timeout: 15_000 })
+
+  // Back to the first move: the board shows it, the game is untouched.
+  await moves.getByRole('button', { name: /Ke7/ }).click()
+  await expect(moves.getByRole('button', { name: /Ke7/ })).toHaveAttribute('aria-current', 'step')
+  await expect(page.getByTestId('play-looking-back')).toBeVisible()
+  await page.getByRole('button', { name: 'Start (Home)' }).click()
+  await expect(page.getByTestId('play-looking-back')).toContainText('start position')
+  await expect(moves.locator('li')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Back to the game', exact: true }).click()
+  await expect(page.getByTestId('play-looking-back')).toHaveCount(0)
+  await expect(page.getByText('Your move.')).toBeVisible()
+})

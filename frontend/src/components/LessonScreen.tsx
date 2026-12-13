@@ -23,7 +23,7 @@ import { safeBack } from '../lib/openPosition'
 import { node } from '../lib/tree'
 import { currentFen, introHidden, useLesson, type Mode } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
-import { gameFen, usePlay } from '../store/playStore'
+import { shownFen, usePlay } from '../store/playStore'
 import { turnOf } from '../lib/position'
 import { Board } from './Board'
 import { EngineLines } from './EngineLines'
@@ -67,15 +67,20 @@ export function LessonScreen() {
   const game = usePlay((p) => p.game)
   const setupFen = usePlay((p) => p.setup?.startFen)
   const thinking = usePlay((p) => p.thinking)
+  const viewPly = usePlay((p) => p.viewPly)
   const playing = s.mode === 'play'
-  const fen = playing ? (game ? gameFen(game) : (setupFen ?? currentFen(s))) : currentFen(s)
+  const fen = playing
+    ? game
+      ? shownFen(game, viewPly)
+      : (setupFen ?? currentFen(s))
+    : currentFen(s)
   const lastMove = playing
-    ? game?.moves.at(-1)?.uci
+    ? game?.moves[(viewPly ?? game.moves.length) - 1]?.uci
     : s.temp?.moves.length
       ? s.temp.moves[s.temp.moves.length - 1].uci
       : cur.uci || undefined
   const movableColor = playing
-    ? game && !game.result && !thinking && turnOf(fen) === game.userColor
+    ? game && !game.result && !thinking && viewPly === null && turnOf(fen) === game.userColor
       ? game.userColor
       : null
     : 'both'
@@ -84,6 +89,7 @@ export function LessonScreen() {
   useAnalysis(fen, !!result)
   const engineLines = useEngine((e) => (e.enabled && e.fen === fen && !result ? e.lines : null))
   const [textExpanded, setTextExpanded] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
 
   const shapes = useMemo<DrawShape[]>(() => {
     const out: DrawShape[] = []
@@ -260,7 +266,7 @@ export function LessonScreen() {
         <section
           aria-label="Board"
           className={`mx-auto w-full shrink-0 px-2 pt-2 transition-[max-width] duration-300 lg:mx-0 lg:w-[min(calc(100dvh-10rem),58vw)] lg:p-0 ${
-            textExpanded ? 'max-w-[38dvh]' : 'max-w-[min(100vw,50dvh)]'
+            textExpanded ? 'max-w-[30dvh]' : 'max-w-[min(100vw,44dvh)]'
           } lg:max-w-none`}
         >
           <div className="flex">
@@ -284,24 +290,46 @@ export function LessonScreen() {
           aria-label={
             s.mode === 'study' ? "Author's explanation" : playing ? 'Play vs computer' : 'Explore'
           }
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-t-2xl border-t border-line bg-surface shadow-lift lg:overflow-hidden lg:rounded-2xl lg:border"
+          className={`flex min-h-0 flex-1 flex-col overflow-y-auto rounded-t-2xl border-t border-line bg-surface shadow-lift lg:overflow-hidden lg:rounded-2xl lg:border ${
+            // The game setup is short: its card fits it rather than filling the column.
+            playing && !game ? 'lg:w-[27rem] lg:flex-none lg:self-start' : ''
+          }`}
         >
-          <button
-            className="flex items-center justify-center pt-1.5 pb-0.5 text-xs font-medium text-ink-faint lg:hidden"
-            onClick={() => setTextExpanded((v) => !v)}
-            aria-expanded={textExpanded}
-          >
-            <span aria-hidden="true" className="mr-2 h-1 w-9 rounded-full bg-line" />
-            {textExpanded ? 'Bigger board' : 'More text'}
-          </button>
+          {/* Phones: one slim row for the sheet's handle and the study options. */}
+          <div className="flex items-center border-b border-line-soft text-xs font-medium text-ink-soft lg:hidden">
+            {s.mode === 'study' && (
+              <button
+                className="flex items-center gap-1 px-4 py-2"
+                aria-expanded={optionsOpen}
+                aria-controls="study-options"
+                onClick={() => setOptionsOpen((v) => !v)}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`transition-transform ${optionsOpen ? 'rotate-90' : ''}`}
+                >
+                  ▸
+                </span>
+                Study options
+              </button>
+            )}
+            <button
+              className="ml-auto flex items-center gap-2 px-4 py-2"
+              onClick={() => setTextExpanded((v) => !v)}
+              aria-expanded={textExpanded}
+            >
+              <span aria-hidden="true" className="h-1 w-8 rounded-full bg-line-strong" />
+              {textExpanded ? 'Bigger board' : 'More text'}
+            </button>
+          </div>
           {/* Explore shows the result after its moves (ExplorePanel). */}
           {result && s.mode === 'study' && <GameEndNotice result={result} fen={fen} />}
           <EngineLines fen={fen} result={result} />
           {!playing && <ReadingNotes />}
-          {s.mode === 'study' && <StudyToolbar />}
+          {s.mode === 'study' && <StudyToolbar open={optionsOpen} />}
           {/* On a short phone the toolbars above can fill the sheet; the text keeps room for a
               few lines and the sheet scrolls instead. */}
-          <div className="min-h-36 flex-1 lg:min-h-0">
+          <div className="min-h-40 flex-1 lg:min-h-0">
             {s.mode === 'study' ? <StudyPanel /> : playing ? <PlayPanel /> : <ExplorePanel />}
           </div>
         </section>

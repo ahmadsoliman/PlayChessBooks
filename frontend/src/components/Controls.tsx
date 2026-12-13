@@ -11,15 +11,16 @@ import { usePlay } from '../store/playStore'
  * fen is the position on the board; over hides the turn when the game has ended.
  */
 export function Controls({ fen, over }: { fen: string; over: boolean }) {
+  // Phones: one row (turn disc, moves, restart) to leave room for the text below.
+  // Wide screens: the turn and "Restart lesson" on a row above the moves.
   return (
-    <>
+    <div className="flex items-center gap-1 pt-1 pb-1 lg:flex-wrap lg:justify-between lg:gap-2 lg:pt-2 lg:pb-0">
       <BoardStatus fen={fen} over={over} />
-      <NavBar />
-    </>
+    </div>
   )
 }
 
-/** Whose move it is, and "Restart lesson". */
+/** Whose move it is, "Restart lesson", and the move buttons. */
 function BoardStatus({ fen, over }: { fen: string; over: boolean }) {
   const s = useLesson()
   const waiting = awaitingGuess(s)
@@ -36,13 +37,14 @@ function BoardStatus({ fen, over }: { fen: string; over: boolean }) {
         : null
   const canRestart = s.mode !== 'play' && !!s.tree?.root.children.length
   return (
-    <div className="flex min-h-8 items-center justify-between gap-2 pt-2 text-sm">
+    <>
       {over ? (
-        <span />
+        <span className="w-2 lg:w-auto" />
       ) : (
         <span
           data-testid="turn"
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium ${
+          title={`${name} to move${who ? ` · ${who}` : ''}`}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full p-1.5 text-sm font-medium lg:px-2.5 lg:py-0.5 ${
             waiting ? 'bg-marker text-on-marker' : 'text-ink-soft'
           }`}
         >
@@ -52,31 +54,32 @@ function BoardStatus({ fen, over }: { fen: string; over: boolean }) {
               side === 'white' ? 'bg-white' : 'bg-neutral-900'
             }`}
           />
-          {name} to move
-          {who && <span className="font-normal opacity-80">{`· ${who}`}</span>}
+          <span className="sr-only lg:not-sr-only">
+            {name} to move
+            {who && <span className="font-normal opacity-80">{` · ${who}`}</span>}
+          </span>
         </span>
       )}
       {canRestart && (
         <button
           onClick={s.restart}
-          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium text-ink-soft hover:bg-hover hover:text-ink"
+          aria-label="Restart lesson"
+          className="order-last inline-flex h-10 w-8 shrink-0 items-center justify-center gap-1 rounded-full text-lg font-medium text-ink-soft hover:bg-hover hover:text-ink lg:order-none lg:h-auto lg:w-auto lg:px-2.5 lg:py-0.5 lg:text-sm"
           title="Back to the first move, with the author's text hidden again"
         >
-          <span aria-hidden="true">↺</span> Restart lesson
+          <span aria-hidden="true">↺</span>
+          <span className="hidden lg:inline">Restart lesson</span>
         </button>
       )}
-    </div>
+      <div className="min-w-0 flex-1 lg:basis-full">
+        <NavBar />
+      </div>
+    </>
   )
 }
 
 function NavBar() {
-  const s = useLesson()
-  const tree = s.tree!
-  const cur = node(tree, s.currentId)
-  const atStart = cur === tree.root && !s.temp
-  // Guess the move: the next move is the user's to find, so it can't be stepped to.
-  const atEnd = !cur.children.length || !!s.temp || awaitingGuess(s)
-  const swipeX = useRef<number | null>(null)
+  const mode = useLesson((s) => s.mode)
   const engineOn = useEngine((e) => e.enabled)
   const toggleEngine = useEngine((e) => e.toggle)
   const engineButton = (
@@ -88,20 +91,63 @@ function NavBar() {
       ⚙︎
     </NavButton>
   )
-  if (s.mode === 'play') {
-    return (
-      <div className="flex items-center justify-center gap-1 pb-2">
-        <NavButton label="Flip board (F)" onClick={s.flip}>
-          ⇅
-        </NavButton>
-        {engineButton}
-      </div>
-    )
-  }
+  return mode === 'play' ? (
+    <PlayNav engineButton={engineButton} />
+  ) : (
+    <BookNav engineButton={engineButton} />
+  )
+}
 
+/** Play: step back through the game (read only), flip and engine. */
+function PlayNav({ engineButton }: { engineButton: React.ReactNode }) {
+  const flip = useLesson((s) => s.flip)
+  const game = usePlay((p) => p.game)
+  const viewPly = usePlay((p) => p.viewPly)
+  const { viewAt, viewStep } = usePlay.getState()
+  const plies = game?.moves.length ?? 0
+  const at = viewPly ?? plies
+  return (
+    <div className="flex items-center justify-center gap-0 sm:gap-1 lg:pb-2">
+      {game && (
+        <>
+          <NavButton label="Start (Home)" onClick={() => viewAt(0)} disabled={at === 0}>
+            ⇤
+          </NavButton>
+          <NavButton label="Previous move (←)" onClick={() => viewStep(-1)} disabled={at === 0}>
+            ‹
+          </NavButton>
+          <NavButton label="Next move (→)" onClick={() => viewStep(1)} disabled={at === plies}>
+            ›
+          </NavButton>
+          <NavButton
+            label="Back to the game (End)"
+            onClick={() => viewAt(null)}
+            disabled={at === plies}
+          >
+            ⇥
+          </NavButton>
+          <span className="mx-0.5 h-6 w-px bg-line sm:mx-1" />
+        </>
+      )}
+      <NavButton label="Flip board (F)" onClick={flip}>
+        ⇅
+      </NavButton>
+      {engineButton}
+    </div>
+  )
+}
+
+function BookNav({ engineButton }: { engineButton: React.ReactNode }) {
+  const s = useLesson()
+  const tree = s.tree!
+  const cur = node(tree, s.currentId)
+  const atStart = cur === tree.root && !s.temp
+  // Guess the move: the next move is the user's to find, so it can't be stepped to.
+  const atEnd = !cur.children.length || !!s.temp || awaitingGuess(s)
+  const swipeX = useRef<number | null>(null)
   return (
     <div
-      className="flex touch-pan-y items-center justify-center gap-0 pb-2 select-none sm:gap-1"
+      className="flex touch-pan-y items-center justify-center gap-0 select-none sm:gap-1 lg:pb-2"
       onPointerDown={(e) => {
         if (e.pointerType !== 'mouse') swipeX.current = e.clientX
       }}
@@ -149,12 +195,11 @@ function NavBar() {
           usePlay.getState().openSetup(currentFen(s), s.temp ? null : s.currentId)
           s.setMode('play')
         }}
-        className="ml-1 shrink-0 rounded-full border border-line-strong px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-hover"
+        className="ml-1 hidden shrink-0 rounded-full border border-line-strong px-3.5 py-2 lg:inline-block text-sm font-semibold whitespace-nowrap text-ink hover:bg-hover"
         title="Play this position against the computer"
         aria-label="Play from here"
       >
-        <span className="sm:hidden">Play</span>
-        <span className="hidden sm:inline">Play from here</span>
+        Play from here
       </button>
     </div>
   )
@@ -190,7 +235,7 @@ function NavButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-11 w-9 items-center justify-center rounded-full text-2xl text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:w-11"
+      className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-2xl text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:h-11 sm:w-11"
     >
       {children}
     </button>
