@@ -21,6 +21,14 @@ export interface PlayState {
   /** Settings for the next game. */
   setup: { startFen: string; bookNodeId: string | null; userColor: Color; level: number } | null
   thinking: boolean
+  /**
+   * Looking back through the game: how many of its moves the board shows (0 = the start).
+   * Null shows the game as it stands. Read only: nothing can be played from an earlier move.
+   */
+  viewPly: number | null
+  /** Show the position after `ply` moves; the last move (or beyond) goes back to the game. */
+  viewAt: (ply: number | null) => void
+  viewStep: (delta: number) => void
   openSetup: (startFen: string, bookNodeId: string | null) => void
   updateSetup: (s: Partial<NonNullable<PlayState['setup']>>) => void
   start: () => void
@@ -40,6 +48,12 @@ const getOpponent = () => (opponent ??= new EngineWorker())
 
 export function gameFen(g: Game): string {
   return g.moves.length ? g.moves[g.moves.length - 1].fen : g.startFen
+}
+
+/** The position the board shows: the game now, or an earlier move while looking back. */
+export function shownFen(g: Game, viewPly: number | null): string {
+  if (viewPly === null) return gameFen(g)
+  return viewPly ? g.moves[viewPly - 1].fen : g.startFen
 }
 
 export const usePlay = create<PlayState>()((set, get) => {
@@ -70,7 +84,7 @@ export const usePlay = create<PlayState>()((set, get) => {
     const played = playUci(gameFen(g), uci)
     if (!played) return false
     const moves = [...g.moves, played]
-    set({ game: { ...g, moves, result: gameResult(g.startFen, moves) } })
+    set({ game: { ...g, moves, result: gameResult(g.startFen, moves) }, viewPly: null })
     return true
   }
 
@@ -78,10 +92,25 @@ export const usePlay = create<PlayState>()((set, get) => {
     game: null,
     setup: null,
     thinking: false,
+    viewPly: null,
+
+    viewAt: (ply) => {
+      const g = get().game
+      if (!g) return
+      set({ viewPly: ply === null || ply >= g.moves.length ? null : Math.max(0, ply) })
+    },
+
+    viewStep: (delta) => {
+      const g = get().game
+      if (!g) return
+      const at = get().viewPly ?? g.moves.length
+      get().viewAt(at + delta)
+    },
 
     openSetup: (startFen, bookNodeId) =>
       set((s) => ({
         game: null,
+        viewPly: null,
         setup: {
           startFen,
           bookNodeId,
@@ -104,6 +133,7 @@ export const usePlay = create<PlayState>()((set, get) => {
           bookNodeId: s.bookNodeId,
           result: null,
         },
+        viewPly: null,
       })
       void maybeComputerMove()
     },
@@ -124,7 +154,7 @@ export const usePlay = create<PlayState>()((set, get) => {
       do moves.pop()
       while (moves.length && turnOf(moves[moves.length - 1].fen) !== g.userColor)
       const fen = moves.length ? moves[moves.length - 1].fen : g.startFen
-      set({ game: { ...g, moves, result: null }, thinking: false })
+      set({ game: { ...g, moves, result: null }, thinking: false, viewPly: null })
       if (turnOf(fen) !== g.userColor) void maybeComputerMove()
     },
 
@@ -152,7 +182,7 @@ export const usePlay = create<PlayState>()((set, get) => {
 
     close: () => {
       opponent?.stop()
-      set({ game: null, thinking: false })
+      set({ game: null, thinking: false, viewPly: null })
     },
   }
 })

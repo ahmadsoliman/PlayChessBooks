@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { saveUserMoves } from '../hooks/useSaveUserMoves'
 import { useAuth } from '../lib/auth'
 import { copyText } from '../lib/clipboard'
+import { keepInView } from '../lib/keepInView'
 import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
 import { navigate } from '../lib/router'
@@ -27,14 +28,23 @@ export function LessonMenu() {
   const signedIn = useAuth().status === 'signedIn'
   const inMemory = lesson.id === SAMPLE_ID || lesson.id === UNSAVED_ID || lesson.id === SHARED_ID
   return (
-    <details className="relative text-sm">
+    <details
+      className="relative text-sm"
+      onToggle={(e) => {
+        const d = e.currentTarget
+        if (d.open) keepInView(d.querySelector<HTMLElement>('[data-menu]'))
+      }}
+    >
       <summary
         aria-label="Lesson menu"
         className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-lg leading-none text-ink-soft hover:bg-hover hover:text-ink"
       >
         ⋯
       </summary>
-      <div className="absolute right-0 z-40 mt-1 flex w-56 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 shadow-float">
+      <div
+        data-menu
+        className="absolute right-0 z-40 mt-1 flex w-56 flex-col items-stretch rounded-xl border border-line bg-surface p-1.5 shadow-float"
+      >
         <button
           className="rounded-lg px-2.5 py-2 text-left hover:bg-hover"
           onClick={async () => {

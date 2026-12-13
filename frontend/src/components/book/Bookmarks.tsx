@@ -2,6 +2,7 @@
 // Page bookmarks in the book viewer: one tap marks the page being read; the list jumps back.
 // They're kept with the book in the user's library (lib/books.ts).
 import { useEffect, useRef } from 'react'
+import { keepInView } from '../../lib/keepInView'
 
 const ICON_BUTTON =
   'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-hover hover:text-ink'
@@ -148,6 +149,7 @@ export function BookmarksMenu({
       {open && (
         <div
           role="dialog"
+          ref={keepInView}
           aria-label="Bookmarks"
           className="absolute right-0 z-40 mt-1 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
         >

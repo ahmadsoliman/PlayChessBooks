@@ -39,8 +39,8 @@ export function StudyPanel() {
               <CommentBlocks blocks={lesson.intro} />
             </section>
           ) : (
-            <div className="my-4 rounded-2xl border-2 border-dashed border-line p-5 text-center font-sans">
-              <p className="mb-3 text-sm text-ink-soft">
+            <div className="my-3 rounded-2xl border-2 border-dashed border-line p-3 text-center font-sans lg:my-4 lg:p-5">
+              <p className="mb-2 text-sm text-ink-soft lg:mb-3">
                 Look at the position first. What would you play?
               </p>
               <button

@@ -18,8 +18,11 @@ export function useGameEnd(): GameResult | null {
   const temp = useLesson((s) => s.temp)
   const game = usePlay((p) => p.game)
   const setupFen = usePlay((p) => p.setup?.startFen)
+  const looking = usePlay((p) => p.viewPly !== null)
   return useMemo(() => {
     if (mode === 'play') {
+      // Looking back at an earlier move of the game: that position hasn't ended anything.
+      if (game && looking) return null
       if (game)
         return game.result ?? positionResult([game.startFen, ...game.moves.map((m) => m.fen)])
       if (setupFen) return positionResult([setupFen])
@@ -29,5 +32,5 @@ export function useGameEnd(): GameResult | null {
     const fens = [tree.root.fenAfter, ...pathTo(tree, base).map((n) => n.fenAfter)]
     if (temp) fens.push(...temp.moves.map((m) => m.fen))
     return positionResult(fens)
-  }, [mode, tree, currentId, temp, game, setupFen])
+  }, [mode, tree, currentId, temp, game, setupFen, looking])
 }

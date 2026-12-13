@@ -22,57 +22,110 @@ function Setup() {
   if (!setup) return null
   const toMove = turnOf(setup.startFen) === 'white' ? 'White' : 'Black'
   return (
-    <div className="space-y-4" data-testid="play-setup">
-      <p className="text-sm text-ink-soft">
-        Play this position against Stockfish. There is no score: turn the engine on during or after
-        the game to judge your moves yourself. {toMove} is to move.
-      </p>
-      <fieldset>
-        <legend className="mb-1 text-sm font-semibold">You play</legend>
-        <div className="flex gap-2">
-          {(['white', 'black'] as const).map((c) => (
-            <label
-              key={c}
-              className={`flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 transition-colors ${
-                setup.userColor === c
-                  ? 'border-marker bg-marker text-on-marker'
-                  : 'border-line hover:bg-hover'
-              }`}
-            >
-              <input
-                type="radio"
-                name="side"
-                checked={setup.userColor === c}
-                onChange={() => updateSetup({ userColor: c })}
-              />
-              {c === 'white' ? 'White' : 'Black'}
-            </label>
-          ))}
+    <div className="flex justify-center">
+      <div className="w-full max-w-md space-y-5 lg:max-w-none lg:p-2" data-testid="play-setup">
+        <div>
+          <h2 className="font-book text-xl font-semibold tracking-tight">Play this position</h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            {toMove} is to move. There is no score: turn the engine on during or after the game to
+            judge your moves.
+          </p>
         </div>
-      </fieldset>
-      <label className="block">
-        <span className="mb-1 block text-sm font-semibold">
-          Computer strength: {LEVELS[setup.level].label}
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={LEVELS.length - 1}
-          value={setup.level}
-          onChange={(e) => updateSetup({ level: Number(e.target.value) })}
-          className="w-full"
-          aria-label="Computer strength"
-        />
-      </label>
-      <button
-        onClick={() => {
-          useLesson.setState({ orientation: setup.userColor })
-          start()
-        }}
-        className="rounded-full bg-primary font-semibold px-4 py-2 text-on-primary hover:bg-primary-hover"
-      >
-        Start game
-      </button>
+
+        <fieldset>
+          <legend className="mb-2 text-xs font-semibold tracking-wide text-ink-faint uppercase">
+            You play
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(['white', 'black'] as const).map((c) => {
+              const on = setup.userColor === c
+              const name = c === 'white' ? 'White' : 'Black'
+              return (
+                <label
+                  key={c}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-2.5 transition-colors ${
+                    on
+                      ? 'border-marker bg-marker/15'
+                      : 'border-line hover:border-line-strong hover:bg-hover'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-strong text-2xl leading-none ${
+                      c === 'white' ? 'bg-white text-neutral-900' : 'bg-neutral-900 text-white'
+                    }`}
+                  >
+                    ♚
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{name}</span>
+                    <span className="block text-xs text-ink-soft">
+                      {c === turnOf(setup.startFen) ? 'Moves first' : 'Moves second'}
+                    </span>
+                  </span>
+                  <input
+                    type="radio"
+                    name="side"
+                    checked={on}
+                    onChange={() => updateSetup({ userColor: c })}
+                    className="accent-[var(--primary)]"
+                  />
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+
+        <div>
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <label
+              htmlFor="play-strength"
+              className="text-xs font-semibold tracking-wide text-ink-faint uppercase"
+            >
+              Computer strength
+            </label>
+            <span
+              className="rounded-full bg-marker px-2.5 py-0.5 text-sm font-semibold text-on-marker"
+              data-testid="play-level"
+            >
+              {LEVELS[setup.level].label}
+            </span>
+          </div>
+          <input
+            id="play-strength"
+            type="range"
+            min={0}
+            max={LEVELS.length - 1}
+            value={setup.level}
+            onChange={(e) => updateSetup({ level: Number(e.target.value) })}
+            className="w-full accent-[var(--primary)]"
+            aria-label="Computer strength"
+            aria-valuetext={LEVELS[setup.level].label}
+          />
+          <div aria-hidden="true" className="mt-1 flex justify-between px-[7px]">
+            {LEVELS.map((l, i) => (
+              <span
+                key={l.label}
+                className={`h-1.5 w-1.5 rounded-full ${i <= setup.level ? 'bg-primary' : 'bg-line'}`}
+              />
+            ))}
+          </div>
+          <div className="mt-1 flex justify-between text-xs text-ink-faint">
+            <span>{LEVELS[0].label}</span>
+            <span>{LEVELS[LEVELS.length - 1].label}</span>
+          </div>
+        </div>
+
+        <button
+          onClick={() => {
+            useLesson.setState({ orientation: setup.userColor })
+            start()
+          }}
+          className="w-full rounded-full bg-primary px-4 py-2.5 font-semibold text-on-primary hover:bg-primary-hover"
+        >
+          Start game
+        </button>
+      </div>
     </div>
   )
 }
@@ -80,7 +133,8 @@ function Setup() {
 function GameView() {
   const game = usePlay((s) => s.game)!
   const thinking = usePlay((s) => s.thinking)
-  const { takeBack, resign, playAgain, switchSides, close } = usePlay.getState()
+  const viewPly = usePlay((s) => s.viewPly)
+  const { takeBack, resign, playAgain, switchSides, close, viewAt } = usePlay.getState()
   const tree = useLesson((s) => s.tree)
   const lesson = useLesson((s) => s.lesson)
   const engineOn = useEngine((s) => s.enabled)
@@ -142,29 +196,60 @@ function GameView() {
               ? 'Your move.'
               : ''}
       </p>
-      <ol className="flex flex-wrap gap-x-2 gap-y-1 font-mono text-sm" aria-label="Game moves">
+      <ol className="flex flex-wrap items-center gap-y-1 text-sm" aria-label="Game moves">
         {game.moves.map((m, i) => {
           const before = i === 0 ? game.startFen : game.moves[i - 1].fen
           const white = turnOf(before) === 'white'
           const num = Number(before.split(' ')[5])
+          const current = i + 1 === (viewPly ?? game.moves.length)
           return (
-            <li key={i} className="flex items-center" {...previewProps(m.fen, m.uci)}>
+            <li key={i} className="flex items-center">
               {(white || i === 0) && (
-                <span className="mr-1 text-ink-faint">
+                <span className="mr-0.5 ml-1.5 text-ink-faint first:ml-0">
                   {num}
                   {white ? '.' : '...'}
                 </span>
               )}
-              {m.san}
-              {i < bookPlies && (
-                <span className="ml-0.5 text-xs" title="Book move" aria-label="book move">
-                  📖
-                </span>
-              )}
+              <button
+                onClick={() => viewAt(i + 1)}
+                {...previewProps(m.fen, m.uci)}
+                aria-current={current ? 'step' : undefined}
+                title={`Look at the position after ${m.san}`}
+                className={`rounded px-1 py-0.5 font-semibold whitespace-nowrap transition-colors hover:bg-hover ${
+                  current
+                    ? 'bg-marker text-on-marker shadow-[0_0_0_2px_var(--marker)] hover:bg-marker'
+                    : ''
+                }`}
+              >
+                {m.san}
+                {i < bookPlies && (
+                  <span className="ml-0.5 text-xs" title="Book move" aria-label="book move">
+                    📖
+                  </span>
+                )}
+              </button>
             </li>
           )
         })}
       </ol>
+      {viewPly !== null && (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-sm"
+          role="status"
+          data-testid="play-looking-back"
+        >
+          <span className="flex-1">
+            {viewPly === 0 ? 'Looking at the start position.' : 'Looking back at an earlier move.'}{' '}
+            {!game.result && 'The game waits for you.'}
+          </span>
+          <button
+            onClick={() => viewAt(null)}
+            className="rounded-full bg-primary px-3 py-1 font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Back to the game
+          </button>
+        </div>
+      )}
       {!game.result && (
         <div className="flex gap-2">
           <button

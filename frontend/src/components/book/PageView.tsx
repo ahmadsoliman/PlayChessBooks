@@ -2,12 +2,14 @@
 // One page of a PDF book with a border around each lesson on it (PRD §24.2).
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { PageBox } from '../../lib/api'
+import { keepInView } from '../../lib/keepInView'
 import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import type { PageStatus } from './useLessonFinder'
 
-/** Stable ref callback: brings the region menu into view once, when it opens. */
+/** Stable ref callback: keeps the region menu on screen and brings it into view once. */
 function revealMenu(el: HTMLDivElement | null) {
+  keepInView(el)
   el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 export const MENU_BUTTON =

@@ -168,11 +168,21 @@ export function StopMark() {
   )
 }
 
+/**
+ * A line of moves with its comments. Its own moves run on like a book paragraph; each
+ * alternative to one of them starts on a new line, indented under the move it replaces,
+ * and the line goes on below it.
+ */
 export function InlineLine({ start, depth }: { start: MoveNode; depth: number }) {
   const tree = useLesson((s) => s.tree)!
   const lesson = useLesson((s) => s.lesson)!
   const stops = useMemo(() => noteNodeIds(lesson), [lesson])
-  const items: React.ReactNode[] = []
+  const rows: React.ReactNode[] = []
+  let items: React.ReactNode[] = []
+  const flush = (key: string) => {
+    if (items.length) rows.push(<div key={`${key}-run`}>{items}</div>)
+    items = []
+  }
   let n: MoveNode | undefined = start
   let needNumber = true
   while (n) {
@@ -196,20 +206,25 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
       parent.children[0] === cur &&
       parent.children.length > 1
     ) {
+      flush(cur.id)
+      const d = (depth + 1) % DEPTH_TEXT.length
       for (const alt of parent.children.slice(1)) {
-        items.push(
-          <span key={`${alt.id}-alt`} className={DEPTH_TEXT[(depth + 1) % DEPTH_TEXT.length]}>
-            {' ('}
+        rows.push(
+          <div
+            key={`${alt.id}-alt`}
+            data-line={alt.id}
+            className={`my-0.5 ml-1 border-l-2 pl-2.5 ${DEPTH_BORDER[d]} ${DEPTH_TEXT[d]}`}
+          >
             <InlineLine start={alt} depth={depth + 1} />
-            {') '}
-          </span>,
+          </div>,
         )
       }
       needNumber = true
     }
     n = cur.children[0]
   }
-  return <>{items}</>
+  flush('end')
+  return <>{rows}</>
 }
 
 /** One alternative to a main-line move, shown as an indented paragraph. */
