@@ -64,7 +64,8 @@ const TOOLS: { to: string; label: string; title?: string }[] = [
 
 /**
  * Header of the library, import, set up and about screens. Signed in, it links the app's
- * tools; the landing page (`landing`) and signed-out screens show none of them.
+ * tools; signed-out screens show none of them. The landing page (`landing`) links only the
+ * Library, and only when signed in.
  */
 export function TopBar({ children, landing = false }: { children?: ReactNode; landing?: boolean }) {
   const signedIn = useAuth().status === 'signedIn'
@@ -75,6 +76,11 @@ export function TopBar({ children, landing = false }: { children?: ReactNode; la
         <Logo compact />
         <nav className="ml-auto flex items-center gap-0.5" aria-label="Main">
           {children}
+          {signedIn && landing && (
+            <Link to="/library" className={NAV_LINK}>
+              Library
+            </Link>
+          )}
           {tools && (
             <>
               <div className="hidden items-center gap-0.5 md:flex" data-testid="nav-tools">
