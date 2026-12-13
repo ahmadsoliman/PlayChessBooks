@@ -37,15 +37,17 @@ class Score:
     first_note: float  # where the first unread move is in the page text; inf: none
     notes: int
     moves: int  # moves read, in every line
+    main: int  # moves on the main line
 
     def better_than(self, other: Score) -> bool:
         """The first unread move comes later in the page (a misread move turns the rest of
         its line into text, so a fix often uncovers the next misread one), or the same one
-        with fewer notes or more moves. Never with fewer moves: unbolding a misread move
-        "fixes" its note but turns the rest of the game into text."""
+        with fewer notes or more moves. Never with fewer moves or a shorter main line:
+        unbolding a misread move "fixes" its note but turns the rest of the game into text
+        or a side line."""
         if self.no_main_line != other.no_main_line:
             return not self.no_main_line
-        if self.moves < other.moves:
+        if self.moves < other.moves or self.main < other.main:
             return False
         if self.first_note != other.first_note:
             return self.first_note > other.first_note
@@ -57,10 +59,11 @@ def score(fen: str, doc: NormalizedText) -> Score:
         result = parse_notation(fen, doc, strict=False)
     except Exception:  # noqa: BLE001 - a candidate that crashes the parser is just worse
         log.debug("merge candidate failed to parse", exc_info=True)
-        return Score(True, 0, 1_000, 0)
+        return Score(True, 0, 1_000, 0, 0)
     no_main = any(n.kind == "noMainLine" for n in result.notes)
     first = min((n.at if n.at is not None else 0 for n in result.notes), default=math.inf)
-    return Score(no_main, first, len(result.notes), _count(result.game))
+    main = sum(1 for _ in result.game.mainline_moves())
+    return Score(no_main, first, len(result.notes), _count(result.game), main)
 
 
 def _count(node: chess.pgn.GameNode) -> int:
@@ -102,16 +105,81 @@ def _key(word: Word) -> str:
     return f"{text}|{int(word[1])}"
 
 
-def merge_readings(fen: str, base: NormalizedText, other: NormalizedText) -> NormalizedText:
+_MOVE_WORD = re.compile(
+    r"^\(?(?:\d+\.*)?"
+    r"(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=?[QRBN])?)"
+    r"[+#]?[!?]*[),.;:]*$"
+)
+
+
+_EDGES = re.compile(r"^(\(?)(.*?)([),.;:]*)$")
+
+
+def _with_punctuation(new: str, old: str) -> str:
+    """`new`'s move with `old`'s brackets and punctuation around it: readers differ there
+    ("Bc4." vs "**Bc4**."), and that text belongs to the first reading."""
+    m_new, m_old = _EDGES.match(new), _EDGES.match(old)
+    assert m_new and m_old
+    return m_old.group(1) + m_new.group(2) + m_old.group(3)
+
+
+def _take_moves(
+    fen: str, current: list[Word], donor: list[Word], best: Score
+) -> tuple[list[Word], Score, bool]:
+    """Each move word that `donor` reads differently, with `current`'s bold, kept when the
+    page reads no worse (no new notes, no lost moves)."""
+    changed = False
+    matcher = difflib.SequenceMatcher(
+        None, [w for w, _ in current], [w for w, _ in donor], autojunk=False
+    )
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != "replace" or i2 - i1 != j2 - j1:
+            continue
+        for k in range(i2 - i1):
+            (old, bold), (new, _) = current[i1 + k], donor[j1 + k]
+            if not (_MOVE_WORD.match(old) and _MOVE_WORD.match(new)):
+                continue
+            new = _with_punctuation(new, old)
+            if new == old:
+                continue
+            candidate = current[: i1 + k] + [(new, bold)] + current[i1 + k + 1 :]
+            s = score(fen, from_words(candidate))
+            if (
+                s.no_main_line == best.no_main_line
+                and s.notes <= best.notes
+                and s.moves >= best.moves
+                and s.main >= best.main
+            ):
+                current, best, changed = candidate, s, True
+    return current, best, changed
+
+
+def _unbolds(old: list[Word], new: list[Word]) -> bool:
+    """Whether `new` is `old` with bold taken off (and nothing else changed)."""
+    return [w for w, _ in old] == [w for w, _ in new] and any(
+        b and not nb for (_, b), (_, nb) in zip(old, new, strict=True)
+    )
+
+
+def merge_readings(
+    fen: str, base: NormalizedText, other: NormalizedText, trust_other_moves: bool = False
+) -> NormalizedText:
     """`base` with the parts of `other` that make it parse better. Returns `base` itself
-    when nothing helps."""
+    when nothing helps.
+
+    `trust_other_moves`: `other` comes from a reader that reads moves better (but bold
+    worse): where a move differs, its text is taken (with `base`'s bold) whenever the page
+    reads no worse. Catches a misread piece that is still a legal move ("2 Kd1" for 2 Bd1).
+    """
     current = to_words(base)
     donor = to_words(other)
     best = score(fen, from_words(current))
-    if best.notes == 0:
-        return base
-    tries = 0
     changed = False
+    if trust_other_moves:
+        current, best, changed = _take_moves(fen, current, donor, best)
+    if best.notes == 0:
+        return from_words(current) if changed else base
+    tries = 0
     # In page order, since a misread move breaks the line after it: the moves after it only
     # count once it is fixed. A second pass retries what the first fix made worth trying.
     for _ in range(3):
@@ -142,7 +210,11 @@ def merge_readings(fen: str, base: NormalizedText, other: NormalizedText) -> Nor
                     continue
                 tries += 1
                 s = score(fen, from_words(candidate))
-                if s.better_than(best):
+                # Taking bold off must remove a note, not just move it further down: a
+                # main-line move made plain turns the rest of the game into side lines.
+                if s.better_than(best) and (
+                    s.notes < best.notes or not _unbolds(current[a:b], option)
+                ):
                     current, best, changed = candidate, s, True
                     shift += len(option) - (b - a)
         if not best.better_than(before):

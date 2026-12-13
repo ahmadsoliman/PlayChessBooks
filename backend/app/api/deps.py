@@ -49,7 +49,7 @@ class Services:
                 else reader
             )
 
-        return Readers(r.board, cap(r.text), cap(r.fallback) if r.fallback else None)
+        return Readers(r.board, cap(r.text), cap(r.fallback) if r.fallback else None, r.cross_check)
 
 
 def default_services(settings: Settings) -> Services:
@@ -59,7 +59,7 @@ def default_services(settings: Settings) -> Services:
         nonlocal board
         board = board or ChessQReader(settings.chessq_model_path)  # loaded on first use
         text, fallback = build_readers(settings)
-        return Readers(board, text, fallback)
+        return Readers(board, text, fallback, settings.text_cross_check)
 
     return Services(
         settings=settings,

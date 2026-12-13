@@ -91,6 +91,11 @@ READINGS = (
 )
 
 
+# A misread piece that is still a legal move ("2 K d1" for 2 Bd1), or one in a sentence
+# after the game ("now 9 Rxf4 wins" for Kxf4): no parser can tell.
+LEGAL_MISREADS = {"llamaparse-out/ravn-vaitonis", "llamaparse-out/stefansson-radulski-app"}
+
+
 @pytest.mark.skipif(not READINGS, reason="no saved reader output")
 @pytest.mark.parametrize("reading", READINGS)
 def test_saved_reading_gives_the_main_line(reading: str) -> None:  # pragma: no cover
@@ -105,6 +110,8 @@ def test_saved_reading_gives_the_main_line(reading: str) -> None:  # pragma: no 
     got = parse_notation(start_fen(name), doc).game
     expected = golden(name)
     assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]
+    if reading in LEGAL_MISREADS:
+        return  # the whole tree needs the second reader (test_llamaparse_and_gemini_combined)
     lone_piece = re.compile(r"(?<!\w)[KQRBN](?!\w)")
     assert lone_piece.sub("?", repr(tree(got))) == lone_piece.sub("?", repr(tree(expected)))
 
@@ -119,16 +126,15 @@ GEMINI = (
 @pytest.mark.skipif(not GEMINI, reason="no saved Gemini reading")
 @pytest.mark.parametrize("name", GEMINI)
 def test_llamaparse_and_gemini_combined(name: str) -> None:  # pragma: no cover
-    """Combining LlamaParse's and Gemini's real readings, either one first, never loses the
-    main line that LlamaParse's reading gives (what the server does when neither is clean)."""
+    """LlamaParse's reading cross-checked with Gemini's (what the server does with
+    TEXT_CROSS_CHECK): the book's whole tree."""
     from app.notation.merge import merge_readings
 
     fen = start_fen(name)
     llama = STYLE.normalize(parse_markdown((PAGES / "llamaparse-out" / f"{name}.md").read_text()))
     gemini = STYLE.normalize(parse_markdown((PAGES / "gemini-out" / f"{name}.md").read_text()))
-    expected = [m.uci() for m in golden(name).mainline_moves()]
-    got = parse_notation(fen, merge_readings(fen, llama, gemini), strict=False).game
-    assert [m.uci() for m in got.mainline_moves()] == expected
+    got = parse_notation(fen, merge_readings(fen, llama, gemini, trust_other_moves=True)).game
+    assert tree(got) == tree(golden(name))
 
 
 @needs_fixtures

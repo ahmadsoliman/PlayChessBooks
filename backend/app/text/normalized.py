@@ -50,6 +50,11 @@ _LATEX_PROMOTION = re.compile(r"(?<=[a-h][18])[ \t]*=?[ \t]*\$([^$\n]{1,120}?)\$
 _SPACED_NAG = re.compile(r"(?<=[a-h][1-8])([+#]?)[ \t]+(\?\?|!!|\?!|!\?|\?|!)(?=\s|$|[),;.])")
 
 
+_SPACED_PIECE = re.compile(
+    rf"(?<![A-Za-z])([KQRBN{UNKNOWN_PIECE}])[ \t]+(?=x?[a-h][1-8](?![a-z0-9]))"
+)
+
+
 def _flatten(inner: str) -> str:
     """The text of a math span without its commands, braces and spaces."""
     return re.sub(r"\\[A-Za-z]+|[{}\s]", "", inner)
@@ -100,6 +105,8 @@ def normalize_text(s: str) -> str:
     # Unify the minus sign used in evaluation symbols
     s = s.replace("−", "-")
     s = _SPACED_NAG.sub(r"\1\2", s)
+    # "K e2", "B xg4", "1...K g3": a piece letter set apart from its square.
+    s = _SPACED_PIECE.sub(r"\1", s)
     return s
 
 

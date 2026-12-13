@@ -89,6 +89,7 @@ class TreeBuilder:
         self.strict = strict
         self.notes: list[ReadingNote] = []
         self.main_broken_at: int | None = None  # depth where the main line stopped
+        self.main_over = False  # the game's result was printed after the main line
         self.doc = doc
         self.tokens = tokenize(doc)
         self.board0 = chess.Board(start_fen)
@@ -133,6 +134,7 @@ class TreeBuilder:
         self.board0.fullmove_number = self.first_number
         self.game.setup(self.board0)
         self._read_caption(self.tokens[:first])
+        self._unbold_side_lines(self.tokens[first:])
         self._resolve_main_line(self.tokens[first:])
         main = Line([self.game], is_main=True)
         self.lines.append(main)
@@ -206,8 +208,20 @@ class TreeBuilder:
                 paragraphs[-1] += t.text
         intro = []
         caption_done = False
-        for p in (" ".join(p.split()) for p in paragraphs):
-            if not p:
+        lines = [q for q in (" ".join(p.split()) for p in paragraphs) if q]
+        for n, p in enumerate(lines):
+            following = lines[n + 1] if n + 1 < len(lines) else ""
+            # A study: its composer's name alone, then where and when it was published
+            # ("J. Vančura" / "České Slovo, 1922").
+            if (
+                not caption_done
+                and "White" not in self.game.headers.get("White", "")
+                and len(p) < 50
+                and not re.search(r"\d|[,;:!?]$", p)
+                and not _NAMES.match(p)
+                and _PLACE_YEAR.match(following)
+            ):
+                self.game.headers["White"] = p
                 continue
             if not caption_done and len(p) < 80 and not p.endswith("."):
                 if (m := _LABEL.match(p)) and not self.label:
@@ -235,6 +249,10 @@ class TreeBuilder:
             t = tokens[i]
             if t.kind == "RESULT":
                 self.game.headers["Result"] = t.text.strip()
+                if t.bold or not stack:
+                    # The game is over: moves printed after it ("although now 9 Kxf4
+                    # wins") are commentary, not more of the game.
+                    self.main_over = True
                 i += 1
                 continue
             if t.bold and t.kind in ("SAN", "NUMBER") and self._starts_main_move(tokens, i):
@@ -307,6 +325,26 @@ class TreeBuilder:
         if stack:
             self._close_all(stack)
 
+    def _unbold_side_lines(self, tokens: list[Token]) -> None:
+        """Bold moves whose number doesn't continue the game are a side line that a reader
+        printed bold ("The correct line was **1 Kd4!** ..." after **1 Ke4?**): plain text,
+        so the tree builder reads them as an alternative. The rest of that bold run goes
+        with them."""
+        plies = 0  # main-line moves so far
+        i = 0
+        while i < len(tokens):
+            t = tokens[i]
+            if t.bold and t.kind == "NUMBER" and self._starts_main_move(tokens, i):
+                assert t.number is not None
+                if self._depth_for(t.number, t.black) != plies and plies > 0:
+                    while i < len(tokens) and tokens[i].bold and tokens[i].kind != "PARA":
+                        tokens[i].bold = False
+                        i += 1
+                    continue
+            if t.bold and t.kind == "SAN" and self._starts_main_move(tokens, i):
+                plies += 1
+            i += 1
+
     def _starts_main_move(self, tokens: list[Token], i: int) -> bool:
         t = tokens[i]
         if t.kind == "SAN":
@@ -368,10 +406,15 @@ class TreeBuilder:
         after_break = (self.main_broken_at is not None and depth >= self.main_broken_at) or (
             ctx.broken and ctx.run is not None and depth >= len(ctx.run.nodes) - 1
         )
-        if after_break:
+        # Moves the book names without playing them: one move further on, skipping the
+        # reply ("due to 2 Bd1 and 3 Bxg4"), or after the game's result ("although now
+        # 9 Kxf4 wins"). Text, and not a reading problem.
+        after_game = self.main_over and depth >= len(self.lines[0].nodes) - 1
+        if after_break or after_game:
             anchor = None
         else:
             anchor = self._anchor(ctx, depth, self._run_tokens(tokens, i + 1, depth))
+        skipped_reply = anchor is None and ctx.run is not None and depth == len(ctx.run.nodes)
         if anchor is None:
             error = PipelineError(
                 "VARIATION_UNANCHORED",
@@ -380,7 +423,7 @@ class TreeBuilder:
                 sentence=self._sentence(tokens, i),
                 at=self._offset(num),
             )
-            if not after_break:
+            if not (after_break or skipped_reply or after_game):
                 self._note("unanchoredLine", (ctx.run or ctx.discussed).last, error)
             ctx.text.extend([num.text, san.text])
             ctx.broken = True
@@ -445,9 +488,14 @@ class TreeBuilder:
         if depth < 0:
             return None
         san = run[0]
-        candidates = [ctx.discussed] + [
-            ln for ln in reversed(self.lines) if ln is not ctx.discussed
-        ]
+        # "If instead 1...g3": an alternative to a move of the run just read in this
+        # paragraph comes before the line the paragraph discusses.
+        first = [ctx.run] if ctx.run is not None and depth < len(ctx.run.nodes) else []
+        candidates = (
+            first
+            + [ctx.discussed]
+            + [ln for ln in reversed(self.lines) if ln is not ctx.discussed and ln not in first]
+        )
         lines = [ln for ln in candidates if depth < len(ln.nodes)]
         # The whole run must be legal; misread piece letters are repaired along the run.
         resolved = [
@@ -508,16 +556,20 @@ class TreeBuilder:
     def _place_leading_text(self, ctx: Context) -> str:
         """Text before a new run.
 
-        After an earlier run in the same paragraph it ends that run ("... 4 g4 and").
-        Otherwise, complete sentences are a comment on the discussed move and the
+        After an earlier run in the same paragraph it ends that run ("... 4 g4 and"), up to
+        its last full stop: a new sentence introduces the new run ("and 3 Bxg4. If instead
+        1...g3"). Otherwise, complete sentences are a comment on the discussed move and the
         unfinished one introduces the run ("Black must hurry. The idea was 2 Kg6!").
         """
         text = "".join(ctx.text)
         ctx.text = []
-        if ctx.run is not None and not ctx.first_in_paragraph:
-            _comment(ctx.run.last, text)
-            return ""
         ends = list(_SENTENCE_END.finditer(text))
+        if ctx.run is not None and not ctx.first_in_paragraph:
+            cut = ends[-1].end() if ends else len(text)
+            if not _MEANINGFUL.search(text[cut:]):
+                cut = len(text)
+            _comment(ctx.run.last, text[:cut])
+            return _clean(text[cut:])
         if not ends:
             return _clean(text)
         cut = ends[-1].end()

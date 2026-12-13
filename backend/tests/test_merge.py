@@ -66,3 +66,22 @@ def test_dropping_bold_is_not_a_fix() -> None:
     assert len(list(main)) >= len(
         list(parse_notation(SAMPLE_FEN, a, strict=False).game.mainline_moves())
     )
+
+
+def test_a_legal_misread_taken_from_a_reader_that_reads_moves_better() -> None:
+    # "12...Ba2" is legal too, so the first reading has no note; the second has the right
+    # move but lost all bold. Its moves are trusted, the first reading's bold kept.
+    a = parse_markdown(misread(("12 ♔e7 ♗b3", "12 ♔e7 ♗a2")))
+    assert notes(misread(("12 ♔e7 ♗b3", "12 ♔e7 ♗a2"))) == 0
+    b = parse_markdown(PAGE.replace("**", ""))
+    assert merge_readings(SAMPLE_FEN, a, b) is a  # not trusted: nothing to fix
+    merged = merge_readings(SAMPLE_FEN, a, b, trust_other_moves=True)
+    assert tree(parse_notation(SAMPLE_FEN, merged).game) == tree(EXPECTED)
+
+
+def test_taken_moves_keep_the_first_readings_punctuation() -> None:
+    from app.notation.merge import _with_punctuation
+
+    assert _with_punctuation("Bc4", "Bc4.") == "Bc4."
+    assert _with_punctuation("Bd1", "(Kd1),") == "(Bd1),"
+    assert _with_punctuation("Bd1!", "Kd1),") == "Bd1!),"

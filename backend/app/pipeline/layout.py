@@ -54,16 +54,25 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
     _, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
     # Close small gaps in the frame so it forms one contour.
     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # Every contour, not just the outer ones: a screenshot's frame or a box drawn around the
+    # diagram and its text encloses the board.
+    contours, _ = cv2.findContours(binary, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     hits: list[BoardHit] = []
     for c in contours:
         area = cv2.contourArea(c)
         if area < min_area * h * w:
             continue
         approx = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
-        if len(approx) != 4 or not cv2.isContourConvex(approx):
-            continue
-        quad = order_corners(approx.astype(np.float32))
+        if len(approx) == 4 and cv2.isContourConvex(approx):
+            quad = order_corners(approx.astype(np.float32))
+        else:
+            # A board whose frame runs into something (a screenshot's edge or border, the
+            # label beside it) is not a clean quadrilateral: try its bounding box, if the
+            # contour mostly fills it. The checker test below still has to pass.
+            x, y, bw, bh = cv2.boundingRect(c)
+            if area < 0.6 * bw * bh:
+                continue
+            quad = np.array([[x, y], [x + bw, y], [x + bw, y + bh], [x, y + bh]], np.float32)
         side_a = np.linalg.norm(quad[1] - quad[0])
         side_b = np.linalg.norm(quad[3] - quad[0])
         if not 0.8 < side_a / max(side_b, 1) < 1.25:
@@ -75,6 +84,7 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
         x1, y1 = np.ceil(quad.max(axis=0)).astype(int)
         box = (max(int(x0), 0), max(int(y0), 0), min(int(x1), w), min(int(y1), h))
         hits.append(BoardHit(quad, box, float(area), score))
+    hits = _drop_nested(hits)
     # Rows of boards: boards whose tops are within half a board height share a row.
     hits.sort(key=lambda b: b.box[1])
     rows: list[list[BoardHit]] = []
@@ -84,6 +94,26 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
         else:
             rows.append([b])
     return [b for row in rows for b in sorted(row, key=lambda b: b.box[0])]
+
+
+def _overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
+    """Intersection over the smaller box's area."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return w * h / max(smaller, 1)
+
+
+def _drop_nested(hits: list[BoardHit]) -> list[BoardHit]:
+    """One hit per board: the outer and inner edges of a board's frame (and its squares'
+    area) give several nested quadrilaterals; keep the largest."""
+    kept: list[BoardHit] = []
+    for b in sorted(hits, key=lambda b: -b.area):
+        if all(_overlap(b.box, k.box) < 0.5 for k in kept):
+            kept.append(b)
+    return kept
 
 
 def find_board(gray: NDArray[np.uint8]) -> Quad:

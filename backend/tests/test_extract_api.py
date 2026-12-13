@@ -138,7 +138,32 @@ def test_two_readings_with_different_misreads_are_combined(tmp_path: Path) -> No
     assert job.analysis is not None
     assert job.analysis.text_reader in ("llamaparse+gemini", "gemini+llamaparse")
     assert "6. g5 $1 Bc2" in " ".join(body["pgn"].split())
-    assert "8. Kg4 Bb1" in " ".join(body["pgn"].split())
+    assert "12. Ke7 Bb3" in " ".join(body["pgn"].split())
+
+
+def test_cross_check_takes_the_second_readers_moves(tmp_path: Path) -> None:
+    first = StubText("llamaparse", SAMPLE_MD.replace("12 ♔e7 ♗b3", "12 ♔e7 ♗a2"))
+    second = StubText("gemini", SAMPLE_MD.replace("**", ""))
+    readers = Readers(StubBoard(), first, second, cross_check=True)
+    client, services = make_client(tmp_path, readers)
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+        job = next(iter(services.jobs.jobs.values()))
+    assert body["status"] == "done", body
+    assert first.calls == 1 and second.calls == 1
+    assert body["lesson"]["readingNotes"] == []
+    assert "12. Ke7 Bb3" in " ".join(body["pgn"].split())
+    assert job.analysis is not None and job.analysis.text_reader == "llamaparse+gemini"
+
+
+def test_cross_check_off_reads_a_clean_page_once(tmp_path: Path) -> None:
+    first = StubText("llamaparse", SAMPLE_MD)
+    second = StubText("gemini", SAMPLE_MD)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), first, second))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+    assert body["status"] == "done", body
+    assert first.calls == 1 and second.calls == 0
 
 
 def test_unreadable_move_gives_a_lesson_with_a_note(tmp_path: Path) -> None:
