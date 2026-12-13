@@ -10,6 +10,7 @@ import { useProgress } from '../hooks/useProgress'
 import { useMoveSound } from '../hooks/useMoveSound'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { MovePreview } from './MovePreview'
+import { useShortcutsSheet } from '../store/shortcutsSheet'
 import { useSaveUserMoves } from '../hooks/useSaveUserMoves'
 import { useUrlSync } from '../hooks/useUrlSync'
 import { useAuth } from '../lib/auth'
@@ -20,7 +21,7 @@ import { isPositionOnly } from '../lib/positionOnly'
 import { bookPath } from '../lib/importSource'
 import { safeBack } from '../lib/openPosition'
 import { node } from '../lib/tree'
-import { currentFen, useLesson, type Mode } from '../store/lessonStore'
+import { currentFen, introHidden, useLesson, type Mode } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
 import { gameFen, usePlay } from '../store/playStore'
 import { turnOf } from '../lib/position'
@@ -108,14 +109,44 @@ export function LessonScreen() {
         },
       })
     }
-    if (s.mode === 'study' && s.showIdeas && !s.temp) out.push(...annotationShapes(cur.annotations))
+    // The intro's ideas wait, like its text, until "Read the author's intro" (or a move).
+    if (
+      s.mode === 'study' &&
+      s.showIdeas &&
+      !s.temp &&
+      !introHidden({
+        tree,
+        lesson,
+        currentId: cur.id,
+        introShown: s.introShown,
+        revealAll: s.revealAll,
+        revealedMain: s.revealedMain,
+      })
+    )
+      out.push(...annotationShapes(cur.annotations))
     const h = s.refHighlight
     if (h?.kind === 'arrow') out.push({ orig: h.from as Key, dest: h.to as Key, brush: 'ref' })
     if (h?.kind === 'square') out.push({ orig: h.square as Key, brush: 'refSquare' })
     if (s.hint?.nodeId === cur.id && cur.children[0] && s.mode === 'study' && !s.temp)
       out.push({ orig: cur.children[0].uci.slice(0, 2) as Key, brush: 'hint' })
     return out
-  }, [cur, s.temp, s.refHighlight, s.mode, s.showIdeas, s.hint, engineLines, playing, fen, result])
+  }, [
+    cur,
+    tree,
+    lesson,
+    s.introShown,
+    s.revealAll,
+    s.revealedMain,
+    s.temp,
+    s.refHighlight,
+    s.mode,
+    s.showIdeas,
+    s.hint,
+    engineLines,
+    playing,
+    fen,
+    result,
+  ])
 
   const selectMode = (mode: Mode) => {
     if (mode === 'play' && s.mode !== 'play' && !usePlay.getState().game) {
@@ -207,6 +238,20 @@ export function LessonScreen() {
               </button>
             ))}
           </nav>
+          <button
+            type="button"
+            onClick={() => useShortcutsSheet.getState().setOpen(true)}
+            aria-label="Shortcuts and sound (?)"
+            title="Shortcuts and sound (?)"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-base font-semibold text-ink-soft hover:bg-hover hover:text-ink"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-6 w-6 items-center justify-center rounded-full border-[1.5px] border-current text-sm leading-none"
+            >
+              ?
+            </span>
+          </button>
           <ThemeToggle />
         </div>
       </header>

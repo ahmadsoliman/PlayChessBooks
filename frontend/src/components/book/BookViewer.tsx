@@ -7,6 +7,7 @@ import {
   deleteBook,
   keepFile,
   lessonCount,
+  nextRegion,
   openBooks,
   regionsByPage,
   saveEdit,
@@ -48,6 +49,9 @@ const startPage = (book: Book) => {
 
 /** The lesson the reader came back from, whose border is shown and marked on opening. */
 const returnedFrom = () => new URLSearchParams(window.location.search).get('region')
+
+/** "Next lesson" from the end of a lesson: go on to the lesson after this region. */
+const nextAfter = () => new URLSearchParams(window.location.search).get('after')
 
 export function BookViewer({ initial }: { initial: Book }) {
   const [book, setBook] = useState(initial)
@@ -204,6 +208,38 @@ export function BookViewer({ initial }: { initial: Book }) {
       setBusy(null)
     }
   }
+
+  // "Next lesson" at the end of a lesson: find the lesson after it (looking at the next pages
+  // if needed) and open it, or take it to the board review if it isn't a lesson yet.
+  const [after] = useState(nextAfter)
+  const next = useMemo(
+    () => (after ? nextRegion(book, after, (p) => !!book.pages[p]) : null),
+    [after, book],
+  )
+  const waiting = next && 'wait' in next ? next.wait : null
+  const nextMessage = !after
+    ? null
+    : waiting !== null
+      ? finder.status[waiting] === 'failed'
+        ? `Page ${waiting} could not be looked at, so the next lesson wasn't found.`
+        : 'Finding the next lesson…'
+      : !next
+        ? 'No more lessons were found in the next pages. Pick one on the page.'
+        : null
+  const wentOn = useRef(false)
+  useEffect(() => {
+    if (!next || wentOn.current) return
+    if ('wait' in next) {
+      if (finder.status[next.wait] !== 'failed') want(next.wait)
+      return
+    }
+    wentOn.current = true
+    const lessonId = book.lessons[next.region.id]
+    if (lessonId) navigate(`/lesson/${encodeURIComponent(lessonId)}?mode=study`, true)
+    // After this render: the import shows its progress on this screen.
+    else queueMicrotask(() => void importRegion(next.region, false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next, finder.status, want])
 
   const onAction = (region: BookRegion, action: RegionAction) => {
     setSelected(null)
@@ -380,24 +416,29 @@ export function BookViewer({ initial }: { initial: Book }) {
           </div>
           <ThemeToggle />
         </div>
-        {!drawing && !extending && !finder.error && !message && finding.length > 0 && (
-          <p
-            role="status"
-            data-testid="finding-status"
-            className="flex items-center gap-2 border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft"
-          >
-            <span
-              aria-hidden
-              className="h-3 w-3 animate-spin rounded-full border-2 border-ink-soft border-t-transparent motion-reduce:animate-none"
-            />
-            Looking for lessons on{' '}
-            {finding.length === 1
-              ? `page ${finding[0]}`
-              : `pages ${finding.slice(0, -1).join(', ')} and ${finding[finding.length - 1]}`}
-            …
-          </p>
-        )}
-        {(drawing || extending || finder.error || message) && (
+        {!drawing &&
+          !extending &&
+          !finder.error &&
+          !message &&
+          !nextMessage &&
+          finding.length > 0 && (
+            <p
+              role="status"
+              data-testid="finding-status"
+              className="flex items-center gap-2 border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft"
+            >
+              <span
+                aria-hidden
+                className="h-3 w-3 animate-spin rounded-full border-2 border-ink-soft border-t-transparent motion-reduce:animate-none"
+              />
+              Looking for lessons on{' '}
+              {finding.length === 1
+                ? `page ${finding[0]}`
+                : `pages ${finding.slice(0, -1).join(', ')} and ${finding[finding.length - 1]}`}
+              …
+            </p>
+          )}
+        {(drawing || extending || finder.error || message || nextMessage) && (
           <p role="status" className="border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft">
             {extending ? (
               <>
@@ -410,7 +451,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             ) : drawing ? (
               'Drag over a page to draw a border around a lesson.'
             ) : (
-              (message ?? finder.error)
+              (message ?? nextMessage ?? finder.error)
             )}
           </p>
         )}

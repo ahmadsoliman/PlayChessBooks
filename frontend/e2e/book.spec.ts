@@ -60,14 +60,17 @@ const PAGE_9 = {
 }
 const NOTHING = { regions: [], columns: [[0.1, 0.9]], lead: null }
 
-async function mockApi(page: Page) {
+async function mockApi(page: Page, { page2Lesson = false } = {}) {
   const seen = { regions: 0, extract: '' }
+  const page2 = page2Lesson
+    ? { ...PAGE_2, regions: PAGE_2.regions.map((r) => ({ ...r, kind: 'lesson' })) }
+    : PAGE_2
   await page.route('**/api/v1/regions', (route) => {
     seen.regions++
     // The page's own text goes along, so the server can tell lessons from positions.
     const body = route.request().postData() ?? ''
     if (body.includes('Chapter 2')) return route.fulfill({ json: PAGE_1 })
-    if (body.includes('White to play and win')) return route.fulfill({ json: PAGE_2 })
+    if (body.includes('White to play and win')) return route.fulfill({ json: page2 })
     if (body.includes('Notes, page 9')) return route.fulfill({ json: PAGE_9 })
     if (body.includes('Notes, page')) return route.fulfill({ json: NOTHING })
     return route.fulfill({ status: 500, json: {} })
@@ -331,4 +334,36 @@ test('opening a book says what is happening', async ({ page }) => {
   await expect(page.getByTestId('finding-status')).toContainText('Looking for lessons on page')
   await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
   await expect(page.getByTestId('finding-status')).toHaveCount(0)
+})
+
+test('at the end of a book lesson, Next lesson takes the next one on the pages to its review', async ({
+  page,
+}) => {
+  await mockApi(page, { page2Lesson: true })
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await page.getByRole('button', { name: 'Lesson on page 1' }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Turn into a lesson' })
+    .click()
+  await page
+    .getByRole('region', { name: 'Check the board' })
+    .getByRole('button', { name: 'Looks right, read the text' })
+    .click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+
+  // Read to the end without guessing.
+  await expect(page.getByTestId('board')).toBeVisible()
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
+  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
+  await page.getByRole('button', { name: 'End of line (End)' }).click()
+  const end = page.getByTestId('lesson-end')
+  await end.getByRole('button', { name: 'Next lesson in the book →' }).click()
+
+  // The viewer finds the lesson on page 2 and cuts it out for the board review.
+  await expect(page).toHaveURL(/\/import\/review$/)
+  const review = page.getByRole('region', { name: 'Check the board' })
+  await expect(review.getByLabel('FEN')).toHaveValue(EXERCISE_FEN)
 })
