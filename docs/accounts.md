@@ -61,13 +61,28 @@ In the project's dashboard (Authentication):
 1. **URL Configuration:** set *Site URL* to the app's address (e.g. `https://chess.example.com`)
    and add *Redirect URLs* for every address the app runs on, e.g.
    `http://localhost:5173/**`, `http://localhost:4173/**` and `https://chess.example.com/**`.
-   The confirmation and password-reset emails link back to `/library`.
-2. **Sign In / Providers > Email:** keep *Confirm email* on. Keep *Allow anonymous sign-ins* off
+   The confirmation email links back to `/library`, the password-reset email to
+   `/reset-password`.
+2. **Emails > Reset Password** (the email template): replace the link so it opens the app
+   directly with a one-time token, which works in any browser (Supabase's default link only
+   works in the browser where the reset was asked for, because of PKCE):
+
+   ```html
+   <h2>Reset your password</h2>
+   <p>Follow this link to choose a new password for PlayChessBooks:</p>
+   <p><a href="{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a></p>
+   <p>If you didn't ask for this, you can ignore this email.</p>
+   ```
+
+   The app reads both kinds of link on `/reset-password` (`frontend/src/lib/auth.ts`), shows a
+   form for the new password, then opens the library. A link that expired or was used shows a
+   form to send a new one.
+3. **Sign In / Providers > Email:** keep *Confirm email* on. Keep *Allow anonymous sign-ins* off
    (the app and the backend refuse anonymous users anyway).
-3. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is
+4. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is
    meant for testing. Before inviting people, set up your own SMTP server: steps for
    `playchessbooks.site` with Resend are under [Email from your domain](#email-from-your-domain).
-4. **Attack Protection:** a CAPTCHA (Cloudflare Turnstile; the app sends its token when
+5. **Attack Protection:** a CAPTCHA (Cloudflare Turnstile; the app sends its token when
    `VITE_TURNSTILE_SITE_KEY` is set) and *Leaked password protection* (paid plans). Steps in
    [security.md](security.md).
 
@@ -138,7 +153,7 @@ Resend (free plan: 3,000 emails a month, 100 a day):
 5. **Authentication** > **Rate Limits**: with your own SMTP, *emails sent per hour* can go
    up from the default; keep it under Resend's 100 a day.
 6. Test: sign up with a new address and use *Forgot password*; both emails should come from
-   `no-reply@playchessbooks.site` and link to `https://playchessbooks.site/library`.
+   `no-reply@playchessbooks.site` and link to `https://playchessbooks.site` (`/library` and `/reset-password`).
 
 To receive mail at the domain (e.g. `hello@playchessbooks.site` for the privacy page), turn on
 Cloudflare **Email** > **Email Routing** and forward the address to your own inbox. Its `MX`

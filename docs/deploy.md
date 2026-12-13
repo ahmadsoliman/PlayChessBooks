@@ -290,8 +290,9 @@ existing Git repository), the same build works there: root directory `frontend`,
   - `https://*-playchessbooks.<your-subdomain>.workers.dev/**` (preview versions; optional)
   - keep `http://localhost:5173/**` and `http://localhost:4173/**` for local development
 
-Confirmation and password-reset emails link to `/library` on the address the user signed up
-from, so it must be in this list.
+Confirmation emails link to `/library` and password-reset emails to `/reset-password` on the
+address the user asked from, so it must be in this list (the `/**` entries cover both). Also set
+the *Reset Password* email template from `docs/accounts.md`, so reset links work in any browser.
 
 Before inviting anyone: **Authentication > Emails > SMTP Settings**: set up your own SMTP
 server. Supabase's built-in sender sends only a few emails an hour (see `docs/accounts.md`).

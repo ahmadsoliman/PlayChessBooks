@@ -3,6 +3,7 @@
 // email. Shown in place of any screen that needs an account, so the address stays and the
 // screen opens once the user is in.
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { navigate } from '../lib/router'
 import { authMode, sendPasswordReset, setNewPassword, signIn, signUp } from '../lib/auth'
 import { Link, TopBar } from './TopBar'
 import { TURNSTILE_SITE_KEY } from '../lib/turnstile'
@@ -35,12 +36,19 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
+export function AuthScreen({
+  initial = 'signIn',
+  problem = null,
+}: {
+  initial?: Mode
+  /** Shown as an error from the start, e.g. why a reset link didn't work. */
+  problem?: string | null
+}) {
   const [mode, setMode] = useState<Mode>(initial)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(problem)
   const [notice, setNotice] = useState<string | null>(null)
   const [captcha, setCaptcha] = useState<string | null>(null)
   const [captchaRound, setCaptchaRound] = useState(0)
@@ -209,9 +217,11 @@ export function AuthScreen({ initial = 'signIn' }: { initial?: Mode }) {
   )
 }
 
-/** Opened from the password-reset email. */
+/** Opened from the password-reset email (or /reset-password while signed in). Saving it opens
+ * the library. */
 export function NewPasswordScreen() {
   const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -221,10 +231,15 @@ export function NewPasswordScreen() {
       setError(`Please use at least ${MIN_PASSWORD} characters for your password.`)
       return
     }
+    if (again !== password) {
+      setError('The two passwords don’t match.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
       await setNewPassword(password)
+      navigate('/library', true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
     } finally {
@@ -246,6 +261,19 @@ export function NewPasswordScreen() {
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            className={INPUT}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">New password again</span>
+          <input
+            type="password"
+            id="new-password-again"
+            name="new-password-again"
+            required
+            autoComplete="new-password"
+            value={again}
+            onChange={(e) => setAgain(e.target.value)}
             className={INPUT}
           />
         </label>
