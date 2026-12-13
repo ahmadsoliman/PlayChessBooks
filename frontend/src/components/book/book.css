@@ -10,6 +10,7 @@
 }
 .region-border:hover,
 .region-border:focus-visible,
+.region-linked,
 .region-selected {
   background: color-mix(in oklab, var(--marker) 22%, transparent);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);

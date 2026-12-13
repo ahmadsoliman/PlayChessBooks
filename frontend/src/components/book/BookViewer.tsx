@@ -59,6 +59,7 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [drawing, setDrawing] = useState(false)
   /** The lesson whose next part the reader is drawing ("Add where it goes on"). */
   const [extending, setExtending] = useState<BookRegion | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [menu, setMenu] = useState<'book' | 'bookmarks' | null>(null)
@@ -450,9 +451,11 @@ export function BookViewer({ initial }: { initial: Book }) {
                 status={finder.status[p]}
                 lessons={book.lessons}
                 selected={selected}
+                hovered={drawing || extending ? null : hovered}
                 drawing={drawing || extending !== null}
                 onVisible={onVisible}
                 onSelect={setSelected}
+                onHover={setHovered}
                 onAction={onAction}
                 onDraw={onDraw}
                 onAdjust={onAdjust}

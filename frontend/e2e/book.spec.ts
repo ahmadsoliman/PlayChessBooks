@@ -214,6 +214,15 @@ test('where a lesson goes on can be added by hand and taken away', async ({ page
   await page.mouse.up()
   await expect(onP2).toHaveCount(2)
 
+  // Pointing at one part lights up every part, on every page.
+  // (Its left edge, halfway down: clear of the open menu and the sticky header.)
+  const lead = page.getByTestId('page-1').getByRole('button', { name: 'Lesson on page 1' })
+  await lead.scrollIntoViewIfNeeded()
+  const leadBox = (await lead.boundingBox())!
+  await page.mouse.move(leadBox.x + 6, leadBox.y + leadBox.height / 2)
+  await expect(onP2.first()).toHaveAttribute('data-linked', 'true')
+  await expect(onP2.last()).toHaveAttribute('data-linked', 'true')
+
   // The lesson's menu (on page 1) is open again and can take the part away.
   const menu = page.getByRole('dialog', { name: 'Lesson' })
   await menu.getByRole('button', { name: 'Remove its last part' }).click()
