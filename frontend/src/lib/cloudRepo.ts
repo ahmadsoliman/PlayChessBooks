@@ -5,6 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Book } from './books'
 import type { Repo } from './repo'
+import { canTrack, downloadWithProgress, uploadWithProgress } from './storageTransfer'
 import type { Group, Lesson } from '../types/lesson'
 
 export const BOOK_BUCKET = 'book-files'
@@ -226,20 +227,28 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
       if (b?.keepFile) check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
       check(await sb.from('books').delete().eq('user_id', userId).eq('id', id))
     },
-    async getBookFile(id) {
+    async getBookFile(id, onProgress) {
+      if (onProgress && canTrack())
+        return downloadWithProgress(sb, BOOK_BUCKET, filePath(id), onProgress)
       const res = await sb.storage.from(BOOK_BUCKET).download(filePath(id))
       return res.error ? undefined : res.data
     },
-    async setBookFile(id, file) {
+    async setBookFile(id, file, onProgress) {
       if (file) {
         if (file.size > MAX_BOOK_FILE) {
           throw new Error('This PDF is larger than 50 MB, so it can’t be kept with the book.')
         }
         const pdf =
           file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
-        const res = await sb.storage
-          .from(BOOK_BUCKET)
-          .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' })
+        const res =
+          onProgress && canTrack()
+            ? await uploadWithProgress(sb, BOOK_BUCKET, filePath(id), pdf, onProgress).then(
+                () => ({ data: null, error: null }),
+                (e: Error) => ({ data: null, error: { message: e.message } }),
+              )
+            : await sb.storage
+                .from(BOOK_BUCKET)
+                .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' })
         // The bucket's policy allows a few kept PDFs per account (private.limits).
         if (res.error && /row-level security|unauthorized/i.test(res.error.message)) {
           throw new Error(

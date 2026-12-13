@@ -307,3 +307,28 @@ test('the page counter follows the scroll; bookmarks; back from a lesson to its 
   await expect(position).toBeInViewport()
   await expect(position).toHaveClass(/region-returned/)
 })
+
+test('opening a book says what is happening', async ({ page }) => {
+  await mockApi(page)
+  // Slow the PDF reader and the lesson finder down, so each step can be seen.
+  await page.route('**/pdf.worker*', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500))
+    await route.continue()
+  })
+  await page.route('**/api/v1/regions', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500))
+    await route.fallback()
+  })
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+
+  const steps = page.getByTestId('open-steps')
+  await expect(steps).toBeVisible()
+  await expect(steps.locator('li[data-state="now"]')).toHaveText(/Opening the PDF/)
+  await expect(steps.getByText('Uploading the PDF to your account')).toBeVisible()
+
+  // The viewer, while its first pages are searched for lessons.
+  await expect(page.getByTestId('finding-status')).toContainText('Looking for lessons on page')
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+  await expect(page.getByTestId('finding-status')).toHaveCount(0)
+})

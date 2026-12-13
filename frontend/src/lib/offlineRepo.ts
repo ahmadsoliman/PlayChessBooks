@@ -175,10 +175,10 @@ export function offlineRepo(cloud: Repo, cache: Repo): Repo {
         () => cache.deleteBook(id),
       ),
     // A kept PDF is copied too, so a book opens offline.
-    getBookFile: (id) =>
+    getBookFile: (id, onProgress) =>
       read(
         async () => {
-          const f = await cloud.getBookFile(id)
+          const f = await cloud.getBookFile(id, onProgress)
           // Storage answers a failed download with an error, not a throw: offline, use the copy.
           return f ?? (offline() ? cache.getBookFile(id) : undefined)
         },
@@ -187,9 +187,9 @@ export function offlineRepo(cloud: Repo, cache: Repo): Repo {
           if (f && (await cache.getBook(id))) await cache.setBookFile(id, f)
         },
       ),
-    setBookFile: (id, file) =>
+    setBookFile: (id, file, onProgress) =>
       write(
-        () => cloud.setBookFile(id, file),
+        () => cloud.setBookFile(id, file, onProgress),
         async () => {
           if (await cache.getBook(id)) await cache.setBookFile(id, file)
         },
