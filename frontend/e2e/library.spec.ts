@@ -63,3 +63,12 @@ test('a share link opens the moves without the book text', async ({ page, browse
   await page.getByLabel('Lesson menu').click()
   await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible()
 })
+
+test('the phone Menu dropdown stays on screen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the Menu button is phone only')
+  await page.goto('/library')
+  await page.getByText('Menu', { exact: true }).click()
+  const box = (await page.locator('[data-menu]').boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+})

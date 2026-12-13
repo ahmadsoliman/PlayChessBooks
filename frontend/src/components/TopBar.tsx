@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { ReactNode } from 'react'
 import { signOut, useAuth } from '../lib/auth'
+import { keepInView } from '../lib/keepInView'
 import { navigate } from '../lib/router'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -107,9 +108,18 @@ export function TopBar({ children, landing = false }: { children?: ReactNode; la
 /** On phones the tool links fold into one Menu button. */
 function ToolsMenu() {
   return (
-    <details className="relative md:hidden">
+    <details
+      className="relative md:hidden"
+      onToggle={(e) => {
+        const d = e.currentTarget
+        if (d.open) keepInView(d.querySelector<HTMLElement>('[data-menu]'))
+      }}
+    >
       <summary className={`${NAV_LINK} cursor-pointer list-none`}>Menu</summary>
-      <div className="absolute right-0 z-40 mt-1 flex w-56 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-float">
+      <div
+        data-menu
+        className="absolute right-0 z-40 mt-1 flex w-56 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-float"
+      >
         {TOOLS.map((t) => (
           <Link
             key={t.to}
