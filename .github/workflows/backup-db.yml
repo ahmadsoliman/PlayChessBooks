@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Daily backup of the Supabase database to a private Google Cloud Storage bucket (docs/deploy.md,
+# Backup of the Supabase database (daily once its schedule is turned on, below) to a private Google Cloud Storage bucket (docs/deploy.md,
 # "Database backups"). The free Supabase plan keeps no backups you can download, so this is the
 # only copy outside Supabase. Signs in to Google with Workload Identity Federation (no key), as a
 # service account that can only add files to that one bucket: it can't read, replace or delete
@@ -15,8 +15,10 @@
 # The dump never goes anywhere else: no workflow artifact, no log of its contents.
 name: Back up database
 on:
-  schedule:
-    - cron: '17 2 * * *' # every day at 02:17 UTC
+  # Off for now: Supabase's paid plan will keep the backups. To turn the daily backup on,
+  # uncomment these two lines (and do the setup in docs/deploy.md, "Database backups").
+  # schedule:
+  #   - cron: '17 2 * * *' # every day at 02:17 UTC
   workflow_dispatch:
 
 concurrency:
