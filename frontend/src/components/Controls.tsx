@@ -64,7 +64,7 @@ function BoardStatus({ fen, over }: { fen: string; over: boolean }) {
         <button
           onClick={s.restart}
           aria-label="Restart lesson"
-          className="order-last inline-flex h-10 w-8 shrink-0 items-center justify-center gap-1 rounded-full text-lg font-medium text-ink-soft hover:bg-hover hover:text-ink lg:order-none lg:h-auto lg:w-auto lg:px-2.5 lg:py-0.5 lg:text-sm"
+          className="order-last inline-flex h-10 w-7 shrink-0 min-[360px]:w-8 items-center justify-center gap-1 rounded-full text-lg font-medium text-ink-soft hover:bg-hover hover:text-ink lg:order-none lg:h-auto lg:w-auto lg:px-2.5 lg:py-0.5 lg:text-sm"
           title="Back to the first move, with the author's text hidden again"
         >
           <span aria-hidden="true">↺</span>
@@ -235,7 +235,7 @@ function NavButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-2xl text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:h-11 sm:w-11"
+      className="flex h-10 w-7 shrink-0 items-center justify-center rounded-full text-2xl min-[360px]:w-8 text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:h-11 sm:w-11"
     >
       {children}
     </button>

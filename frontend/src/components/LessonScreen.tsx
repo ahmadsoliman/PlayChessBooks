@@ -265,11 +265,15 @@ export function LessonScreen() {
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-5 lg:p-5">
         <section
           aria-label="Board"
-          className={`mx-auto w-full shrink-0 px-2 pt-2 transition-[max-width] duration-300 lg:mx-0 lg:w-[min(calc(100dvh-10rem),58vw)] lg:p-0 ${
-            textExpanded ? 'max-w-[30dvh]' : 'max-w-[min(100vw,44dvh)]'
-          } lg:max-w-none`}
+          className="w-full shrink-0 px-2 pt-2 lg:w-[min(calc(100dvh-10rem),58vw)] lg:p-0"
         >
-          <div className="flex">
+          {/* On phones the board is kept short to leave room for the text; the controls
+              under it still get the screen's full width. */}
+          <div
+            className={`mx-auto flex transition-[max-width] duration-300 lg:max-w-none ${
+              textExpanded ? 'max-w-[30dvh]' : 'max-w-[min(100%,44dvh)]'
+            }`}
+          >
             <EvalBar orientation={s.orientation} fen={fen} result={result} />
             <div className="min-w-0 flex-1 rounded-md shadow-lift">
               <Board
