@@ -10,13 +10,16 @@ import type { OpenBook, RegionPart } from './pdf'
 export interface PageScan {
   regions: FoundRegion[]
   lead: PageBox | null
+  /** Pages scanned before lessons could run over several columns have only `lead`. */
+  leadParts?: PageBox[]
+  leadContinues?: boolean
 }
 
 /** A lesson on the book's pages, ready to draw and to read. */
 export interface BookRegion {
   id: string // unique in the book: "p12-r2", or "p12-d1" for a border the user drew
   page: number // the page with the diagram
-  parts: RegionPart[] // a second part is the text's continuation on the next page
+  parts: RegionPart[] // the first holds the diagram; the rest are where its text goes on
   boardBox: PageBox | null // null for a border drawn by hand
   kind: 'lesson' | 'position'
   score: number
@@ -54,13 +57,31 @@ export interface BookFile {
 /** Below this score a border is drawn dashed: check it before using it. */
 export const LOW_SCORE = 0.5
 
+/** How far a lesson found on a page may run on (docs/split-lessons.md). */
+export const MAX_PAGES = 3
+export const MAX_PARTS = 6
+
+/** The text at the top of `page` that ends a lesson from an earlier page. */
+function leadOf(scan: PageScan | undefined): { boxes: PageBox[]; continues: boolean } {
+  if (!scan) return { boxes: [], continues: false }
+  const boxes = scan.leadParts ?? (scan.lead ? [scan.lead] : [])
+  return { boxes, continues: Boolean(scan.leadContinues) }
+}
+
 /** The lessons whose diagram is on `page`, with continuations, edits and drawn borders. */
 export function regionsOnPage(book: Book, page: number): BookRegion[] {
   const scan = book.pages[page]
   const found: BookRegion[] = (scan?.regions ?? []).map((r) => {
     const parts: RegionPart[] = r.boxes.map((box) => ({ page, box }))
-    const lead = book.pages[page + 1]?.lead
-    if (r.continues && lead) parts.push({ page: page + 1, box: lead })
+    // Follow the text over the next pages, while each one's lead fills the page.
+    let goesOn = r.continues
+    for (let next = page + 1; goesOn && next < page + MAX_PAGES; next++) {
+      const lead = leadOf(book.pages[next])
+      if (!lead.boxes.length) break
+      parts.push(...lead.boxes.map((box) => ({ page: next, box })))
+      goesOn = lead.continues
+    }
+    parts.splice(MAX_PARTS)
     return {
       id: `p${page}-${r.id}`,
       page,
@@ -79,12 +100,42 @@ export function regionsOnPage(book: Book, page: number): BookRegion[] {
 
 /** Every region with a part on `page`: its own lessons plus ones that continue onto it. */
 export function regionsTouching(book: Book, page: number): BookRegion[] {
-  const before = page > 1 ? regionsOnPage(book, page - 1) : []
-  return [
-    ...before.filter((r) => r.parts.some((p) => p.page === page)),
-    ...regionsOnPage(book, page),
-  ]
+  return regionsByPage(book).get(page) ?? []
 }
+
+/** Every region of the book by the pages it has a part on: on each page, the lessons
+ * that continue onto it come first, then its own. A part the user added can be on any
+ * later page, so every page with something on it is looked at. */
+export function regionsByPage(book: Book): Map<number, BookRegion[]> {
+  const pages = new Set([
+    ...Object.keys(book.pages),
+    ...Object.keys(book.drawn),
+    ...Object.values(book.edits).flatMap((r) => (r ? [String(r.page)] : [])),
+  ])
+  const byPage = new Map<number, BookRegion[]>()
+  for (const page of [...pages].map(Number).sort((a, b) => a - b)) {
+    for (const region of regionsOnPage(book, page)) {
+      for (const p of new Set(region.parts.map((part) => part.page))) {
+        const list = byPage.get(p) ?? []
+        list.push(region)
+        byPage.set(p, list)
+      }
+    }
+  }
+  return byPage
+}
+
+/** The region with one more part, where its text goes on (a box the user drew). */
+export const withPart = (region: BookRegion, part: RegionPart): BookRegion => ({
+  ...region,
+  parts: [...region.parts, part],
+})
+
+/** The region without its last part (never the one with the diagram). */
+export const withoutLastPart = (region: BookRegion): BookRegion => ({
+  ...region,
+  parts: region.parts.length > 1 ? region.parts.slice(0, -1) : region.parts,
+})
 
 /** Pages whose lessons are known, and how many each has. */
 export function lessonCount(book: Book, page: number): number | null {

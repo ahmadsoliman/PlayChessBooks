@@ -89,7 +89,12 @@ class RegionView(Camel):
 class RegionsView(Camel):
     regions: list[RegionView]
     columns: list[tuple[float, float]]
+    # The end of a lesson from the previous page: the head of the first column (`lead`),
+    # then of the next ones while each fills its column (`leadParts`, which starts with
+    # `lead`). `leadContinues`: it fills the last column too and goes on overleaf.
     lead: tuple[float, float, float, float] | None = None
+    lead_parts: list[tuple[float, float, float, float]] = []
+    lead_continues: bool = False
 
 
 class JobView(Camel):
@@ -312,4 +317,6 @@ async def regions(
         ],
         columns=[(round(a / w, 4), round(b / w, 4)) for a, b in found.columns],
         lead=frac(found.lead) if found.lead else None,
+        lead_parts=[frac(b) for b in found.lead_parts],
+        lead_continues=found.lead_continues,
     )

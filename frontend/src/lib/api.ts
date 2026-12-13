@@ -223,6 +223,10 @@ export interface PageRegions {
   regions: FoundRegion[]
   columns: [number, number][]
   lead: PageBox | null
+  /** The lead, then the heads of the next columns while each fills its column. */
+  leadParts?: PageBox[]
+  /** The lead fills the last column too: the lesson goes on to the next page. */
+  leadContinues?: boolean
 }
 
 /** Text on a page for finding lessons, in page fractions (PRD §24.8). */

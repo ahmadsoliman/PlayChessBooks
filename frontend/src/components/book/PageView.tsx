@@ -13,7 +13,14 @@ function revealMenu(el: HTMLDivElement | null) {
 export const MENU_BUTTON =
   'w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink'
 
-export type RegionAction = 'lesson' | 'position' | 'open' | 'adjust' | 'remove'
+export type RegionAction =
+  | 'lesson'
+  | 'position'
+  | 'open'
+  | 'adjust'
+  | 'remove'
+  | 'extend' // add a part where the text goes on
+  | 'shorten' // remove the last part
 
 interface Props {
   open: OpenBook
@@ -267,6 +274,16 @@ export function PageView(p: Props) {
                         >
                           Adjust the border
                         </button>
+                        {r.kind === 'lesson' && (
+                          <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'extend')}>
+                            Add where it goes on
+                          </button>
+                        )}
+                        {r.parts.length > 1 && (
+                          <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'shorten')}>
+                            Remove its last part
+                          </button>
+                        )}
                         <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'remove')}>
                           Remove this border
                         </button>

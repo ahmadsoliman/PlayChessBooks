@@ -188,6 +188,36 @@ test('a border can be drawn by hand and removed', async ({ page }) => {
   await expect(p1.getByTestId('region')).toHaveCount(1)
 })
 
+test('where a lesson goes on can be added by hand and taken away', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  const p2 = page.getByTestId('page-2')
+  const onP2 = p2.getByRole('button', { name: 'Lesson on page 1' })
+  await expect(onP2).toHaveCount(1) // found: the top of page 2
+
+  await page.getByRole('button', { name: 'Lesson on page 1' }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Add where it goes on' })
+    .click()
+  await expect(
+    page.getByText(/Drag over the text where the lesson from page 1 goes on/),
+  ).toBeVisible()
+  await p2.scrollIntoViewIfNeeded()
+  const box = (await p2.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.6)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.8, { steps: 5 })
+  await page.mouse.up()
+  await expect(onP2).toHaveCount(2)
+
+  // The lesson's menu (on page 1) is open again and can take the part away.
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await menu.getByRole('button', { name: 'Remove its last part' }).click()
+  await expect(onP2).toHaveCount(1)
+})
+
 const inView = async (page: Page, testId: string) => {
   const box = (await page.getByTestId(testId).boundingBox())!
   const vh = page.viewportSize()!.height

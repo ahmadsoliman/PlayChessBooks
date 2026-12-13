@@ -41,6 +41,7 @@ class Line:
     x0: int
     x1: int
     heading: bool = False
+    gap: int = 0  # the widest blank stretch inside the line (wide in a table of moves)
 
 
 @dataclass
@@ -53,7 +54,7 @@ class Column:
 @dataclass
 class LessonRegion:
     id: str
-    boxes: list[Box]  # the first box holds the diagram; a second one is a continuation
+    boxes: list[Box]  # the first box holds the diagram; more boxes are its continuation
     board_box: Box
     kind: Literal["lesson", "position"]
     score: float
@@ -67,12 +68,20 @@ class PageRegions:
     regions: list[LessonRegion]
     columns: list[tuple[int, int]]
     # Text at the top of the first column, before any diagram or heading: the end of a
-    # lesson that started on the previous page.
-    lead: Box | None
+    # lesson that started on the previous page. When it fills that column, the head of the
+    # next column follows, and so on.
+    lead_parts: list[Box] = field(default_factory=list)
+    # The lead fills the last column too: the lesson goes on to the next page.
+    lead_continues: bool = False
+
+    @property
+    def lead(self) -> Box | None:
+        return self.lead_parts[0] if self.lead_parts else None
 
 
-# Text at the top of a column counts as the end of a lesson from this many lines.
-MIN_HEAD_LINES = 3
+# Text at the top of a column counts as the end of a lesson from this many lines. Running
+# heads and page numbers are taken out first (`_page_furniture`), so one line is enough.
+MIN_HEAD_LINES = 1
 
 # Move numbers as books print them: "1 Ne2", "12.Kf3", "1...Ke7", "5…h5".
 MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(\.{1,3}|…)?\s*[KQRBNO♔-♟a-h]")
@@ -80,7 +89,21 @@ MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(\.{1,3}|…)?\s*[KQRBNO♔-♟a-
 
 def _ink(gray: NDArray[np.uint8]) -> NDArray[np.uint8]:
     _, binary = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    return np.asarray(binary, dtype=np.uint8)
+    ink = np.asarray(binary, dtype=np.uint8)
+    # A scan often has the page edge or the binding's shadow along a side. That ink reaches
+    # (almost) the image border, which printed text never does; left in, it joins every
+    # line of the column beside it into one.
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    h, w = ink.shape
+    x, y, bw, bh = (stats[:, i] for i in range(4))
+    mx, my = max(1, int(0.008 * w)), max(1, int(0.008 * h))
+    edge = (x < mx) | (y < my) | (x + bw > w - mx) | (y + bh > h - my)
+    # Specks of a few pixels are scanner noise or a halftone shadow, never a whole letter.
+    edge |= stats[:, cv2.CC_STAT_AREA] < 4
+    edge[0] = False  # the background
+    if edge.any():
+        ink[edge[labels]] = 0
+    return ink
 
 
 def _runs(mask: NDArray[np.bool_], max_gap: int = 0) -> list[tuple[int, int]]:
@@ -153,14 +176,97 @@ def find_lines(ink: NDArray[np.uint8], x0: int, x1: int, boards: list[BoardHit])
     for b in boards:
         bx0, by0, bx1, by1 = b.box
         part[by0:by1, max(bx0 - x0, 0) : max(bx1 - x0, 0)] = 0
-    rows = part.sum(axis=1) > 0
+    profile = part.sum(axis=1)
+    runs = [r for r in _runs(profile > 0, max_gap=1) if r[1] - r[0] >= 3]  # no specks
+    if runs:
+        usual = float(median([b - a for a, b in runs]))
+        runs = [piece for r in runs for piece in _split_touching(profile, r, usual)]
     lines = []
-    for y0, y1 in _runs(rows, max_gap=1):
-        if y1 - y0 < 3:  # specks
-            continue
+    for y0, y1 in runs:
         xs = np.flatnonzero(part[y0:y1].any(axis=0))
-        lines.append(Line(y0, y1, x0 + int(xs[0]), x0 + int(xs[-1]) + 1))
+        if xs.size:
+            gap = int(np.diff(xs).max()) - 1 if xs.size > 1 else 0
+            lines.append(Line(y0, y1, x0 + int(xs[0]), x0 + int(xs[-1]) + 1, gap=gap))
     return lines
+
+
+def _split_touching(
+    profile: NDArray[np.int64], run: tuple[int, int], usual: float
+) -> list[tuple[int, int]]:
+    """Lines set close together touch where a descender meets the ascender below it, and
+    read as one tall line (which would then pass for a heading). Cut such a run where its
+    ink is thinnest, if that is far thinner than the text around it."""
+    y0, y1 = run
+    if y1 - y0 < 1.6 * usual:
+        return [run]
+    lo, hi = y0 + int(0.4 * usual), y1 - int(0.4 * usual)
+    if hi <= lo:
+        return [run]
+    cut = lo + int(np.argmin(profile[lo:hi]))
+    body = float(np.median(profile[y0:y1]))
+    if profile[cut] > 0.25 * body:
+        return [run]  # one line in a large font
+    return _split_touching(profile, (y0, cut), usual) + _split_touching(
+        profile, (cut + 1, y1), usual
+    )
+
+
+def _mark_titles(col: Column, boards: list[BoardHit], body_h: float) -> None:
+    """Game titles inside a column ("Tal-Portisch" over "Candidates Final, Bled 1965"):
+    a short centred line after a blank line (or at the top of the column) with text right
+    below it. They start a new game, so they stop a lesson's text like a heading. A
+    diagram's caption is centred too, but sits right under the diagram; a table of moves is
+    centred but has wide gaps between its columns."""
+    if not col.lines or body_h <= 0:
+        return
+    # Measured against the text, not the column, which may take in some of the margin.
+    left = min(ln.x0 for ln in col.lines)
+    right = max(ln.x1 for ln in col.lines)
+    width = right - left
+    if width <= 0:
+        return
+    lines = col.lines
+    for i, ln in enumerate(lines[:-1]):
+        lm, rm = (ln.x0 - left) / width, (right - ln.x1) / width
+        centred = lm > 0.15 and rm > 0.15 and abs(lm - rm) < 0.08
+        after_gap = i == 0 or ln.y0 - lines[i - 1].y1 > 0.8 * body_h
+        caption = any(0 <= ln.y0 - b.box[3] < 2.5 * body_h for b in boards)
+        close_below = lines[i + 1].y0 - ln.y1 < 0.8 * body_h
+        if centred and after_gap and close_below and not caption and ln.gap < body_h:
+            ln.heading = True
+
+
+def _page_furniture(columns: list[Column], body_h: float) -> None:
+    """Take out running heads and page numbers, so they don't join a lesson's text.
+
+    A running head is the page's first line, set apart from the text below it by a blank
+    line, in every column that has a line at that height. A page number at the foot is the
+    page's last line, set apart the same way and short. One limit: on a one-column page, a
+    single line at the top followed by a gap can't be told from a running head, so it is
+    dropped too.
+    """
+    lined = [c for c in columns if c.lines]
+    if not lined or body_h <= 0:
+        return
+    gap = 1.2 * body_h
+    top = min(c.lines[0].y0 for c in lined)
+    firsts = [c for c in lined if c.lines[0].y0 < top + 0.5 * body_h]
+    if all(
+        not c.lines[0].heading and (len(c.lines) == 1 or c.lines[1].y0 - c.lines[0].y1 > gap)
+        for c in firsts
+    ):
+        for c in firsts:
+            c.lines.pop(0)
+    lined = [c for c in columns if c.lines]
+    if not lined:
+        return
+    bottom = max(c.lines[-1].y1 for c in lined)
+    for c in lined:
+        last = c.lines[-1]
+        short = last.x1 - last.x0 < 0.4 * (c.x1 - c.x0)
+        apart = len(c.lines) == 1 or last.y0 - c.lines[-2].y1 > gap
+        if last.y1 > bottom - 0.5 * body_h and short and apart:
+            c.lines.pop()
 
 
 def _mark_headings(lines: list[Line], items: list[TextItem] | None, body_h: float) -> None:
@@ -198,10 +304,19 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
     all_lines = [ln for c in columns for ln in c.lines]
     body_h = median([ln.y1 - ln.y0 for ln in all_lines]) if all_lines else 0.0
     for col in columns:
+        # Dirt or a thin rule is not a line of text (and would pass for the page's first).
+        col.lines = [ln for ln in col.lines if ln.y1 - ln.y0 >= 0.3 * body_h]
         _mark_headings(col.lines, items, body_h)
+    _page_furniture(columns, body_h)
+    for col in columns:
+        _mark_titles(
+            col, [b for b in boards if col.x0 <= (b.box[0] + b.box[2]) / 2 < col.x1], body_h
+        )
     # Text that reaches this far down fills its column, so the lesson may go on elsewhere.
     # Pages have about the same margin at the top and the bottom.
-    top_margin = min([ln.y0 for ln in all_lines] + [b.box[1] for b in boards], default=0)
+    top_margin = min(
+        [c.lines[0].y0 for c in columns if c.lines] + [b.box[1] for b in boards], default=0
+    )
     content_end = h - top_margin - 3 * body_h
 
     def column_of(b: BoardHit) -> int:
@@ -222,17 +337,30 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
         stops += [ln.y0 for ln in col.lines if ln.heading and ln.y0 > y]
         return min(stops, default=h)
 
-    def head_of(ci: int) -> Box | None:
-        """The text at the top of column `ci`, before its first diagram or heading."""
+    def head_of(ci: int) -> tuple[Box, bool] | None:
+        """The text at the top of column `ci`, before its first diagram or heading, and
+        whether it runs to the end of the column."""
         col = columns[ci]
-        if not col.lines:
-            return None
         end = stop_after(ci, -1)
         lines = [ln for ln in col.lines if ln.y1 <= end]
-        # A running head and a section title are a line or two: not the end of a lesson.
         if len(lines) < MIN_HEAD_LINES:
             return None
-        return (col.x0, lines[0].y0, col.x1, lines[-1].y1)
+        box = (col.x0, lines[0].y0, col.x1, lines[-1].y1)
+        return box, end == h and lines[-1].y1 >= content_end
+
+    def run_on(ci: int) -> tuple[list[Box], bool]:
+        """Text that goes on after column `ci` is full: the heads of the next columns, as
+        long as each fills its column, and whether it then goes on to the next page."""
+        boxes: list[Box] = []
+        for nxt in range(ci + 1, len(columns)):
+            head = head_of(nxt)
+            if head is None:
+                return boxes, False
+            box, full = head
+            boxes.append(grow(box))
+            if not full:
+                return boxes, False
+        return boxes, True
 
     regions: list[LessonRegion] = []
     pad = max(2, int(0.004 * h))
@@ -241,6 +369,14 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
     def grow(b: Box) -> Box:
         """A border just outside the text and the diagram, not on them."""
         return (max(b[0] - xpad, 0), max(b[1] - pad, 0), min(b[2] + xpad, w), min(b[3] + pad, h))
+
+    def lines_in(box: Box) -> int:
+        return sum(
+            1
+            for c in columns
+            for ln in c.lines
+            if box[0] <= (ln.x0 + ln.x1) / 2 < box[2] and box[1] <= ln.y0 and ln.y1 <= box[3]
+        )
 
     for ci, col in enumerate(columns):
         col_boards = sorted(by_col.get(ci, []), key=lambda b: (b.box[1], b.box[0]))
@@ -262,27 +398,22 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
             beside = [ln for ln in col.lines if ln.y1 > by0 and ln.y0 < by1]
             top = min([by0] + [ln.y0 for ln in beside])
             boxes: list[Box] = [grow((x0, top, x1, bottom))]
+            # A diagram at the foot of a column (with or without text under it) goes on in
+            # the next column, or on the next page after the last one.
             reaches_end = stop == h and len(row) == 1 and bottom >= content_end
             continues = False
-            if reaches_end and below:
-                nxt = ci + 1
-                cont = head_of(nxt) if nxt < len(columns) else None
-                if cont:
-                    boxes.append(grow(cont))
-                elif nxt >= len(columns):
-                    continues = True
+            # (A diagram alone, as in a photo of just the board, goes on nowhere.)
+            text_elsewhere = any(ln.y1 <= by0 or ln.y0 >= by1 for c in columns for ln in c.lines)
+            if reaches_end and text_elsewhere:
+                more, continues = run_on(ci)
+                boxes += more
 
             text = " ".join(_text_in(items, box) for box in boxes)
-            n_lines = len(below) + (
-                sum(1 for ln in columns[ci + 1].lines if ln.y1 <= boxes[1][3])
-                if len(boxes) > 1
-                else 0
-            )
+            n_lines = len(below) + sum(lines_in(box) for box in boxes[1:])
             # A lesson has move numbers in its text (or, without a text layer, a few lines).
-            lesson = bool(MOVE_NUMBER.search(text)) if items else n_lines >= 3
+            # Text that goes on to the next page may have them there.
+            lesson = (bool(MOVE_NUMBER.search(text)) if items else n_lines >= 3) or continues
             kind: Literal["lesson", "position"] = "lesson" if lesson else "position"
-            if not lesson:
-                continues = False
             regions.append(
                 LessonRegion(
                     id=f"r{len(regions) + 1}",
@@ -294,9 +425,16 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
                 )
             )
 
+    lead_parts: list[Box] = []
+    lead_continues = False
     head = head_of(0) if columns else None
-    lead = grow(head) if head else None
-    return PageRegions(w, h, regions, [(c.x0, c.x1) for c in columns], lead)
+    if head:
+        box, full = head
+        lead_parts.append(grow(box))
+        if full:
+            more, lead_continues = run_on(0)
+            lead_parts += more
+    return PageRegions(w, h, regions, [(c.x0, c.x1) for c in columns], lead_parts, lead_continues)
 
 
 def crop_region(img: Image.Image, region: LessonRegion) -> Image.Image:

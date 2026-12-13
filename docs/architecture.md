@@ -179,8 +179,17 @@ A rate-limit answer stops the queue and tells the user to try again later.
 - **drawn** borders the user drew by hand (`book.drawn`). These have no known board box.
 
 A border with a score below 0.5 is drawn dashed, as a hint to check it. When a found region
-has `continues = true`, the next page's `lead` box is added as a second part, so a lesson
-that runs over a page break is read as one.
+has `continues = true`, the next page's lead boxes (`leadParts`) are added as more parts,
+and again from that page if its lead goes on too (`leadContinues`), up to `MAX_PAGES` (3)
+pages and `MAX_PARTS` (6) parts. So a lesson that runs over columns and page breaks is read
+as one. `regionsByPage` groups every region by the pages it has a part on, so the viewer
+draws the continued parts there (dashed). Pages cached before `leadParts` existed only have
+`lead`, which is used as a one-box lead.
+
+Where the rules miss, the reader can fix it in the region's menu: **Add where it goes on**
+draws one more part on this or any later page (stored like a moved border, in
+`book.edits`), and **Remove its last part** takes one away. See
+[split-lessons.md](split-lessons.md).
 
 ### Cutting a lesson out of the PDF
 
@@ -243,8 +252,26 @@ when that is more than 15% of the image.
 
 ### 5.3 Lines and headings
 
+`_ink` first removes ink that reaches (almost) the image border, which on a scan is the
+page edge or the binding's shadow, and specks of under 4 pixels (halftone shadow, dirt).
+Left in, a shadow strip along a column joins all its lines into one.
+
 `find_lines` masks out boards and takes a horizontal ink profile inside each column. Each
-run of inked rows (ignoring specks under 3 px) is a text line with its own x extent.
+run of inked rows (ignoring specks under 3 px) is a text line with its own x extent and its
+widest inner gap. Lines set close together touch where a descender meets the ascender below
+it; a run more than 1.6× the usual line height is cut where its ink is thinnest, if that is
+far thinner than the text around it (`_split_touching`). Lines thinner than 0.3 of a body
+line (dirt, rules) are dropped.
+
+`_page_furniture` takes out running heads and page numbers: the page's first line, when a
+blank line sets it apart from the text below in every column that has a line at that
+height, and the page's last line when it is short and set apart. (On a one-column page, a
+single lone line at the top can't be told from a running head and is dropped too.)
+
+`_mark_titles` marks game titles as headings: a short centred line after a blank line, or
+at the top of a column, with text right below it ("Tal-Portisch" over "Candidates
+Final, Bled 1965"). A caption right under a diagram and a table of moves (wide inner gaps)
+don't count.
 
 `_mark_headings` marks lines as headings:
 
@@ -266,17 +293,21 @@ For each board, in its column:
 - **Border.** The box is grown by a small margin (`grow`), so the drawn border sits just
   outside the text instead of on it.
 
-**Text that runs on.** If nothing stops the text and it reaches the bottom of the page's
-content area (estimated as the page height minus the top margin minus 3 line heights):
+**Text that runs on.** If nothing stops the text and it (or the diagram itself, when it
+sits at the foot of a column) reaches the bottom of the page's content area (estimated as
+the page height minus the top margin minus 3 line heights), `run_on` follows it:
 
-- If there is a next column, its head (`head_of`) is added as a second box: the text at the
-  top of that column before its first diagram or heading.
-- If this was the last column, the region gets `continues = true`, and the browser adds the
-  next page's `lead`.
+- The next column's head (`head_of`: the text at the top of that column before its first
+  diagram or heading) is added as another box. If that head fills its column too, the
+  column after it is added, and so on.
+- When the text fills the last column, the region gets `continues = true`, and the browser
+  adds the next page's lead. A region that continues is a lesson even if this page shows
+  only its caption.
 
-**The `lead`** of a page is the head of its first column, the end of a lesson that started
-on the previous page. A head needs at least 3 lines (`MIN_HEAD_LINES`). One or two lines are
-usually a running head or a section title, not lesson text.
+**The lead** of a page (`lead_parts`) is the head of its first column, the end of a lesson
+that started on an earlier page, followed by the next columns' heads while each fills its
+column; `lead_continues` says it fills the last column too. Running heads are removed
+first, so one line is enough for a head (`MIN_HEAD_LINES`).
 
 ### 5.5 Lesson or bare position
 

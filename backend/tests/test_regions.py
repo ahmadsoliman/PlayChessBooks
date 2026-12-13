@@ -154,5 +154,112 @@ def test_a_running_head_is_not_the_end_of_a_lesson() -> None:
     found = detect_regions(page)
     assert found.lead is None
     assert all(len(r.boxes) == 1 for r in found.regions)
+    # On a one-column page, a single line at the top, set apart, can't be told from a
+    # running head; two lines are the end of a lesson.
+    page, _ = render_book_page([F], lead_lines=1)
+    assert detect_regions(page).lead is None
     page, _ = render_book_page([F], lead_lines=2)
-    assert detect_regions(page).lead is None  # a line or two is a head, not text
+    assert detect_regions(page).lead is not None
+
+
+# Lessons that run over columns and pages (docs/split-lessons.md). Pages drawn as blocks:
+# each column is a list of ("text", lines) or ("board", fen) or ("title", 0) pieces.
+LINE, GAP_Y = 14, 24
+
+
+def drawn_page(
+    columns: list[list[tuple[str, object]]],
+    *,
+    running_head: bool = True,
+    shadow: bool = False,
+    tight: bool = False,
+) -> Image.Image:
+    from PIL import ImageDraw
+
+    w, h, margin, gutter = 1100, 1600, 100, 30
+    col_w = (w - 2 * margin - gutter) // 2
+    page = Image.new("RGB", (w, h), "white")
+    d = ImageDraw.Draw(page)
+    if running_head:
+        d.rectangle((margin, 50, margin + 40, 62), fill="black")  # page number
+        d.rectangle((w // 2 - 150, 50, w // 2 + 150, 62), fill="black")
+    step = LINE + 4 if tight else GAP_Y
+    for c, pieces in enumerate(columns):
+        x0 = margin + c * (col_w + gutter)
+        y = 120
+        for kind, arg in pieces:
+            if kind == "board":
+                y += 20
+                diagram = render_diagram(str(arg), square=40)
+                page.paste(diagram, (x0 + (col_w - diagram.width) // 2, y))
+                y += diagram.height + 20
+            elif kind == "title":
+                y += GAP_Y
+                d.rectangle((x0 + col_w // 3, y, x0 + 2 * col_w // 3, y + LINE), fill="black")
+                y += GAP_Y
+            else:
+                n = int(str(arg))
+                for k in range(n):
+                    for wx in range(x0, x0 + col_w, 50):
+                        d.rectangle((wx, y, min(wx + 44, x0 + col_w), y + LINE), fill="black")
+                    if tight and k < n - 1 and k % 4 == 1:  # a descender touches the next line
+                        d.rectangle((x0 + 20, y + LINE, x0 + 22, y + step + 2), fill="black")
+                    y += step
+    if shadow:  # a scanned page edge: a dark band along the side, touching every line
+        d.rectangle((w - 14, 0, w - 4, h), fill="black")
+        d.rectangle((w - 4 - 80, 0, w - 4, h), outline="black")
+    return page
+
+
+FULL = 56  # lines that fill a column from the top (to the same margin as at the top)
+
+
+def test_a_lesson_runs_through_the_next_column_and_onto_the_next_page() -> None:
+    page = drawn_page([[("text", 6), ("board", F), ("text", 40)], [("text", FULL)]])
+    found = detect_regions(page)
+    (r,) = found.regions
+    assert len(r.boxes) == 2 and r.continues
+    assert r.boxes[1][0] > page.width / 2
+
+
+def test_a_diagram_at_the_foot_of_the_page_goes_on_overleaf() -> None:
+    # Only the caption is under the diagram: the notes are all on the next page.
+    page = drawn_page([[("text", FULL)], [("text", 40), ("board", G), ("text", 2)]])
+    found = detect_regions(page)
+    (r,) = found.regions
+    assert r.continues and r.kind == "lesson"
+
+
+def test_the_lead_fills_a_column_and_goes_on_in_the_next() -> None:
+    page = drawn_page([[("text", FULL)], [("text", 5), ("board", F), ("text", 20)]])
+    found = detect_regions(page)
+    assert len(found.lead_parts) == 2 and not found.lead_continues
+    assert found.lead_parts[1][3] < found.regions[0].board_box[1]
+    page = drawn_page([[("text", FULL)], [("text", FULL)]])
+    found = detect_regions(page)
+    assert len(found.lead_parts) == 2 and found.lead_continues
+
+
+def test_running_heads_and_short_leads() -> None:
+    # The running head is not text, and one line at the top of a column is a lead.
+    page = drawn_page([[("text", 1), ("board", F), ("text", 20)], [("text", 30)]])
+    found = detect_regions(page)
+    assert len(found.lead_parts) == 1
+    assert found.lead_parts[0][1] > 100  # below the running head
+    assert found.lead_parts[0][3] - found.lead_parts[0][1] < 3 * LINE
+
+
+def test_a_game_title_stops_the_text() -> None:
+    page = drawn_page([[("text", 10), ("title", 0), ("text", 30)], [("text", 30)]])
+    found = detect_regions(page)
+    assert len(found.lead_parts) == 1
+    assert found.lead_parts[0][3] < 120 + 11 * GAP_Y
+
+
+def test_scan_shadow_and_touching_lines_dont_merge_lines() -> None:
+    page = drawn_page(
+        [[("text", 8), ("board", F), ("text", 48)], [("text", 75)]], shadow=True, tight=True
+    )
+    found = detect_regions(page)
+    (r,) = found.regions
+    assert len(r.boxes) == 2 and r.continues
