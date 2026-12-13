@@ -16,7 +16,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx
@@ -34,6 +34,8 @@ LEEWAY_S = 30
 class User:
     id: str
     email: str | None = None
+    # The verified access token, to act as this user towards Supabase (the paid-read budget).
+    token: str = field(default="", repr=False, compare=False)
 
 
 class AuthError(Exception):
@@ -105,10 +107,10 @@ class SupabaseAuth:
         if alg in ASYMMETRIC:
             claims = await self._verify_local(token, alg, header.get("kid"))
         elif alg == "HS256":
-            return await self._verify_remote(token)
+            return replace(await self._verify_remote(token), token=token)
         else:
             raise AuthError(401, "AUTH_INVALID", "Please sign in again.")
-        return self._user(claims)
+        return replace(self._user(claims), token=token)
 
     async def _verify_local(self, token: str, alg: str, kid: str | None) -> dict[str, Any]:
         keys = await self._keys()

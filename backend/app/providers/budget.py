@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""How many paid reads (LlamaParse, Gemini) an account may still make today.
+
+With accounts (Supabase), the counts live in the database, so they survive restarts and
+deploys: `public.take_paid_read(reader)` (supabase/migrations) checks the account's daily
+limit and the reader's daily limit for the whole app, and counts the read. It runs as the
+signed-in user, with their own access token, so a user calling it directly only uses up
+their own budget. Without accounts (local development), counts are kept in memory per client.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
+
+import httpx
+
+from app.pipeline.errors import PipelineError
+
+log = logging.getLogger(__name__)
+
+
+class PaidBudget(Protocol):
+    async def take(self, reader: str) -> bool:
+        """Count one read by `reader`; False when a daily limit is reached."""
+        ...
+
+
+class DailyCounter(Protocol):
+    def take(self, key: str) -> bool: ...
+
+
+class MemoryBudget:
+    """Per-client counts in this process (they restart with it)."""
+
+    def __init__(self, counter: DailyCounter, key: str) -> None:
+        self.counter = counter
+        self.key = key
+
+    async def take(self, reader: str) -> bool:
+        return self.counter.take(self.key)
+
+
+Post = Callable[[str, dict[str, str], dict[str, Any]], Awaitable[tuple[int, Any]]]
+
+
+async def _http_post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.post(url, headers=headers, json=body)
+    try:
+        return r.status_code, r.json()
+    except ValueError:
+        return r.status_code, None
+
+
+class SupabaseBudget:
+    """Counts in the database, through the `take_paid_read` function, as the signed-in user."""
+
+    def __init__(
+        self, url: str, publishable_key: str, access_token: str, post: Post | None = None
+    ) -> None:
+        self.endpoint = f"{url.rstrip('/')}/rest/v1/rpc/take_paid_read"
+        self.key = publishable_key
+        self.token = access_token
+        self.post = post or _http_post
+
+    async def take(self, reader: str) -> bool:
+        headers = {
+            "apikey": self.key,
+            "Authorization": f"Bearer {self.token}",
+            "Content-Type": "application/json",
+        }
+        try:
+            status, body = await self.post(self.endpoint, headers, {"p_reader": reader})
+        except httpx.HTTPError as e:
+            log.warning("could not check the paid-read budget: %r", e)
+            status, body = 0, None
+        if status == 200 and isinstance(body, bool):
+            return body
+        # Fail closed: without the count, a paid read could run up costs unchecked.
+        log.warning("paid-read budget check answered %s: %.200r", status, body)
+        raise PipelineError("PROVIDER_ERROR", "AI reading can't be checked right now.")

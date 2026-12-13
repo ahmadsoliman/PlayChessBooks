@@ -26,9 +26,11 @@
 		file_server
 	}
 
+	# The Content-Security-Policy, written by the frontend build from the same settings as the
+	# app (frontend/csp.config.ts), so it allows only this site's Supabase project.
+	import /etc/caddy/csp.caddy
+
 	header {
-		# Keep in step with frontend/csp.config.ts (checked by frontend/src/csp.test.ts).
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		# Browsers ignore this over plain HTTP, so it is safe with DOMAIN=:80 too.
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff

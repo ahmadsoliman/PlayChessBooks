@@ -330,7 +330,12 @@ export function LibraryScreen() {
           <p>
             {inBrowser
               ? "Lessons are stored only in this browser. Clearing the site's data deletes them, so keep a backup."
-              : 'Your lessons are saved in your account. You can also keep a backup file.'}
+              : 'Your lessons are saved in your account. You can also keep a backup file.'}{' '}
+            {!inBrowser && (
+              <Link to="/account" className="text-link underline">
+                Account settings
+              </Link>
+            )}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button className={BUTTON} onClick={onBackup}>

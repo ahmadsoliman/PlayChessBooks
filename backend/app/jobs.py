@@ -48,6 +48,10 @@ class JobStore:
         self.tasks: set[asyncio.Task[None]] = set()
         self.slots = asyncio.Semaphore(max_running)
 
+    def active(self, owner: str) -> int:
+        """How many of this account's jobs are queued or running."""
+        return sum(1 for j in self.jobs.values() if j.owner == owner and j.finished is None)
+
     def submit(self, data: bytes, runner: Runner, owner: str = "") -> Job:
         self.purge()
         job = Job(id=uuid.uuid4().hex, owner=owner)

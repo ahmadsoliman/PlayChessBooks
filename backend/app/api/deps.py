@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -13,6 +13,7 @@ from app.auth import AuthError, SupabaseAuth, User
 from app.jobs import JobStore, RateLimiter
 from app.pipeline.board import ChessQReader
 from app.pipeline.run import Readers
+from app.providers.budget import MemoryBudget, PaidBudget, SupabaseBudget
 from app.providers.text_readers import (
     PAID_READERS,
     CappedReader,
@@ -37,19 +38,30 @@ class Services:
     # Checks access tokens; None when SUPABASE_URL isn't set (see require_user).
     auth: SupabaseAuth | None = None
 
-    def readers_for(self, client: str) -> Readers:
-        """The readers, with paid ones (Gemini, LlamaParse) limited per client
-        (GEMINI_DAILY_CAP_PER_IP)."""
+    def budget_for(self, client: str, user: User) -> PaidBudget:
+        """Where paid reads are counted: in the database for signed-in users (it survives
+        restarts), in memory otherwise (local development) or with PAID_READ_BUDGET=memory."""
+        s = self.settings
+        if (
+            self.auth is not None
+            and user.token
+            and s.paid_read_budget == "database"
+            and s.supabase_url
+            and s.supabase_publishable_key
+        ):
+            return SupabaseBudget(s.supabase_url, s.supabase_publishable_key, user.token)
+        return MemoryBudget(self.gemini_per_ip, client)
+
+    def readers_for(self, client: str, user: User) -> Readers:
+        """The readers, with paid ones (Gemini, LlamaParse) counted against the caller's
+        daily budget."""
         r = self.readers()
+        budget = self.budget_for(client, user)
 
         def cap(reader: TextReader) -> TextReader:
-            return (
-                CappedReader(reader, self.gemini_per_ip, client)
-                if reader.name in PAID_READERS
-                else reader
-            )
+            return CappedReader(reader, budget) if reader.name in PAID_READERS else reader
 
-        return Readers(r.board, cap(r.text), cap(r.fallback) if r.fallback else None, r.cross_check)
+        return replace(r, text=cap(r.text), fallback=cap(r.fallback) if r.fallback else None)
 
 
 def default_services(settings: Settings) -> Services:

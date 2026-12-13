@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import fixture from '../fixtures/bishop-vs-pawns.lesson.json'
 import type { Lesson } from '../types/lesson'
 import type { Book } from './books'
-import { cloudRepo } from './cloudRepo'
+import { cloudRepo, friendlyError } from './cloudRepo'
 
 type Row = Record<string, unknown>
 const KEYS: Record<string, string[]> = {
@@ -205,5 +205,14 @@ describe('cloud library', () => {
     )
     await repo.putLessons(many)
     expect(await repo.listLessons()).toHaveLength(1205)
+  })
+})
+
+describe('friendlyError', () => {
+  it('explains the database quotas', () => {
+    expect(friendlyError('QUOTA_EXCEEDED: your library is full (5000 of 5000 lessons).')).toBe(
+      'Your library is full (5000 of 5000 lessons). Delete some lessons or books to make room.',
+    )
+    expect(friendlyError('duplicate key')).toBe('duplicate key')
   })
 })

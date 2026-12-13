@@ -77,7 +77,7 @@ export function LandingScreen() {
               </Link>
             </div>
             <p className="mt-5 text-sm text-ink-soft">
-              Free and open source. No account, and your lessons stay in your browser.
+              Free and open source. Sign up free; your lessons are saved in your account.
             </p>
           </div>
           <HeroDemo />
@@ -112,8 +112,8 @@ export function LandingScreen() {
           </p>
           <p>
             Pick one to turn it into a lesson, or just load its position. Either way you check the
-            board first. The PDF file stays on your device, and books with their own text skip the
-            slow reading step.
+            board first. The PDF stays on your device unless you choose to keep it in your account,
+            and books with their own text skip the slow reading step.
           </p>
           <p>
             <Link to="/book" className={QUIET}>
@@ -170,8 +170,8 @@ export function LandingScreen() {
             <h2 className="font-book text-3xl font-semibold tracking-tight">Private by default</h2>
             <p className="mt-4 max-w-prose leading-relaxed text-ink-soft">
               Your lessons and books are saved in your own account, and only you can open them.
-              Photos are read once and deleted straight away. Back up your library to a file
-              whenever you like.
+              Photos are read once and deleted straight away. Back up your library to a file, or
+              delete your account, whenever you like.
             </p>
           </div>
           <div>
@@ -208,6 +208,12 @@ export function LandingScreen() {
           <span>PlayChessBooks, GPL-3.0</span>
           <Link to="/about" className="hover:text-ink">
             About
+          </Link>
+          <Link to="/privacy" className="hover:text-ink">
+            Privacy
+          </Link>
+          <Link to="/terms" className="hover:text-ink">
+            Terms
           </Link>
           <a href={SOURCE} className="hover:text-ink">
             Source code

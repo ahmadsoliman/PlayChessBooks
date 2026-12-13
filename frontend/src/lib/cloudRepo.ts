@@ -56,8 +56,19 @@ const toBook = (r: BookRow): Book => ({
   keepFile: r.has_file,
 })
 
+/** The database's per-account limits (supabase/migrations) in the app's words. */
+export function friendlyError(message: string): string {
+  const quota = message.match(/^QUOTA_EXCEEDED: (.*)$/)
+  if (quota) {
+    const why = quota[1].charAt(0).toUpperCase() + quota[1].slice(1)
+    return `${why} Delete some lessons or books to make room.`
+  }
+  return message
+}
+
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
-  if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code })
+  if (res.error)
+    throw Object.assign(new Error(friendlyError(res.error.message)), { code: res.error.code })
   return res.data
 }
 
@@ -226,11 +237,16 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
         }
         const pdf =
           file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
-        check(
-          await sb.storage
-            .from(BOOK_BUCKET)
-            .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' }),
-        )
+        const res = await sb.storage
+          .from(BOOK_BUCKET)
+          .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' })
+        // The bucket's policy allows a few kept PDFs per account (private.limits).
+        if (res.error && /row-level security|unauthorized/i.test(res.error.message)) {
+          throw new Error(
+            'Your account already keeps the most PDFs it can (10). Remove the PDF from another book first.',
+          )
+        }
+        check(res)
       } else {
         check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
       }

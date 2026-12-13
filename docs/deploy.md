@@ -158,8 +158,9 @@ open -e deploy/cloudrun.env.yaml
 - `LLAMAPARSE_TIER`: `agentic` (default) follows our transcription prompt (bold moves, figurine
   pieces as letters). `cost_effective` is 3 credits a page instead of 10; try it with the
   benchmark below before switching.
-- `LLAMAPARSE_DAILY_CAP` (whole server) and `GEMINI_DAILY_CAP_PER_IP` (each account; it covers
-  LlamaParse too) stop runaway costs.
+- Daily limits on paid reads live in Supabase (`private.limits`: 40 per account, 300
+  LlamaParse pages and 2000 Gemini calls for the app), so restarts don't reset them; see
+  [security.md](security.md). `LLAMAPARSE_DAILY_CAP` is an extra ceiling per server process.
 
 Deploy:
 
@@ -466,14 +467,15 @@ If a step fails:
 | App says *The server answered 404* on import | `VITE_API_BASE` is unset, so the app called Cloudflare instead of Cloud Run. Same fix. |
 | *Accounts are not set up on this server* (503) | `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` missing in `deploy/cloudrun.env.yaml`. |
 | *The LlamaParse text reader failed* | `gcloud run services logs read ...`: `LlamaParse answered 401` = wrong key (step 3), `402` = out of credits, `429` = too many requests. |
-| *The daily limit for AI reading has been reached* | `LLAMAPARSE_DAILY_CAP` or `GEMINI_DAILY_CAP_PER_IP` reached; counts reset at midnight UTC or when the instance restarts. |
+| *The daily limit for AI reading has been reached* | A limit in `private.limits` (per account or per reader) or `LLAMAPARSE_DAILY_CAP` was reached; counts start again at midnight UTC. `select * from private.paid_reads_by_reader where day = current_date;` shows today's use. |
+| *AI reading can't be checked right now* | The backend couldn't reach Supabase to count a paid read (`take_paid_read`), so it refused to spend money. Check the Supabase project is up. |
 | Board read fails on every page | The model isn't in the image: check the build log of step 4 for the download (`gcloud builds list`, then `gcloud builds log <ID>`). |
 | `gcloud run deploy` refuses `--allow-unauthenticated` | An organization policy blocks public services (only on Workspace/organization accounts). Use a project outside the organization, or ask its admin. |
 | `gcloud builds submit` permission errors | Re-run the `add-iam-policy-binding` command in step 2 and wait a minute. |
 
 ## Privacy notes
 
-- Page images go to LlamaIndex for reading. LlamaParse caches parsed files for 48 hours. Say so in
-  the privacy policy before going public.
+- Page images go to LlamaIndex for reading; the backend deletes each parse job as soon as it is
+  read. The app's `/privacy` page says so.
 - Uploaded images stay in the Cloud Run instance's memory (`TMP_DIR` is in-memory on Cloud Run)
   and are deleted once read. Lessons and libraries are in Supabase, readable only by their owner.

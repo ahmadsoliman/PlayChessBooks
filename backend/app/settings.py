@@ -20,7 +20,13 @@ class Settings(BaseSettings):
     # A full page takes the local OCR model about 50 s on a laptop CPU (measured 2026-12-10).
     ocr_timeout_s: float = 150
     gemini_daily_cap: int = 2000  # Gemini calls per day for the whole instance
-    gemini_daily_cap_per_ip: int = 100  # and for one client (IP address)
+    # Paid reads (Gemini and LlamaParse together) per client per day, when counted in memory.
+    # With accounts the limits live in the database instead (PAID_READ_BUDGET, below).
+    gemini_daily_cap_per_ip: int = 100
+    # database: count paid reads per account in Supabase (`take_paid_read`), so the limits
+    # survive restarts; the limits themselves are in the table private.limits. memory: count
+    # in this process (GEMINI_DAILY_CAP_PER_IP), as without accounts.
+    paid_read_budget: Literal["database", "memory"] = "database"
     llm_fallback: Literal["gemini", "none"] = "gemini"
     # With a fallback reader, read every page with it too and take its moves where the two
     # readings differ and the page still reads as well: LlamaParse gets the bold (main line)

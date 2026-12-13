@@ -16,3 +16,5 @@ frontend/public/pdfjs/
 # Cloud Run settings with your own values (docs/deploy.md)
 deploy/cloudrun.env.yaml
 .wrangler/
+frontend/build/
+.DS_Store

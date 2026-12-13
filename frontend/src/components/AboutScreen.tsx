@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { TopBar } from './TopBar'
+import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
 
@@ -24,12 +24,17 @@ export function AboutScreen() {
               choose to keep are saved in your account, and only you can open them.
             </li>
             <li>
-              Photos are sent to the server to be read and are deleted right after, whether the
-              reading works or not. They are never stored or logged.
+              Photos and pages are sent to the server to be read and are deleted right after,
+              whether the reading works or not. They are never stored there.
             </li>
             <li>
-              If the server's own text reader can't read a page, the photo may be sent to Google
-              Gemini (paid API, not used to train models) for a second try.
+              To read the text, the page goes to LlamaParse (LlamaIndex, United States), which
+              deletes the job once it is read, and sometimes to Google Gemini (paid API, not used to
+              train models) to check or retry the reading.
+            </li>
+            <li>
+              You can export your library or delete your account at any time. Details are in the{' '}
+              <Link to="/privacy">privacy policy</Link> and the <Link to="/terms">terms</Link>.
             </li>
           </ul>
         </section>

@@ -77,3 +77,29 @@ test('an API answer that needs sign-in says so', async ({ page }) => {
   await page.getByRole('button', { name: 'Read the board' }).click()
   await expect(page.getByText(/sign in/i).first()).toBeVisible()
 })
+
+test('the privacy policy and terms are open to everyone and linked from sign-up', async ({
+  page,
+}) => {
+  await page.goto('/privacy')
+  await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible()
+  await expect(page.getByText(/LlamaParse by LlamaIndex/)).toBeVisible()
+  await page.goto('/signup')
+  await page.getByRole('link', { name: 'terms' }).click()
+  await expect(page.getByRole('heading', { name: 'Terms of use' })).toBeVisible()
+})
+
+test('an account can be deleted from the account page', async ({ page }) => {
+  await page.goto('/account')
+  await page.getByLabel('Email').fill('leaving@example.com')
+  await page.getByLabel('Password').fill('a-long-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+  const remove = page.getByRole('button', { name: 'Delete my account' })
+  await expect(remove).toBeDisabled()
+  await page.getByLabel('Type “delete” to confirm').fill('delete')
+  await remove.click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goto('/library')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})

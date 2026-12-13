@@ -132,17 +132,31 @@ function friendly(message: string): string {
   if (/email not confirmed/i.test(message))
     return 'Please confirm your email first: open the link we sent you.'
   if (/already registered/i.test(message)) return 'There is already an account with this email.'
+  if (/captcha/i.test(message)) return 'Please complete the check above, then try again.'
   return message
 }
 
-export async function signIn(email: string, password: string): Promise<void> {
+/** `captchaToken`: from the Turnstile check, when it is turned on (components/Turnstile). */
+export async function signIn(
+  email: string,
+  password: string,
+  captchaToken?: string,
+): Promise<void> {
   if (authMode === 'fake') return fakeSignIn(email)
-  const { error } = await supabase().auth.signInWithPassword({ email, password })
+  const { error } = await supabase().auth.signInWithPassword({
+    email,
+    password,
+    options: { captchaToken },
+  })
   if (error) throw new Error(friendly(error.message))
 }
 
 /** Creates the account. Returns true when the user must confirm their email first. */
-export async function signUp(email: string, password: string): Promise<boolean> {
+export async function signUp(
+  email: string,
+  password: string,
+  captchaToken?: string,
+): Promise<boolean> {
   if (authMode === 'fake') {
     fakeSignIn(email)
     return false
@@ -150,16 +164,17 @@ export async function signUp(email: string, password: string): Promise<boolean> 
   const { data, error } = await supabase().auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${window.location.origin}/library` },
+    options: { emailRedirectTo: `${window.location.origin}/library`, captchaToken },
   })
   if (error) throw new Error(friendly(error.message))
   return !data.session
 }
 
-export async function sendPasswordReset(email: string): Promise<void> {
+export async function sendPasswordReset(email: string, captchaToken?: string): Promise<void> {
   if (authMode === 'fake') return
   const { error } = await supabase().auth.resetPasswordForEmail(email, {
     redirectTo: `${window.location.origin}/library`,
+    captchaToken,
   })
   if (error) throw new Error(friendly(error.message))
 }
@@ -178,6 +193,33 @@ export async function signOut(): Promise<void> {
     return startFake()
   }
   await supabase().auth.signOut()
+}
+
+/** Deletes the account and everything in it: first the kept PDFs (files can only be removed
+ * through Storage), then the account itself with its library rows (`delete_my_account`,
+ * supabase/migrations). Signs out at the end. */
+export async function deleteAccount(): Promise<void> {
+  if (authMode === 'fake') {
+    localStorage.removeItem(FAKE_KEY)
+    return startFake()
+  }
+  const sb = supabase()
+  const { data } = await sb.auth.getUser()
+  const id = data.user?.id
+  if (!id) throw new Error('Please sign in again first.')
+  for (;;) {
+    const { data: files, error } = await sb.storage.from('book-files').list(id, { limit: 100 })
+    if (error) throw new Error(error.message)
+    if (!files?.length) break
+    const { error: removeError } = await sb.storage
+      .from('book-files')
+      .remove(files.map((f) => `${id}/${f.name}`))
+    if (removeError) throw new Error(removeError.message)
+  }
+  const { error } = await sb.rpc('delete_my_account')
+  if (error) throw new Error(error.message)
+  // The account is gone on the server; drop this browser's session too.
+  await sb.auth.signOut({ scope: 'local' })
 }
 
 /** The access token for API calls, refreshed when it is about to expire. */

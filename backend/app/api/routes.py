@@ -60,6 +60,7 @@ class BoardView(Camel):
 # At most a few thousand runs: a dense page has about 2000 words.
 LAYER_ITEMS = TypeAdapter(list[LayerItem])
 MAX_ITEMS = 5000
+MAX_ACTIVE_JOBS = 1  # queued or running reads per account
 # A lesson and up to 5 more parts (frontend MAX_PARTS = 6).
 MAX_CONTINUATIONS = 5
 
@@ -189,7 +190,7 @@ async def board(
         return data
     try:
         readers = services.readers_for(
-            _client_key(request, user, services.settings.trust_proxy_headers)
+            _client_key(request, user, services.settings.trust_proxy_headers), user
         )
         result = await asyncio.wait_for(
             read_board(data, readers, STYLES[style]), services.settings.job_timeout_s
@@ -225,6 +226,12 @@ async def extract(
     text_layer: Annotated[str | None, Form(alias="textLayer")] = None,
     continuations: Annotated[list[UploadFile] | None, File()] = None,
 ) -> JobCreated | JSONResponse:
+    # One read at a time per account: the server reads only a couple of pages at once, so
+    # one account mustn't keep everyone else waiting. Checked before the rate limit token.
+    if user is not LOCAL_USER and services.jobs.active(user.id) >= MAX_ACTIVE_JOBS:
+        return _error(
+            429, "BUSY", "A page from your account is still being read. Please wait for it."
+        )
     data = await _read_upload(request, services, image, style, user)
     if isinstance(data, JSONResponse):
         return data
@@ -254,7 +261,7 @@ async def extract(
             return _error(400, "BOARD_INVALID", " ".join(problems))
     try:
         readers = services.readers_for(
-            _client_key(request, user, services.settings.trust_proxy_headers)
+            _client_key(request, user, services.settings.trust_proxy_headers), user
         )
     except PipelineError as e:
         return _error(503, e.code, e.message)

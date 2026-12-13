@@ -200,3 +200,33 @@ def test_keys_are_fetched_even_right_after_the_machine_starts(
     fake = FakeSupabase()
     auth = SupabaseAuth(URL, "sb_publishable_test", fetch=fake)
     assert asyncio.run(auth.verify(token())).id == "user-a"
+
+
+def test_one_read_at_a_time_per_account(tmp_path: Path) -> None:
+    fake = FakeSupabase()
+    settings = Settings(tmp_dir=str(tmp_path), auth_required=True)
+    slow = StubText("local_ocr", SAMPLE_MD, delay=5)
+    services = Services(
+        settings,
+        JobStore(str(tmp_path), 30),
+        RateLimiter("100/hour"),
+        lambda: Readers(StubBoard(), slow),
+        auth=SupabaseAuth(URL, "sb_publishable_test", fetch=fake),
+    )
+    with TestClient(create_app(services)) as client:
+        files = {"image": ("page.png", page_png(), "image/png")}
+        first = client.post("/api/v1/extract", files=files, headers=bearer(token("user-a")))
+        assert first.status_code == 202, first.text
+        again = client.post("/api/v1/extract", files=files, headers=bearer(token("user-a")))
+        assert again.status_code == 429
+        assert again.json()["error"]["code"] == "BUSY"
+        other = client.post("/api/v1/extract", files=files, headers=bearer(token("user-b")))
+        assert other.status_code == 202
+
+
+def test_verified_users_carry_their_token(tmp_path: Path) -> None:
+    auth = SupabaseAuth(URL, "sb_publishable_test", fetch=FakeSupabase())
+    tok = token("user-a")
+    user = asyncio.run(auth.verify(tok))
+    assert user.id == "user-a" and user.token == tok
+    assert tok not in repr(user)

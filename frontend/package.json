@@ -53,5 +53,10 @@
     "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"
   },
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-or-later",
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.3"
+    }
+  }
 }

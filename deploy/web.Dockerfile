@@ -11,10 +11,14 @@ ARG SITE_URL=""
 # Accounts: the Supabase project URL and its publishable key (public; never the secret key).
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
+# Optional: Cloudflare Turnstile at sign-up (docs/accounts.md). Public site key.
+ARG VITE_TURNSTILE_SITE_KEY=""
 RUN test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" \
  && SITE_URL="$SITE_URL" VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
-    VITE_SUPABASE_PUBLISHABLE_KEY="$VITE_SUPABASE_PUBLISHABLE_KEY" npm run build
+    VITE_SUPABASE_PUBLISHABLE_KEY="$VITE_SUPABASE_PUBLISHABLE_KEY" \
+    VITE_TURNSTILE_SITE_KEY="$VITE_TURNSTILE_SITE_KEY" npm run build
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+COPY --from=build /app/build/csp.caddy /etc/caddy/csp.caddy
