@@ -231,7 +231,7 @@ your subdomain is shown under **Workers & Pages** > **Account details** (right s
      | `VITE_API_BASE` | your Cloud Run URL from step 5, e.g. `https://playchessbooks-api-503979440856.europe-west1.run.app` |
      | `VITE_SUPABASE_URL` | `https://zozuecpvrtxhiucodnah.supabase.co` |
      | `VITE_SUPABASE_PUBLISHABLE_KEY` | the `sb_publishable_...` key from `.env.example` |
-     | `SITE_URL` | `https://playchessbooks.<your-subdomain>.workers.dev` (for link previews) |
+     | `SITE_URL` | `https://playchessbooks.site` (link previews; the workers.dev address if you have no domain) |
 
      Never set `VITE_FAKE_AUTH` here.
 3. **Deploy**. The first build takes 2 to 3 minutes.
@@ -253,7 +253,7 @@ npm ci
 VITE_API_BASE="$API_URL" \
 VITE_SUPABASE_URL=https://zozuecpvrtxhiucodnah.supabase.co \
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_... \
-SITE_URL="https://playchessbooks.<your-subdomain>.workers.dev" \
+SITE_URL="https://playchessbooks.site" \
 npm run build
 npx wrangler login
 npx wrangler deploy
@@ -282,9 +282,11 @@ existing Git repository), the same build works there: root directory `frontend`,
 
 <https://supabase.com/dashboard/project/zozuecpvrtxhiucodnah/auth/url-configuration>
 
-- **Site URL:** your site's address, `https://playchessbooks.<your-subdomain>.workers.dev`
+- **Site URL:** your site's address, `https://playchessbooks.site` (or
+  `https://playchessbooks.<your-subdomain>.workers.dev` without a domain)
 - **Redirect URLs** > **Add URL**, one at a time:
-  - `https://playchessbooks.<your-subdomain>.workers.dev/**`
+  - `https://playchessbooks.site/**`
+  - `https://playchessbooks.<your-subdomain>.workers.dev/**` (while that address is on)
   - `https://*-playchessbooks.<your-subdomain>.workers.dev/**` (preview versions; optional)
   - keep `http://localhost:5173/**` and `http://localhost:4173/**` for local development
 
@@ -296,14 +298,55 @@ server. Supabase's built-in sender sends only a few emails an hour (see `docs/ac
 
 ---
 
-## 8. Optional: your own domain
+## 8. Your own domain (playchessbooks.site)
 
-- Cloudflare: the Worker > **Settings** > **Domains & Routes** > **Add** > **Custom domain**,
-  e.g. `chess.example.com` (the domain's DNS must be on Cloudflare).
-- Then add `https://chess.example.com` to `CORS_ORIGINS` in `deploy/cloudrun.env.yaml`
-  (`'["https://playchessbooks.<your-subdomain>.workers.dev","https://chess.example.com"]'`) and
-  redeploy the backend (step 5's command), set the `SITE_URL` build variable, and add the domain to Supabase's Site URL
-  and Redirect URLs (step 7).
+The site runs on `https://playchessbooks.site`; `www.playchessbooks.site` redirects to it. The
+domain's DNS must be on Cloudflare (same account as the Worker). The app builds every link
+from the address it is opened on, and its Content-Security-Policy only names `'self'`, the
+API and Supabase, so no app code changes with the domain. These settings do:
+
+1. **Worker domain.** `frontend/wrangler.jsonc` lists `playchessbooks.site` as a Custom Domain,
+   so every deploy keeps it. Add it once in the dashboard too, before the first deploy with it:
+   the Worker > **Settings** > **Domains & Routes** > **Add** > **Custom domain** >
+   `playchessbooks.site`. Cloudflare creates the DNS record and certificate. If **DNS** >
+   **Records** already has an `A`, `AAAA` or `CNAME` record named `playchessbooks.site` (e.g. a
+   parking page from the registrar), delete it first. `workers_dev: true` in the same file
+   keeps the workers.dev address working; set it and `preview_urls` to `false` later to serve
+   only the domain (then also remove it from CORS and Supabase below).
+2. **www redirect.** The `www` name needs a proxied DNS record so the request reaches
+   Cloudflare, then a Redirect Rule:
+   - **DNS** > **Records** > **Add record**: type `AAAA`, name `www`, IPv6 address `100::`,
+     **Proxied** (orange cloud). `100::` is a placeholder; Cloudflare answers before it.
+   - **Rules** > **Overview** > **Create rule** > **Redirect Rule** (or start from the template
+     *Redirect from WWW to root*):
+     - When incoming requests match: *Wildcard pattern*, request URL `https://www.*`
+     - Then: URL redirect, target URL `https://${1}`, status code `301`,
+       *Preserve query string* on.
+   - **SSL/TLS** > **Edge Certificates**: *Always Use HTTPS* on, so `http://` addresses go to
+     `https://` first.
+   - Check: `curl -sI https://www.playchessbooks.site/library?x=1` shows `301` and
+     `location: https://playchessbooks.site/library?x=1`.
+3. **Build variable.** Worker > **Settings** > **Build** > **Variables and secrets**:
+   `SITE_URL` = `https://playchessbooks.site`, then retry the latest build.
+4. **Backend CORS.** In `deploy/cloudrun.env.yaml` (on your Mac):
+   `CORS_ORIGINS: '["https://playchessbooks.site","https://playchessbooks.<your-subdomain>.workers.dev"]'`,
+   then redeploy with step 5's command, or change only that variable:
+
+   ```sh
+   gcloud run services update playchessbooks-api --region europe-west1 \
+     --update-env-vars '^|^CORS_ORIGINS=["https://playchessbooks.site","https://playchessbooks.<your-subdomain>.workers.dev"]'
+   ```
+
+   (`^|^` makes `|` the list separator, so the commas inside the value stay.)
+5. **Supabase** (step 7): Site URL `https://playchessbooks.site`, and add
+   `https://playchessbooks.site/**` to Redirect URLs. Keep the workers.dev entry while that
+   address is on. Email from the domain: [accounts.md](accounts.md#email-from-your-domain).
+6. **Turnstile**, if it is on (docs/security.md): Cloudflare > **Turnstile** > the widget >
+   **Hostnames**: add `playchessbooks.site`. Without it the sign-up check fails on the domain.
+7. **Uptime alert**, if you ran `deploy/monitoring.sh`: the check keeps its old host. Google
+   Cloud console > **Monitoring** > **Uptime checks** > *PlayChessBooks website* > **Edit** >
+   host name `playchessbooks.site` (or delete the check and run the script again with
+   `SITE_HOST=playchessbooks.site`).
 
 ---
 
@@ -463,7 +506,7 @@ If a step fails:
 `deploy/monitoring.sh` sets up email alerts in Google Cloud Monitoring. Run it once on your Mac:
 
 ```sh
-ALERT_EMAIL=you@example.com SITE_HOST=playchessbooks.ahmadadel92.workers.dev ./deploy/monitoring.sh
+ALERT_EMAIL=you@example.com SITE_HOST=playchessbooks.site ./deploy/monitoring.sh
 ```
 
 It is safe to run again. You get an email when:

@@ -12,6 +12,13 @@
     // Unknown paths such as /library or /book/123 get index.html; the app routes them.
     "not_found_handling": "single-page-application"
   },
+  // The site's own domain (docs/deploy.md, step 8). Cloudflare creates its DNS record.
+  // www.playchessbooks.site is not here: a Redirect Rule sends it to this address.
+  "routes": [{ "pattern": "playchessbooks.site", "custom_domain": true }],
+  // With routes set, Wrangler turns the workers.dev address off unless this says otherwise.
+  // Keep it on during the switch; set both to false later to have only the domain.
+  "workers_dev": true,
+  "preview_urls": true,
   // Pull request previews (Workers Builds runs `wrangler preview` on non-production
   // branches); an empty block keeps the settings above.
   "previews": {}
