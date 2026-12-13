@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { previewProps } from '../../lib/movePreview'
 // Renders the author's text and moves in book order (PRD §10.1).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { playSan } from '../../lib/position'
@@ -32,6 +33,7 @@ export function MoveChip({
     <button
       ref={ref}
       data-node-id={n.id}
+      {...previewProps(n.fenAfter, n.uci)}
       data-yours={isUserNode(n) || undefined}
       aria-current={current ? 'step' : undefined}
       onClick={() => goTo(n.id)}
@@ -99,9 +101,12 @@ function Segments({ block }: { block: TextBlock }) {
         }
         // A move only playable later in a plan ("Ng5 and then Nxf7") stays plain text.
         if (!seg.legal) return <Fragment key={i}>{seg.text}</Fragment>
+        const fromNode = tree.byId.get(seg.fromNodeId)
+        const after = fromNode ? refPlayed(fromNode.fenAfter, seg.san, seg.side) : null
         return (
           <button
             key={i}
+            {...previewProps(after?.fen, after?.uci)}
             className="font-semibold text-link underline decoration-dotted underline-offset-2"
             title={`Show ${seg.san} on the board; tap again to play it`}
             onClick={() => {
@@ -134,10 +139,15 @@ function Segments({ block }: { block: TextBlock }) {
 
 /** UCI of a referenced move, played by `side` even if it is not that side's turn. */
 function refMove(fen: string, san: string, side: 'w' | 'b'): string | null {
+  return refPlayed(fen, san, side)?.uci ?? null
+}
+
+/** A referenced move played by `side`, with the position after it (for the move preview). */
+function refPlayed(fen: string, san: string, side: 'w' | 'b') {
   const parts = fen.split(' ')
   parts[1] = side
   parts[3] = '-'
-  return playSan(parts.join(' '), san)?.uci ?? null
+  return playSan(parts.join(' '), san)
 }
 
 /**

@@ -7,14 +7,18 @@ import type { Group, Lesson } from '../../types/lesson'
 import { ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
 import { MiniBoard } from '../MiniBoard'
 import { Link } from '../TopBar'
+import type { LessonProgress } from '../../lib/progress'
+import { ProgressPill } from './Progress'
 
 export function LessonCard({
   lesson,
   groups,
+  progress,
   onChange,
 }: {
   lesson: Lesson
   groups: Group[]
+  progress?: LessonProgress
   onChange: () => Promise<void>
 }) {
   const [renaming, setRenaming] = useState(false)
@@ -104,8 +108,11 @@ export function LessonCard({
             </button>
           </div>
         )}
-        <span className="text-ink-faint">
-          {toMove} · {new Date(lesson.createdAt).toLocaleDateString()}
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-faint">
+          <ProgressPill progress={progress} />
+          <span>
+            {toMove} · {new Date(lesson.createdAt).toLocaleDateString()}
+          </span>
         </span>
         <details className="mt-auto">
           <summary className="cursor-pointer py-1 text-ink-soft">More</summary>

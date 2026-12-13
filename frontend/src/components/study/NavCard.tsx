@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { previewProps } from '../../lib/movePreview'
+import type { MoveNode } from '../../types/lesson'
 import { moveNag } from '../../lib/nag'
 import { nextAlternative, node, variationStarts } from '../../lib/tree'
 import { awaitingGuess, useLesson } from '../../store/lessonStore'
@@ -47,7 +49,7 @@ export function NavCard() {
         {cur.children.map((c, i) => {
           const nag = moveNag(c.nags)
           return (
-            <Btn key={c.id} onClick={() => goTo(c.id)} primary={i === 0}>
+            <Btn key={c.id} onClick={() => goTo(c.id)} primary={i === 0} preview={c}>
               {i === 0 ? 'Main: ' : 'Alternative: '}
               {moveLabel(tree, c, true)}
               {nag && <span className={`font-bold ${nag.text}`}>{nag.glyph}</span>}
@@ -65,7 +67,11 @@ export function NavCard() {
     return (
       <Card tone="stone" testId="end-card">
         <span className="flex-1">End of this line.</span>
-        {alt && <Btn onClick={nextAlt}>Next alternative: {moveLabel(tree, alt, true)}</Btn>}
+        {alt && (
+          <Btn onClick={nextAlt} preview={alt}>
+            Next alternative: {moveLabel(tree, alt, true)}
+          </Btn>
+        )}
         <Btn onClick={backToMainLine} primary>
           Back to main line
         </Btn>
@@ -103,7 +109,10 @@ function Btn({
   children,
   onClick,
   primary,
+  preview,
 }: {
+  /** A move button shows the board after the move on hover. */
+  preview?: MoveNode
   children: React.ReactNode
   onClick: () => void
   primary?: boolean
@@ -111,6 +120,7 @@ function Btn({
   return (
     <button
       onClick={onClick}
+      {...previewProps(preview?.fenAfter, preview?.uci)}
       className={`rounded-full px-3 py-1.5 font-medium ${
         primary
           ? 'bg-primary text-on-primary hover:bg-primary-hover'

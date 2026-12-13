@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { formatScore, pvToSan, type EngineLine } from '../lib/engine/uci'
+import { formatScore, pvMoves, type EngineLine } from '../lib/engine/uci'
+import { previewProps } from '../lib/movePreview'
 import { displayScore, resultTitle, type GameResult } from '../lib/game'
 import { useEngine } from '../store/engineStore'
 
@@ -31,7 +32,14 @@ export function EngineLines({ fen, result = null }: { fen: string; result?: Game
             <span className="mr-2 inline-block w-12 font-mono font-bold">
               {formatScore(l.score)}
             </span>
-            <span className="text-ink-soft">{pvToSan(fen, l.pv, 8)}</span>
+            <span className="text-ink-soft" data-testid="engine-pv">
+              {pvMoves(fen, l.pv, 8).map((m, i) => (
+                <span key={i} className="rounded hover:bg-hover" {...previewProps(m.fen, m.uci)}>
+                  {i ? ' ' : ''}
+                  {m.text}
+                </span>
+              ))}
+            </span>
           </div>
         ))}
     </div>

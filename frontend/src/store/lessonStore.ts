@@ -37,6 +37,9 @@ export interface GuessFeedback {
   nodeId: string
 }
 
+/** How a guess went, by the main-line move to find: first try, after a hint, or not found. */
+export type GuessResult = 'found' | 'hinted' | 'missed'
+
 /** A move or square the user tapped in the author's text, drawn on the board. */
 export type RefHighlight =
   { kind: 'arrow'; from: string; to: string } | { kind: 'square'; square: string }
@@ -64,6 +67,10 @@ export interface LessonState {
   guessFeedback: GuessFeedback | null
   /** Counts guesses that are in no line of the book, so the board can take the move back. */
   guessMisses: number
+  /** The first result of each guess this time through, by the move to find. */
+  guessLog: Record<string, GuessResult>
+  /** Guess the move hint: level 1 marks the piece to move (level 2 shows the move). */
+  hint: { nodeId: string; level: 1 } | null
   /**
    * First moves of side lines opened before the main move they stand beside was revealed
    * (a guess that matched a side line). Their text shows while the main move stays hidden.
@@ -100,6 +107,8 @@ export interface LessonState {
   clearTemp: () => void
   setGuess: (g: Partial<LessonState['guess']>) => void
   skipGuess: () => void
+  /** First press marks the piece to move; second press shows the move. */
+  showHint: () => void
   setAutoplay: (a: Partial<LessonState['autoplay']>) => void
   /** Play the book's reply after a guess, keeping the guess feedback on screen. */
   playReply: () => void
@@ -129,6 +138,8 @@ const initial = {
   guess: { enabled: true, side: 'white' as Color },
   guessFeedback: null,
   guessMisses: 0,
+  guessLog: {} as Record<string, GuessResult>,
+  hint: null as LessonState['hint'],
   seenAlternatives: [] as string[],
   autoplay: { running: false, delayMs: 1500, reply: false },
   replyAfter: null as string | null,
@@ -182,6 +193,12 @@ export const useLesson = create<LessonState>()((set, get) => {
   }
 
   /** Move to a book node: clears off-book moves and reveals the text up to it. */
+  /** Keep the first result for the move to find; later tries don't change it. */
+  const logGuess = (moveId: string, result: GuessResult) => {
+    const { guessLog } = get()
+    if (!guessLog[moveId]) set({ guessLog: { ...guessLog, [moveId]: result } })
+  }
+
   const goTo = (id: string) => {
     const { tree, revealedMain, seenAlternatives, guess, mode, revealAll } = get()
     if (!tree || !tree.byId.has(id)) return
@@ -195,6 +212,7 @@ export const useLesson = create<LessonState>()((set, get) => {
     set({
       currentId: id,
       replyAfter: null,
+      hint: null,
       temp: null,
       refHighlight: null,
       revealedMain: early
@@ -304,6 +322,8 @@ export const useLesson = create<LessonState>()((set, get) => {
         seenAlternatives: [],
         replyAfter: null,
         refHighlight: null,
+        guessLog: {},
+        hint: null,
         autoplay: { ...autoplay, running: false },
       })
     },
@@ -368,6 +388,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         const main = cur.children[0]
         if (!book) {
           // In no line of the book: say so and let the user guess again.
+          logGuess(main.id, 'missed')
           set({
             guessFeedback: { kind: 'miss', played: played.san, book: main.san, nodeId: cur.id },
             guessMisses: s.guessMisses + 1,
@@ -375,6 +396,7 @@ export const useLesson = create<LessonState>()((set, get) => {
           return
         }
         // The main move or a side line the author looks at: open it.
+        logGuess(main.id, book === main ? 'found' : 'missed')
         goTo(book.id)
         set({
           guessFeedback: {
@@ -413,9 +435,18 @@ export const useLesson = create<LessonState>()((set, get) => {
       if (!s.tree) return
       const main = node(s.tree, s.currentId).children[0]
       if (main) {
+        if (awaitingGuess(s)) logGuess(main.id, 'missed')
         goTo(main.id)
-        set({ replyAfter: main.id })
+        set({ replyAfter: main.id, guessFeedback: null })
       }
+    },
+
+    showHint: () => {
+      const s = get()
+      if (!s.tree || !awaitingGuess(s)) return
+      if (s.hint?.nodeId === s.currentId) return get().skipGuess()
+      logGuess(node(s.tree, s.currentId).children[0].id, 'hinted')
+      set({ hint: { nodeId: s.currentId, level: 1 }, guessFeedback: null })
     },
 
     setAutoplay: (a) =>
@@ -515,4 +546,25 @@ export function replyDue(
   const next = node(s.tree, s.currentId).children[0]
   // In a side line opened by a guess too: the reply is that line's next move.
   return !!next && moverOf(next) !== s.guess.side
+}
+
+/** Guess the move score so far: moves found on the first try, out of the moves asked. */
+export function guessScore(log: Record<string, GuessResult>): {
+  found: number
+  hinted: number
+  asked: number
+} {
+  const r = Object.values(log)
+  return {
+    found: r.filter((x) => x === 'found').length,
+    hinted: r.filter((x) => x === 'hinted').length,
+    asked: r.length,
+  }
+}
+
+/** The board is on the last move of the main line, in Study (the lesson is done). */
+export function atLessonEnd(s: Pick<LessonState, 'tree' | 'currentId' | 'temp' | 'mode'>): boolean {
+  if (!s.tree || s.mode !== 'study' || s.temp) return false
+  const last = s.tree.mainLine[s.tree.mainLine.length - 1]
+  return s.tree.mainLine.length > 1 && last.id === s.currentId
 }

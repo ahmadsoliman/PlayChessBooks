@@ -7,6 +7,7 @@ import { CommentBlocks, MoveChip, VariationParagraph } from './BookText'
 import { Breadcrumb } from './Breadcrumb'
 import { GuessBar } from './GuessBar'
 import { KeyMoments } from './KeyMoments'
+import { LessonEndCard } from './LessonEndCard'
 import { NavCard } from './NavCard'
 
 export function StudyPanel() {
@@ -96,6 +97,7 @@ export function StudyPanel() {
       </div>
       <GuessBar />
       <NavCard />
+      <LessonEndCard />
     </div>
   )
 }

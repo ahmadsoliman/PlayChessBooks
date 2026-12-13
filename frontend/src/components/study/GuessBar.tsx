@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { node, parentOf, variationStarts } from '../../lib/tree'
-import { awaitingGuess, useLesson, type LessonState } from '../../store/lessonStore'
+import { awaitingGuess, guessScore, useLesson, type LessonState } from '../../store/lessonStore'
 
 /**
  * Guess the move, in a side line: the first move of the side line the board is in, and
@@ -14,20 +14,28 @@ function sideLine(s: LessonState) {
   return { start, main, mainHidden: (s.tree.mainIndex.get(main.id) ?? 0) > s.revealedMain }
 }
 
-/** Prompt and feedback for Guess the move (PRD §10.3). Nothing is scored or stored. */
+/** Prompt, hint and feedback for Guess the move (PRD §10.3), with the score so far. */
 export function GuessBar() {
   const s = useLesson()
   const waiting = awaitingGuess(s)
-  const { guessFeedback: feedback, currentId, skipGuess, backToMainLine } = s
+  const { guessFeedback: feedback, currentId, skipGuess, showHint, backToMainLine } = s
+  const score = guessScore(s.guessLog)
+  const tally = score.asked ? (
+    <span className="shrink-0 text-xs font-medium text-ink-soft" data-testid="guess-score">
+      {score.found} of {score.asked} found
+    </span>
+  ) : null
   const side = s.guess.side
   const line = sideLine(s)
   const atLineEnd = !!s.tree && !node(s.tree, currentId).children.length
 
   if (waiting) {
     const miss = feedback?.kind === 'miss' && feedback.nodeId === currentId
+    const hinted = s.hint?.nodeId === currentId
+    const from = hinted && s.tree ? node(s.tree, currentId).children[0].uci.slice(0, 2) : null
     return (
       <div
-        className={`flex items-center gap-3 border-t px-4 py-3 ${
+        className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-3 ${
           miss ? 'border-red-300 bg-red-50' : 'border-amber-300 bg-amber-50'
         }`}
         role="status"
@@ -44,7 +52,22 @@ export function GuessBar() {
               here? Make a move on the board.
             </>
           )}
+          {from && (
+            <span className="block text-ink-soft" data-testid="hint-text">
+              Hint: the piece on {from} moves.
+            </span>
+          )}
         </span>
+        {tally}
+        {!hinted && (
+          <button
+            onClick={showHint}
+            title="Mark the piece to move (H)"
+            className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover"
+          >
+            Hint
+          </button>
+        )}
         <button
           onClick={skipGuess}
           className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover"
@@ -91,8 +114,12 @@ export function GuessBar() {
 
   if (!feedback || feedback.kind !== 'match') return null
   return (
-    <div role="status" className="border-t border-green-300 bg-green-50 px-4 py-3 text-sm">
-      ✓ You found the book move {feedback.book}.
+    <div
+      role="status"
+      className="flex items-center gap-3 border-t border-green-300 bg-green-50 px-4 py-3 text-sm"
+    >
+      <span className="flex-1">✓ You found the book move {feedback.book}.</span>
+      {tally}
     </div>
   )
 }

@@ -6,6 +6,10 @@ import { useAnalysis } from '../hooks/useAnalysis'
 import { useAutoplay } from '../hooks/useAutoplay'
 import { useGameEnd } from '../hooks/useGameEnd'
 import { useKeyboard } from '../hooks/useKeyboard'
+import { useProgress } from '../hooks/useProgress'
+import { useMoveSound } from '../hooks/useMoveSound'
+import { ShortcutsSheet } from './ShortcutsSheet'
+import { MovePreview } from './MovePreview'
 import { useSaveUserMoves } from '../hooks/useSaveUserMoves'
 import { useUrlSync } from '../hooks/useUrlSync'
 import { useAuth } from '../lib/auth'
@@ -46,6 +50,7 @@ export function LessonScreen() {
   useKeyboard()
   useAutoplay()
   useUrlSync()
+  useProgress()
   const s = useLesson()
   const lesson = s.lesson!
   const tree = s.tree!
@@ -73,6 +78,7 @@ export function LessonScreen() {
       ? game.userColor
       : null
     : 'both'
+  useMoveSound(fen, lastMove)
   const result = useGameEnd()
   useAnalysis(fen, !!result)
   const engineLines = useEngine((e) => (e.enabled && e.fen === fen && !result ? e.lines : null))
@@ -106,8 +112,10 @@ export function LessonScreen() {
     const h = s.refHighlight
     if (h?.kind === 'arrow') out.push({ orig: h.from as Key, dest: h.to as Key, brush: 'ref' })
     if (h?.kind === 'square') out.push({ orig: h.square as Key, brush: 'refSquare' })
+    if (s.hint?.nodeId === cur.id && cur.children[0] && s.mode === 'study' && !s.temp)
+      out.push({ orig: cur.children[0].uci.slice(0, 2) as Key, brush: 'hint' })
     return out
-  }, [cur, s.temp, s.refHighlight, s.mode, s.showIdeas, engineLines, playing, fen, result])
+  }, [cur, s.temp, s.refHighlight, s.mode, s.showIdeas, s.hint, engineLines, playing, fen, result])
 
   const selectMode = (mode: Mode) => {
     if (mode === 'play' && s.mode !== 'play' && !usePlay.getState().game) {
@@ -254,6 +262,8 @@ export function LessonScreen() {
         </section>
       </main>
       <LiveRegion />
+      <ShortcutsSheet />
+      <MovePreview orientation={s.orientation} />
     </div>
   )
 }

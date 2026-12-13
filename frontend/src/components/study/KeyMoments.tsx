@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { previewProps } from '../../lib/movePreview'
 import { useMemo } from 'react'
 import { moveNag } from '../../lib/nag'
 import { anchorIndex, keyMoments } from '../../lib/tree'
@@ -25,6 +26,7 @@ export function KeyMoments() {
           <button
             key={n.id}
             onClick={() => goTo(n.id)}
+            {...previewProps(n.fenAfter, n.uci)}
             className="shrink-0 rounded-full border border-line px-2.5 py-1 font-sans font-medium hover:bg-hover"
             title={nag.label}
             aria-label={`Key moment ${moveLabel(tree, n, true)}${nag.glyph}`}
