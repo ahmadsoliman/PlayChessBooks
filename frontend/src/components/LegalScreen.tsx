@@ -63,10 +63,6 @@ export function PrivacyScreen() {
             it opens without a connection. Signing out deletes that copy. No cookies are used.
           </li>
           <li>
-            A daily backup of the database (your account and library, not the PDFs) in a private
-            Google Cloud Storage bucket (EU), kept for 30 days.
-          </li>
-          <li>
             When the app hits an error, its message and the page address (without anything after the
             ?) are sent to our server log, to fix it. Nothing about you or your lessons.
           </li>
@@ -106,8 +102,8 @@ export function PrivacyScreen() {
           <li>Export your whole library to a file at any time from the library page.</li>
           <li>
             Delete your account on the <Link to="/account">Account</Link> page. That deletes your
-            library, your kept PDFs and your account at once. Backups that still hold them expire
-            within 30 days.
+            library, your kept PDFs and your account at once. Supabase's own backups expire within
+            days.
           </li>
           <li>
             For anything else, such as a copy of your data or a question, write to <Contact />.

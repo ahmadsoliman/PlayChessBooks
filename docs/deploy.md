@@ -491,8 +491,11 @@ after each deploy.
 ## Database backups
 
 The Supabase project is on the **free plan**, which keeps no backups you can download. The
-*Back up database* workflow (`.github/workflows/backup-db.yml`) dumps the database every day at
-02:17 UTC into a private Cloud Storage bucket. It saves the accounts (`auth`), the library
+plan is to move to a paid plan, whose daily backups cover this, so the *Back up database*
+workflow (`.github/workflows/backup-db.yml`) is **off**: its daily schedule is commented out
+and it runs only when started by hand. To turn it on, uncomment the `schedule:` lines and do
+the setup below. When on, it dumps the database every day at 02:17 UTC into a private Cloud
+Storage bucket. It saves the accounts (`auth`), the library
 (`public`) and the limits (`private`). The PDFs that users keep are files in Supabase Storage,
 not in the database, so they are not in the dump.
 
