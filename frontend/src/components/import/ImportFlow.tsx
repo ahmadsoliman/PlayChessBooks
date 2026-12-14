@@ -50,6 +50,7 @@ export function ReviewStep({
         value={phase.position}
         unsure={phase.unsure}
         onChange={onEdit}
+        readPosition={phase.read}
         extra={
           <>
             <BoardPhoto src={preview} box={phase.boardBox} />

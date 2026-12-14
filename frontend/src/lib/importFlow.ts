@@ -11,6 +11,8 @@ export type ImportPhase =
   | {
       kind: 'review'
       position: EditorPosition
+      /** The position as read from the image, for "Back to the board as read". */
+      read: EditorPosition
       unsure: string[]
       sideKnown: boolean
       boardBox?: Box | null
@@ -42,9 +44,11 @@ export function importReducer(phase: ImportPhase, event: ImportEvent): ImportPha
         }
       // The W/B marker printed beside a PDF diagram, when the server couldn't read it.
       const hint = !event.read.sideKnown && event.sideHint
+      const read = hint ? { ...position, turn: hint } : position
       return {
         kind: 'review',
-        position: hint ? { ...position, turn: hint } : position,
+        position: read,
+        read,
         unsure: event.read.lowConfidence,
         sideKnown: event.read.sideKnown || Boolean(hint),
         boardBox: event.read.boardBox,

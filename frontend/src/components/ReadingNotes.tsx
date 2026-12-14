@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { noteHelp, noteTitle, readingNotes } from '../lib/readingNotes'
 import { useLesson } from '../store/lessonStore'
+import { startFix } from '../store/fixes'
 
 /** Tells the user which parts of the page were not read as moves, and where they are. */
 export function ReadingNotes() {
@@ -46,6 +47,14 @@ export function ReadingNotes() {
                     <p className="mt-0.5 font-book text-amber-900 italic">“{n.sentence}”</p>
                   )}
                 </div>
+                {n.kind === 'illegalMove' && (
+                  <button
+                    className="shrink-0 rounded-full border border-amber-300 bg-surface px-2.5 py-0.5 font-medium hover:bg-hover"
+                    onClick={() => startFix({ kind: 'add', parentId: n.nodeId, note: i })}
+                  >
+                    Add the move
+                  </button>
+                )}
                 {n.kind !== 'noMainLine' && (
                   <button
                     className="shrink-0 rounded-full border border-amber-300 bg-surface px-2.5 py-0.5 font-medium hover:bg-hover"
