@@ -64,6 +64,17 @@ class Settings(BaseSettings):
     cors_origin_regex: str | None = None
     # GET /api/v1/metrics needs `Authorization: Bearer <token>`; unset = no metrics endpoint.
     metrics_token: SecretStr | None = None
+    # The AI coach (docs/ai-coach.md): explains moves and answers questions with Gemini, from
+    # facts the app computed. Off until COACH_ENABLED=true; needs GEMINI_API_KEY (paid tier).
+    coach_enabled: bool = False
+    # Its own setting, so the coach can switch models without touching the text reader.
+    coach_model: str = "gemini-3.1-flash-lite"
+    coach_temperature: float = Field(default=0.2, ge=0, le=1)
+    coach_max_output_tokens: int = Field(default=600, ge=100, le=4000)
+    coach_rate_limit: str = "6/minute"  # per account, against scripted loops
+    # Questions per client per day when counted in memory (no Supabase). With accounts the
+    # limits are in private.limits (coach_per_user_per_day, coach_per_day).
+    coach_daily_cap_per_user: int = 40
     # Supabase Auth (accounts). Every endpoint that reads pages needs a signed-in user's token.
     # SUPABASE_URL is the project URL (https://<ref>.supabase.co); the publishable key is the
     # public one (sb_publishable_...), never the secret/service-role key.

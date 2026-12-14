@@ -738,6 +738,12 @@ at a chosen strength level, with no grading. Moves that still follow the book ar
 Game end (checkmate, stalemate, repetition counted over the whole line on the board, and the
 other draw rules) comes from [hooks/useGameEnd.ts](../frontend/src/hooks/useGameEnd.ts).
 
+### AI coach
+
+Explains moves and positions with Gemini from facts the app computed (Stockfish lines in
+the browser, the author's text, legal moves re-checked with python-chess on the server);
+every move in an answer is checked before it is shown. See [ai-coach.md](ai-coach.md).
+
 ## 16. Accounts and storage
 
 - **Auth.** Every page except the landing page, About and the public `/sample` needs a

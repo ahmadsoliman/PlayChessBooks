@@ -422,6 +422,19 @@ unset LLAMA_CLOUD_API_KEY
   it. The logs then show `"source": "llamaparse+gemini"` (combined) or `"gemini"` for pages
   that needed it. Locally, put `GEMINI_API_KEY=...` in `backend/.env` (git-ignored).
 
+- **AI coach** (optional, [ai-coach.md](ai-coach.md)): uses the same `GEMINI_API_KEY` (paid
+  tier). Apply the migration `supabase/migrations/20261214120000_coach_limits.sql` first
+  (Supabase SQL editor or `supabase db push`), then turn it on:
+
+  ```sh
+  gcloud run services update "$SERVICE" --region="$REGION" \
+    --update-env-vars=COACH_ENABLED=true,COACH_MODEL=gemini-3.1-flash-lite
+  ```
+
+  Also set `COACH_ENABLED: "true"` in `deploy/cloudrun.env.yaml` so a full redeploy keeps it.
+  Other settings: `COACH_RATE_LIMIT` (default `6/minute`), `COACH_MAX_OUTPUT_TOKENS` (600),
+  `COACH_TEMPERATURE` (0.2). The daily limits live in `private.limits` (docs/security.md).
+
 A deploy restarts the instance: a page being read at that moment fails and the user retries.
 
 ---

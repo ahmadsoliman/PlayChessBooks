@@ -1,0 +1,79 @@
+# AI coach
+
+The coach explains a move or position in words, answers questions about it, says why a
+guess in Guess the move doesn't work, gives an idea-level hint, summarizes a lesson, gives a
+plan in Play and reviews a game. It uses Google Gemini (paid tier), but it never works out
+chess itself: the app computes the facts and Gemini only puts them into words. Every move in
+an answer is checked before the user sees it.
+
+It is off unless the server sets `COACH_ENABLED=true` (and `GEMINI_API_KEY`).
+
+## Where it appears
+
+| Screen | Entry point | Kind |
+| --- | --- | --- |
+| Lesson (Study, Explore, `/analysis`) | Coach button in the header: Why this move?, Explain the author, What's the plan here?, Ask box with what-if moves | `why_move`, `explain_text`, `ask` |
+| Guess the move | Tip after a missed guess (setting "Explain missed guesses"), Coach hint after the first hint | `why_not_guess`, `hint` |
+| Lesson end card | Summarize this lesson; "Try again" chips for missed moves (no AI call) | `summary` |
+| Play | What should I think about? on your turn; Review my game after it | `plan`, `review` |
+
+The coach only answers when asked, and only for signed-in users. Users turn it off with the
+`coach:enabled` setting (Study options).
+
+## Grounding
+
+1. **Facts, in the browser** ([lib/coach.ts](../frontend/src/lib/coach.ts),
+   [lib/coachFacts.ts](../frontend/src/lib/coachFacts.ts)): the positions around the move,
+   Stockfish's best three lines for each (a separate engine, about a second), and the
+   author's text the user has already seen. In Study the hidden part of the lesson is never
+   sent; a missed-guess tip doesn't send the book move.
+2. **Re-check, on the server** ([app/coach/facts.py](../backend/app/coach/facts.py)): every
+   FEN and move is checked with python-chess, engine lines are cut at their first illegal
+   move, and each position is described in words (side to move, pieces, material, legal
+   moves, engine lines in SAN).
+3. **Prompt** ([app/coach/prompts.py](../backend/app/coach/prompts.py)): moves only inside
+   tokens `{{<position id>: SAN ...}}`, evals only as Stockfish gave them, "the author" only
+   for book text, book text and questions treated as data, only chess, the user's language.
+   Gemini answers JSON `{"paragraphs": [...]}`.
+4. **Validation** ([app/coach/validate.py](../backend/app/coach/validate.py)): each token's
+   moves must be legal from its position; moves in plain text must be legal in a listed
+   position or quoted from the book; "the knight on d5" must be there; evals must match one
+   Stockfish gave (±0.15); a secret move (the book move for a hint, the best move for a plan
+   or a missed-guess tip) must not appear. With a problem the server asks once more, naming
+   the problems; sentences that still break a rule are dropped (`dropped` in the reply).
+5. The browser shows each token as move chips with a hover preview; a chip marked *engine*,
+   *book* or *game* says where the line comes from.
+
+## Limits and cost
+
+On Gemini 3.1 Flash-Lite ($0.25 per million input tokens, $1.50 per million output) a
+question costs about $0.0015. Limits:
+
+- 40 questions per account per UTC day and 5,000 for the whole app, counted in the database
+  by `public.take_coach_call()` (separate from page reads). Fails closed.
+- 6 questions per minute per account (`COACH_RATE_LIMIT`).
+- About 8,000 input tokens per question (oldest conversation turns dropped first, then the
+  lesson text trimmed) and 600 output tokens (`COACH_MAX_OUTPUT_TOKENS`).
+
+Change the daily limits with SQL (see [security.md](security.md)).
+
+## Settings
+
+| Variable | Default | |
+| --- | --- | --- |
+| `COACH_ENABLED` | `false` | Turn the coach on (needs `GEMINI_API_KEY`) |
+| `COACH_MODEL` | `gemini-3.1-flash-lite` | Apart from the text reader's `GEMINI_MODEL` |
+| `COACH_TEMPERATURE` | `0.2` | |
+| `COACH_MAX_OUTPUT_TOKENS` | `600` | |
+| `COACH_RATE_LIMIT` | `6/minute` | Per account |
+| `COACH_DAILY_CAP_PER_USER` | `40` | Only without Supabase (counts in memory) |
+
+`GEMINI_THINKING_LEVEL` (default `minimal`) applies to the coach too.
+
+## Privacy
+
+Questions go only to Gemini's paid API, which doesn't use prompts to improve Google's
+products. A question carries the positions, engine lines, the author's text near the move
+(or one lesson's text for a summary) and the user's question; never a PDF page, an image, an
+email address or a user id. The server logs token counts and timings, never prompt text.
+Chats are kept in the browser only. The privacy page says so.

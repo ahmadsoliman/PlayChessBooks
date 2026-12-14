@@ -11,6 +11,7 @@ finding (S1 to S14).
 | Every table and the `book-files` bucket: a user reaches only their own rows and files (RLS). `authenticated` has only select, insert, update and delete (S10). | `supabase/migrations/` |
 | Per-account quotas: 5000 lessons, 500 books, 1000 groups, 10000 settings, 100 MB of library data, 10 kept PDFs, 16 KB per setting (S7). | `private.limits`, triggers in `20261213104535_limits_and_account_deletion.sql` |
 | Paid reads (LlamaParse, Gemini) counted in the database per account and per reader per UTC day, so restarts and deploys don't reset them (S2). Fails closed: if the count can't be checked, no paid read runs. | `public.take_paid_read`, `backend/app/providers/budget.py` |
+| AI coach questions counted in the database per account and for the whole app per UTC day (`coach_per_user_per_day`, `coach_per_day`), plus 6 a minute per account; fails closed. Every move in an answer is checked with python-chess (docs/ai-coach.md). | `public.take_coach_call`, `backend/app/coach/` |
 | The W/B marker is never sent to a paid reader (S5). | `backend/app/pipeline/run.py` `_read_marker` |
 | One queued or running read per account (S6). | `backend/app/api/routes.py` `MAX_ACTIVE_JOBS` |
 | LlamaParse jobs are deleted once read (S1). | `LlamaParseReader._delete` |
@@ -29,6 +30,9 @@ update private.limits set value = 60 where name = 'paid_reads_per_user_per_day';
 select * from private.limits;
 -- Today's paid reads:
 select * from private.paid_reads_by_reader where day = current_date;
+-- AI coach questions per account per day, and today's total:
+update private.limits set value = 60 where name = 'coach_per_user_per_day';
+select * from private.coach_calls_by_day where day = current_date;
 ```
 
 ## Settings to make by hand
@@ -47,7 +51,8 @@ These can't be changed from the repository. Each takes a minute or two.
    - LlamaCloud: in the dashboard's billing or usage settings, set a monthly credit or spend
      limit if your plan offers one, and an alert.
    - Gemini: Google Cloud console > APIs & Services > Generative Language API > Quotas: lower
-     *requests per day* to about the `gemini_per_day` limit.
+     *requests per day* to about the `gemini_per_day` limit (plus `coach_per_day` when the
+     AI coach is on).
    - Google Cloud billing budget with email alerts (docs/deploy.md, "Budget alert").
 4. **CAPTCHA and leaked passwords (S4).**
    - Cloudflare dashboard > Turnstile > Add widget, for your site's host name. Copy the site key
