@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Text readers (PRD §7.4): a local OCR vision model, Gemini and LlamaParse, behind one
-interface."""
+"""Text readers (PRD §7.4): a local OCR vision model, Gemini, LlamaParse and Google Cloud OCR
+(google_ocr.py), behind one interface."""
 
 import asyncio
 import base64
@@ -373,14 +373,15 @@ def _llamaparse_markdown(body: dict[str, object]) -> str:
 _cap: DailyCap | None = None
 _gemini: GeminiReader | None = None
 _llama_cap: DailyCap | None = None
+_google_cap: DailyCap | None = None
 
 # Readers that cost money per call: limited per client (GEMINI_DAILY_CAP_PER_IP).
-PAID_READERS = frozenset({"gemini", "llamaparse"})
+PAID_READERS = frozenset({"gemini", "llamaparse", "google_ocr"})
 
 
 def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     """The main reader and the optional fallback, from configuration."""
-    global _cap, _gemini, _llama_cap
+    global _cap, _gemini, _llama_cap, _google_cap
     _cap = _cap or DailyCap(settings.gemini_daily_cap)
     gemini: TextReader | None = None
     if settings.gemini_api_key:
@@ -407,6 +408,19 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
             timeout_s=settings.llamaparse_timeout_s,
         )
         return llama, gemini if settings.llm_fallback == "gemini" else None
+    if settings.text_reader == "google":
+        from app.providers.google_ocr import GoogleOcrReader
+
+        _google_cap = _google_cap or DailyCap(settings.google_ocr_daily_cap)
+        google = GoogleOcrReader(
+            settings.google_ocr_mode,
+            _google_cap,
+            project=settings.google_ocr_project,
+            location=settings.google_ocr_location,
+            processor=settings.google_ocr_processor,
+            timeout_s=settings.google_ocr_timeout_s,
+        )
+        return google, gemini if settings.llm_fallback == "gemini" else None
     local = LocalOcrReader(settings.ocr_url, settings.text_reader_model, settings.ocr_timeout_s)
     if settings.text_reader == "gemini":
         if not gemini:

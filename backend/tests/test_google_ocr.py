@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Google Cloud OCR reader: markdown from Document AI and Vision answers, and the calls."""
+
+import asyncio
+import json
+from typing import Any
+
+import httpx
+import pytest
+from PIL import Image
+
+from app.pipeline.errors import PipelineError
+from app.providers.google_ocr import GoogleOcrReader, docai_markdown, vision_markdown
+from app.providers.text_readers import DailyCap
+from app.text.normalized import parse_markdown
+
+
+def _token(text: str, start: int, bold: bool = False) -> dict[str, Any]:
+    return {
+        "layout": {
+            "textAnchor": {"textSegments": [{"startIndex": start, "endIndex": start + len(text)}]}
+        },
+        "styleInfo": {"bold": bold, "fontWeight": 700 if bold else 400},
+    }
+
+
+def _docai_document() -> dict[str, Any]:
+    # Two paragraphs: a bold main line broken over two lines, then plain commentary.
+    words = [
+        ("12 ", True),
+        ("Nxf7!\n", True),
+        ("Kxf7 ", True),
+        ("The ", False),
+        ("knight ", False),
+        ("sac.\n", False),
+    ]
+    text, tokens, pos = "", [], 0
+    for w, bold in words:
+        tokens.append(_token(w, pos, bold))
+        text += w
+        pos += len(w)
+    cut = text.index("The")
+    para1 = {"layout": {"textAnchor": {"textSegments": [{"startIndex": 0, "endIndex": cut}]}}}
+    para2 = {"layout": {"textAnchor": {"textSegments": [{"startIndex": cut, "endIndex": pos}]}}}
+    return {"text": text, "pages": [{"tokens": tokens, "paragraphs": [para1, para2]}]}
+
+
+def test_docai_markdown_bolds_runs_and_splits_paragraphs() -> None:
+    doc = _docai_document()
+    md = docai_markdown(doc)
+    assert md == "**12 Nxf7! Kxf7**\n\nThe knight sac."
+    assert parse_markdown(md)  # the markdown parser takes it
+
+
+def test_docai_markdown_without_tokens_keeps_the_text() -> None:
+    doc = {
+        "text": "1 e4 e5\n",
+        "pages": [
+            {"paragraphs": [{"layout": {"textAnchor": {"textSegments": [{"endIndex": 8}]}}}]}
+        ],
+    }
+    assert docai_markdown(doc) == "1 e4 e5"
+
+
+def _sym(t: str, brk: str | None = None) -> dict[str, Any]:
+    s: dict[str, Any] = {"text": t}
+    if brk:
+        s["property"] = {"detectedBreak": {"type": brk}}
+    return s
+
+
+def test_vision_markdown_joins_symbols_with_breaks() -> None:
+    ann = {
+        "pages": [
+            {
+                "blocks": [
+                    {
+                        "paragraphs": [
+                            {
+                                "words": [
+                                    {"symbols": [_sym("1"), _sym(".", "SPACE")]},
+                                    {
+                                        "symbols": [
+                                            _sym("♘"),
+                                            _sym("f"),
+                                            _sym("3", "EOL_SURE_SPACE"),
+                                        ]
+                                    },
+                                    {"symbols": [_sym("d"), _sym("5", "LINE_BREAK")]},
+                                ]
+                            },
+                            {"words": [{"symbols": [_sym("Good", "LINE_BREAK")]}]},
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+    assert vision_markdown(ann) == "1. ♘f3 d5\n\nGood"
+
+
+async def _tokens() -> tuple[str, str | None]:
+    return "tok", "quota-proj"
+
+
+def _api(
+    answer: dict[str, Any], seen: list[httpx.Request], status: int = 200
+) -> httpx.MockTransport:
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json=answer)
+
+    return httpx.MockTransport(handle)
+
+
+IMG = Image.new("RGB", (40, 20), "white")
+
+
+def test_docai_reader_calls_the_style_version_with_bold_on() -> None:
+    seen: list[httpx.Request] = []
+    reader = GoogleOcrReader(
+        "docai",
+        DailyCap(5),
+        project="proj",
+        location="eu",
+        processor="abc",
+        tokens=_tokens,
+        transport=_api({"document": _docai_document()}, seen),
+    )
+    md = asyncio.run(reader.read_markdown(IMG))
+    assert md.startswith("**12 Nxf7! Kxf7**")
+    req = seen[0]
+    assert req.url.host == "eu-documentai.googleapis.com"
+    assert req.url.path.endswith(
+        "/projects/proj/locations/eu/processors/abc/processorVersions/"
+        "pretrained-ocr-v2.0-2023-06-02:process"
+    )
+    assert req.headers["authorization"] == "Bearer tok"
+    assert req.headers["x-goog-user-project"] == "quota-proj"
+    body = json.loads(req.content)
+    assert body["processOptions"]["ocrConfig"]["premiumFeatures"]["computeStyleInfo"] is True
+    assert body["rawDocument"]["mimeType"] == "image/png"
+
+
+def test_vision_reader_uses_the_eu_endpoint() -> None:
+    seen: list[httpx.Request] = []
+    ann = {"pages": [{"blocks": [{"paragraphs": [{"words": [{"symbols": [_sym("e4")]}]}]}]}]}
+    reader = GoogleOcrReader(
+        "vision",
+        DailyCap(5),
+        tokens=_tokens,
+        transport=_api({"responses": [{"fullTextAnnotation": ann}]}, seen),
+    )
+    assert asyncio.run(reader.read_markdown(IMG)) == "e4"
+    assert seen[0].url.host == "eu-vision.googleapis.com"
+    assert json.loads(seen[0].content)["requests"][0]["features"] == [
+        {"type": "DOCUMENT_TEXT_DETECTION"}
+    ]
+
+
+def test_google_reader_failures() -> None:
+    seen: list[httpx.Request] = []
+
+    def vision(answer: dict[str, Any], status: int = 200, cap: int = 5) -> GoogleOcrReader:
+        return GoogleOcrReader(
+            "vision", DailyCap(cap), tokens=_tokens, transport=_api(answer, seen, status)
+        )
+
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(vision({"error": {"code": 403}}, status=403).read_markdown(IMG))
+    assert e.value.code == "PROVIDER_ERROR"
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(vision({"responses": [{"error": {"message": "bad image"}}]}).read_markdown(IMG))
+    assert e.value.code == "PROVIDER_ERROR"
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(vision({"responses": [{}]}).read_markdown(IMG))
+    assert e.value.code == "TEXT_UNREADABLE"
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(vision({}, cap=0).read_markdown(IMG))
+    assert e.value.code == "RATE_LIMITED"
+    with pytest.raises(PipelineError):
+        GoogleOcrReader("docai", DailyCap(1), tokens=_tokens)  # no project or processor
+
+
+def test_the_marker_prompt_is_not_sent() -> None:
+    seen: list[httpx.Request] = []
+    reader = GoogleOcrReader("vision", DailyCap(5), tokens=_tokens, transport=_api({}, seen))
+    assert asyncio.run(reader.read_markdown(IMG, prompt="W or B?")) == ""
+    assert seen == []
+
+
+def test_build_readers_makes_the_google_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.providers import text_readers
+    from app.settings import Settings
+
+    monkeypatch.setattr(text_readers, "_google_cap", None)
+    settings = Settings(
+        text_reader="google",
+        google_ocr_mode="docai",
+        google_ocr_project="p",
+        google_ocr_processor="x",
+        llm_fallback="none",
+    )
+    main, fallback = text_readers.build_readers(settings)
+    assert isinstance(main, GoogleOcrReader) and main.mode == "docai"
+    assert fallback is None
+    assert "google_ocr" in text_readers.PAID_READERS
