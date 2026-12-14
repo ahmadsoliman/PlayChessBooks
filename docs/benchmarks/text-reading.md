@@ -104,9 +104,14 @@ uv run python -m scripts.bench_pages ../fixtures-private/pages --board answers  
 Measured 2026-12-11 with the answer boards (`--board answers`): 4 / 4 pages give the exact tree
 with the hand text and with the saved OCR output.
 
+Measured 2026-12-14 with the answer boards on 9 real book pages: 8 / 9 give the exact tree with
+the hand text (`--reader truth`). The miss, `bishop-wrong-rook-pawn`, is a crop that cuts off the
+diagram's top edge (`BOARD_NOT_FOUND`), not a reading error. The saved OCR output covers only 5 of
+the 9 pages, so `--reader saved` needs `ocr-out/` for the rest before it runs on the whole set.
+
 ### Growing the set
 
-The set is 4 clean scans. Real use is mostly phone photos, so the next pages to add are:
+The set is 9 clean scans. Real use is mostly phone photos, so the next pages to add are:
 
 - at least 10 phone photos (`photo-<book>-<page>.png`): at an angle, a curved page near the
   spine, low or yellow light, a shadow across the diagram;
