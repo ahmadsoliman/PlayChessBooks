@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef } from 'react'
 import { markFinished, markStarted } from '../lib/progress'
-import { SHARED_ID } from '../lib/share'
-import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
+import { isMemoryLesson } from '../lib/unsaved'
 import { atLessonEnd, guessScore, useLesson } from '../store/lessonStore'
-
-const IN_MEMORY = new Set([SAMPLE_ID, UNSAVED_ID, SHARED_ID])
 
 /**
  * Keep a saved lesson's progress: started at the first move, finished (with the Guess the
@@ -29,14 +26,14 @@ export function useProgress() {
   }, [lessonId])
 
   useEffect(() => {
-    if (!lessonId || IN_MEMORY.has(lessonId) || !currentId || currentId === rootId) return
+    if (!lessonId || isMemoryLesson(lessonId) || !currentId || currentId === rootId) return
     if (started.current === lessonId) return
     started.current = lessonId
     void markStarted(lessonId).catch(() => undefined)
   }, [lessonId, currentId, rootId])
 
   useEffect(() => {
-    if (!atEnd || finished.current || !lessonId || IN_MEMORY.has(lessonId)) return
+    if (!atEnd || finished.current || !lessonId || isMemoryLesson(lessonId)) return
     finished.current = true
     const s = useLesson.getState()
     const score = s.guess.enabled ? guessScore(s.guessLog) : null

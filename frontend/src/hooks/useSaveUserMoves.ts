@@ -3,15 +3,13 @@
 import { useEffect } from 'react'
 import { cleanMoves, exploreKey, type UserMove } from '../lib/exploreTree'
 import { repo } from '../lib/repo'
-import { SHARED_ID } from '../lib/share'
-import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
+import { isMemoryLesson } from '../lib/unsaved'
 import { useLesson } from '../store/lessonStore'
 
 const SAVE_DELAY_MS = 800
 
 /** Lessons kept only in memory (the sample, unsaved positions, share links) save nothing. */
-export const savesMoves = (lessonId: string) =>
-  lessonId !== SAMPLE_ID && lessonId !== UNSAVED_ID && lessonId !== SHARED_ID
+export const savesMoves = (lessonId: string) => !isMemoryLesson(lessonId)
 
 export async function loadUserMoves(lessonId: string): Promise<UserMove[]> {
   if (!savesMoves(lessonId)) return []

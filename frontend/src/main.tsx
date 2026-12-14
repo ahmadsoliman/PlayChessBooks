@@ -12,6 +12,10 @@ startErrorReports()
 initTheme()
 void startAuth()
 
+// The static copy of a content page goes once the app shows that page (ContentShell), or after
+// a few seconds whatever happens, so the app can never stay hidden behind it.
+setTimeout(() => document.getElementById('prerendered')?.remove(), 4000)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

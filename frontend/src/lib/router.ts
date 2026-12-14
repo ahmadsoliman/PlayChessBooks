@@ -21,11 +21,53 @@ export type Route =
   | { name: 'confirm' }
   | { name: 'account' }
   | { name: 'pricing' }
+  // Public pages for new readers (src/content): famous games, openings, books, the quiz.
+  | { name: 'games' }
+  | { name: 'game'; slug: string }
+  | { name: 'gamePlay'; slug: string }
+  | { name: 'openings' }
+  | { name: 'opening'; slug: string }
+  | { name: 'books' }
+  | { name: 'chessBook'; slug: string }
+  | { name: 'bestBooks'; slug: string }
+  | { name: 'quiz' }
+  | { name: 'quizResult'; slug: string }
   | { name: 'privacy' }
   | { name: 'terms' }
   | { name: 'sharedGroup' }
 
+const CONTENT: [RegExp, (slug: string) => Route][] = [
+  [/^\/games\/?$/, () => ({ name: 'games' })],
+  [/^\/games\/([a-z0-9-]+)\/play\/?$/, (slug) => ({ name: 'gamePlay', slug })],
+  [/^\/games\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'game', slug })],
+  [/^\/openings\/?$/, () => ({ name: 'openings' })],
+  [/^\/openings\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'opening', slug })],
+  [/^\/chess-books\/?$/, () => ({ name: 'books' })],
+  [/^\/chess-books\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'chessBook', slug })],
+  [/^\/best-chess-books\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'bestBooks', slug })],
+  [/^\/quiz\/?$/, () => ({ name: 'quiz' })],
+  [/^\/quiz\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'quizResult', slug })],
+]
+
+/** Pages anyone can open, made for new readers and search engines. */
+const CONTENT_ROUTES = new Set([
+  'games',
+  'game',
+  'gamePlay',
+  'openings',
+  'opening',
+  'books',
+  'chessBook',
+  'bestBooks',
+  'quiz',
+  'quizResult',
+])
+
 export function parseRoute(path: string): Route {
+  for (const [re, make] of CONTENT) {
+    const c = path.match(re)
+    if (c) return make(c[1] ?? '')
+  }
   const m = path.match(/^\/lesson\/([^/]+)\/?$/)
   if (m) {
     const id = decodeURIComponent(m[1])
@@ -81,6 +123,7 @@ export const isPublic = (route: Route) =>
   route.name === 'home' ||
   route.name === 'about' ||
   route.name === 'pricing' ||
+  CONTENT_ROUTES.has(route.name) ||
   route.name === 'privacy' ||
   route.name === 'terms' ||
   route.name === 'login' ||
