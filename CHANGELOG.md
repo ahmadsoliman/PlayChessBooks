@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **AI coach** (docs/ai-coach.md): `GET`/`POST /api/v1/coach` explain a move, answer a
+  question, explain a missed guess, give a hint, summarize a lesson, suggest a plan or review
+  a game with Gemini, from positions and Stockfish lines the app sends. Every move in an
+  answer is checked with python-chess; a broken rule is asked again once, then the sentence
+  is dropped. Off until `COACH_ENABLED=true`; daily limits per account and for the app in the
+  database (`take_coach_call`, migration `20261214120000_coach_limits.sql`), 6 a minute per
+  account.
+
 ## 1.0.0 (2026-12-14)
 
 First release (milestones M0 to M12 of the [PRD](docs/PRD.md)).

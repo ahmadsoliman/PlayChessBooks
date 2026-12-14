@@ -10,6 +10,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from app.auth import AuthError, SupabaseAuth, User
+from app.coach.budget import (
+    CoachBudget,
+    MemoryCoachBudget,
+    MemoryCoachCounts,
+    SupabaseCoachBudget,
+)
+from app.coach.service import CoachModel, GeminiCoachModel
 from app.jobs import JobStore, RateLimiter
 from app.pipeline.board import ChessQReader
 from app.pipeline.run import Readers
@@ -41,6 +48,23 @@ class Services:
     gemini_per_ip: DailyCapPerKey = field(default_factory=lambda: DailyCapPerKey(100))
     # Checks access tokens; None when SUPABASE_URL isn't set (see require_user).
     auth: SupabaseAuth | None = None
+    # The AI coach: its model (None = off), per-minute limit and in-memory daily counts.
+    coach: Callable[[], CoachModel | None] = lambda: None
+    coach_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("6/minute"))
+    coach_counts: MemoryCoachCounts = field(default_factory=lambda: MemoryCoachCounts(40))
+
+    def coach_budget_for(self, client: str, user: User) -> CoachBudget:
+        """Where coach questions are counted: like paid reads (budget_for)."""
+        s = self.settings
+        if (
+            self.auth is not None
+            and user.token
+            and s.paid_read_budget == "database"
+            and s.supabase_url
+            and s.supabase_publishable_key
+        ):
+            return SupabaseCoachBudget(s.supabase_url, s.supabase_publishable_key, user.token)
+        return MemoryCoachBudget(self.coach_counts, client)
 
     def budget_for(self, client: str, user: User) -> PaidBudget:
         """Where paid reads are counted: in the database for signed-in users (it survives
@@ -77,6 +101,21 @@ def default_services(settings: Settings) -> Services:
         text, fallback = build_readers(settings)
         return Readers(board, text, fallback, settings.text_cross_check)
 
+    coach_model: CoachModel | None = None
+
+    def coach() -> CoachModel | None:
+        nonlocal coach_model
+        if not settings.coach_enabled or settings.gemini_api_key is None:
+            return None
+        coach_model = coach_model or GeminiCoachModel(
+            settings.gemini_api_key.get_secret_value(),
+            settings.coach_model,
+            settings.coach_temperature,
+            settings.coach_max_output_tokens,
+            settings.gemini_thinking_level,
+        )
+        return coach_model
+
     return Services(
         settings=settings,
         jobs=JobStore(settings.tmp_dir, settings.job_timeout_s),
@@ -86,6 +125,9 @@ def default_services(settings: Settings) -> Services:
         board_limiter=RateLimiter(settings.board_rate_limit_per_ip),
         gemini_per_ip=DailyCapPerKey(settings.gemini_daily_cap_per_ip),
         auth=build_auth(settings),
+        coach=coach,
+        coach_limiter=RateLimiter(settings.coach_rate_limit),
+        coach_counts=MemoryCoachCounts(settings.coach_daily_cap_per_user),
     )
 
 

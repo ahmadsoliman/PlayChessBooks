@@ -16,6 +16,10 @@ from pydantic.alias_generators import to_camel
 
 from app.api.deps import LOCAL_USER, Services, get_services, require_user
 from app.auth import User
+from app.coach.budget import CoachBudgetError
+from app.coach.facts import FactsError, check_request
+from app.coach.models import CoachReply, CoachRequest, CoachStatus
+from app.coach.service import CoachProviderError, answer
 from app.jobs import RateLimiter
 from app.metrics import METRICS
 from app.models.lesson import Lesson
@@ -66,6 +70,8 @@ MAX_ITEMS = 5000
 MAX_ACTIVE_JOBS = 1  # queued or running reads per account
 # A lesson and up to 5 more parts (frontend MAX_PARTS = 6).
 MAX_CONTINUATIONS = 5
+# A coach question: 12 positions, 8 pieces of book text and a lesson's text at most.
+MAX_COACH_BYTES = 96 * 1024
 
 
 class PageText(Camel):
@@ -391,3 +397,51 @@ async def regions(
         lead_parts=[frac(b) for b in found.lead_parts],
         lead_continues=found.lead_continues,
     )
+
+
+COACH_LIMIT_MESSAGE = "You've used today's coach questions. They reset at midnight UTC."
+
+
+@router.get("/coach", response_model=CoachStatus)
+def coach_status(
+    services: Annotated[Services, Depends(get_services)], user: CurrentUser
+) -> CoachStatus:
+    """Whether the AI coach is on (docs/ai-coach.md)."""
+    return CoachStatus(enabled=services.coach() is not None)
+
+
+@router.post("/coach", response_model=CoachReply)
+async def coach(
+    request: Request,
+    services: Annotated[Services, Depends(get_services)],
+    user: CurrentUser,
+) -> CoachReply | JSONResponse:
+    """Explain a move or position, or answer a question about it, from the facts the app
+    computed; every move in the answer is checked (docs/ai-coach.md)."""
+    model = services.coach()
+    if model is None:
+        return _error(503, "COACH_OFF", "The coach isn't available on this server.")
+    body = await request.body()
+    if len(body) > MAX_COACH_BYTES:
+        return _error(413, "BAD_REQUEST", "The question is too long.")
+    try:
+        req = CoachRequest.model_validate_json(body)
+        facts = check_request(req)
+    except (ValidationError, FactsError) as e:
+        message = str(e) if isinstance(e, FactsError) else "The question could not be read."
+        return _error(400, "BAD_REQUEST", message)
+    client = _client_key(request, user, services.settings.trust_proxy_headers)
+    if not services.coach_limiter.allow(client):
+        return _error(429, "COACH_BUSY", "One question at a time, please. Try again in a minute.")
+    try:
+        remaining = await services.coach_budget_for(client, user).take()
+    except CoachBudgetError as e:
+        return _error(503, "PROVIDER_ERROR", str(e))
+    if remaining is not None and remaining < 0:
+        return _error(429, "COACH_LIMIT", COACH_LIMIT_MESSAGE)
+    try:
+        reply = await answer(req, facts, model)
+    except CoachProviderError as e:
+        return _error(503, "PROVIDER_ERROR", str(e))
+    reply.remaining = remaining
+    return reply

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { useEffect } from 'react'
+import { hintRequest, missRequest, seenBookText, showLine } from '../../lib/coachFacts'
 import { node, parentOf, variationStarts } from '../../lib/tree'
 import { awaitingGuess, guessScore, useLesson, type LessonState } from '../../store/lessonStore'
+import { useCoach } from '../../store/coachStore'
+import { CoachReply } from '../coach/CoachReply'
 
 /**
  * Guess the move, in a side line: the first move of the side line the board is in, and
@@ -74,6 +78,7 @@ export function GuessBar() {
         >
           Show the move
         </button>
+        <CoachGuessHelp miss={miss ? feedback.played : null} hinted={hinted} />
       </div>
     )
   }
@@ -121,5 +126,109 @@ export function GuessBar() {
       <span className="flex-1">✓ You found the book move {feedback.book}.</span>
       {tally}
     </div>
+  )
+}
+
+const small =
+  'rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium hover:bg-hover'
+
+/**
+ * The coach in the guess bar: why a missed guess doesn't work (on its own with "Explain missed
+ * guesses" on, else on tap), and a coach hint once the first hint was used. The book move is
+ * still hidden here, so a missed-guess answer never gets it; a hint gets it but never names it.
+ */
+function CoachGuessHelp({ miss, hinted }: { miss: string | null; hinted: boolean }) {
+  const s = useLesson()
+  const available = useCoach((c) => c.available && c.enabled)
+  const missTips = useCoach((c) => c.missTips)
+  const tips = useCoach((c) => c.tips)
+  const tip = useCoach((c) => c.tip)
+  const hideTip = useCoach((c) => c.hideTip)
+  const lessonId = s.lesson?.id ?? ''
+  const at = s.tree ? node(s.tree, s.currentId) : null
+  const missKey = miss && at ? `miss|${lessonId}|${at.id}|${miss}` : null
+  const hintKey = at ? `hint|${lessonId}|${at.id}` : null
+
+  const askMiss = () => {
+    if (!missKey || !at || !miss) return
+    const st = useLesson.getState()
+    void tip(missKey, () => missRequest(at.fenAfter, miss, seenBookText(st)), true)
+  }
+
+  useEffect(() => {
+    if (available && missTips && missKey && !useCoach.getState().tips[missKey]) askMiss()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [available, missTips, missKey])
+
+  if (!available || !at) return null
+  const missTip = missKey ? tips[missKey] : undefined
+  const hintTip = hintKey ? tips[hintKey] : undefined
+  const main = at.children[0]
+
+  if (!missKey && !hinted) return null
+  return (
+    <div className="flex basis-full flex-wrap items-start gap-2 text-sm">
+      {missKey && !missTip && (
+        <button type="button" className={small} onClick={askMiss}>
+          ✦ Why not {miss}?
+        </button>
+      )}
+      {missKey && missTip && <TipView tipKey={missKey} label={`Why not ${miss}?`} hide={hideTip} />}
+      {hinted && main && !hintTip && (
+        <button
+          type="button"
+          className={small}
+          onClick={() => {
+            const st = useLesson.getState()
+            void tip(hintKey!, () => hintRequest(at.fenAfter, main.uci, seenBookText(st)), true)
+          }}
+        >
+          ✦ Coach hint
+        </button>
+      )}
+      {hinted && hintTip && <TipView tipKey={hintKey!} label="Coach hint" hide={hideTip} />}
+    </div>
+  )
+}
+
+function TipView({
+  tipKey,
+  label,
+  hide,
+}: {
+  tipKey: string
+  label: string
+  hide: (key: string, hidden: boolean) => void
+}) {
+  const t = useCoach((c) => c.tips[tipKey])
+  if (!t) return null
+  return (
+    <span
+      className="mt-1.5 block rounded-xl bg-surface/80 px-2.5 py-1.5 text-ink"
+      data-testid="coach-tip"
+    >
+      <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
+        <span>✦ Coach · {label}</span>
+        {(t.reply || t.error) && (
+          <button
+            type="button"
+            className="ml-auto font-medium underline-offset-2 hover:underline"
+            aria-expanded={!t.hidden}
+            onClick={() => hide(tipKey, !t.hidden)}
+          >
+            {t.hidden ? 'Show' : 'Hide'}
+          </button>
+        )}
+      </span>
+      {t.loading && <span className="block text-ink-soft">The coach is thinking…</span>}
+      {!t.hidden && t.error && <span className="block text-red-700">{t.error}</span>}
+      {!t.hidden && t.reply && (
+        <CoachReply
+          compact
+          reply={t.reply}
+          onLine={(from, moves, upTo) => showLine(t.positions?.[from], moves, upTo)}
+        />
+      )}
+    </span>
   )
 }
