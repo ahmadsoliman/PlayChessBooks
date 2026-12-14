@@ -3,9 +3,14 @@ import { useEffect, useState } from 'react'
 import { listLessons } from '../../lib/library'
 import { nextLesson } from '../../lib/nextLesson'
 import { navigate } from '../../lib/router'
-import { atLessonEnd, guessScore, useLesson } from '../../store/lessonStore'
+import { analyse, type CoachRequest } from '../../lib/coach'
+import { moveLabel } from '../../lib/display'
+import { lessonText, missedMoves } from '../../lib/lessonSummary'
+import { atLessonEnd, guessScore, moverOf, useLesson } from '../../store/lessonStore'
 import { usePlay } from '../../store/playStore'
-import type { Lesson } from '../../types/lesson'
+import type { Lesson, MoveNode } from '../../types/lesson'
+import { CoachCard } from '../coach/CoachCard'
+import { useCoachOn } from '../../hooks/useCoachOn'
 
 /**
  * At the end of the main line in Study: the Guess the move score, then what to do next (play
@@ -34,9 +39,41 @@ export function LessonEndCard() {
       live = false
     }
   }, [atEnd, lesson, book])
+  const coachOn = useCoachOn()
   if (!atEnd) return null
 
   const score = guessScore(log)
+  const tree = useLesson.getState().tree!
+  const missed = missedMoves(tree, log)
+  // Back to the position before a missed move, with Guess the move on for its side: the
+  // board waits for the guess again (the text already read stays shown).
+  const retry = (n: MoveNode) => {
+    const s = useLesson.getState()
+    const parent = s.tree!.parent.get(n.id)
+    if (!parent) return
+    if (!s.guess.enabled || s.guess.side !== moverOf(n))
+      s.setGuess({ enabled: true, side: moverOf(n) })
+    s.goTo(parent.id)
+  }
+  const summary = async (): Promise<CoachRequest> => {
+    const last = tree.mainLine[tree.mainLine.length - 1]
+    return {
+      kind: 'summary',
+      positions: [
+        { id: 'start', fen: lesson.startFen, label: 'the lesson’s first position', engine: [] },
+        {
+          id: 'end',
+          fen: last.fenAfter,
+          label: 'the end of the lesson',
+          engine: await analyse(last.fenAfter),
+        },
+      ],
+      focus: 'end',
+      bookText: [],
+      lessonText: lessonText(lesson, tree),
+      missed: missed.map((n) => n.san),
+    }
+  }
   // From the lesson's first position: play the whole thing out against the computer.
   const playOut = () => {
     const s = useLesson.getState()
@@ -94,6 +131,24 @@ export function LessonEndCard() {
           ↺ Try again
         </button>
       </div>
+      {missed.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="retry-missed">
+          <span className="text-ink-soft">Try again:</span>
+          {missed.map((n) => (
+            <button
+              key={n.id}
+              onClick={() => retry(n)}
+              title="Go back to this position and guess the move again"
+              className="rounded-full border border-line bg-surface px-2.5 py-1 font-semibold hover:bg-hover"
+            >
+              {moveLabel(tree, n, true)}
+            </button>
+          ))}
+        </div>
+      )}
+      {coachOn && (
+        <CoachCard label="Summarize this lesson" build={summary} testid="coach-summary" />
+      )}
     </div>
   )
 }

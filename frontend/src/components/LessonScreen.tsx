@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAnalysis } from '../hooks/useAnalysis'
 import { useAutoplay } from '../hooks/useAutoplay'
 import { useGameEnd } from '../hooks/useGameEnd'
@@ -40,6 +40,8 @@ import { LiveRegion } from './LiveRegion'
 import { Link } from './TopBar'
 import { StudyPanel } from './study/StudyPanel'
 import { StudyToolbar } from './StudyToolbar'
+import { CoachPanel } from './coach/CoachPanel'
+import { useCoach } from '../store/coachStore'
 import { ThemeToggle } from './ThemeToggle'
 
 const MODES: { id: Mode; label: string; disabled?: boolean }[] = [
@@ -90,6 +92,12 @@ export function LessonScreen() {
   const result = useGameEnd()
   useAnalysis(fen, !!result)
   const engineLines = useEngine((e) => (e.enabled && e.fen === fen && !result ? e.lines : null))
+  // The AI coach: for signed-in users, when the server has it and the user didn't turn it off.
+  useEffect(() => {
+    if (signedIn) void useCoach.getState().init()
+  }, [signedIn])
+  const coachShown = useCoach((c) => c.available && c.enabled) && signedIn && !playing
+  const coachOpen = useCoach((c) => c.open) && coachShown
   const [textExpanded, setTextExpanded] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
 
@@ -246,6 +254,20 @@ export function LessonScreen() {
               </button>
             ))}
           </nav>
+          {coachShown && (
+            <button
+              type="button"
+              onClick={() => useCoach.getState().setOpen(!coachOpen)}
+              aria-pressed={coachOpen}
+              aria-label="AI coach"
+              title="Ask the AI coach about this position"
+              data-testid="coach-button"
+              className="flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"
+            >
+              <span aria-hidden="true">✦</span>
+              <span className="hidden sm:inline">Coach</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => useShortcutsSheet.getState().setOpen(true)}
@@ -345,6 +367,7 @@ export function LessonScreen() {
           <div className="min-h-40 flex-1 lg:min-h-0">
             {s.mode === 'study' ? <StudyPanel /> : playing ? <PlayPanel /> : <ExplorePanel />}
           </div>
+          {coachOpen && <CoachPanel />}
         </section>
       </main>
       <LiveRegion />

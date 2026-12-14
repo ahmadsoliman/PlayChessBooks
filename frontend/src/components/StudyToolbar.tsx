@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { useCoach } from '../store/coachStore'
 import { useLesson } from '../store/lessonStore'
 
 /**
@@ -94,6 +95,37 @@ function ToolbarItems() {
         />
         Reveal all text
       </label>
+      <CoachSettings />
     </div>
+  )
+}
+
+/** The AI coach's settings, when the server has the coach. */
+function CoachSettings() {
+  const available = useCoach((c) => c.available)
+  const enabled = useCoach((c) => c.enabled)
+  const missTips = useCoach((c) => c.missTips)
+  if (!available) return null
+  return (
+    <>
+      <label className="flex items-center gap-1.5 text-ink-soft">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => useCoach.getState().setEnabled(e.target.checked)}
+        />
+        AI coach
+      </label>
+      {enabled && (
+        <label className="flex items-center gap-1.5 text-ink-soft">
+          <input
+            type="checkbox"
+            checked={missTips}
+            onChange={(e) => useCoach.getState().setMissTips(e.target.checked)}
+          />
+          Explain missed guesses
+        </label>
+      )}
+    </>
   )
 }

@@ -8,7 +8,11 @@ import { turnOf } from '../../lib/position'
 import { isPositionOnly } from '../../lib/positionOnly'
 import { useEngine } from '../../store/engineStore'
 import { useLesson } from '../../store/lessonStore'
-import { gameFen, usePlay } from '../../store/playStore'
+import { gameFen, usePlay, type Game } from '../../store/playStore'
+import { analyse, type CoachRequest } from '../../lib/coach'
+import { reviewGame, reviewRequest } from '../../lib/gameReview'
+import { CoachCard } from '../coach/CoachCard'
+import { useCoachOn } from '../../hooks/useCoachOn'
 
 /** Play vs computer: setup, move list and end card (PRD §12). */
 export function PlayPanel() {
@@ -140,6 +144,7 @@ function GameView() {
   const engineOn = useEngine((s) => s.enabled)
   const finalEval = useEngine((s) => (s.fen === gameFen(game) ? s.lines[0] : undefined))
   const [copied, setCopied] = useState(false)
+  const coachOn = useCoachOn()
 
   // How many moves still follow the lesson's book tree.
   let bookPlies = 0
@@ -250,6 +255,15 @@ function GameView() {
           </button>
         </div>
       )}
+      {coachOn && !game.result && yourTurn && !thinking && viewPly === null && (
+        // One question per position: the card starts over when the position changes.
+        <CoachCard
+          key={fen}
+          label="What should I think about?"
+          build={() => Promise.resolve(planRequest(game, fen))}
+          testid="coach-plan"
+        />
+      )}
       {!game.result && (
         <div className="flex gap-2">
           <button
@@ -316,6 +330,19 @@ function GameView() {
               {lesson && isPositionOnly(lesson) ? 'Back to analysis' : 'Back to lesson'}
             </button>
           </div>
+          {coachOn &&
+            game.moves.some(
+              (_, i) => turnOf(i ? game.moves[i - 1].fen : game.startFen) === game.userColor,
+            ) && (
+              <div className="mt-3">
+                <CoachCard
+                  key={game.moves.length}
+                  label="Review my game"
+                  build={(note, signal) => reviewBuild(game, note, signal)}
+                  testid="coach-review"
+                />
+              </div>
+            )}
         </div>
       )}
       {!game.result && (
@@ -325,4 +352,30 @@ function GameView() {
       )}
     </div>
   )
+}
+
+async function planRequest(game: Game, fen: string): Promise<CoachRequest> {
+  return {
+    kind: 'plan',
+    positions: [{ id: 'now', fen, label: 'the game now, your move', engine: await analyse(fen) }],
+    focus: 'now',
+    bookText: [],
+    side: game.userColor === 'white' ? 'w' : 'b',
+  }
+}
+
+async function reviewBuild(
+  game: Game,
+  note: (text: string) => void,
+  signal: AbortSignal,
+): Promise<CoachRequest | null> {
+  const review = await reviewGame(
+    game,
+    (f, ms) => {
+      if (signal.aborted) return Promise.reject(new DOMException('stopped', 'AbortError'))
+      return analyse(f, ms)
+    },
+    (done, total) => note(`Checking your moves… ${done}/${total}`),
+  )
+  return review.mistakes.length ? reviewRequest(game, review) : null
 }

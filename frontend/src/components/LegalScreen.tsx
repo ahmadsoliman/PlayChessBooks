@@ -88,12 +88,22 @@ export function PrivacyScreen() {
           is read, on our server.
         </p>
       </Section>
+      <Section title="Questions to the AI coach">
+        <p>
+          When you ask the AI coach something, your question, the position on the board, the
+          engine's lines and the author's text near the move are sent through our server to Google
+          Gemini (paid API, which Google does not use to train its models). We don't keep your
+          questions or the answers; the conversation stays in your browser while the lesson is open.
+          The coach answers a limited number of questions per account each day. You can turn it off
+          under Study options.
+        </p>
+      </Section>
       <Section title="Services that handle your data">
         <ul>
           <li>Supabase: accounts and your library (EU).</li>
           <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
           <li>Cloudflare: serves the website and keeps standard request logs.</li>
-          <li>LlamaIndex and Google Gemini: reading page text, as above.</li>
+          <li>LlamaIndex and Google Gemini: reading page text and AI coach answers, as above.</li>
           <li>Your email provider and Supabase's email sender, for sign-up and password emails.</li>
         </ul>
       </Section>
