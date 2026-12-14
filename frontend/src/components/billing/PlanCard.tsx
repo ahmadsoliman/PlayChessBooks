@@ -73,7 +73,10 @@ export function PlanCard({
         ))}
       </div>
 
-      <p data-testid="plan-price" className="mt-6 font-book text-5xl font-semibold tracking-tight text-ink">
+      <p
+        data-testid="plan-price"
+        className="mt-6 font-book text-5xl font-semibold tracking-tight text-ink"
+      >
         {price(interval)}
         <span className="ml-1 font-sans text-base font-normal text-ink-soft">
           / {per(interval)}
