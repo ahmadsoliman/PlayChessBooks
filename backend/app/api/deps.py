@@ -86,10 +86,16 @@ class Services:
         r = self.readers()
         budget = self.budget_for(client, user)
 
-        def cap(reader: TextReader) -> TextReader:
-            return CappedReader(reader, budget) if reader.name in PAID_READERS else reader
+        def cap(reader: TextReader, new_page: bool = True) -> TextReader:
+            if reader.name not in PAID_READERS:
+                return reader
+            return CappedReader(reader, budget, new_page)
 
-        return replace(r, text=cap(r.text), fallback=cap(r.fallback) if r.fallback else None)
+        # The fallback reads (or cross-checks) a page the main reader has already counted,
+        # unless the main reader is free (local OCR).
+        main_paid = r.text.name in PAID_READERS
+        fallback = cap(r.fallback, new_page=not main_paid) if r.fallback else None
+        return replace(r, text=cap(r.text), fallback=fallback)
 
 
 def default_services(settings: Settings) -> Services:
