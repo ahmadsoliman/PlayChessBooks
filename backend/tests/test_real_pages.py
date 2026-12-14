@@ -24,7 +24,7 @@ import pytest
 from PIL import Image
 
 from app.notation.tree import parse_notation
-from app.pipeline.board import ChessQReader
+from app.pipeline.board import BoardModelReader
 from app.pipeline.layout import split_page
 from app.pipeline.run import LessonSource, Readers, analyze, first_bold_move
 from app.providers.text_readers import TextReader
@@ -37,7 +37,7 @@ PAGES = Path(__file__).parents[2] / "fixtures-private" / "pages"
 ANSWERS: dict[str, str] = (
     json.loads((PAGES / "answers.json").read_text()) if (PAGES / "answers.json").exists() else {}
 )
-MODEL = Path(get_settings().chessq_model_path)
+MODEL = Path(get_settings().board_model_path)
 READER = os.environ.get("READ_PAGES", "")
 STYLE = STYLES["figurine-wb"]
 
@@ -138,12 +138,12 @@ def test_llamaparse_and_gemini_combined(name: str) -> None:  # pragma: no cover
 
 
 @needs_fixtures
-@pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
+@pytest.mark.skipif(not MODEL.exists(), reason="board model not downloaded")
 @cases
-def test_chessq_reads_the_page_diagram(name: str) -> None:  # pragma: no cover
+def test_model_reads_the_page_diagram(name: str) -> None:  # pragma: no cover
     layout = split_page(Image.open(PAGES / f"{name}.png"))
     assert layout.text is not None
-    got = ChessQReader(MODEL).read(layout.board).placement
+    got = BoardModelReader(MODEL).read(layout.board).placement
     assert got == start_fen(name).split()[0]
 
 
@@ -154,12 +154,12 @@ def _text_reader() -> TextReader:  # pragma: no cover
 
 
 @needs_fixtures
-@pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
+@pytest.mark.skipif(not MODEL.exists(), reason="board model not downloaded")
 @pytest.mark.skipif(not READER, reason="set READ_PAGES (local_ocr, gemini, llamaparse)")
 @cases
 def test_whole_page_is_read(name: str) -> None:  # pragma: no cover - needs a text reader
     """The full pipeline on the photo: the main line must match the book exactly."""
-    readers = Readers(board=ChessQReader(MODEL), text=_text_reader())
+    readers = Readers(board=BoardModelReader(MODEL), text=_text_reader())
     data = (PAGES / f"{name}.png").read_bytes()
     result = asyncio.run(analyze(LessonSource(data), readers, STYLE))
     got = chess.pgn.read_game(io.StringIO(result.pgn))

@@ -18,7 +18,7 @@ from app.coach.budget import (
 )
 from app.coach.service import CoachModel, GeminiCoachModel
 from app.jobs import JobStore, RateLimiter
-from app.pipeline.board import ChessQReader
+from app.pipeline.board import BoardModelReader
 from app.pipeline.run import Readers
 from app.providers.budget import MemoryBudget, PaidBudget, SupabaseBudget
 from app.providers.text_readers import (
@@ -93,11 +93,11 @@ class Services:
 
 
 def default_services(settings: Settings) -> Services:
-    board: ChessQReader | None = None
+    board: BoardModelReader | None = None
 
     def readers() -> Readers:
         nonlocal board
-        board = board or ChessQReader(settings.chessq_model_path)  # loaded on first use
+        board = board or BoardModelReader(settings.board_model_path)  # loaded on first use
         text, fallback = build_readers(settings)
         return Readers(board, text, fallback, settings.text_cross_check)
 

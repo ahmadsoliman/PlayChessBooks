@@ -20,7 +20,7 @@ finding (S1 to S14).
 | Privacy policy and terms (S1). | `/privacy`, `/terms`, `frontend/src/components/LegalScreen.tsx` |
 | CI token is read-only; the CLA bot skips only `*[bot]` accounts (S12). | `.github/workflows/` |
 | The backend container runs as an unprivileged user (S13); CI builds and starts the image. | `backend/Dockerfile`, CI job `backend-image` |
-| The ChessQ download is checked against its SHA-256 (S9). | `backend/scripts/fetch_models.py` |
+| The board model download is checked against its SHA-256 (S9). | `backend/scripts/fetch_models.py` |
 | Dependabot update pull requests for npm, uv, Actions and Docker (S9). | `.github/dependabot.yml` |
 
 Change a limit with SQL (Supabase dashboard, SQL editor):

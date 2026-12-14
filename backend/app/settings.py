@@ -11,9 +11,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # The only board reader so far; another one plugs in behind BoardReader (pipeline/board.py).
-    board_reader: Literal["chessq_nano"] = "chessq_nano"
-    chessq_model_path: str = "models/chessq-nano.onnx"
+    # The chessimg2pos board model (MIT), fetched by scripts/fetch_models.py. Another reader
+    # plugs in behind BoardReader (pipeline/board.py).
+    board_model_path: str = "models/chessimg2pos-board.onnx"
     text_reader: Literal["local_ocr", "gemini", "llamaparse"] = "local_ocr"
     text_reader_model: str = "lightonocr-2-1b"
     ocr_url: str = "http://localhost:8080"

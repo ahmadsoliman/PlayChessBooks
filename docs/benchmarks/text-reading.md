@@ -95,7 +95,7 @@ Pages whose names start with `photo` (phone photos) are summed apart from scans.
 
 ```sh
 cd backend
-uv run python -m scripts.bench_pages ../fixtures-private/pages                     # ChessQ + hand text
+uv run python -m scripts.bench_pages ../fixtures-private/pages                     # board model + hand text
 uv run python -m scripts.bench_pages ../fixtures-private/pages --reader saved      # saved OCR output
 uv run python -m scripts.bench_pages ../fixtures-private/pages --reader local_ocr  # live OCR
 uv run python -m scripts.bench_pages ../fixtures-private/pages --board answers     # no model needed

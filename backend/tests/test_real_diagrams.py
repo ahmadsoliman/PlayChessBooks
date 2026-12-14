@@ -3,7 +3,7 @@
 
 The folder holds diagram images plus answers.json ({"file.png": "<FEN placement>"}), checked
 by hand. Book images are copyrighted, so these tests skip where the folder is missing (CI).
-The ChessQ test also needs the model (`uv run python -m scripts.fetch_models`).
+The model test also needs the model (`uv run python -m scripts.fetch_models`).
 """
 
 import json
@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from app.pipeline.board import ChessQReader, fen_problems, full_fen
+from app.pipeline.board import BoardModelReader, fen_problems, full_fen
 from app.pipeline.layout import split_page
 from app.settings import get_settings
 
@@ -24,7 +24,7 @@ ANSWERS: dict[str, str] = (
     if (DIAGRAMS / "answers.json").exists()
     else {}
 )
-MODEL = Path(get_settings().chessq_model_path)
+MODEL = Path(get_settings().board_model_path)
 
 needs_fixtures = pytest.mark.skipif(not ANSWERS, reason="fixtures-private/diagrams missing")
 cases = pytest.mark.parametrize("name", sorted(ANSWERS))
@@ -65,9 +65,9 @@ def test_board_is_found_and_squares_line_up(name: str) -> None:  # pragma: no co
 
 
 @needs_fixtures
-@pytest.mark.skipif(not MODEL.exists(), reason="ChessQ model not downloaded")
+@pytest.mark.skipif(not MODEL.exists(), reason="board model not downloaded")
 @cases
-def test_chessq_reads_the_diagram(name: str) -> None:  # pragma: no cover - needs the model
-    reader = ChessQReader(MODEL)
+def test_model_reads_the_diagram(name: str) -> None:  # pragma: no cover - needs the model
+    reader = BoardModelReader(MODEL)
     got = reader.read(split_page(Image.open(DIAGRAMS / name)).board).placement
     assert got == ANSWERS[name]

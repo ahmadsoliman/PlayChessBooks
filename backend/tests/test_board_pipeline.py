@@ -6,8 +6,8 @@ import pytest
 from PIL import Image
 
 from app.pipeline.board import (
+    BoardModelReader,
     BoardResult,
-    ChessQReader,
     castling_rights,
     full_fen,
     looks_flipped,
@@ -18,7 +18,7 @@ from app.pipeline.image import load_image
 from app.pipeline.layout import split_page
 from app.pipeline.side import side_from_first_move, side_from_marker, side_to_move
 from app.pipeline.synth import render_page
-from tests.fake_models import write_fake_chessq
+from tests.fake_models import write_fake_board_model
 
 SAMPLE = "8/3k4/8/3b1P1K/7P/6P1/8/8"
 
@@ -85,19 +85,34 @@ def test_layout_without_board() -> None:
     assert e.value.code == "BOARD_NOT_FOUND"
 
 
-def test_chessq_reader_with_fake_model(tmp_path: Path) -> None:
-    model = write_fake_chessq(tmp_path / "m.onnx", f"{SAMPLE} b - - 0 1", uncertain=["g3"])
-    reader = ChessQReader(model)
-    assert reader.size == 384
+def test_board_model_reader_with_fake_model(tmp_path: Path) -> None:
+    model = write_fake_board_model(tmp_path / "m.onnx", f"{SAMPLE} b - - 0 1", uncertain=["g3"])
+    reader = BoardModelReader(model)
+    assert reader.size == 256
     result = reader.read(Image.new("RGB", (500, 500), "white"))
     assert result.placement == SAMPLE
     assert result.low_confidence == ["g3"]
     assert len(result.confidence) == 64
 
 
-def test_chessq_reader_missing_model(tmp_path: Path) -> None:
+def test_board_model_reader_uses_the_model_class_order(tmp_path: Path) -> None:
+    # The model's classes are ".KQRBNPkqrbnp": a mixed-up order would swap pieces.
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    reader = BoardModelReader(write_fake_board_model(tmp_path / "m.onnx", fen))
+    assert reader.read(Image.new("RGB", (300, 300))).placement == fen.split()[0]
+
+
+def test_board_model_reader_rejects_other_models(tmp_path: Path) -> None:
+    # e.g. the old ChessQ file, whose input is called "image"
+    path = write_fake_board_model(tmp_path / "m.onnx", f"{SAMPLE} b - - 0 1", input_name="image")
     with pytest.raises(PipelineError) as e:
-        ChessQReader(tmp_path / "nope.onnx")
+        BoardModelReader(path)
+    assert e.value.code == "MODEL_MISSING"
+
+
+def test_board_model_reader_missing_model(tmp_path: Path) -> None:
+    with pytest.raises(PipelineError) as e:
+        BoardModelReader(tmp_path / "nope.onnx")
     assert e.value.code == "MODEL_MISSING"
 
 

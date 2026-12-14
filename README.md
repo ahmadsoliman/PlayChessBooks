@@ -50,7 +50,7 @@ llama-server -hf noctrex/LightOnOCR-2-1B-GGUF:Q8_0 --port 8080 --ctx-size 8192 -
 git clone https://github.com/ahmadsoliman/PlayChessBooks && cd PlayChessBooks
 cp .env.example .env            # set DOMAIN for HTTPS; see the comments in the file
 docker compose -f docker-compose.prod.yml build
-# Board model (ChessQ Nano, non-commercial license, see below):
+# Board model (chessimg2pos, MIT, a 125 MB download checked against its SHA-256):
 docker compose -f docker-compose.prod.yml run --rm --no-deps --user root backend python -m scripts.fetch_models
 docker compose -f docker-compose.prod.yml up -d
 ```
@@ -67,8 +67,6 @@ docker compose -f docker-compose.prod.yml up -d
 - **Privacy:** uploads live in a RAM-only `tmpfs` and are deleted as soon as a page is read. A PDF book stays in the browser unless the user keeps it in their account (Supabase Storage); the server only gets page images to find lessons and the crop of the lesson being read. Lessons, books and kept PDFs are stored in each user's Supabase account, readable only by them, and users can delete their account from `/account`. LlamaParse jobs are deleted once read. The app's `/privacy` and `/terms` pages describe the hosted setup in docs/deploy.md: edit `frontend/src/components/LegalScreen.tsx` if yours differs, and set `VITE_CONTACT_EMAIL` so people can reach you.
 - **Benchmarks:** `backend/scripts/bench_pages.py` measures the whole reading (board, side to move, main line, whole tree, seconds per page) on your own pages; `bench_board.py` and `bench_text.py` measure one model each. See `docs/benchmarks/`.
 
-The ChessQ models are licensed for **non-commercial use only**. A commercial instance needs another board model (the `BoardReader` interface in `backend/app/pipeline/board.py` makes it swappable).
-
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Contributors sign a [CLA](CLA.md) on their first pull request.
@@ -83,4 +81,4 @@ Third-party components:
 - [pillow-heif](https://github.com/bigcat88/pillow_heif) (BSD-3-Clause; its wheels bundle libheif and libde265, LGPL-3.0, and x265, GPL-2.0+) to read iPhone HEIC photos on the server.
 - [PDF.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`, Apache-2.0) to show PDF books in the browser.
 - [Stockfish](https://stockfishchess.org/) via [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0), added in milestone M2.
-- [ChessQueries](https://github.com/JSeytre/chessqueries) board recognition models, PolyForm Noncommercial 1.0.0. These are an **optional download**, not part of this repository, and must not be used for commercial purposes.
+- [chessimg2pos](https://github.com/mdicio/chessimg2pos) board recognition model by Marco Dicio (MIT). It is downloaded by `backend/scripts/fetch_models.py`, not stored in this repository.

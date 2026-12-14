@@ -35,7 +35,7 @@ The product requirements are in [PRD.md](PRD.md) (sections are cited as "PRD §n
  Browser (React)                                   Backend (FastAPI on Cloud Run)
  ───────────────                                   ──────────────────────────────
  Photo ─┐                                          POST /regions  find lessons on a page
-        ├─► crop ─► POST /board ─────────────────► read diagram → FEN (ChessQ ONNX)
+        ├─► crop ─► POST /board ─────────────────► read diagram → FEN (board model, ONNX)
  PDF ───┘   (pdf.js renders the region)                 ▲
             │                                           │
             ▼                                           │
@@ -73,7 +73,7 @@ The key choices behind this split:
 
 | Part | What | Where |
 | --- | --- | --- |
-| Board reading | **ChessQ V6 Nano** ONNX model via ONNX Runtime (CPU). PolyForm Noncommercial, downloaded separately. | [pipeline/board.py](../backend/app/pipeline/board.py), [scripts/fetch_models.py](../backend/scripts/fetch_models.py) |
+| Board reading | **chessimg2pos v2** board model (MIT) via ONNX Runtime (CPU), downloaded from its GitHub release with a pinned SHA-256. | [pipeline/board.py](../backend/app/pipeline/board.py), [scripts/fetch_models.py](../backend/scripts/fetch_models.py) |
 | Image work | OpenCV (contours, thresholds), Pillow, pillow-heif (iPhone photos) | [pipeline/](../backend/app/pipeline/) |
 | Chess rules | python-chess on the server, chess.js in the browser | [notation/tree.py](../backend/app/notation/tree.py), [lib/game.ts](../frontend/src/lib/game.ts) |
 | Text reading | One of: **LlamaParse** (production), a **local OCR model** (LightOnOCR through llama.cpp's `llama-server`), or **Gemini Flash-Lite**. Gemini can also be the fallback. | [providers/text_readers.py](../backend/app/providers/text_readers.py), [settings.py](../backend/app/settings.py) |
@@ -340,9 +340,10 @@ board. That way, text from the other lessons on the page doesn't end up in this 
 [pipeline/board.py](../backend/app/pipeline/board.py), called from `_read_placement` in
 [pipeline/run.py](../backend/app/pipeline/run.py).
 
-1. `ChessQReader.read`: resize the straightened board to the model's input size, normalize
-   with ImageNet mean and std, and run ONNX Runtime. The output is 64 × 13 logits (empty
-   plus 12 piece types) in FEN order a8…h1. After a softmax, the most likely label per
+1. `BoardModelReader.read`: resize the straightened board to the model's input size
+   (256 px), normalize with ImageNet mean and std, and run ONNX Runtime. The output is
+   64 × 13 logits (empty plus 12 piece types) for the squares as drawn, a8…h1 when White is
+   at the bottom. After a softmax, the most likely label per
    square becomes the FEN placement, and squares under 0.6 confidence are reported.
 2. `validate_placement` rejects impossible boards: not exactly one king per side, more than
    8 pawns or 16 pieces, or pawns on the first or last rank.

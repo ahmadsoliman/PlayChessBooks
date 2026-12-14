@@ -7,7 +7,6 @@
 #   GCP_PROJECT_ID                  playchessbooks-20199
 #   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<number>/locations/global/workloadIdentityPools/github/providers/playchessbooks
 #   GCP_DEPLOY_SERVICE_ACCOUNT      pcb-deployer@<project>.iam.gserviceaccount.com
-#   CHESSQ_SHA256                   optional: pins the downloaded board model
 #
 # The deploy only swaps the image. Settings, secrets and scaling flags stay as they were set by
 # the manual `gcloud run deploy` in docs/deploy.md step 5.
@@ -64,19 +63,17 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v3
 
-      - name: Build the image (with the ChessQ model inside)
+      - name: Build the image (with the board model inside)
         run: |
           IMAGE="${REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${REPO}/backend"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
           docker build backend \
-            --build-arg FETCH_CHESSQ=1 \
-            --build-arg CHESSQ_MODEL_SHA256="${{ vars.CHESSQ_SHA256 }}" \
+            --build-arg FETCH_BOARD_MODEL=1 \
             --tag "$IMAGE:${GITHUB_SHA}" \
             --tag "$IMAGE:latest"
 
-      # The image holds the non-commercial ChessQ model: it goes only to the private registry,
-      # never to a public one or the Actions cache.
+      # The image goes to the project's own registry, never to the Actions cache.
       - name: Push to Artifact Registry
         run: |
           docker push "$IMAGE:${GITHUB_SHA}"

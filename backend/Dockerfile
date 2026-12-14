@@ -6,15 +6,14 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 COPY scripts ./scripts
-# The ChessQ board model (PolyForm Noncommercial 1.0.0) is not part of this GPL repository.
-# By default it is downloaded at deploy time (python -m scripts.fetch_models) into /app/models,
-# mounted as a volume (docker-compose). FETCH_CHESSQ=1 downloads it into the image instead, for
-# hosts without volumes such as Cloud Run (deploy/cloudbuild.yaml). Keep such an image in a
-# private registry: the model's license does not allow redistributing it commercially.
-ARG FETCH_CHESSQ=0
-ARG CHESSQ_MODEL_SHA256=""
-RUN mkdir -p /app/models && if [ "$FETCH_CHESSQ" = "1" ]; then \
-      CHESSQ_MODEL_SHA256="$CHESSQ_MODEL_SHA256" uv run --no-dev python -m scripts.fetch_models; \
+# The board model (chessimg2pos, MIT) is not stored in git: it is a 125 MB download, checked
+# against its SHA-256. By default it is downloaded at deploy time (python -m
+# scripts.fetch_models) into /app/models, mounted as a volume (docker-compose).
+# FETCH_BOARD_MODEL=1 downloads it into the image instead, for hosts without volumes such as
+# Cloud Run (deploy/cloudbuild.yaml).
+ARG FETCH_BOARD_MODEL=0
+RUN mkdir -p /app/models && if [ "$FETCH_BOARD_MODEL" = "1" ]; then \
+      uv run --no-dev python -m scripts.fetch_models; \
     fi
 # Run as an unprivileged user: the app only reads /app and writes uploads under TMP_DIR (/tmp).
 RUN useradd --system --uid 10001 --no-create-home --home-dir /nonexistent app
