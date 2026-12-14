@@ -413,10 +413,10 @@ unset LLAMA_CLOUD_API_KEY
   that needed it. Locally, put `GEMINI_API_KEY=...` in `backend/.env` (git-ignored).
 
 - **Google Cloud OCR as the main reader** (optional, `TEXT_READER=google`,
-  `backend/app/providers/google_ocr.py`): Cloud Vision (`GOOGLE_OCR_MODE=vision`, the default,
-  about $1.50 per 1,000 pages, no bold: the main line is found from the move numbers) or
-  Document AI's Enterprise OCR with bold detection (`GOOGLE_OCR_MODE=docai`, about $7.50 per
-  1,000 pages). Neither reads figurines: the reader marks the gap a dropped piece icon leaves
+  `backend/app/providers/google_ocr.py`): Document AI's Enterprise OCR with bold detection
+  (`GOOGLE_OCR_MODE=docai`, the default and what production uses, about $7.50 per 1,000
+  pages) or Cloud Vision (`GOOGLE_OCR_MODE=vision`, about $1.50 per 1,000 pages, no bold: the
+  main line is found from the move numbers). Neither reads figurines: the reader marks the gap a dropped piece icon leaves
   as an unknown piece, and the notation parser picks the piece that can make the move. Both keep no copy of the page and bill this Google Cloud project; the
   backend signs in as its own service account, so there is no key. Gemini still cross-checks
   the moves when `LLM_FALLBACK=gemini`. Paid reads count as `google_ocr` in `take_paid_read`
@@ -435,14 +435,14 @@ unset LLAMA_CLOUD_API_KEY
       --member="serviceAccount:pcb-backend@${PROJECT_ID}.iam.gserviceaccount.com"
   done
   gcloud run services update "$SERVICE" --region="$REGION" \
-    --update-env-vars=TEXT_READER=google,GOOGLE_OCR_MODE=vision
+    --update-env-vars=TEXT_READER=google,GOOGLE_OCR_MODE=docai,GOOGLE_OCR_PROJECT=${PROJECT_ID},GOOGLE_OCR_LOCATION=eu,GOOGLE_OCR_PROCESSOR=<processor id>
   ```
 
   Compare it with LlamaParse on the private pages first (from `backend/`, signed in with
   `gcloud`; about 30 pages, inside Google's 1,000 free pages a month):
   `GOOGLE_OCR_PROJECT=... GOOGLE_OCR_PROCESSOR=... uv run python -m scripts.bench_pages
-  ../fixtures-private/pages --reader google_docai --save /tmp/google-out`. Update `/privacy`
-  to name Google Cloud before switching.
+  ../fixtures-private/pages --reader google_docai --save /tmp/google-out`. `/privacy` and
+  `/about` name Google Document AI; change them if you pick another reader.
 - **AI coach** (optional, [ai-coach.md](ai-coach.md)): uses the same `GEMINI_API_KEY` (paid
   tier). Apply the migration `supabase/migrations/20261214120000_coach_limits.sql` first
   (Supabase SQL editor or `supabase db push`), then turn it on:

@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # docai = Document AI Enterprise OCR with bold detection ($7.50 per 1,000 pages);
     # vision = Cloud Vision document text detection, no bold ($1.50 per 1,000 pages).
     # Signs in with Application Default Credentials (the Cloud Run service account).
-    google_ocr_mode: Literal["docai", "vision"] = "vision"
+    google_ocr_mode: Literal["docai", "vision"] = "docai"
     google_ocr_project: str = ""  # the Google Cloud project id (Document AI)
     google_ocr_location: Literal["eu", "us"] = "eu"
     google_ocr_processor: str = ""  # the Document AI OCR processor's id

@@ -88,32 +88,70 @@ def _bold(token: dict[str, Any]) -> bool:
 
 def docai_markdown(document: dict[str, Any]) -> str:
     """Markdown from a Document AI `Document`: one paragraph per OCR paragraph, line breaks
-    inside a paragraph as spaces, and consecutive bold tokens wrapped in one `**` run."""
+    inside a paragraph as spaces, and consecutive bold tokens wrapped in one `**` run. Like
+    Vision, Document AI drops figurines but leaves their gap, so a move-like word after a gap
+    of most of a letter's width gets an unknown piece, X (see `_vision_paragraph`)."""
     text = str(document.get("text") or "")
     out: list[str] = []
     for page in document.get("pages", []):
-        tokens = []
+        tokens: list[_Token] = []
         for tok in page.get("tokens", []):
             segs = _segments(tok.get("layout", {}).get("textAnchor"))
             if segs:
-                tokens.append((segs[0][0], segs[-1][1], _bold(tok)))
-        tokens.sort()
+                box = _norm_box(tok.get("layout", {}).get("boundingPoly"))
+                tokens.append((segs[0][0], segs[-1][1], _bold(tok), box))
+        tokens.sort(key=lambda t: (t[0], t[1]))
         for para in page.get("paragraphs", []):
             for start, end in _segments(para.get("layout", {}).get("textAnchor")):
                 out.append(_paragraph(text, start, end, tokens))
     return "\n\n".join(p for p in out if p)
 
 
-def _paragraph(text: str, start: int, end: int, tokens: list[tuple[int, int, bool]]) -> str:
-    words: list[tuple[str, bool]] = []
-    for t0, t1, bold in tokens:
+_Box = tuple[float, float, float, float]
+_Token = tuple[int, int, bool, "_Box | None"]
+
+
+def _norm_box(poly: dict[str, Any] | None) -> _Box | None:
+    vs = (poly or {}).get("normalizedVertices") or (poly or {}).get("vertices") or []
+    if not vs:
+        return None
+    xs = [float(v.get("x", 0)) for v in vs]
+    ys = [float(v.get("y", 0)) for v in vs]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _paragraph(text: str, start: int, end: int, tokens: list[_Token]) -> str:
+    raw: list[tuple[str, bool, _Box | None]] = []
+    for t0, t1, bold, box in tokens:
         if t1 <= start or t0 >= end:
             continue
         word = text[max(t0, start) : min(t1, end)].strip()
         if word:
-            words.append((word, bold))
-    if not words:  # no tokens: the paragraph's text as it is
+            raw.append((word, bold, box))
+    if not raw:  # no tokens: the paragraph's text as it is
         return " ".join(text[start:end].split())
+    # A letter's width and height: the median over the paragraph's words.
+    cws = sorted((b[2] - b[0]) / len(w) for w, _, b in raw if b and b[2] > b[0])
+    hs = sorted(b[3] - b[1] for _, _, b in raw if b)
+    cw = cws[len(cws) // 2] if cws else 0.0
+    ch = hs[len(hs) // 2] if hs else 0.0
+    left = min((b[0] for _, _, b in raw if b), default=0.0)
+    words: list[tuple[str, bool]] = []
+    prev: _Box | None = None
+    for i, (word, bold, box) in enumerate(raw):
+        word = _ICON_AS_SIGN.sub("X", word)
+        if cw and box is not None and _MOVE_LIKE.match(word):
+            if prev is not None and abs(prev[1] - box[1]) < 0.6 * ch:
+                gap = box[0] - prev[2]
+                # a normal space is about a third of a letter; an icon plus spaces is more
+                limit = 1.2 * cw
+            else:  # the first word of a line: the gap from the margin
+                gap = box[0] - left
+                limit = 0.75 * cw
+            if i > 0 and gap > limit:
+                word = "X" + word
+        words.append((word, bold))
+        prev = box
     parts: list[str] = []
     run: list[str] = []
     run_bold = words[0][1]
@@ -124,7 +162,7 @@ def _paragraph(text: str, start: int, end: int, tokens: list[tuple[int, int, boo
         run_bold = bold
         run.append(word)
     parts.append(_wrap(run, run_bold))
-    return " ".join(parts)
+    return _GLUED_NUMBER.sub(r"\1 \2", " ".join(parts))
 
 
 def _wrap(words: list[str], bold: bool) -> str:

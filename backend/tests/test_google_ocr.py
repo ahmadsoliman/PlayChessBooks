@@ -52,6 +52,23 @@ def test_docai_markdown_bolds_runs_and_splits_paragraphs() -> None:
     assert parse_markdown(md)  # the markdown parser takes it
 
 
+def test_docai_marks_a_dropped_figurine_from_its_gap() -> None:
+    # "12 ♘d4 e5 13 ♖e1": the icons are gone, their gaps are left. Letters are 0.01 wide.
+    words = [("12", 0.10), ("d4", 0.15), ("e5", 0.175), ("13", 0.20), ("Wxe1", 0.225)]
+    text, tokens, pos = "", [], 0
+    for w, x in words:
+        tok = _token(w, pos)
+        verts = [{"x": x, "y": 0.5}, {"x": x + 0.01 * len(w), "y": 0.5}]
+        verts += [{"x": x + 0.01 * len(w), "y": 0.51}, {"x": x, "y": 0.51}]
+        tok["layout"]["boundingPoly"] = {"normalizedVertices": verts}
+        tokens.append(tok)
+        text += w + " "
+        pos += len(w) + 1
+    para = {"layout": {"textAnchor": {"textSegments": [{"startIndex": 0, "endIndex": pos}]}}}
+    doc = {"text": text, "pages": [{"tokens": tokens, "paragraphs": [para]}]}
+    assert docai_markdown(doc) == "12 Xd4 e5 13 Xxe1"
+
+
 def test_docai_markdown_without_tokens_keeps_the_text() -> None:
     doc = {
         "text": "1 e4 e5\n",
