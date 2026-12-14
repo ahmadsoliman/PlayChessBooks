@@ -127,6 +127,44 @@ def test_vision_marks_a_dropped_figurine_from_its_gap() -> None:
     assert vision_markdown(ann) == "2 Xd4 Xd8 3 e4"
 
 
+def test_vision_splits_glued_numbers_and_reads_stray_signs_as_pieces() -> None:
+    ann = _line(
+        ("c", 0),
+        ("8", 10),
+        ("9", 20),
+        ("W", 34),
+        ("d", 44),
+        ("5", 54),
+        ("&", 68),
+        ("f", 78),
+        ("3", 88),
+    )
+    assert vision_markdown(ann) == "c8 9 Xd5 Xf3"
+
+
+def test_vision_marks_a_dropped_figurine_at_a_line_start() -> None:
+    # "2" ends one line; "♔d4" opens the next, its icon lost: a gap from the margin.
+    syms = []
+    for t, x, y in (("2", 0, 0), ("d", 12, 30), ("4", 22, 30), ("e", 0, 60), ("5", 10, 60)):
+        syms.append(
+            {
+                "text": t,
+                "boundingBox": {
+                    "vertices": [
+                        {"x": x, "y": y},
+                        {"x": x + 10, "y": y},
+                        {"x": x + 10, "y": y + 20},
+                        {"x": x, "y": y + 20},
+                    ]
+                },
+            }
+        )
+    syms[0]["property"] = {"detectedBreak": {"type": "LINE_BREAK"}}
+    syms[2]["property"] = {"detectedBreak": {"type": "LINE_BREAK"}}
+    ann = {"pages": [{"blocks": [{"paragraphs": [{"words": [{"symbols": syms}]}]}]}]}
+    assert vision_markdown(ann) == "2 Xd4 e5"
+
+
 def test_vision_does_not_mark_words_after_a_wide_space() -> None:
     ann = _line(("o", 0), ("f", 10), ("a", 40), ("n", 50), ("d", 60))
     assert vision_markdown(ann) == "of and"

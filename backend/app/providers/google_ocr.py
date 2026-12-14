@@ -162,6 +162,7 @@ def _vision_paragraph(para: dict[str, Any]) -> str:
     cw = widths[len(widths) // 2] if widths else 0.0
     ch = heights[len(heights) // 2] if heights else 0.0
     text = "".join(t for t, _, _ in syms)
+    left = min((b[0] for _, _, b in syms if b), default=0.0)
     out: list[str] = []
     pos = 0
     prev: tuple[str, str | None, tuple[float, float, float, float] | None] | None = None
@@ -179,12 +180,22 @@ def _vision_paragraph(para: dict[str, Any]) -> str:
                 gap = box_i[0] - p_box[2]  # type: ignore[index]
                 if not sep and gap > 0.35 * cw:
                     sep = " "  # glued words
+        if gap is None and box_i and cw and prev is not None:
+            gap = box_i[0] - left  # the first symbol of a line: the gap from the margin
         if gap is not None and gap > 0.75 * cw and _MOVE_LIKE.match(text, pos):
             sep += "X"
         out.append(sep + text_i)
         pos += len(text_i)
         prev = (text_i, brk_i, box_i)
-    return " ".join("".join(out).split())
+    line = " ".join("".join(out).split())
+    # A figurine read as a stray sign or letter: "Wd5" for "♕d5", "&f3" for "♔f3".
+    line = _ICON_AS_SIGN.sub("X", line)
+    # A move number glued to the move before it: "Xc89 Xg7" for "♔c8 9 ♖g7".
+    return _GLUED_NUMBER.sub(r"\1 \2", line)
+
+
+_GLUED_NUMBER = re.compile(r"(?<![\w])(X?x?[a-h][1-8])(\d{1,3})(?=\s+X?x?[a-hO])")
+_ICON_AS_SIGN = re.compile(r"(?<![\w])[W&%@$](?=x?[a-h][1-8](?![a-z]{2}))")
 
 
 def vision_markdown(annotation: dict[str, Any]) -> str:
