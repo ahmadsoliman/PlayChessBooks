@@ -4,7 +4,6 @@ import { LandingScreen } from './components/landing/LandingScreen'
 import { OfflineNotice } from './components/OfflineNotice'
 import { resetLinkProblem, useAuth } from './lib/auth'
 import { BILLING_ENABLED, useAccess } from './lib/billing'
-import { SAMPLE_ID } from './lib/unsaved'
 import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
@@ -59,6 +58,13 @@ const FreeWeekScreen = lazy(() =>
   import('./components/billing/FreeWeekScreen').then((m) => ({ default: m.FreeWeekScreen })),
 )
 
+const content = () => import('./components/content/ContentRoutes')
+const ContentRoute = lazy(() => content().then((m) => ({ default: m.ContentRoute })))
+
+// The public sample lesson's id (lib/unsaved.ts), written out so this file doesn't load the
+// lesson code.
+const SAMPLE_ID = 'sample'
+
 const BLANK = <div className="min-h-dvh bg-canvas" />
 
 export default function App() {
@@ -101,7 +107,7 @@ export default function App() {
   }
   return (
     <>
-      <div key={route.name === 'lesson' ? route.id : route.name} className="screen">
+      <div key={screenKey(route)} className="screen">
         <Suspense fallback={BLANK}>{screen}</Suspense>
       </div>
       {signedIn && <OfflineNotice />}
@@ -120,6 +126,19 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'account') return <AccountScreen />
   if (route.name === 'pricing') return <PricingScreen />
+  if (route.name === 'gamePlay') return <LessonRoute key={route.slug} id={`game-${route.slug}`} />
+  if (
+    route.name === 'games' ||
+    route.name === 'game' ||
+    route.name === 'openings' ||
+    route.name === 'opening' ||
+    route.name === 'books' ||
+    route.name === 'chessBook' ||
+    route.name === 'bestBooks' ||
+    route.name === 'quiz' ||
+    route.name === 'quizResult'
+  )
+    return <ContentRoute route={route} />
   if (route.name === 'privacy') return <PrivacyScreen />
   if (route.name === 'terms') return <TermsScreen />
   if (route.name === 'board') return <BoardScreen />
@@ -130,4 +149,11 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'analysis') return <BoardRoute mode="explore" />
   if (route.name === 'play') return <BoardRoute mode="play" />
   return <LandingScreen />
+}
+
+/** A new screen (and its entry animation) per page; lessons and content pages per item. */
+function screenKey(route: Route): string {
+  if (route.name === 'lesson') return `lesson:${route.id}`
+  if ('slug' in route) return `${route.name}:${route.slug}`
+  return route.name
 }

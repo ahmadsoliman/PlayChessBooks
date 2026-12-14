@@ -194,6 +194,11 @@ export function LessonScreen() {
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">Set up</span>
             </Link>
+          ) : lesson.id.startsWith('game-') ? (
+            <Link to={`/games/${lesson.id.slice(5)}`} aria-label="About this game" className={BACK}>
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Game</span>
+            </Link>
           ) : signedIn ? (
             <Link to="/library" aria-label="Library" className={BACK}>
               <span aria-hidden="true">←</span>

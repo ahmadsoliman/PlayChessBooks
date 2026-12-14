@@ -216,6 +216,21 @@ export function LandingScreen() {
       <footer className="border-t border-rule">
         <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 py-6 text-sm text-ink-soft">
           <span>PlayChessBooks, GPL-3.0</span>
+          <Link to="/games" className="hover:text-ink">
+            Famous games
+          </Link>
+          <Link to="/openings" className="hover:text-ink">
+            Openings
+          </Link>
+          <Link to="/chess-books" className="hover:text-ink">
+            Chess books
+          </Link>
+          <Link to="/quiz" className="hover:text-ink">
+            Book quiz
+          </Link>
+          <Link to="/pricing" className="hover:text-ink">
+            Pricing
+          </Link>
           <Link to="/about" className="hover:text-ink">
             About
           </Link>

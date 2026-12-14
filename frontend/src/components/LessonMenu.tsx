@@ -8,8 +8,8 @@ import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
 import { lichessUrl } from '../lib/export'
 import { navigate } from '../lib/router'
-import { SHARED_ID, shareUrl } from '../lib/share'
-import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
+import { shareUrl } from '../lib/share'
+import { isMemoryLesson } from '../lib/unsaved'
 import { currentFen, useLesson } from '../store/lessonStore'
 
 /** Library link, Copy PGN, and "Save to library" for lessons opened from memory. */
@@ -27,7 +27,7 @@ export function LessonMenu() {
     }
   }, [lesson])
   const signedIn = useAuth().status === 'signedIn'
-  const inMemory = lesson.id === SAMPLE_ID || lesson.id === UNSAVED_ID || lesson.id === SHARED_ID
+  const inMemory = isMemoryLesson(lesson.id)
   return (
     <details
       className="relative text-sm"

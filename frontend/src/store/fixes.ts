@@ -5,13 +5,10 @@ import { create } from 'zustand'
 import { moveLabel } from '../lib/display'
 import { addMove, replaceMove, type FixProblem } from '../lib/fixMove'
 import { saveLesson } from '../lib/library'
-import { SHARED_ID } from '../lib/share'
 import { node } from '../lib/tree'
-import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
+import { isMemoryLesson } from '../lib/unsaved'
 import type { Lesson } from '../types/lesson'
 import { useLesson, type MoveEdit } from './lessonStore'
-
-const IN_MEMORY = new Set([SAMPLE_ID, UNSAVED_ID, SHARED_ID])
 
 /** The last fix, so it can be undone, and what to say about it. */
 export const useFixes = create<{
@@ -26,7 +23,7 @@ const PROBLEMS: Record<FixProblem, string> = {
 }
 
 async function save(lesson: Lesson) {
-  if (!IN_MEMORY.has(lesson.id)) await saveLesson(lesson)
+  if (!isMemoryLesson(lesson.id)) await saveLesson(lesson)
 }
 
 /** The move played on the board (or typed) while fixing: fix the lesson with it. */

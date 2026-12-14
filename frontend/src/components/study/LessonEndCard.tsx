@@ -11,6 +11,8 @@ import { usePlay } from '../../store/playStore'
 import type { Lesson, MoveNode } from '../../types/lesson'
 import { CoachCard } from '../coach/CoachCard'
 import { useCoachOn } from '../../hooks/useCoachOn'
+import { useAuth } from '../../lib/auth'
+import { isPublicLesson } from '../../lib/unsaved'
 
 /**
  * At the end of the main line in Study: the Guess the move score, then what to do next (play
@@ -40,6 +42,7 @@ export function LessonEndCard() {
     }
   }, [atEnd, lesson, book])
   const coachOn = useCoachOn()
+  const signedIn = useAuth().status === 'signedIn'
   if (!atEnd) return null
 
   const score = guessScore(log)
@@ -148,6 +151,23 @@ export function LessonEndCard() {
       )}
       {coachOn && (
         <CoachCard label="Summarize this lesson" build={summary} testid="coach-summary" />
+      )}
+      {!signedIn && isPublicLesson(lesson.id) && (
+        <div
+          data-testid="own-books-offer"
+          className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2.5"
+        >
+          <span className="min-w-0 flex-1 basis-60">
+            <strong>Do this with your own chess books.</strong> Photograph a page or open a PDF and
+            play through it like this.
+          </span>
+          <button
+            onClick={() => navigate('/signup?next=%2Flibrary')}
+            className="rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Start your free week
+          </button>
+        </div>
       )}
     </div>
   )

@@ -1,0 +1,8 @@
+# Short links for videos (Cloudflare Workers static assets read this file). The utm_ fields
+# tell which video brought a new account (src/lib/signupSource.ts).
+#   /yt                     -> home page
+#   /yt/<video>             -> home page, tagged with the video
+#   /yt/<video>/<game>      -> that famous game, open to play, tagged with the video
+/yt                 /?utm_source=youtube&utm_medium=video                                      302
+/yt/:video          /?utm_source=youtube&utm_medium=video&utm_campaign=:video                  302
+/yt/:video/:game    /games/:game/play?mode=study&utm_source=youtube&utm_medium=video&utm_campaign=:video 302

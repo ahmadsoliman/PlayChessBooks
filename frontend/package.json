@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run prerender",
     "preview": "vite preview",
     "lint": "oxlint src e2e",
     "typecheck": "tsc -b",
@@ -17,7 +17,9 @@
     "gen:types": "json2ts -i ../docs/lesson.schema.json -o src/types/lesson.ts --additionalProperties false --bannerComment \"/* SPDX-License-Identifier: GPL-3.0-or-later */\n/* Generated from docs/lesson.schema.json by json-schema-to-typescript. Do not edit; run npm run gen:types. */\"",
     "copy:engine": "node scripts/copy-engine.mjs",
     "predev": "npm run copy:engine",
-    "prebuild": "npm run copy:engine"
+    "prebuild": "npm run copy:engine",
+    "prerender": "vite build --config vite.prerender.config.ts --logLevel warn && node scripts/prerender.mjs",
+    "share-images": "node scripts/share-images.mjs"
   },
   "dependencies": {
     "@fontsource-variable/literata": "^5.3.1",
