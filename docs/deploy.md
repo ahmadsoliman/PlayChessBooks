@@ -435,7 +435,7 @@ unset LLAMA_CLOUD_API_KEY
       --member="serviceAccount:pcb-backend@${PROJECT_ID}.iam.gserviceaccount.com"
   done
   gcloud run services update "$SERVICE" --region="$REGION" \
-    --update-env-vars=TEXT_READER=google,GOOGLE_OCR_MODE=vision
+    --update-env-vars=TEXT_READER=google,GOOGLE_OCR_MODE=docai,GOOGLE_OCR_LOCATION=eu,GOOGLE_OCR_PROJECT="$PROJECT_ID",GOOGLE_OCR_PROCESSOR=<processor id>,TEXT_CROSS_CHECK=true
   ```
 
   Compare it with LlamaParse on the private pages first (from `backend/`, signed in with
