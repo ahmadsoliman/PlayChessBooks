@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { ReactNode } from 'react'
-import { signOut, useAuth } from '../lib/auth'
+import { useAuth } from '../lib/auth'
 import { keepInView } from '../lib/keepInView'
 import { navigate } from '../lib/router'
 import { ThemeToggle } from './ThemeToggle'
@@ -94,6 +94,11 @@ export function TopBar({ children, landing = false }: { children?: ReactNode; la
               <ToolsMenu />
             </>
           )}
+          {!signedIn && (
+            <Link to="/pricing" className={NAV_LINK}>
+              Pricing
+            </Link>
+          )}
           <Link to="/about" className={NAV_LINK}>
             About
           </Link>
@@ -134,22 +139,19 @@ function ToolsMenu() {
   )
 }
 
-/** "Sign in", or "Sign out" with the account's email as its tooltip. */
+/** "Sign in", or "Account" (settings, sign out) with the account's email as its tooltip. */
 export function AccountLink() {
   const auth = useAuth()
   if (auth.status === 'loading') return null
   if (auth.status === 'signedIn' || auth.status === 'recovery') {
     return (
-      <button
-        type="button"
+      <Link
+        to="/account"
         className={NAV_LINK}
         title={auth.account.email ? `Signed in as ${auth.account.email}` : undefined}
-        onClick={() => {
-          void signOut().then(() => navigate('/'))
-        }}
       >
-        Sign out
-      </button>
+        Account
+      </Link>
     )
   }
   return (
