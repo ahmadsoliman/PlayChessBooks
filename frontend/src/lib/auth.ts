@@ -525,6 +525,11 @@ async function dropOfflineCopy() {
   await deleteOfflineCopy(repoUser)
 }
 
+const BILLING = ['trialing', 'active', 'past_due', 'paused']
+function stillBills(s: { status: string; cancel_at_period_end: boolean }): boolean {
+  return BILLING.includes(s.status) && !s.cancel_at_period_end
+}
+
 /** Deletes the account and everything in it: first the kept PDFs (files can only be removed
  * through Storage), then the account itself with its library rows (`delete_my_account`,
  * supabase/migrations). Signs out at the end. */
@@ -537,6 +542,11 @@ export async function deleteAccount(): Promise<void> {
   const { data } = await sb.auth.getUser()
   const id = data.user?.id
   if (!id) throw new Error('Please sign in again first.')
+  const { friendlyError } = await import('./cloudRepo')
+  // A subscription that still bills must be cancelled first (the database refuses too), and
+  // that is checked before any PDF is removed.
+  const { data: subs } = await sb.from('subscriptions').select('status, cancel_at_period_end')
+  if ((subs ?? []).some(stillBills)) throw new Error(friendlyError('SUBSCRIPTION_ACTIVE: '))
   for (;;) {
     const { data: files, error } = await sb.storage.from('book-files').list(id, { limit: 100 })
     if (error) throw new Error(error.message)
@@ -547,7 +557,7 @@ export async function deleteAccount(): Promise<void> {
     if (removeError) throw new Error(removeError.message)
   }
   const { error } = await sb.rpc('delete_my_account')
-  if (error) throw new Error(error.message)
+  if (error) throw new Error(friendlyError(error.message))
   // The account is gone on the server; drop this browser's copy and session too.
   await dropOfflineCopy()
   await sb.auth.signOut({ scope: 'local' })
