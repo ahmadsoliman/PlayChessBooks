@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
 // /book, /book/:id, /lesson/:id, /sample, /analysis, /play, /login, /signup, /reset-password,
-// /auth/confirm, /account, /privacy, /terms.
+// /auth/confirm, /account, /pricing, /privacy, /terms.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -20,6 +20,7 @@ export type Route =
   | { name: 'resetPassword' }
   | { name: 'confirm' }
   | { name: 'account' }
+  | { name: 'pricing' }
   | { name: 'privacy' }
   | { name: 'terms' }
   | { name: 'sharedGroup' }
@@ -46,6 +47,7 @@ export function parseRoute(path: string): Route {
   if (/^\/reset-password\/?$/.test(path)) return { name: 'resetPassword' }
   if (/^\/auth\/confirm\/?$/.test(path)) return { name: 'confirm' }
   if (/^\/account\/?$/.test(path)) return { name: 'account' }
+  if (/^\/pricing\/?$/.test(path)) return { name: 'pricing' }
   if (/^\/privacy\/?$/.test(path)) return { name: 'privacy' }
   if (/^\/terms\/?$/.test(path)) return { name: 'terms' }
   if (/^\/shared-group\/?$/.test(path)) return { name: 'sharedGroup' }
@@ -78,6 +80,7 @@ export function useRoute(): Route {
 export const isPublic = (route: Route) =>
   route.name === 'home' ||
   route.name === 'about' ||
+  route.name === 'pricing' ||
   route.name === 'privacy' ||
   route.name === 'terms' ||
   route.name === 'login' ||

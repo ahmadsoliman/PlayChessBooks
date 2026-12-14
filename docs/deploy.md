@@ -5,7 +5,7 @@ This guide puts PlayChessBooks online with no server to look after:
 | Part | Where | Cost for a small private instance |
 | --- | --- | --- |
 | Frontend (the React app) | Cloudflare Workers static assets (or Pages) | free |
-| Backend (FastAPI, ChessQ board model) | Google Cloud Run, one instance at most | free tier covers about 60 hours awake a month |
+| Backend (FastAPI, board model) | Google Cloud Run, one instance at most | free tier covers about 60 hours awake a month |
 | Reading the text of a page | LlamaParse API (LlamaIndex Cloud) | `agentic` tier: 10 credits a page, about $0.015 |
 | Accounts and libraries | Supabase (already set up) | free tier |
 | Image storage | Google Artifact Registry | 0.5 GB free, then about $0.10 per GB a month |
@@ -73,7 +73,7 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
 # A private Docker repository for the backend image.
 gcloud artifacts repositories create playchessbooks \
   --repository-format=docker --location="$REGION" \
-  --description="PlayChessBooks backend (private: contains the non-commercial ChessQ model)"
+  --description="PlayChessBooks backend"
 
 # Keep only the 3 newest images, so storage stays near the free 0.5 GB.
 gcloud artifacts repositories set-cleanup-policies playchessbooks \
@@ -115,29 +115,19 @@ new instance reads it.
 
 ## 4. Build the backend image
 
-Cloud Build builds `backend/Dockerfile` with `FETCH_CHESSQ=1`, which downloads the ChessQ board
-model into the image (Cloud Run has no volume for it), and pushes it to the private repository.
+Cloud Build builds `backend/Dockerfile` with `FETCH_BOARD_MODEL=1`, which downloads the
+chessimg2pos board model (MIT) from its GitHub release into the image (Cloud Run has no volume
+for it) and checks it against the SHA-256 pinned in `scripts/fetch_models.py`, then pushes the
+image to the repository.
 
-Optional but recommended: pin the model's hash. On your Mac, if `backend/models/chessq-nano.onnx`
-was downloaded with `scripts.fetch_models`:
-
-```sh
-export CHESSQ_SHA256=$(shasum -a 256 backend/models/chessq-nano.onnx | cut -d' ' -f1)
-echo "$CHESSQ_SHA256"
-```
-
-Then build (3 to 6 minutes; the free tier includes 2,500 build minutes a month):
+Build (3 to 6 minutes; the free tier includes 2,500 build minutes a month):
 
 ```sh
 gcloud builds submit backend --config deploy/cloudbuild.yaml \
-  --substitutions=_REGION="$REGION",_CHESSQ_SHA256="${CHESSQ_SHA256:-}"
+  --substitutions=_REGION="$REGION"
 ```
 
 `backend/.gcloudignore` keeps your local model, virtualenv and tests out of the upload.
-
-> **License:** the ChessQ model is PolyForm Noncommercial 1.0.0. The image is private and the
-> instance is for your own non-commercial use; before going public or commercial, revisit this
-> (another `BoardReader` can replace ChessQ).
 
 ---
 
@@ -385,7 +375,7 @@ unset LLAMA_CLOUD_API_KEY
 
   ```sh
   gcloud builds submit backend --config deploy/cloudbuild.yaml \
-    --substitutions=_REGION="$REGION",_CHESSQ_SHA256="${CHESSQ_SHA256:-}"
+    --substitutions=_REGION="$REGION"
   # then step 5's `gcloud run deploy` command, unchanged
   ```
 
@@ -473,7 +463,7 @@ A deploy restarts the instance: a page being read at that moment fails and the u
 
 `.github/workflows/deploy-backend.yml` runs on every push to `main` that changes `backend/`
 (and from **Actions** > **Deploy backend** > **Run workflow**). It runs the backend tests,
-builds the image with the ChessQ model inside, pushes it to the private registry, points the
+builds the image with the board model inside, pushes it to the registry, points the
 Cloud Run service at it and checks `/api/v1/health`. It only changes the image: settings,
 secrets and scaling flags stay as step 5 set them, so `deploy/cloudrun.env.yaml` stays on your
 Mac and settings changes are still made with step 5's command.
@@ -523,13 +513,13 @@ gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER" \
 echo "GCP_PROJECT_ID                 = $PROJECT_ID"
 echo "GCP_WORKLOAD_IDENTITY_PROVIDER = projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/playchessbooks"
 echo "GCP_DEPLOY_SERVICE_ACCOUNT     = $DEPLOYER"
-[ -f backend/models/chessq-nano.onnx ] && echo "CHESSQ_SHA256                  = $(shasum -a 256 backend/models/chessq-nano.onnx | cut -d' ' -f1)"
 ```
 
 Then on GitHub: <https://github.com/ahmadsoliman/PlayChessBooks/settings/variables/actions>
 > **Variables** tab > **New repository variable**, once for each line printed above (name on
 the left, value on the right). These are not secrets: none of them lets anyone in without
-GitHub's signed token for `main`. `CHESSQ_SHA256` is optional and pins the model download.
+GitHub's signed token for `main`. (An older `CHESSQ_SHA256` variable is no longer used and can
+be deleted.)
 
 Try it: **Actions** > **Deploy backend** > **Run workflow** (branch `main`). It takes about
 5 minutes. The workflow's last step prints `{"status":"ok",...}`.

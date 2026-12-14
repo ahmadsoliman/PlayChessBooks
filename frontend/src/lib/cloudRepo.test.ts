@@ -215,4 +215,12 @@ describe('friendlyError', () => {
     )
     expect(friendlyError('duplicate key')).toBe('duplicate key')
   })
+  it('explains paid access', () => {
+    expect(friendlyError('NO_ACCESS: your free week or subscription has ended.')).toMatch(
+      /^Your free week or subscription has ended/,
+    )
+    expect(friendlyError('SUBSCRIPTION_ACTIVE: cancel your subscription first.')).toMatch(
+      /^Cancel your subscription/,
+    )
+  })
 })

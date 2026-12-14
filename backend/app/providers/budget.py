@@ -22,8 +22,9 @@ log = logging.getLogger(__name__)
 
 
 class PaidBudget(Protocol):
-    async def take(self, reader: str) -> bool:
-        """Count one read by `reader`; False when a daily limit is reached."""
+    async def take(self, reader: str, new_page: bool = True) -> bool:
+        """Count one read by `reader`; False when a limit is reached or the account has no
+        access. `new_page` False: a second read of a page already counted this month."""
         ...
 
 
@@ -38,7 +39,7 @@ class MemoryBudget:
         self.counter = counter
         self.key = key
 
-    async def take(self, reader: str) -> bool:
+    async def take(self, reader: str, new_page: bool = True) -> bool:
         return self.counter.take(self.key)
 
 
@@ -65,14 +66,16 @@ class SupabaseBudget:
         self.token = access_token
         self.post = post or _http_post
 
-    async def take(self, reader: str) -> bool:
+    async def take(self, reader: str, new_page: bool = True) -> bool:
         headers = {
             "apikey": self.key,
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
         }
         try:
-            status, body = await self.post(self.endpoint, headers, {"p_reader": reader})
+            status, body = await self.post(
+                self.endpoint, headers, {"p_reader": reader, "p_new_page": new_page}
+            )
         except httpx.HTTPError as e:
             log.warning("could not check the paid-read budget: %r", e)
             status, body = 0, None

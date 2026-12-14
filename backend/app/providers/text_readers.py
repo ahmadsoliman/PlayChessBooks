@@ -164,17 +164,22 @@ def limit_reached(reader: str, scope: str, message: str) -> PipelineError:
 
 
 class CappedReader:
-    """A paid text reader that counts each call against the caller's daily budget."""
+    """A paid text reader that counts each call against the caller's budget.
 
-    def __init__(self, inner: TextReader, budget: PaidBudget) -> None:
+    `new_page` is False for a second reader that checks or redoes a page another paid reader
+    has already counted: it uses up the daily and app-wide limits, not the account's pages for
+    the month."""
+
+    def __init__(self, inner: TextReader, budget: PaidBudget, new_page: bool = True) -> None:
         self.inner = inner
         self.budget = budget
+        self.new_page = new_page
         self.name = inner.name
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
-        if not await self.budget.take(self.name):
+        if not await self.budget.take(self.name, new_page=self.new_page):
             raise limit_reached(
-                self.name, "budget", "Your daily limit for AI reading has been reached."
+                self.name, "budget", "You've reached your limit for reading pages for now."
             )
         return await self.inner.read_markdown(image, prompt)
 

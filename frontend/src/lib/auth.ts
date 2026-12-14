@@ -9,10 +9,35 @@ import { useSyncExternalStore } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { setRepo } from './repo'
 import { navigate } from './router'
+import { readSource, sourceParams, type SignupSource } from './signupSource'
 
 export interface Account {
   id: string
   email: string | null
+  /** The name the reader chose, else the one their Google account gave. */
+  name: string | null
+  /** How they can sign in: 'email' (password, email links) and/or 'google'. */
+  providers: string[]
+}
+
+interface UserLike {
+  id: string
+  email?: string | null
+  user_metadata?: Record<string, unknown>
+  app_metadata?: Record<string, unknown>
+}
+
+const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+
+export function accountOf(user: UserLike): Account {
+  const meta = user.user_metadata ?? {}
+  const providers = user.app_metadata?.providers
+  return {
+    id: user.id,
+    email: user.email ?? null,
+    name: text(meta.display_name) ?? text(meta.full_name) ?? text(meta.name),
+    providers: Array.isArray(providers) ? providers.map(String) : ['email'],
+  }
 }
 
 export type AuthState =
@@ -40,6 +65,20 @@ function set(next: AuthState) {
 
 export const getAuth = () => state
 
+/** Calls `fn` whenever the auth state changes. Returns a function that stops it. */
+export function onAuthChange(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
+/** A same-site path to go to after signing in; anything else becomes the library. */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\'))
+    return '/library'
+  if (/^\/(login|signup|auth\/confirm|reset-password)(\/|\?|$)/.test(next)) return '/library'
+  return next
+}
+
 /** Where the password-reset email leads: a form for the new password (App.tsx). */
 export const RESET_PATH = '/reset-password'
 /** Where the other account emails lead (sign-up, invitation, sign-in link, email change). Their
@@ -49,6 +88,8 @@ export const CONFIRM_PATH = '/auth/confirm'
 let linkProblem: string | null = null
 /** Why the reset link that opened the app didn't work, when it didn't. */
 export const resetLinkProblem = () => linkProblem
+
+const GOOGLE_FAILED = 'Signing in with Google didn’t finish. Please try again.'
 
 const LINK_FAILED =
   'This link didn’t work. It may have expired or been used already, or it was opened in ' +
@@ -79,6 +120,11 @@ interface EmailLink {
   type: LinkType
   code: string | null
   error: string | null
+  /** Where to go once signed in (Google sign-in passes it through, see signInWithGoogle). */
+  next: string
+  source: SignupSource | null
+  /** Back from Google's sign-in, not from an email. */
+  google: boolean
 }
 
 /** The parts of an account email's link in the address, on the reset and confirm pages only.
@@ -99,6 +145,9 @@ function readEmailLink(): EmailLink | null {
     type: type ?? 'email',
     code: query.get('code'),
     error: get('error_code') ?? get('error_description') ?? get('error'),
+    next: safeNext(query.get('next')),
+    source: readSource(query),
+    google: query.get('via') === 'google',
   }
   return link.tokenHash || link.code || link.error ? link : null
 }
@@ -113,7 +162,7 @@ function afterLink(link: EmailLink, account: Account) {
   if (link.type === 'recovery' || link.type === 'invite') {
     set({ status: 'recovery', account, invited: link.type === 'invite' })
     navigate(RESET_PATH, true)
-  } else navigate(link.type === 'email_change' ? '/account' : '/library', true)
+  } else navigate(link.type === 'email_change' ? '/account' : link.next, true)
 }
 
 export function useAuth(): AuthState {
@@ -168,7 +217,7 @@ async function startSupabase() {
       // Readable offline: reads keep a copy in this browser (lib/offlineRepo.ts).
       setRepo(withOfflineCopy(cloudRepo(sb, user.id), user.id))
     }
-    const account = { id: user.id, email: user.email ?? null }
+    const account = accountOf(user)
     if (event === 'PASSWORD_RECOVERY') set({ status: 'recovery', account })
     else if (state.status !== 'recovery' || event === 'USER_UPDATED') {
       set({ status: 'signedIn', account })
@@ -186,15 +235,44 @@ async function openEmailLink(sb: SupabaseClient, link: EmailLink) {
     const { data, error } = await sb.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type })
     const user = data.user
     if (error || !user) return reportLinkProblem(LINK_FAILED)
-    return afterLink(link, { id: user.id, email: user.email ?? null })
+    return afterLink(link, accountOf(user))
   }
-  if (link.error || initError) return reportLinkProblem(LINK_FAILED)
-  if (link.path === CONFIRM_PATH) navigate('/library', true)
+  if (link.error || initError) return reportLinkProblem(link.google ? GOOGLE_FAILED : LINK_FAILED)
+  if (link.path === CONFIRM_PATH) {
+    if (link.source) await keepSignupSource(sb, link.source)
+    navigate(link.next, true)
+  }
+}
+
+/** A new account made with Google keeps where its reader came from (sign-up by email saves it at
+ * sign-up). Only once, and only for an account made in the last hour. */
+async function keepSignupSource(sb: SupabaseClient, source: SignupSource) {
+  const { data } = await sb.auth.getUser()
+  const user = data.user
+  if (!user || user.user_metadata?.signup_source) return
+  if (Date.now() - new Date(user.created_at).getTime() > 3_600_000) return
+  await sb.auth.updateUser({ data: { signup_source: source } })
 }
 
 // ---- Stand-in for the e2e tests ------------------------------------------------------------
 
 const FAKE_KEY = 'pcb-e2e-account'
+const FAKE_PROFILE = 'pcb-e2e-profile'
+
+interface FakeProfile {
+  name?: string | null
+  providers?: string[]
+}
+const fakeProfile = (): FakeProfile => JSON.parse(localStorage.getItem(FAKE_PROFILE) ?? '{}')
+function saveFakeProfile(p: FakeProfile) {
+  localStorage.setItem(FAKE_PROFILE, JSON.stringify({ ...fakeProfile(), ...p }))
+}
+const fakeAccount = (email: string): Account => ({
+  id: 'e2e-user',
+  email,
+  name: fakeProfile().name ?? null,
+  providers: fakeProfile().providers ?? ['email'],
+})
 
 async function startFake(link: EmailLink | null = null) {
   if (link) clearLink(link)
@@ -209,13 +287,16 @@ async function startFake(link: EmailLink | null = null) {
   const email = localStorage.getItem(FAKE_KEY)
   const { localRepo } = await import('./localRepo')
   setRepo(email ? localRepo : null)
-  set(email ? { status: 'signedIn', account: { id: 'e2e-user', email } } : { status: 'signedOut' })
+  set(email ? { status: 'signedIn', account: fakeAccount(email) } : { status: 'signedOut' })
 }
 
 function fakeSignIn(email: string): Promise<void> {
   localStorage.setItem(FAKE_KEY, email)
   return startFake()
 }
+
+/** Re-reads the stand-in account after a change on the account page. */
+const fakeRefresh = () => startFake()
 
 // ---- What the screens call -----------------------------------------------------------------
 
@@ -240,6 +321,14 @@ function friendly(message: string): string {
     return 'Please confirm your email first: open the link we sent you.'
   if (/already registered/i.test(message)) return 'There is already an account with this email.'
   if (/captcha/i.test(message)) return 'Please complete the check above, then try again.'
+  if (/provider is not enabled|unsupported provider/i.test(message))
+    return 'Signing in with Google isn’t turned on yet. Please use your email for now.'
+  if (/manual linking is disabled/i.test(message))
+    return 'Connecting Google isn’t turned on yet. Please try again later.'
+  if (/same.*password|different from the old/i.test(message))
+    return 'Please choose a password you haven’t used for this account before.'
+  if (/reauthenticat/i.test(message))
+    return 'For safety, please sign out, sign in again, and then change your password.'
   return message
 }
 
@@ -271,7 +360,11 @@ export async function signUp(
   const { data, error } = await supabase().auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${window.location.origin}/library`, captchaToken },
+    options: {
+      emailRedirectTo: `${window.location.origin}/library`,
+      captchaToken,
+      data: readSource() ? { signup_source: readSource() } : undefined,
+    },
   })
   if (error) throw new Error(friendly(error.message))
   return !data.session
@@ -315,6 +408,106 @@ export async function setNewPassword(password: string): Promise<void> {
   if (account) set({ status: 'signedIn', account })
 }
 
+/** The address Google (through Supabase) sends the reader back to: the confirm page, which
+ * finishes signing in and goes on to `next`. Where they came from rides along, so a new
+ * account can keep it. */
+function googleReturn(next: string): string {
+  const q = new URLSearchParams({ via: 'google', next: safeNext(next), ...sourceParams() })
+  return `${window.location.origin}${CONFIRM_PATH}?${q}`
+}
+
+/** Signs in with Google, creating the account the first time. Leaves the page for Google's
+ * account picker; the reader comes back signed in on `next`. */
+export async function signInWithGoogle(next: string): Promise<void> {
+  if (authMode === 'fake') {
+    saveFakeProfile({ name: 'Reader Google', providers: ['google'] })
+    await fakeSignIn('reader@gmail.example')
+    navigate(safeNext(next), true)
+    return
+  }
+  const { error } = await supabase().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: googleReturn(next) },
+  })
+  if (error) throw new Error(friendly(error.message))
+}
+
+/** Adds Google as a way to sign in to this account. Leaves the page for Google, then comes back
+ * to the account page. */
+export async function connectGoogle(): Promise<void> {
+  if (authMode === 'fake') {
+    saveFakeProfile({
+      providers: [...new Set([...(fakeProfile().providers ?? ['email']), 'google'])],
+    })
+    return fakeRefresh()
+  }
+  const { error } = await supabase().auth.linkIdentity({
+    provider: 'google',
+    options: { redirectTo: googleReturn('/account') },
+  })
+  if (error) throw new Error(friendly(error.message))
+}
+
+/** Removes Google sign-in. Refused (by Supabase too) when it is the only way in. */
+export async function disconnectGoogle(): Promise<void> {
+  if (authMode === 'fake') {
+    saveFakeProfile({ providers: (fakeProfile().providers ?? []).filter((p) => p !== 'google') })
+    return fakeRefresh()
+  }
+  const sb = supabase()
+  const { data, error } = await sb.auth.getUserIdentities()
+  if (error) throw new Error(friendly(error.message))
+  const identities = data.identities
+  const google = identities.find((i) => i.provider === 'google')
+  if (!google) return
+  if (identities.length < 2)
+    throw new Error('Set a password first, so you can still sign in without Google.')
+  const { error: unlinkError } = await sb.auth.unlinkIdentity(google)
+  if (unlinkError) throw new Error(friendly(unlinkError.message))
+  await sb.auth.refreshSession()
+}
+
+/** The name shown in the app. Empty clears it. */
+export async function setDisplayName(name: string): Promise<void> {
+  const value = name.trim().slice(0, 80) || null
+  if (authMode === 'fake') {
+    saveFakeProfile({ name: value })
+    return fakeRefresh()
+  }
+  const { error } = await supabase().auth.updateUser({ data: { display_name: value } })
+  if (error) throw new Error(friendly(error.message))
+}
+
+/** Asks to move the account to a new email. Supabase emails a link to confirm it; the address
+ * changes once it is opened. */
+export async function changeEmail(email: string): Promise<void> {
+  if (authMode === 'fake') return
+  const { error } = await supabase().auth.updateUser(
+    { email },
+    { emailRedirectTo: `${window.location.origin}${CONFIRM_PATH}` },
+  )
+  if (error) throw new Error(friendly(error.message))
+}
+
+/** Sets a password: a new one, or the first one for an account made with Google. */
+export async function changePassword(password: string): Promise<void> {
+  if (authMode === 'fake') {
+    saveFakeProfile({ providers: [...new Set([...(fakeProfile().providers ?? []), 'email'])] })
+    return fakeRefresh()
+  }
+  const sb = supabase()
+  const { error } = await sb.auth.updateUser({ password })
+  if (error) throw new Error(friendly(error.message))
+  await sb.auth.refreshSession()
+}
+
+/** Signs out on every device, this one included. */
+export async function signOutEverywhere(): Promise<void> {
+  if (authMode === 'fake') return signOut()
+  await dropOfflineCopy()
+  await supabase().auth.signOut({ scope: 'global' })
+}
+
 export async function signOut(): Promise<void> {
   if (authMode === 'fake') {
     localStorage.removeItem(FAKE_KEY)
@@ -332,6 +525,11 @@ async function dropOfflineCopy() {
   await deleteOfflineCopy(repoUser)
 }
 
+const BILLING = ['trialing', 'active', 'past_due', 'paused']
+function stillBills(s: { status: string; cancel_at_period_end: boolean }): boolean {
+  return BILLING.includes(s.status) && !s.cancel_at_period_end
+}
+
 /** Deletes the account and everything in it: first the kept PDFs (files can only be removed
  * through Storage), then the account itself with its library rows (`delete_my_account`,
  * supabase/migrations). Signs out at the end. */
@@ -344,6 +542,11 @@ export async function deleteAccount(): Promise<void> {
   const { data } = await sb.auth.getUser()
   const id = data.user?.id
   if (!id) throw new Error('Please sign in again first.')
+  const { friendlyError } = await import('./cloudRepo')
+  // A subscription that still bills must be cancelled first (the database refuses too), and
+  // that is checked before any PDF is removed.
+  const { data: subs } = await sb.from('subscriptions').select('status, cancel_at_period_end')
+  if ((subs ?? []).some(stillBills)) throw new Error(friendlyError('SUBSCRIPTION_ACTIVE: '))
   for (;;) {
     const { data: files, error } = await sb.storage.from('book-files').list(id, { limit: 100 })
     if (error) throw new Error(error.message)
@@ -354,7 +557,7 @@ export async function deleteAccount(): Promise<void> {
     if (removeError) throw new Error(removeError.message)
   }
   const { error } = await sb.rpc('delete_my_account')
-  if (error) throw new Error(error.message)
+  if (error) throw new Error(friendlyError(error.message))
   // The account is gone on the server; drop this browser's copy and session too.
   await dropOfflineCopy()
   await sb.auth.signOut({ scope: 'local' })

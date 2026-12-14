@@ -27,7 +27,8 @@ test('signing in opens the screen that was asked for, signing out locks it again
   await expect(page).toHaveURL(/\/library\?from=test$/)
 
   await page.goto('/library')
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('link', { name: 'Account' }).click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
   await page.goto('/library')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()

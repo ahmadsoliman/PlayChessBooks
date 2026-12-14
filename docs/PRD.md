@@ -167,7 +167,9 @@ Every step has a narrow input and output so it can be tested on its own and swap
 - Fix perspective for phone photos (four-corner warp of the board; deskew of the text).
 
 ### 7.2 Step 2: Board → FEN
-**v1 default: ChessQ V6 Nano** from [ChessQueries](https://github.com/JSeytre/chessqueries) (decided 2026-12-09).
+**Since 2026-12-14: the chessimg2pos v2 board model** ([github.com/mdicio/chessimg2pos](https://github.com/mdicio/chessimg2pos), MIT; ConvNeXt-tiny + transformer, ONNX, 256 px input, `[64, 13]` logits) replaces ChessQ before monetizing. It reads the crop from step 1; its own board locator is not used. Results in [benchmarks/board-reading.md](benchmarks/board-reading.md). The text below is the original v1 decision, kept for history.
+
+**v1 default (until 2026-12-14): ChessQ V6 Nano** from [ChessQueries](https://github.com/JSeytre/chessqueries) (decided 2026-12-09).
 - 11.7M parameters, 23.6 MB checkpoint, runs on CPU. It takes a tight crop of the board (all 64 squares and the tops of the pieces) and returns a FEN placement plus per-square logits (`[64, 13]`), which give us a confidence per square.
 - Step 1 (layout split) produces that tight crop.
 - ONNX builds exist (FP32/INT8), so it can run with ONNX Runtime on the server, or later in the browser with `onnxruntime-web` (Lichess does this).
@@ -217,7 +219,6 @@ class BoardReader(Protocol):
 
 Configuration (env vars):
 ```
-BOARD_READER=chessq_nano                    # the only board reader so far
 TEXT_READER=local_ocr | gemini
 TEXT_READER_MODEL=...                       # local model id
 LLM_FALLBACK=gemini | none
@@ -499,7 +500,7 @@ Endgame tablebase lookups for positions with ≤ 7 pieces (e.g. the Lichess tabl
 | Chess logic (backend) | python-chess | **GPL-3.0** | See note below |
 | Imaging | OpenCV, Pillow | Apache-2.0 / HPND | |
 | Board classifier | PyTorch for training, ONNX Runtime for inference | BSD / MIT | Small model, CPU |
-| Board reader | ChessQ V6 Nano (optional download) | **PolyForm Noncommercial** | Not vendored; replace before monetizing (§7.2) |
+| Board reader | chessimg2pos v2 board model (downloaded, pinned SHA-256); ChessQ V6 Nano until 2026-12-14 | MIT (ChessQ was PolyForm Noncommercial) | Not vendored; replaced ChessQ before monetizing (§7.2) |
 | OCR | Local OCR vision model; Gemini Flash-Lite via API | varies | Check the local model's license before making it a default |
 | Frontend | React, TypeScript, Vite | MIT | |
 | Board UI | chessground (Lichess board, React wrapper) | GPL-3.0 | Best mobile/touch handling, arrows and highlights built in |

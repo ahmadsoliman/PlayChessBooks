@@ -18,7 +18,7 @@ from app.coach.budget import (
 )
 from app.coach.service import CoachModel, GeminiCoachModel
 from app.jobs import JobStore, RateLimiter
-from app.pipeline.board import ChessQReader
+from app.pipeline.board import BoardModelReader
 from app.pipeline.run import Readers
 from app.providers.budget import MemoryBudget, PaidBudget, SupabaseBudget
 from app.providers.text_readers import (
@@ -86,18 +86,24 @@ class Services:
         r = self.readers()
         budget = self.budget_for(client, user)
 
-        def cap(reader: TextReader) -> TextReader:
-            return CappedReader(reader, budget) if reader.name in PAID_READERS else reader
+        def cap(reader: TextReader, new_page: bool = True) -> TextReader:
+            if reader.name not in PAID_READERS:
+                return reader
+            return CappedReader(reader, budget, new_page)
 
-        return replace(r, text=cap(r.text), fallback=cap(r.fallback) if r.fallback else None)
+        # The fallback reads (or cross-checks) a page the main reader has already counted,
+        # unless the main reader is free (local OCR).
+        main_paid = r.text.name in PAID_READERS
+        fallback = cap(r.fallback, new_page=not main_paid) if r.fallback else None
+        return replace(r, text=cap(r.text), fallback=fallback)
 
 
 def default_services(settings: Settings) -> Services:
-    board: ChessQReader | None = None
+    board: BoardModelReader | None = None
 
     def readers() -> Readers:
         nonlocal board
-        board = board or ChessQReader(settings.chessq_model_path)  # loaded on first use
+        board = board or BoardModelReader(settings.board_model_path)  # loaded on first use
         text, fallback = build_readers(settings)
         return Readers(board, text, fallback, settings.text_cross_check)
 

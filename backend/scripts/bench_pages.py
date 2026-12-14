@@ -4,7 +4,7 @@
 Usage:
     uv run python -m scripts.bench_pages DIR [--reader local_ocr|gemini|llamaparse|google_docai|
                                                        google_vision|saved|truth]
-                                             [--board chessq|answers] [--cross-check]
+                                             [--board model|answers] [--cross-check]
                                              [--save OUT_DIR] [--json OUT]
 
 DIR holds, per page, ``name.png`` (a scan or a phone photo), ``name.pgn`` (the hand-checked
@@ -23,8 +23,8 @@ but the text reader.
 production. ``--save OUT_DIR`` writes every reading (markdown, and Google's raw JSON) there,
 named after the page and the reader, so it can be studied without paying again.
 
-``--board answers`` takes the board from answers.json instead of ChessQ, to check the text
-side without the model.
+``--board answers`` takes the board from answers.json instead of the board model, to check the
+text side without the model.
 
 Prints one row per page and a summary: exact board, side to move, main line, whole tree,
 reading notes and seconds per page. Book pages are copyrighted: keep DIR outside the
@@ -44,7 +44,7 @@ from pathlib import Path
 import chess.pgn
 from PIL import Image
 
-from app.pipeline.board import BoardResult, ChessQReader
+from app.pipeline.board import BoardModelReader, BoardResult
 from app.pipeline.errors import PipelineError
 from app.pipeline.run import LessonSource, Readers, analyze
 from app.providers.prompts import TRANSCRIBE_PAGE
@@ -139,7 +139,7 @@ async def bench(
     settings = get_settings()
     style = STYLES["figurine-wb"]
     answer_board = AnswerBoard()
-    board = answer_board if board_kind == "answers" else ChessQReader(settings.chessq_model_path)
+    board = answer_board if board_kind == "answers" else BoardModelReader(settings.board_model_path)
     file_reader: FileReader | None = None
     text: TextReader
     if reader_kind == "truth":
@@ -270,7 +270,7 @@ def main() -> None:
         ],
         default="truth",
     )
-    ap.add_argument("--board", choices=["chessq", "answers"], default="chessq")
+    ap.add_argument("--board", choices=["model", "answers"], default="model")
     ap.add_argument("--cross-check", action="store_true", help="Gemini checks every page too")
     ap.add_argument("--save", type=Path, help="write every reading to this folder")
     ap.add_argument("--json", type=Path, help="also write the rows as JSON")

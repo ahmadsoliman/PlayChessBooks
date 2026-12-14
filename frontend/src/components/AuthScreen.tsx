@@ -15,8 +15,17 @@ import {
 import { Link, TopBar } from './TopBar'
 import { TURNSTILE_SITE_KEY } from '../lib/turnstile'
 import { Turnstile } from './Turnstile'
+import { GoogleButton, OrDivider } from './GoogleButton'
 
 type Mode = 'signIn' | 'signUp' | 'forgot' | 'magic'
+
+/** Where to go once signed in: `?next=` on /login and /signup, else the screen that asked. */
+function nextPath(): string {
+  const { pathname, search } = window.location
+  if (/^\/(login|signup|auth\/confirm|reset-password)\/?$/.test(pathname))
+    return new URLSearchParams(search).get('next') ?? '/library'
+  return pathname + search
+}
 
 const INPUT =
   'w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-ink-faint focus:border-line-strong'
@@ -137,10 +146,29 @@ export function AuthScreen({
               ? 'No password needed: we’ll email you a link that signs you in.'
               : 'Sign in to open your library, read pages and study your lessons.'}
       </p>
+      {mode !== 'forgot' && (
+        <div className="mt-6">
+          <GoogleButton next={nextPath()} onError={setError} />
+          {mode !== 'signUp' && (
+            <p className="mt-2 text-xs text-ink-faint">
+              New with Google? Continuing creates your account and means you agree to the{' '}
+              <Link to="/terms" className="underline">
+                terms
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" className="underline">
+                privacy policy
+              </Link>
+              .
+            </p>
+          )}
+          <OrDivider />
+        </div>
+      )}
       {/* name, id, autocomplete and a real form (method/action, never sent: submit is handled
           here) let password managers offer and save the login. */}
       <form
-        className="mt-6 space-y-4"
+        className={`${mode === 'forgot' ? 'mt-6' : ''} space-y-4`}
         onSubmit={submit}
         method="post"
         action="/login"
@@ -181,7 +209,7 @@ export function AuthScreen({
         {authMode === 'supabase' && <Turnstile onToken={setCaptcha} resetKey={captchaRound} />}
         {mode === 'signUp' && (
           <p className="text-sm text-ink-soft">
-            By creating an account you agree to the{' '}
+            By creating an account (with Google or email) you agree to the{' '}
             <Link to="/terms" className="text-link underline">
               terms
             </Link>{' '}

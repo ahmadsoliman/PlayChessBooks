@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
 import { OfflineNotice } from './components/OfflineNotice'
 import { resetLinkProblem, useAuth } from './lib/auth'
+import { BILLING_ENABLED, useAccess } from './lib/billing'
 import { SAMPLE_ID } from './lib/unsaved'
 import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
@@ -51,11 +52,19 @@ const LibraryScreen = lazy(() =>
   import('./components/library/LibraryScreen').then((m) => ({ default: m.LibraryScreen })),
 )
 
+const PricingScreen = lazy(() =>
+  import('./components/billing/PricingScreen').then((m) => ({ default: m.PricingScreen })),
+)
+const FreeWeekScreen = lazy(() =>
+  import('./components/billing/FreeWeekScreen').then((m) => ({ default: m.FreeWeekScreen })),
+)
+
 const BLANK = <div className="min-h-dvh bg-canvas" />
 
 export default function App() {
   const route = useRoute()
   const auth = useAuth()
+  const access = useAccess()
   const signedIn = auth.status === 'signedIn'
   // Signed in on /login (or /signup): go on to the library.
   useEffect(() => {
@@ -83,6 +92,12 @@ export default function App() {
   else if (!isPublic(route)) {
     if (auth.status === 'loading') screen = BLANK
     else if (!signedIn) screen = <AuthScreen key="auth" />
+    // With the paid plan on, an account without access sees the free-week offer instead of the
+    // app; its account page (export, delete, billing) stays open.
+    else if (BILLING_ENABLED && route.name !== 'account') {
+      if (access.status === 'loading') screen = BLANK
+      else if (!access.access.has_access) screen = <FreeWeekScreen />
+    }
   }
   return (
     <>
@@ -104,6 +119,7 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'book') return <BookScreen key={route.id ?? ''} id={route.id} />
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'account') return <AccountScreen />
+  if (route.name === 'pricing') return <PricingScreen />
   if (route.name === 'privacy') return <PrivacyScreen />
   if (route.name === 'terms') return <TermsScreen />
   if (route.name === 'board') return <BoardScreen />

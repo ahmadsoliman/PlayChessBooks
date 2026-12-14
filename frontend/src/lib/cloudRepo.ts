@@ -64,6 +64,10 @@ export function friendlyError(message: string): string {
     const why = quota[1].charAt(0).toUpperCase() + quota[1].slice(1)
     return `${why} Delete some lessons or books to make room.`
   }
+  if (message.startsWith('NO_ACCESS:'))
+    return 'Your free week or subscription has ended, so nothing new can be saved. Start a subscription on the Account page to keep adding lessons.'
+  if (message.startsWith('SUBSCRIPTION_ACTIVE:'))
+    return 'Cancel your subscription on the Account page first, then delete the account.'
   return message
 }
 

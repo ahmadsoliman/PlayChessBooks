@@ -49,6 +49,7 @@ token>` of a signed-in user (`backend/app/auth.py`):
 | `AUTH_REQUIRED` | backend | `true` (default). `false` only for local development without Supabase |
 | `VITE_SUPABASE_URL` | frontend build, `frontend/.env` | same as `SUPABASE_URL` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | frontend build | same publishable key |
+| `VITE_BILLING_ENABLED` | frontend build | `1` turns on the paid plan: accounts without access see the free-week offer (`frontend/src/lib/billing.ts`). Leave unset until checkout works; self-hosted copies leave it unset |
 
 Never put the secret key or the `service_role` key anywhere in this app: nothing needs it, and a
 `VITE_` variable ends up in the browser. The production compose file passes `SUPABASE_URL` and
@@ -79,6 +80,51 @@ In the project's dashboard (Authentication):
 
 Limits per account, the paid-read counts and account deletion are in
 [security.md](security.md).
+
+## Sign in with Google
+
+The sign-in and sign-up screens offer *Continue with Google*, and the account page can connect
+or disconnect Google. Google sends the reader back to `/auth/confirm?via=google&next=…`, which
+finishes signing in (`frontend/src/lib/auth.ts`). Until the provider is turned on, pressing the
+button shows "Signing in with Google isn't turned on yet".
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), in the project
+   that runs the backend, open **Google Auth Platform** and choose *Get started*: app name
+   *PlayChessBooks*, your support email, audience **External**, your contact email.
+2. **Branding:** upload the logo (`docs/google-oauth-logo.png`, 120×120), app
+   home page `https://playchessbooks.site`, privacy policy `https://playchessbooks.site/privacy`,
+   terms `https://playchessbooks.site/terms`, authorized domain `playchessbooks.site`.
+3. **Data access:** add only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`.
+   These are not sensitive scopes, so Google doesn't review the app.
+4. **Clients > Create client:** type *Web application*, name *PlayChessBooks web*. Authorized
+   JavaScript origins: `https://playchessbooks.site`. Authorized redirect URIs:
+   `https://<project ref>.supabase.co/auth/v1/callback` (shown on Supabase's Google provider
+   page). Copy the client ID and client secret.
+5. **Audience:** *Publish app*, so that any Google account can sign in, not only test users.
+6. Supabase, **Authentication > Sign In / Providers > Google:** turn it on and paste the client
+   ID and secret.
+7. Supabase, **Authentication > Sign In / Providers**, *Allow manual linking*: turn it on, so
+   readers can connect Google to an email account from the account page. (An account with the
+   same confirmed email is linked automatically when its owner first uses Google.)
+8. Check **URL Configuration > Redirect URLs** covers `https://playchessbooks.site/**`.
+
+Google's consent screen names the redirect host: by default it says "to continue to
+`<project ref>.supabase.co`". To show the site's own name, add a Supabase custom domain such as
+`auth.playchessbooks.site` (a paid add-on), add its callback
+(`https://auth.playchessbooks.site/auth/v1/callback`) as a second redirect URI in step 4, build
+the frontend with `VITE_SUPABASE_URL=https://auth.playchessbooks.site`, then submit the branding
+for Google's verification (a few business days).
+
+## Where new accounts came from
+
+A visit that arrives with `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` or `ref` in
+its address keeps those values in memory (no cookie or storage) and saves them once on the new
+account as `user_metadata.signup_source` (`frontend/src/lib/signupSource.ts`). To see them:
+
+```sql
+select raw_user_meta_data->'signup_source' as source, count(*)
+from auth.users group by 1 order by 2 desc;
+```
 
 ## Email from your domain
 

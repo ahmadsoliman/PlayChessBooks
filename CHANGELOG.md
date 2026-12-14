@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Board reading:** the chessimg2pos board model (MIT) replaces ChessQ, whose license allowed
+  non-commercial use only. Same result on the 33 real diagrams we test with, steadier on blurry,
+  low-resolution and photographed diagrams (docs/benchmarks/board-reading.md). It downloads
+  from GitHub with a pinned SHA-256 (`python -m scripts.fetch_models`); `BOARD_READER` and the
+  `CHESSQ_SHA256` deploy variable are gone, and `FETCH_CHESSQ` is now `FETCH_BOARD_MODEL`.
 - **AI coach** (docs/ai-coach.md): `GET`/`POST /api/v1/coach` explain a move, answer a
   question, explain a missed guess, give a hint, summarize a lesson, suggest a plan or review
   a game with Gemini, from positions and Stockfish lines the app sends. Every move in an

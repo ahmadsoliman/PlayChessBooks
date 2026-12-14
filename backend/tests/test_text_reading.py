@@ -244,14 +244,40 @@ def test_database_budget_calls_take_paid_read_as_the_user() -> None:
 
     budget = SupabaseBudget("https://ref.supabase.co/", "sb_publishable_x", "tok", post=post)
     assert asyncio.run(budget.take("llamaparse")) is True
-    assert asyncio.run(budget.take("llamaparse")) is False
+    assert asyncio.run(budget.take("gemini", new_page=False)) is False
     with pytest.raises(PipelineError):  # fails closed when the count can't be checked
         asyncio.run(budget.take("llamaparse"))
     url, headers, body = seen[0]
     assert url == "https://ref.supabase.co/rest/v1/rpc/take_paid_read"
     assert headers["Authorization"] == "Bearer tok"
     assert headers["apikey"] == "sb_publishable_x"
-    assert body == {"p_reader": "llamaparse"}
+    assert body == {"p_reader": "llamaparse", "p_new_page": True}
+    assert seen[1][2] == {"p_reader": "gemini", "p_new_page": False}
+
+
+def test_fallback_after_a_paid_reader_does_not_count_a_new_page(tmp_path: Any) -> None:
+    """A cross-check or fallback reads a page the main reader already counted this month."""
+    from app.api.deps import Services
+    from app.jobs import JobStore, RateLimiter
+    from app.pipeline.run import Readers
+    from app.providers.text_readers import CappedReader
+
+    def readers_with(main: str) -> Readers:
+        services = Services(
+            Settings(tmp_dir=str(tmp_path)),
+            JobStore(str(tmp_path), 5),
+            RateLimiter("5/hour"),
+            lambda: Readers(  # type: ignore[arg-type]
+                SimpleNamespace(), SimpleNamespace(name=main), SimpleNamespace(name="gemini")
+            ),
+        )
+        return services.readers_for("1.1.1.1", LOCAL_USER)
+
+    paid = readers_with("llamaparse")
+    assert isinstance(paid.text, CappedReader) and paid.text.new_page is True
+    assert isinstance(paid.fallback, CappedReader) and paid.fallback.new_page is False
+    free = readers_with("local_ocr")
+    assert isinstance(free.fallback, CappedReader) and free.fallback.new_page is True
 
 
 def _llamaparse_api(
