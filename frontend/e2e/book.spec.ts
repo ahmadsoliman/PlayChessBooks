@@ -125,6 +125,11 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
   const review = page.getByRole('region', { name: 'Check the board' })
   await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
+  // A change to the board can be undone back to the board as read.
+  await review.getByRole('button', { name: 'Clear board' }).click()
+  await expect(review.getByLabel('FEN')).not.toHaveValue(START_FEN)
+  await review.getByRole('button', { name: 'Back to the board as read' }).click()
+  await expect(review.getByLabel('FEN')).toHaveValue(START_FEN)
   await review.getByRole('button', { name: 'Looks right, read the text' }).click()
   await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
   // The PDF's own text went with the crop, so the server can skip OCR. The part on page 2

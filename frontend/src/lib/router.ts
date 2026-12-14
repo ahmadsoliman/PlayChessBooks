@@ -22,6 +22,7 @@ export type Route =
   | { name: 'account' }
   | { name: 'privacy' }
   | { name: 'terms' }
+  | { name: 'sharedGroup' }
 
 export function parseRoute(path: string): Route {
   const m = path.match(/^\/lesson\/([^/]+)\/?$/)
@@ -47,6 +48,7 @@ export function parseRoute(path: string): Route {
   if (/^\/account\/?$/.test(path)) return { name: 'account' }
   if (/^\/privacy\/?$/.test(path)) return { name: 'privacy' }
   if (/^\/terms\/?$/.test(path)) return { name: 'terms' }
+  if (/^\/shared-group\/?$/.test(path)) return { name: 'sharedGroup' }
   return { name: 'home' }
 }
 

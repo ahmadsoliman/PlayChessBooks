@@ -60,6 +60,10 @@ export interface BoardEditorProps {
   extra?: ReactNode
   /** Called when the board is cleared or reset to the starting position. */
   onReset?: () => void
+  /** The position read from an image: "Back to the board as read" puts it back. */
+  readPosition?: EditorPosition | null
+  /** Called when the read position is put back (to ring the unsure squares again). */
+  onBackToRead?: () => void
 }
 
 export function BoardEditor({
@@ -69,6 +73,8 @@ export function BoardEditor({
   actions,
   extra,
   onReset,
+  readPosition,
+  onBackToRead,
 }: BoardEditorProps) {
   const [tool, setTool] = useState<Tool>({ kind: 'move' })
   const [orientation, setOrientation] = useState<Color>('white')
@@ -220,6 +226,19 @@ export function BoardEditor({
               <span aria-hidden="true">∅</span> Clear board
             </button>
           </div>
+          {readPosition && (
+            <button
+              className={`${QUIET} -mx-2.5`}
+              disabled={buildFen(readPosition) === fen}
+              onClick={() => {
+                onChange(readPosition)
+                onBackToRead?.()
+              }}
+              title="Undo your changes: the position as it was read from the image"
+            >
+              <span aria-hidden="true">⟲</span> Back to the board as read
+            </button>
+          )}
         </div>
         <p className="text-sm leading-snug text-ink-soft" aria-live="polite">
           {hint}

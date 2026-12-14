@@ -40,6 +40,13 @@ export interface GuessFeedback {
 /** How a guess went, by the main-line move to find: first try, after a hint, or not found. */
 export type GuessResult = 'found' | 'hinted' | 'missed'
 
+/**
+ * Fixing the lesson's moves: replace a misread move, or add a move the reader couldn't play
+ * after `parentId` (`note` is the reading note it answers).
+ */
+export type MoveEdit =
+  { kind: 'replace'; nodeId: string } | { kind: 'add'; parentId: string; note?: number }
+
 /** A move or square the user tapped in the author's text, drawn on the board. */
 export type RefHighlight =
   { kind: 'arrow'; from: string; to: string } | { kind: 'square'; square: string }
@@ -86,6 +93,8 @@ export interface LessonState {
   refHighlight: RefHighlight | null
   /** Draw the author's ideas (arrows and squares from the comments) on the board. */
   showIdeas: boolean
+  /** Fixing a move: the board shows the position before it and takes the right move. */
+  edit: MoveEdit | null
 
   load: (lesson: Lesson, nodeId?: string) => void
   goTo: (id: string) => void
@@ -114,6 +123,10 @@ export interface LessonState {
   playReply: () => void
   setRefHighlight: (h: RefHighlight | null) => void
   setShowIdeas: (v: boolean) => void
+  startEdit: (edit: MoveEdit) => void
+  cancelEdit: () => void
+  /** The lesson with fixed moves: rebuild the board's tree and go to `nodeId`. */
+  replaceLesson: (lesson: Lesson, nodeId: string) => void
   /** Replace your moves (e.g. with the saved ones when the lesson opens). */
   setUserMoves: (moves: UserMove[]) => void
   /** Remove your move `id` and every move after it; the board goes to the move before it. */
@@ -145,6 +158,7 @@ const initial = {
   replyAfter: null as string | null,
   refHighlight: null,
   showIdeas: true,
+  edit: null as MoveEdit | null,
 }
 
 /** The tree for a mode: Study reads the book alone. */
@@ -324,6 +338,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         refHighlight: null,
         guessLog: {},
         hint: null,
+        edit: null,
         autoplay: { ...autoplay, running: false },
       })
     },
@@ -342,7 +357,7 @@ export const useLesson = create<LessonState>()((set, get) => {
       const s = get()
       const lesson = s.lesson
       if (mode === 'study' && lesson && isPositionOnly(lesson)) mode = 'explore'
-      set({ mode, autoplay: { ...s.autoplay, running: false } })
+      set({ mode, edit: null, autoplay: { ...s.autoplay, running: false } })
       if (!lesson || !s.bookTree || !s.tree) return
       if (mode === 'study') {
         // Study reads the book alone: step back to the book move your line started from.
@@ -466,6 +481,24 @@ export const useLesson = create<LessonState>()((set, get) => {
 
     setRefHighlight: (refHighlight) => set({ refHighlight }),
     setShowIdeas: (showIdeas) => set({ showIdeas }),
+
+    startEdit: (edit) => {
+      const s = get()
+      if (!s.tree) return
+      const at = edit.kind === 'replace' ? parentOf(s.tree, edit.nodeId)?.id : edit.parentId
+      if (!at) return
+      goTo(at)
+      set({ edit, guessFeedback: null, autoplay: { ...s.autoplay, running: false } })
+    },
+    cancelEdit: () => set({ edit: null }),
+
+    replaceLesson: (lesson, nodeId) => {
+      const s = get()
+      const bookTree = indexTree(lesson)
+      const tree = treeFor(s.mode, lesson, bookTree, s.userMoves)
+      set({ lesson, bookTree, tree, temp: null, currentId: tree.root.id })
+      goTo(tree.byId.has(nodeId) ? nodeId : tree.root.id)
+    },
 
     setUserMoves: (moves) => setMoves(moves),
 

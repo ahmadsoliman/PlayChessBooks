@@ -55,3 +55,15 @@ export const ChevronIcon = ({ open }: { open: boolean }) => (
 /** A round icon button with a tooltip; `label` is also its accessible name. */
 export const ICON_BUTTON =
   'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-focus'
+
+export const DownloadIcon = () => (
+  <Icon>
+    <path d="M10 3.5v9M6 8.5l4 4 4-4M4 15.5h12" />
+  </Icon>
+)
+
+export const LinkIcon = () => (
+  <Icon>
+    <path d="M8.5 11.5a3 3 0 004.2 0l2.6-2.6a3 3 0 00-4.2-4.2l-1 1M11.5 8.5a3 3 0 00-4.2 0l-2.6 2.6a3 3 0 004.2 4.2l1-1" />
+  </Icon>
+)

@@ -10,6 +10,8 @@ import { useProgress } from '../hooks/useProgress'
 import { useMoveSound } from '../hooks/useMoveSound'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { MovePreview } from './MovePreview'
+import { FixMoveBar } from './FixMoveBar'
+import { applyFix } from '../store/fixes'
 import { useShortcutsSheet } from '../store/shortcutsSheet'
 import { useSaveUserMoves } from '../hooks/useSaveUserMoves'
 import { useUrlSync } from '../hooks/useUrlSync'
@@ -282,11 +284,18 @@ export function LessonScreen() {
                 lastMove={lastMove}
                 movableColor={movableColor}
                 shapes={shapes}
-                onMove={playing ? usePlay.getState().userMove : s.playMove}
+                onMove={
+                  playing
+                    ? usePlay.getState().userMove
+                    : s.edit
+                      ? (uci) => void applyFix(uci)
+                      : s.playMove
+                }
                 resetKey={s.guessMisses}
               />
             </div>
           </div>
+          {!playing && <FixMoveBar />}
           <Controls fen={fen} over={!!result} />
         </section>
 

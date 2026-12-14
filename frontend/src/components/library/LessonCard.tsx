@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { copyText } from '../../lib/clipboard'
 import { deleteLesson, moveLesson, renameLesson } from '../../lib/library'
 import { lessonToPgn } from '../../lib/pgn'
+import { lichessUrl } from '../../lib/export'
 import type { Group, Lesson } from '../../types/lesson'
 import { ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
 import { MiniBoard } from '../MiniBoard'
@@ -142,6 +143,14 @@ export function LessonCard({
             >
               {copied ? 'PGN copied' : 'Copy PGN'}
             </button>
+            <a
+              className="underline"
+              href={lichessUrl(lesson)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in Lichess
+            </a>
           </div>
         </details>
       </div>

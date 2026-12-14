@@ -6,6 +6,7 @@ import { copyText } from '../lib/clipboard'
 import { keepInView } from '../lib/keepInView'
 import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
+import { lichessUrl } from '../lib/export'
 import { navigate } from '../lib/router'
 import { SHARED_ID, shareUrl } from '../lib/share'
 import { SAMPLE_ID, UNSAVED_ID } from '../lib/unsaved'
@@ -63,6 +64,15 @@ export function LessonMenu() {
           {linkCopied ? 'Link copied' : 'Copy share link'}
           <span className="text-xs text-ink-faint">Moves only, without the author's text</span>
         </button>
+        <a
+          className="flex flex-col rounded-lg px-2.5 py-2 text-left leading-tight hover:bg-hover"
+          href={lichessUrl({ ...lesson, root: useLesson.getState().tree?.root ?? lesson.root })}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open in Lichess
+          <span className="text-xs text-ink-faint">Its analysis board, moves only</span>
+        </a>
         <button
           className="flex flex-col rounded-lg px-2.5 py-2 text-left leading-tight hover:bg-hover"
           onClick={() =>

@@ -31,7 +31,18 @@ import { isIosBrowserTab, keepStorage } from '../../lib/storage'
 import { listBooks, type Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
 import type { Group, Lesson } from '../../types/lesson'
-import { BookIcon, ChevronIcon, ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
+import {
+  BookIcon,
+  ChevronIcon,
+  DownloadIcon,
+  ICON_BUTTON,
+  LinkIcon,
+  PencilIcon,
+  TrashIcon,
+} from '../icons'
+import { groupPgn, pgnFileName } from '../../lib/export'
+import { collectionUrl } from '../../lib/share'
+import { copyText } from '../../lib/clipboard'
 import { Link, TopBar } from '../TopBar'
 import { BookHome } from './BookHome'
 import { LessonCard } from './LessonCard'
@@ -421,6 +432,23 @@ function GroupSection({
   const [name, setName] = useState(group?.name ?? '')
   const [confirm, setConfirm] = useState(false)
   const title = group ? group.name : 'Not in a group'
+  // The group's share link, made ahead of the click: Safari only lets a page copy right after
+  // the tap.
+  const shareName = group?.name ?? 'Lessons'
+  const [link, setLink] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    let live = true
+    if (lessons.length) void collectionUrl(shareName, lessons).then((u) => live && setLink(u))
+    return () => {
+      live = false
+    }
+  }, [shareName, lessons])
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 2500)
+    return () => clearTimeout(t)
+  }, [copied])
   return (
     <section
       aria-label={title}
@@ -522,6 +550,37 @@ function GroupSection({
                 <BookIcon />
                 Open book
               </Link>
+            )}
+            {copied && (
+              <span
+                role="status"
+                className="mr-1 hidden text-xs font-medium text-ink-soft sm:inline"
+              >
+                Link copied · moves only
+              </span>
+            )}
+            {lessons.length > 0 && (
+              <>
+                <button
+                  className={ICON_BUTTON}
+                  title="Download all as one PGN file"
+                  aria-label={`Download ${title} as PGN`}
+                  onClick={() =>
+                    download(pgnFileName(shareName), groupPgn(lessons), 'application/x-chess-pgn')
+                  }
+                >
+                  <DownloadIcon />
+                </button>
+                <button
+                  className={ICON_BUTTON}
+                  title="Copy a share link to these lessons (moves only, without the book's text)"
+                  aria-label={`Copy share link to ${title}`}
+                  disabled={!link}
+                  onClick={async () => link && setCopied(await copyText(link))}
+                >
+                  {copied ? <span aria-hidden="true">✓</span> : <LinkIcon />}
+                </button>
+              </>
             )}
             {group && (
               <>

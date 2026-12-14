@@ -5,6 +5,8 @@ import { turnOf } from '../lib/position'
 import { awaitingGuess, currentFen, useLesson } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
 import { usePlay } from '../store/playStore'
+import { isUserNode } from '../lib/exploreTree'
+import { startFix } from '../store/fixes'
 
 /**
  * Navigation under the board. Swipe left/right on this bar to step on touch screens.
@@ -36,6 +38,10 @@ function BoardStatus({ fen, over }: { fen: string; over: boolean }) {
         ? 'your guess'
         : null
   const canRestart = s.mode !== 'play' && !!s.tree?.root.children.length
+  // A book move on the board can be fixed when it was misread.
+  const cur = s.tree ? node(s.tree, s.currentId) : null
+  const canFix =
+    s.mode !== 'play' && !s.temp && !s.edit && !!cur && cur !== s.tree?.root && !isUserNode(cur)
   return (
     <>
       {over ? (
@@ -59,6 +65,17 @@ function BoardStatus({ fen, over }: { fen: string; over: boolean }) {
             {who && <span className="font-normal opacity-80">{` · ${who}`}</span>}
           </span>
         </span>
+      )}
+      {canFix && (
+        <button
+          onClick={() => startFix({ kind: 'replace', nodeId: cur.id })}
+          aria-label="Fix move"
+          className="order-last inline-flex h-10 w-7 shrink-0 min-[360px]:w-8 items-center justify-center gap-1 rounded-full text-lg font-medium text-ink-soft hover:bg-hover hover:text-ink lg:order-none lg:ml-auto lg:h-auto lg:w-auto lg:px-2.5 lg:py-0.5 lg:text-sm"
+          title="Misread? Replace the move on the board with the right one"
+        >
+          <span aria-hidden="true">✎</span>
+          <span className="hidden lg:inline">Fix move</span>
+        </button>
       )}
       {canRestart && (
         <button

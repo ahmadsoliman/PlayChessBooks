@@ -24,6 +24,8 @@ export function BoardScreen() {
     return (fen && parseFen(fen)) || START
   })
   const [unsure, setUnsure] = useState<string[]>([])
+  // The last board read from an image, to go back to after editing it.
+  const [read, setRead] = useState<{ position: EditorPosition; unsure: string[] } | null>(null)
 
   // Keep ?fen= in the URL so the position can be bookmarked or shared.
   useEffect(() => {
@@ -47,11 +49,16 @@ export function BoardScreen() {
           onChange={setPosition}
           unsure={unsure}
           onReset={() => setUnsure([])}
+          readPosition={read?.position}
+          onBackToRead={() => setUnsure(read?.unsure ?? [])}
           extra={
             <BoardImageDrop
               onRead={(r) => {
                 const parsed = parseFen(r.fen)
-                if (parsed) setPosition(parsed)
+                if (parsed) {
+                  setPosition(parsed)
+                  setRead({ position: parsed, unsure: r.lowConfidence })
+                }
                 setUnsure(r.lowConfidence)
               }}
             />

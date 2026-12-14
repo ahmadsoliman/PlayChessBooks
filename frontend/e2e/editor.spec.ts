@@ -93,6 +93,15 @@ test('read a board image by choosing a file', async ({ page }) => {
   await expect(fen(page)).toHaveValue('8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1')
   await expect(page.getByTestId('unsure-note')).toContainText('d5')
   await expect(page.getByTestId('board-drop')).toContainText('Use another board image')
+
+  // Edit it, then go back to the board as read, unsure squares and all.
+  const back = page.getByRole('button', { name: 'Back to the board as read' })
+  await expect(back).toBeDisabled()
+  await page.getByRole('button', { name: 'Clear board' }).click()
+  await expect(fen(page)).toHaveValue('8/8/8/8/8/8/8/8 b - - 0 1')
+  await back.click()
+  await expect(fen(page)).toHaveValue('8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1')
+  await expect(page.getByTestId('unsure-note')).toContainText('d5')
 })
 
 test('read a board image by dropping it on the zone', async ({ page }) => {
