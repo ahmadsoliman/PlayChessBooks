@@ -689,6 +689,10 @@ def _readings(san: str) -> list[str]:
             heads.append("")
     else:
         heads, body = [""], san
+        # A piece move whose icon the reader dropped ("2 d4" for "2 ♔d4": Google's OCR has
+        # no figurines). Tried after the pawn move.
+        if re.fullmatch(r"[a-h][1-8][+#]?", san):
+            heads += list("KQRBN")
         # A pawn reaching the last rank with its new piece lost ("d8" for "d8♕").
         if re.fullmatch(r"[a-h](?:x[a-h])?[18][+#]?", san):
             square_end = 3 if "x" in san else 2
@@ -747,6 +751,8 @@ def _candidates(
         # promotion to an unknown or lost piece is a queen unless the moves after say otherwise.
         rest = [m for m in others if m not in king]
         order = king + rest if centralizing else rest + king
+        if printed is not None:  # a legal pawn move as printed comes first
+            return printed, order
         return order[0], order[1:]
     return printed, others
 

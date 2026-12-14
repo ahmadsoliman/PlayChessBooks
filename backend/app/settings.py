@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # The chessimg2pos board model (MIT), fetched by scripts/fetch_models.py. Another reader
     # plugs in behind BoardReader (pipeline/board.py).
     board_model_path: str = "models/chessimg2pos-board.onnx"
-    text_reader: Literal["local_ocr", "gemini", "llamaparse"] = "local_ocr"
+    text_reader: Literal["local_ocr", "gemini", "llamaparse", "google"] = "local_ocr"
     text_reader_model: str = "lightonocr-2-1b"
     ocr_url: str = "http://localhost:8080"
     # A full page takes the local OCR model about 50 s on a laptop CPU (measured 2026-12-10).
@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     llamaparse_version: str = "latest"
     llamaparse_timeout_s: float = 120
     llamaparse_daily_cap: int = 500  # LlamaParse pages per day for the whole instance
+    # Google Cloud OCR as the text reader: TEXT_READER=google (app/providers/google_ocr.py).
+    # docai = Document AI Enterprise OCR with bold detection ($7.50 per 1,000 pages);
+    # vision = Cloud Vision document text detection, no bold ($1.50 per 1,000 pages).
+    # Signs in with Application Default Credentials (the Cloud Run service account).
+    google_ocr_mode: Literal["docai", "vision"] = "docai"
+    google_ocr_project: str = ""  # the Google Cloud project id (Document AI)
+    google_ocr_location: Literal["eu", "us"] = "eu"
+    google_ocr_processor: str = ""  # the Document AI OCR processor's id
+    google_ocr_timeout_s: float = 60
+    google_ocr_daily_cap: int = 2000  # Google OCR pages per day for this server process
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     rate_limit_per_ip: str = "20/hour"  # lessons read (POST /extract)
     # Reading only the board for the review step (POST /board). Its own bucket, so a lesson

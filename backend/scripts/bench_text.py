@@ -17,7 +17,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import re
+import shutil
+import subprocess
 import time
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from PIL import Image
@@ -65,6 +68,23 @@ def f1(expected: set[str], got: set[str]) -> float:
     return 2 * p * r / (p + r)
 
 
+def gcloud_tokens(project: str) -> Callable[[], Awaitable[tuple[str, str | None]]]:
+    """Access tokens from the signed-in gcloud CLI, so a benchmark on a laptop needs no
+    `gcloud auth application-default login`. The project pays for the calls."""
+
+    async def tokens() -> tuple[str, str | None]:
+        out = await asyncio.to_thread(
+            subprocess.run,
+            ["gcloud", "auth", "print-access-token"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return out.stdout.strip(), project or None
+
+    return tokens
+
+
 def make_reader(kind: str) -> TextReader:
     s = get_settings()
     if kind == "gemini":
@@ -84,6 +104,20 @@ def make_reader(kind: str) -> TextReader:
             tier=s.llamaparse_tier,
             version=s.llamaparse_version,
             timeout_s=s.llamaparse_timeout_s,
+        )
+    if kind in ("google", "google_docai", "google_vision"):
+        from app.providers.google_ocr import GoogleOcrReader
+
+        mode = {"google_docai": "docai", "google_vision": "vision"}.get(kind, s.google_ocr_mode)
+        tokens = gcloud_tokens(s.google_ocr_project) if shutil.which("gcloud") else None
+        return GoogleOcrReader(
+            mode,
+            DailyCap(10_000),
+            project=s.google_ocr_project,
+            location=s.google_ocr_location,
+            processor=s.google_ocr_processor,
+            timeout_s=s.google_ocr_timeout_s,
+            tokens=tokens,
         )
     return LocalOcrReader(s.ocr_url, s.text_reader_model, s.ocr_timeout_s)
 

@@ -85,7 +85,7 @@ test('the privacy policy and terms are open to everyone and linked from sign-up'
 }) => {
   await page.goto('/privacy')
   await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible()
-  await expect(page.getByText(/LlamaParse by LlamaIndex/)).toBeVisible()
+  await expect(page.getByText(/Google Cloud Document AI \(EU\)/)).toBeVisible()
   await page.goto('/signup')
   await page.getByRole('link', { name: 'terms' }).click()
   await expect(page.getByRole('heading', { name: 'Terms of use' })).toBeVisible()
