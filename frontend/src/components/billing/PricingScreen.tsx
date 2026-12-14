@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// /pricing: the one plan, how the free week works, and the usual questions. Public.
+import type { ReactNode } from 'react'
+import { TRIAL_DAYS } from '../../lib/billing'
+import { Link, TopBar } from '../TopBar'
+import { PlanCard } from './PlanCard'
+
+const FAQ: { q: string; a: ReactNode }[] = [
+  {
+    q: 'How does the free week work?',
+    a: `You enter a card at checkout and get every feature for ${TRIAL_DAYS} days. We email you two days before the week ends. Cancel before then and you are never charged.`,
+  },
+  {
+    q: 'How do I cancel?',
+    a: (
+      <>
+        Any time, in <Link to="/account">your account</Link> under Plan and billing. You keep access
+        until the end of the period you paid for.
+      </>
+    ),
+  },
+  {
+    q: 'What happens to my lessons if I stop paying?',
+    a: 'They stay in your account. You can still sign in, download them as PGN or a backup, or delete your account. Studying, reading new pages and the coach come back when you start again.',
+  },
+  {
+    q: 'Which books can I use?',
+    a: 'Your own: photos of the pages, or a PDF you own. The app reads the moves, diagrams and the author’s notes into lessons that only you can see.',
+  },
+  {
+    q: 'Who handles the payment?',
+    a: 'Paddle, our reseller, takes the payment and handles tax and receipts. We never see your card number.',
+  },
+]
+
+export function PricingScreen() {
+  return (
+    <div className="min-h-dvh bg-canvas text-ink">
+      <TopBar />
+      <main className="mx-auto max-w-5xl px-4 pt-10 pb-16 sm:px-5">
+        <div className="grid items-start gap-10 md:grid-cols-[1fr_minmax(0,26rem)]">
+          <section>
+            <h1 className="font-book text-4xl font-semibold tracking-tight sm:text-5xl">
+              One plan. Every book you own, playable.
+            </h1>
+            <p className="mt-4 max-w-prose text-lg leading-relaxed text-ink-soft">
+              Photograph a page or open a PDF, and PlayChessBooks turns it into a lesson you can
+              play through: guess the author’s moves, try your own ideas, and check them with the
+              engine. Try everything free for a week.
+            </p>
+            <p className="mt-4 text-sm text-ink-soft">
+              PlayChessBooks is open source and run by one person. Your subscription pays for the
+              page reading, the coach and the servers.
+            </p>
+            <Link
+              to="/sample"
+              className="mt-6 inline-block rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-hover"
+            >
+              Try a sample lesson first
+            </Link>
+          </section>
+          <PlanCard />
+        </div>
+
+        <section className="mt-16 max-w-3xl">
+          <h2 className="font-book text-2xl font-semibold">Questions</h2>
+          <dl className="mt-4 divide-y divide-line-soft border-y border-line-soft">
+            {FAQ.map(({ q, a }) => (
+              <div key={q} className="py-4">
+                <dt className="font-medium text-ink">{q}</dt>
+                <dd className="mt-1 leading-relaxed text-ink-soft [&_a]:text-link [&_a]:underline">
+                  {a}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </main>
+    </div>
+  )
+}

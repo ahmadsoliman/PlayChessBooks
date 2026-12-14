@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '13 December 2026'
+const UPDATED = '14 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 
@@ -51,7 +51,17 @@ export function PrivacyScreen() {
       </p>
       <Section title="What is stored">
         <ul>
-          <li>Your account: your email address and a hashed password, kept by Supabase Auth.</li>
+          <li>
+            Your account: your email address, a hashed password if you set one, and the display name
+            you choose, kept by Supabase Auth. If you sign in with Google, Google tells us your
+            email address, name and profile picture address; we use the name only as your display
+            name and don't show the picture.
+          </li>
+          <li>
+            Where you came from when you created your account, if the link you arrived on said so
+            (for example "youtube" and the video's name in its utm_ fields). Nothing else about your
+            visit, and nothing before you sign up.
+          </li>
           <li>
             Your library: lessons, groups, books (pages scanned, borders, bookmarks), reading
             positions, and the PDFs you choose to keep. Stored in Supabase (Ireland, EU). Only you
@@ -101,6 +111,7 @@ export function PrivacyScreen() {
       <Section title="Services that handle your data">
         <ul>
           <li>Supabase: accounts and your library (EU).</li>
+          <li>Google: sign-in, only if you choose Continue with Google.</li>
           <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
           <li>Cloudflare: serves the website and keeps standard request logs.</li>
           <li>LlamaIndex and Google Gemini: reading page text and AI coach answers, as above.</li>

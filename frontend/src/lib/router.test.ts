@@ -38,3 +38,10 @@ describe('parseRoute', () => {
     expect(isPublic(parseRoute('/play'))).toBe(false)
   })
 })
+
+describe('pricing', () => {
+  it('is its own public page', () => {
+    expect(parseRoute('/pricing')).toEqual({ name: 'pricing' })
+    expect(isPublic(parseRoute('/pricing'))).toBe(true)
+  })
+})
