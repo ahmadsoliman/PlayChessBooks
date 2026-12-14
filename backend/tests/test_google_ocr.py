@@ -99,6 +99,39 @@ def test_vision_markdown_joins_symbols_with_breaks() -> None:
     assert vision_markdown(ann) == "1. ♘f3 d5\n\nGood"
 
 
+def _line(*items: tuple[str, float]) -> dict[str, Any]:
+    """One Vision paragraph on one line: (text, x) per symbol, each 10 px wide, 20 px high."""
+    syms = [
+        {
+            "text": t,
+            "boundingBox": {
+                "vertices": [
+                    {"x": x, "y": 0},
+                    {"x": x + 10, "y": 0},
+                    {"x": x + 10, "y": 20},
+                    {"x": x, "y": 20},
+                ]
+            },
+        }
+        for t, x in items
+    ]
+    return {"pages": [{"blocks": [{"paragraphs": [{"words": [{"symbols": syms}]}]}]}]}
+
+
+def test_vision_marks_a_dropped_figurine_from_its_gap() -> None:
+    # Printed "2 ♔d4 ♔d8 3 e4": Vision glued it together and lost both kings, leaving a
+    # gap of a letter or more where each icon was. "e4" after a normal space is a pawn move.
+    ann = _line(
+        ("2", 0), ("d", 25), ("4", 35), ("d", 60), ("8", 70), ("3", 84), ("e", 98), ("4", 108)
+    )
+    assert vision_markdown(ann) == "2 Xd4 Xd8 3 e4"
+
+
+def test_vision_does_not_mark_words_after_a_wide_space() -> None:
+    ann = _line(("o", 0), ("f", 10), ("a", 40), ("n", 50), ("d", 60))
+    assert vision_markdown(ann) == "of and"
+
+
 async def _tokens() -> tuple[str, str | None]:
     return "tok", "quota-proj"
 

@@ -114,6 +114,8 @@ def normalize_text(s: str) -> str:
     s = _SPACED_NAG.sub(r"\1\2", s)
     # "K e2", "B xg4", "1...K g3": a piece letter set apart from its square.
     s = _SPACED_PIECE.sub(r"\1", s)
+    # A capture whose piece icon was dropped ("xd4" for "♖xd4", Google's OCR): unknown piece.
+    s = re.sub(r"(?<![\w.])x(?=[a-h][1-8](?![\w]))", UNKNOWN_PIECE + "x", s)
     return s
 
 

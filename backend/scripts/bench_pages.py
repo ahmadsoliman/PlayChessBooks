@@ -21,7 +21,9 @@ but the text reader.
 ``google_docai`` and ``google_vision`` are Google Cloud OCR (app/providers/google_ocr.py).
 ``--cross-check`` adds Gemini as the second reader that checks every page's moves, as in
 production. ``--save OUT_DIR`` writes every reading (markdown, and Google's raw JSON) there,
-named after the page and the reader, so it can be studied without paying again.
+named after the page and the reader, so it can be studied without paying again;
+``json_docai`` / ``json_vision`` with ``--from OUT_DIR`` read those saved Google answers again
+with today's code.
 
 ``--board answers`` takes the board from answers.json instead of the board model, to check the
 text side without the model.
@@ -108,6 +110,33 @@ class SavingReader:
         return md
 
 
+class JsonReader:
+    """Google OCR answers saved by ``--save``, turned into markdown again with today's code:
+    tune google_ocr.py without paying for new readings."""
+
+    def __init__(self, mode: str, folder: Path) -> None:
+        from app.providers.google_ocr import docai_markdown, vision_markdown
+
+        self.name = "google_ocr"
+        self.folder = folder
+        self.page = ""
+        self.count = 0
+        self.convert = docai_markdown if mode == "docai" else vision_markdown
+        self.mode = mode
+
+    async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
+        if prompt != TRANSCRIBE_PAGE:
+            return ""
+        self.count += 1
+        found = sorted(self.folder.glob(f"{self.page}.*.{self.count}.json"))
+        if not found:
+            raise PipelineError("TEXT_UNREADABLE", f"no saved reading for {self.page}")
+        data = json.loads(found[0].read_text(encoding="utf-8"))
+        if self.mode == "docai":
+            return self.convert(data.get("document") or {})
+        return self.convert(((data.get("responses") or [{}])[0]).get("fullTextAnnotation") or {})
+
+
 class AnswerBoard:
     """The board from answers.json, to measure the text side alone."""
 
@@ -135,17 +164,24 @@ async def bench(
     board_kind: str,
     cross_check: bool = False,
     save: Path | None = None,
+    saved_json: Path | None = None,
 ) -> list[Row]:
     settings = get_settings()
     style = STYLES["figurine-wb"]
     answer_board = AnswerBoard()
     board = answer_board if board_kind == "answers" else BoardModelReader(settings.board_model_path)
     file_reader: FileReader | None = None
+    json_reader: JsonReader | None = None
     text: TextReader
     if reader_kind == "truth":
         text = file_reader = FileReader("truth", directory)
     elif reader_kind == "saved":
         text = file_reader = FileReader("saved", directory / "ocr-out")
+    elif reader_kind in ("json_docai", "json_vision"):
+        if saved_json is None:
+            raise SystemExit("--from DIR is needed with json_docai / json_vision")
+        json_reader = JsonReader(reader_kind.removeprefix("json_"), saved_json)
+        text = json_reader
     else:
         from scripts.bench_text import make_reader
 
@@ -169,6 +205,8 @@ async def bench(
         page = Path(png_name).stem
         if file_reader:
             file_reader.page = page
+        if json_reader:
+            json_reader.page, json_reader.count = page, 0
         for saver in saving:
             saver.page, saver.count = page, 0
         answer_board.placement = fen.split()[0]
@@ -265,6 +303,8 @@ def main() -> None:
             "llamaparse",
             "google_docai",
             "google_vision",
+            "json_docai",
+            "json_vision",
             "saved",
             "truth",
         ],
@@ -273,9 +313,12 @@ def main() -> None:
     ap.add_argument("--board", choices=["model", "answers"], default="model")
     ap.add_argument("--cross-check", action="store_true", help="Gemini checks every page too")
     ap.add_argument("--save", type=Path, help="write every reading to this folder")
+    ap.add_argument("--from", dest="saved_json", type=Path, help="saved JSON for json_* readers")
     ap.add_argument("--json", type=Path, help="also write the rows as JSON")
     args = ap.parse_args()
-    rows = asyncio.run(bench(args.directory, args.reader, args.board, args.cross_check, args.save))
+    rows = asyncio.run(
+        bench(args.directory, args.reader, args.board, args.cross_check, args.save, args.saved_json)
+    )
     print()
     summary(rows)
     if args.json:

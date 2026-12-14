@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -132,6 +133,58 @@ def _wrap(words: list[str], bold: bool) -> str:
 
 
 _BREAK_SPACE = {"SPACE", "SURE_SPACE", "EOL_SURE_SPACE", "LINE_BREAK", "HYPHEN"}
+# A word that starts like a piece move with its icon missing: "d4", "xd4", "d4+".
+_MOVE_LIKE = re.compile(r"x?[a-h][1-8](?![a-z]{2})")
+
+
+def _box(item: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    vs = (item.get("boundingBox") or {}).get("vertices") or []
+    if not vs:
+        return None
+    xs = [float(v.get("x", 0)) for v in vs]
+    ys = [float(v.get("y", 0)) for v in vs]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _vision_paragraph(para: dict[str, Any]) -> str:
+    """One paragraph's text. Vision drops figurines ("2 ♔d4" comes back as "2 d4" or glued to
+    its neighbours as "d4d8"), but it leaves the gap where the icon was. A gap of most of a
+    letter's width before a word that looks like a move gets an unknown piece, X, which the
+    notation parser resolves to the piece that can legally make the move."""
+    syms: list[tuple[str, str | None, tuple[float, float, float, float] | None]] = []
+    for word in para.get("words", []):
+        for sym in word.get("symbols", []):
+            brk = ((sym.get("property") or {}).get("detectedBreak") or {}).get("type")
+            syms.append((str(sym.get("text", "")), brk, _box(sym)))
+    boxes = [b for t, _, b in syms if b and t.isalnum()]
+    widths = sorted(b[2] - b[0] for b in boxes)
+    heights = sorted(b[3] - b[1] for b in boxes)
+    cw = widths[len(widths) // 2] if widths else 0.0
+    ch = heights[len(heights) // 2] if heights else 0.0
+    text = "".join(t for t, _, _ in syms)
+    out: list[str] = []
+    pos = 0
+    prev: tuple[str, str | None, tuple[float, float, float, float] | None] | None = None
+    for text_i, brk_i, box_i in syms:
+        sep = ""
+        gap = None
+        if prev is not None:
+            p_text, p_brk, p_box = prev
+            if p_brk == "HYPHEN":
+                sep = "-"
+            elif p_brk in _BREAK_SPACE:
+                sep = " "
+            same_line = p_box and box_i and abs(p_box[1] - box_i[1]) < 0.6 * ch
+            if same_line and cw:
+                gap = box_i[0] - p_box[2]  # type: ignore[index]
+                if not sep and gap > 0.35 * cw:
+                    sep = " "  # glued words
+        if gap is not None and gap > 0.75 * cw and _MOVE_LIKE.match(text, pos):
+            sep += "X"
+        out.append(sep + text_i)
+        pos += len(text_i)
+        prev = (text_i, brk_i, box_i)
+    return " ".join("".join(out).split())
 
 
 def vision_markdown(annotation: dict[str, Any]) -> str:
@@ -141,17 +194,7 @@ def vision_markdown(annotation: dict[str, Any]) -> str:
     for page in annotation.get("pages", []):
         for block in page.get("blocks", []):
             for para in block.get("paragraphs", []):
-                chars: list[str] = []
-                for word in para.get("words", []):
-                    for sym in word.get("symbols", []):
-                        chars.append(str(sym.get("text", "")))
-                        brk = (sym.get("property") or {}).get("detectedBreak") or {}
-                        kind = brk.get("type")
-                        if kind == "HYPHEN":
-                            chars.append("-")
-                        elif kind in _BREAK_SPACE:
-                            chars.append(" ")
-                line = " ".join("".join(chars).split())
+                line = _vision_paragraph(para)
                 if line:
                     out.append(line)
     return "\n\n".join(out)
