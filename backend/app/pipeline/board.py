@@ -12,7 +12,7 @@ from PIL import Image
 
 from app.pipeline.errors import PipelineError
 
-PIECES = ".PNBRQKpnbrqk"  # class order of ChessQ models
+PIECES = ".KQRBNPkqrbnp"  # class order of the chessimg2pos board model ("." = empty)
 LOW_CONFIDENCE = 0.6
 
 
@@ -56,11 +56,12 @@ class BoardReader(Protocol):
     def read(self, board_crop: Image.Image) -> BoardResult: ...
 
 
-class ChessQReader:
-    """ChessQ V6 Nano (or any ChessQ ONNX export) via ONNX Runtime.
+class BoardModelReader:
+    """The chessimg2pos v2 board model (MIT, github.com/mdicio/chessimg2pos) via ONNX Runtime.
 
-    The model is PolyForm Noncommercial: it is downloaded separately by
-    `scripts/fetch_models.py` and must not be used on a commercial instance.
+    It reads a cropped board as drawn: 64 squares, top-left first, each over PIECES. Our own
+    board finder (layout.py) gives it the crop; its locator model is not used. Benchmark:
+    docs/benchmarks/board-reading.md. Download: `uv run python -m scripts.fetch_models`.
     """
 
     MEAN = np.array([0.485, 0.456, 0.406], np.float32).reshape(3, 1, 1)
@@ -77,7 +78,13 @@ class ChessQReader:
             )
         self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         inp = self.session.get_inputs()[0]
-        if inp.name != "image" or len(inp.shape) != 4 or inp.shape[2] != inp.shape[3]:
+        outputs = [o.name for o in self.session.get_outputs()]
+        if (
+            inp.name != "board"
+            or len(inp.shape) != 4
+            or inp.shape[2] != inp.shape[3]
+            or "squares" not in outputs
+        ):
             raise PipelineError("MODEL_MISSING", "Unsupported board model signature.")
         self.size = int(inp.shape[2])
 
@@ -87,7 +94,7 @@ class ChessQReader:
         return ((x - self.MEAN) / self.STD)[None].astype(np.float32)
 
     def read(self, board_crop: Image.Image) -> BoardResult:
-        (logits,) = self.session.run(["logits"], {"image": self.preprocess(board_crop)})[:1]
+        (logits,) = self.session.run(["squares"], {"board": self.preprocess(board_crop)})
         logits = np.asarray(logits, np.float32).reshape(64, len(PIECES))
         e = np.exp(logits - logits.max(axis=1, keepdims=True))
         return BoardResult.from_probs(e / e.sum(axis=1, keepdims=True))

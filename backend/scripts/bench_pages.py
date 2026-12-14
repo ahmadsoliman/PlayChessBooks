@@ -3,7 +3,7 @@
 
 Usage:
     uv run python -m scripts.bench_pages DIR [--reader local_ocr|gemini|llamaparse|saved|truth]
-                                             [--board chessq|answers] [--json OUT]
+                                             [--board model|answers] [--json OUT]
 
 DIR holds, per page, ``name.png`` (a scan or a phone photo), ``name.pgn`` (the hand-checked
 move tree) and ``name.md`` (the hand transcription), plus ``answers.json`` mapping
@@ -13,7 +13,7 @@ say so (``photo-...``) and the report counts them apart.
 Readers: ``local_ocr``, ``gemini`` and ``llamaparse`` read the page; ``saved`` uses
 ``ocr-out/name.md`` (a saved OCR run); ``truth`` uses ``name.md``, which measures everything
 but the text reader.
-``--board answers`` takes the board from answers.json instead of ChessQ, to check the text
+``--board answers`` takes the board from answers.json instead of the board model, to check the text
 side without the model.
 
 Prints one row per page and a summary: exact board, side to move, main line, whole tree,
@@ -34,7 +34,7 @@ from pathlib import Path
 import chess.pgn
 from PIL import Image
 
-from app.pipeline.board import BoardResult, ChessQReader
+from app.pipeline.board import BoardModelReader, BoardResult
 from app.pipeline.errors import PipelineError
 from app.pipeline.run import LessonSource, Readers, analyze
 from app.providers.prompts import TRANSCRIBE_PAGE
@@ -97,7 +97,7 @@ async def bench(directory: Path, reader_kind: str, board_kind: str) -> list[Row]
     settings = get_settings()
     style = STYLES["figurine-wb"]
     answer_board = AnswerBoard()
-    board = answer_board if board_kind == "answers" else ChessQReader(settings.chessq_model_path)
+    board = answer_board if board_kind == "answers" else BoardModelReader(settings.board_model_path)
     file_reader: FileReader | None = None
     text: TextReader
     if reader_kind == "truth":
@@ -171,7 +171,7 @@ def main() -> None:
     ap.add_argument(
         "--reader", choices=["local_ocr", "gemini", "llamaparse", "saved", "truth"], default="truth"
     )
-    ap.add_argument("--board", choices=["chessq", "answers"], default="chessq")
+    ap.add_argument("--board", choices=["model", "answers"], default="model")
     ap.add_argument("--json", type=Path, help="also write the rows as JSON")
     args = ap.parse_args()
     rows = asyncio.run(bench(args.directory, args.reader, args.board))

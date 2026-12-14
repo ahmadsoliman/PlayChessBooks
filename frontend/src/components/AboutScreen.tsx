@@ -57,10 +57,7 @@ export function AboutScreen() {
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Stockfish chess engine (GPL-3.0), via the stockfish.js build.</li>
             <li>chessground board by Lichess (GPL-3.0) and chess.js (BSD-2-Clause).</li>
-            <li>
-              ChessQ board recognition models by Joël Seytre. Their license allows non-commercial
-              use only.
-            </li>
+            <li>chessimg2pos board recognition model by Marco Dicio (MIT).</li>
             <li>python-chess (GPL-3.0), FastAPI, React and other open source libraries.</li>
           </ul>
         </section>
