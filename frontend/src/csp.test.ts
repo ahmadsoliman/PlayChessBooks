@@ -37,4 +37,18 @@ describe('Content-Security-Policy', () => {
     )
     expect(directive(csp, 'frame-src')).toBe('frame-src https://challenges.cloudflare.com')
   })
+
+  it('allows Paddle checkout only when a Paddle client token is set', () => {
+    expect(CSP).not.toContain('paddle.com')
+    const csp = cspFor(
+      cspOptions({ VITE_PADDLE_CLIENT_TOKEN: 'test_abc', VITE_TURNSTILE_SITE_KEY: '0x4AAA' }),
+    )
+    expect(directive(csp, 'script-src')).toBe(
+      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://*.paddle.com",
+    )
+    expect(directive(csp, 'frame-src')).toBe(
+      'frame-src https://challenges.cloudflare.com https://*.paddle.com',
+    )
+    expect(directive(csp, 'connect-src')).toContain('https://*.paddle.com')
+  })
 })

@@ -8,6 +8,8 @@
 //   connect-src: the API when it is on another host, and only this app's Supabase project
 //     (accounts and the library), so injected script can't send data to another project.
 //   challenges.cloudflare.com: the Turnstile check at sign-up, only when it is turned on.
+//   *.paddle.com: Paddle.js checkout (script, styles, frame, API, card logos), only when a
+//     Paddle client token is set.
 
 export interface CspOptions {
   /** VITE_API_BASE: the API's address when it isn't on this site. */
@@ -16,23 +18,27 @@ export interface CspOptions {
   supabaseUrl?: string
   /** VITE_TURNSTILE_SITE_KEY is set: allow Cloudflare Turnstile's script and frame. */
   turnstile?: boolean
+  /** VITE_PADDLE_CLIENT_TOKEN is set: allow Paddle.js checkout. */
+  paddle?: boolean
 }
 
 const TURNSTILE = 'https://challenges.cloudflare.com'
+const PADDLE = 'https://*.paddle.com'
 
-export function cspFor({ apiBase, supabaseUrl, turnstile }: CspOptions = {}): string {
+export function cspFor({ apiBase, supabaseUrl, turnstile, paddle }: CspOptions = {}): string {
   const origin = (u?: string) => (u ? ` ${new URL(u).origin}` : '')
   const supabase = supabaseUrl ? origin(supabaseUrl) : ' https://*.supabase.co'
-  const extra = turnstile ? ` ${TURNSTILE}` : ''
+  const pad = paddle ? ` ${PADDLE}` : ''
+  const frames = [turnstile && TURNSTILE, paddle && PADDLE].filter(Boolean).join(' ')
   return [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval'${extra}`,
+    `script-src 'self' 'wasm-unsafe-eval'${turnstile ? ` ${TURNSTILE}` : ''}${pad}`,
     "worker-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `style-src 'self' 'unsafe-inline'${pad}`,
+    `img-src 'self' data: blob:${pad}`,
     "font-src 'self' data:",
-    `connect-src 'self'${origin(apiBase)}${supabase}`,
-    ...(turnstile ? [`frame-src ${TURNSTILE}`] : []),
+    `connect-src 'self'${origin(apiBase)}${supabase}${pad}`,
+    ...(frames ? [`frame-src ${frames}`] : []),
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -47,6 +53,7 @@ export function cspOptions(env: Record<string, string | undefined>): CspOptions 
     apiBase: env.VITE_API_BASE || undefined,
     supabaseUrl: env.VITE_SUPABASE_URL || undefined,
     turnstile: Boolean(env.VITE_TURNSTILE_SITE_KEY),
+    paddle: Boolean(env.VITE_PADDLE_CLIENT_TOKEN),
   }
 }
 
