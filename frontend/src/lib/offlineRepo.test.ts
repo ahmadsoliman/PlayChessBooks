@@ -5,7 +5,8 @@ import fixture from '../fixtures/bishop-vs-pawns.lesson.json'
 import type { Lesson } from '../types/lesson'
 import { LibraryDb } from './db'
 import { dexieRepo } from './localRepo'
-import { isNetworkError, OFFLINE_WRITE, offlineRepo } from './offlineRepo'
+import type { Book } from './books'
+import { deviceFiles, isNetworkError, OFFLINE_WRITE, offlineRepo } from './offlineRepo'
 import type { Repo } from './repo'
 
 const lesson = (id: string): Lesson => ({ ...(fixture as Lesson), id, groupId: null })
@@ -80,6 +81,77 @@ describe('offlineRepo', () => {
     const failing = { ...cache, putLesson: () => Promise.reject(new Error('Quota reached.')) }
     const r = offlineRepo(failing, cache)
     await expect(r.putLesson(lesson('a'))).rejects.toThrow('Quota reached.')
+  })
+})
+
+const book = (id: string, fileSize: number): Book => ({
+  id,
+  fingerprint: `fp-${id}`,
+  title: id,
+  pageCount: 1,
+  groupId: 'g',
+  createdAt: '2026-12-15T00:00:00Z',
+  lastPage: 1,
+  fileSize,
+  keepFile: false,
+  pages: {},
+  edits: {},
+  drawn: {},
+  lessons: {},
+})
+
+describe('book PDFs on this device', () => {
+  let withFiles: Repo
+  beforeEach(() => {
+    const db = new LibraryDb(`cache-files-${Math.random()}`)
+    cache = dexieRepo(() => db)
+    withFiles = offlineRepo(cloud.repo, cache, deviceFiles(db))
+  })
+  const pdf = (text: string) => new Blob([text], { type: 'application/pdf' })
+
+  it('downloads a kept PDF once, then opens it from the device', async () => {
+    await withFiles.putBook(book('b', 5))
+    await cloud.repo.setBookFile('b', pdf('12345')) // kept from another device
+    const spy = vi.spyOn(cloud.repo, 'getBookFile')
+    expect(await (await withFiles.getBookFile('b'))?.text()).toBe('12345')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(await (await withFiles.getBookFile('b'))?.text()).toBe('12345')
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps an uploaded PDF on the device too, and after the account stops keeping it', async () => {
+    await withFiles.putBook(book('b', 3))
+    await withFiles.setBookFile('b', pdf('abc'))
+    await new Promise((r) => setTimeout(r, 10))
+    const spy = vi.spyOn(cloud.repo, 'getBookFile')
+    expect(await (await withFiles.getBookFile('b'))?.text()).toBe('abc')
+    expect(spy).not.toHaveBeenCalled()
+    await withFiles.setBookFile('b', null)
+    await new Promise((r) => setTimeout(r, 10))
+    expect((await cache.getBook('b'))?.keepFile).toBe(false)
+    expect(await (await withFiles.deviceFiles!.get('b'))?.text()).toBe('abc')
+  })
+
+  it('keeps a PDF that is not in the account on the device only', async () => {
+    await withFiles.putBook(book('b', 3))
+    await withFiles.deviceFiles!.put('b', pdf('xyz'))
+    expect(await cloud.repo.getBookFile('b')).toBeUndefined()
+    expect(await (await withFiles.getBookFile('b'))?.text()).toBe('xyz')
+  })
+
+  it('downloads again when the copy on the device is not whole', async () => {
+    await withFiles.putBook(book('b', 5))
+    await cloud.repo.setBookFile('b', pdf('12345'))
+    await withFiles.deviceFiles!.put('b', pdf('12'))
+    expect(await (await withFiles.getBookFile('b'))?.text()).toBe('12345')
+  })
+
+  it('removes the copy with the book', async () => {
+    await withFiles.putBook(book('b', 3))
+    await withFiles.setBookFile('b', pdf('abc'))
+    await withFiles.deleteBook('b')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(await withFiles.deviceFiles!.get('b')).toBeUndefined()
   })
 })
 

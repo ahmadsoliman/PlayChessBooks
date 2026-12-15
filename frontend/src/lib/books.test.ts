@@ -20,6 +20,7 @@ import {
   regionsTouching,
   saveEdit,
   saveScan,
+  separateBoxes,
   setBookmark,
   withBookmark,
   withoutLastPart,
@@ -55,6 +56,41 @@ const book = (over: Partial<Book> = {}): Book => ({
   drawn: {},
   lessons: {},
   ...over,
+})
+
+describe('borders that run into each other', () => {
+  it('pulls apart column borders that overlap in the gutter, and leaves nested ones', () => {
+    const [l, r, outer, inner] = separateBoxes([
+      [0.07, 0.11, 0.51, 0.95],
+      [0.5, 0.17, 0.93, 0.94],
+      [0, 0, 0.3, 0.3],
+      [0.05, 0.05, 0.25, 0.25],
+    ])
+    expect(r[0] - l[2]).toBeCloseTo(0.004)
+    expect(l[1]).toBe(0.11)
+    expect(r[3]).toBe(0.94)
+    expect(outer).toEqual([0, 0, 0.3, 0.3])
+    expect(inner).toEqual([0.05, 0.05, 0.25, 0.25])
+  })
+
+  it('draws a saved scan’s lesson and lead apart', () => {
+    const b = book({
+      pages: {
+        2: {
+          regions: [found('r1', { boxes: [[0.5, 0.2, 0.93, 0.95]] })],
+          lead: [0.07, 0.1, 0.51, 0.95],
+          leadParts: [[0.07, 0.1, 0.51, 0.95]],
+        },
+      },
+    })
+    const [region] = regionsOnPage(b, 2)
+    // The lead is what an earlier page's lesson goes on with.
+    const prev = book({
+      pages: { 1: { regions: [found('r1', { continues: true })], lead: null }, ...b.pages },
+    })
+    const lead = regionsOnPage(prev, 1)[0].parts[1].box
+    expect(region.parts[0].box[0] - lead[2]).toBeCloseTo(0.004)
+  })
 })
 
 describe('regions on a page', () => {

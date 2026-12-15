@@ -434,7 +434,39 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
         if full:
             more, lead_continues = run_on(0)
             lead_parts += more
+    # Borders grown around text in neighbouring columns can run into each other in a narrow
+    # gutter: pull them apart so no border overlaps another (and no crop takes in the
+    # neighbouring column's edge).
+    every = [b for r in regions for b in r.boxes] + lead_parts
+    apart = separate_boxes(every, gap=max(2, int(0.004 * w)), most=max(4, int(0.03 * w)))
+    for r in regions:
+        r.boxes, apart = apart[: len(r.boxes)], apart[len(r.boxes) :]
+    lead_parts = apart
     return PageRegions(w, h, regions, [(c.x0, c.x1) for c in columns], lead_parts, lead_continues)
+
+
+def separate_boxes(boxes: list[Box], gap: int, most: int) -> list[Box]:
+    """The boxes with small overlaps taken out: two boxes that overlap (or come closer than
+    `gap`) by at most `most` on one side are cut back to `gap` apart, half-way between them.
+    Bigger overlaps (a box inside another) are left as they are. The rule is the same in the
+    browser (lib/books.ts separateBoxes), for books scanned before it."""
+    out = [list(b) for b in boxes]
+    for i in range(len(out)):
+        for j in range(i + 1, len(out)):
+            a, b = out[i], out[j]
+            ox = min(a[2], b[2]) - max(a[0], b[0]) + gap
+            oy = min(a[3], b[3]) - max(a[1], b[1]) + gap
+            if ox <= 0 or oy <= 0:
+                continue
+            axis = 0 if ox <= oy else 1
+            over = ox if axis == 0 else oy
+            if over > most + gap:
+                continue
+            first, second = (a, b) if a[axis] + a[axis + 2] <= b[axis] + b[axis + 2] else (b, a)
+            mid = (first[axis + 2] + second[axis]) / 2
+            first[axis + 2] = int(mid - gap / 2)
+            second[axis] = int(mid + gap / 2 + 0.5)
+    return [(b[0], b[1], b[2], b[3]) for b in out]
 
 
 def crop_region(img: Image.Image, region: LessonRegion) -> Image.Image:

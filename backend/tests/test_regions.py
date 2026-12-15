@@ -5,7 +5,13 @@ from PIL import Image
 
 from app.pipeline.image import to_gray
 from app.pipeline.layout import PAGE_MIN_AREA, find_board, find_boards
-from app.pipeline.regions import TextItem, crop_region, detect_regions, split_lesson
+from app.pipeline.regions import (
+    TextItem,
+    crop_region,
+    detect_regions,
+    separate_boxes,
+    split_lesson,
+)
 from app.pipeline.synth import render_book_page, render_diagram
 
 F = "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1"
@@ -263,3 +269,17 @@ def test_scan_shadow_and_touching_lines_dont_merge_lines() -> None:
     found = detect_regions(page)
     (r,) = found.regions
     assert len(r.boxes) == 2 and r.continues
+
+
+def test_separate_boxes_pulls_neighbouring_columns_apart() -> None:
+    # Two column borders that run 8 px into each other in the gutter, and a box well inside
+    # another (left alone).
+    left, right = (80, 170, 560, 1500), (552, 260, 1018, 1490)
+    outer, inner = (0, 0, 300, 300), (50, 50, 250, 250)
+    a, b, c, d = separate_boxes([left, right, outer, inner], gap=4, most=30)
+    assert a[2] + 4 <= b[0] and a[2] >= 552 and b[0] <= 560
+    assert a[:2] + a[3:] == left[:2] + left[3:] and b[1:] == right[1:]
+    assert (c, d) == (outer, inner)
+    # Boxes one above the other in a column are cut back vertically.
+    top, below = separate_boxes([(0, 0, 100, 105), (0, 100, 100, 200)], gap=4, most=30)
+    assert top[3] + 4 <= below[1]
