@@ -8,6 +8,12 @@ import type { Group, Lesson } from '../types/lesson'
 /** How far a transfer got: a share from 0 to 1. */
 export type Progress = (share: number) => void
 
+/** A book's PDF stored on this device, never uploaded. */
+export interface DeviceFiles {
+  get(id: string): Promise<Blob | undefined>
+  put(id: string, file: Blob): Promise<void>
+}
+
 export interface Repo {
   kind: 'local' | 'cloud'
   putLesson(lesson: Lesson): Promise<void>
@@ -36,6 +42,9 @@ export interface Repo {
   /** Keep the PDF (or, with null, stop keeping it); sets the book's keepFile. onProgress gets
    * the share uploaded so far (0 to 1), where that can be known. */
   setBookFile(id: string, file: Blob | null, onProgress?: Progress): Promise<void>
+  /** PDFs kept on this device only, so a book opens without downloading it or choosing it
+   * again. Only the cloud library has them (with its offline copy, lib/offlineRepo.ts). */
+  deviceFiles?: DeviceFiles
 
   getSetting<T>(key: string): Promise<T | undefined>
   putSettings(entries: { key: string; value: unknown }[]): Promise<void>
