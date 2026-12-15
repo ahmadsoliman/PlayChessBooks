@@ -14,11 +14,14 @@ export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === '1'
 
 export type Interval = 'month' | 'year'
 
-/** Prices in US dollars before tax. Paddle shows the reader's own currency and tax at checkout.
+/** Prices in US dollars, tax included (Paddle tax mode "internal"). Paddle shows the reader's own
+ * currency at checkout.
  * Keep in step with the prices in Paddle. */
 export const PRICES: Record<Interval, number> = { month: 4.99, year: 39.99 }
 export const INTERVALS: Interval[] = ['year', 'month']
 export const TRIAL_DAYS = 7
+/** Days to ask for a full refund after a payment (/refunds; Paddle allows 14 to 90). */
+export const REFUND_DAYS = 14
 
 /** What the plan includes. Keep in step with private.limits (supabase/migrations). */
 export const PLAN_FEATURES: string[] = [
@@ -147,6 +150,35 @@ async function waitForAccess(): Promise<boolean> {
   return false
 }
 
+/** The welcome after checkout: `waiting` while the webhook catches up, then `ready`
+ * (`confirmed` false when the plan hasn't shown up yet, so the dialog doesn't promise dates). */
+export type Welcome = null | { status: 'waiting' } | { status: 'ready'; confirmed: boolean }
+let welcome: Welcome = null
+const welcomeListeners = new Set<() => void>()
+function setWelcome(next: Welcome) {
+  welcome = next
+  welcomeListeners.forEach((fn) => fn())
+}
+export function useWelcome(): Welcome {
+  return useSyncExternalStore(
+    (fn) => {
+      welcomeListeners.add(fn)
+      return () => welcomeListeners.delete(fn)
+    },
+    () => welcome,
+  )
+}
+export const closeWelcome = () => setWelcome(null)
+
+/** A finished checkout: wait for the plan, then open the library with the welcome on top. */
+async function welcomeAfterCheckout(closeCheckout: () => void = () => undefined) {
+  setWelcome({ status: 'waiting' })
+  const confirmed = await waitForAccess()
+  closeCheckout()
+  navigate('/library')
+  setWelcome({ status: 'ready', confirmed })
+}
+
 let listening = false
 async function paddleReady() {
   const { loadPaddle, onPaddleEvent } = await import('./paddle')
@@ -155,10 +187,7 @@ async function paddleReady() {
     listening = true
     onPaddleEvent((e) => {
       if (e.name !== 'checkout.completed') return
-      void waitForAccess().then(() => {
-        paddle.Checkout.close()
-        navigate('/library')
-      })
+      void welcomeAfterCheckout(() => paddle.Checkout.close())
     })
   }
   return paddle
@@ -173,7 +202,7 @@ export async function startCheckout(interval: Interval): Promise<void> {
       FAKE_ACCESS_KEY,
       JSON.stringify({ has_access: true, status: 'trialing', trial_ends_at: ends, interval }),
     )
-    return refreshAccess()
+    return welcomeAfterCheckout()
   }
   const auth = getAuth()
   if (auth.status !== 'signedIn') throw new Error('Please sign in first.')
@@ -236,6 +265,13 @@ export async function cancelSubscription(): Promise<string | null> {
 /** "14 December 2026". */
 export const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** An account with a subscription that still runs (free week, paid, or a renewal that failed
+ * but is still in its grace days): the pricing page sends it to its account page instead.
+ * Access given by hand ('granted', also what the app assumes when billing is off) isn't a
+ * subscription. */
+export const isSubscribed = (a: Access) =>
+  a.status === 'trialing' || a.status === 'active' || a.status === 'past_due'
 
 /** One line about the account's plan, for the account page. */
 export function describeAccess(a: Access): string {

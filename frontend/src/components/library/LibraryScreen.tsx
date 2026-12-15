@@ -312,17 +312,17 @@ export function LibraryScreen() {
         {lessons?.length === 0 && <FirstRunTour />}
 
         {lessons?.length === 0 && (
-          <div className="mt-8 rounded-2xl border-2 border-dashed border-line bg-surface p-10 text-center">
+          <div className="mt-8 rounded-2xl border-2 border-dashed border-line bg-surface p-6 text-center sm:p-10">
             <p className="font-book text-xl font-semibold">No lessons yet</p>
             <p className="mt-1 text-ink-soft">
               Take a photo of a chess book page with one diagram and turn it into a lesson.
             </p>
-            <div className="mt-4 flex justify-center gap-2">
-              <Link to="/import" className={BUTTON}>
-                Upload a book page
-              </Link>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Link to="/book" className={BUTTON}>
                 Open a PDF book
+              </Link>
+              <Link to="/import" className={BUTTON}>
+                Upload a book page
               </Link>
               <Link to={'/sample'} className={BUTTON}>
                 Try the sample lesson

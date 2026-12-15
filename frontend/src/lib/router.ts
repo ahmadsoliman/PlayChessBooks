@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
-// /book, /book/:id, /lesson/:id, /lesson/:id/review, /sample, /analysis, /play, /login, /signup, /reset-password,
-// /auth/confirm, /account, /pricing, /privacy, /terms.
+// /book, /book/:id, /lesson/:id, /lesson/:id/review, /sample, /analysis, /play, /login, /signup,
+// /reset-password, /auth/confirm, /account, /pricing, /privacy, /terms, /refunds.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -36,6 +36,7 @@ export type Route =
   | { name: 'quizResult'; slug: string }
   | { name: 'privacy' }
   | { name: 'terms' }
+  | { name: 'refunds' }
   | { name: 'sharedGroup' }
 
 const CONTENT: [RegExp, (slug: string) => Route][] = [
@@ -96,6 +97,7 @@ export function parseRoute(path: string): Route {
   if (/^\/pricing\/?$/.test(path)) return { name: 'pricing' }
   if (/^\/privacy\/?$/.test(path)) return { name: 'privacy' }
   if (/^\/terms\/?$/.test(path)) return { name: 'terms' }
+  if (/^\/refunds\/?$/.test(path)) return { name: 'refunds' }
   if (/^\/shared-group\/?$/.test(path)) return { name: 'sharedGroup' }
   return { name: 'home' }
 }
@@ -130,6 +132,7 @@ export const isPublic = (route: Route) =>
   CONTENT_ROUTES.has(route.name) ||
   route.name === 'privacy' ||
   route.name === 'terms' ||
+  route.name === 'refunds' ||
   route.name === 'login' ||
   route.name === 'resetPassword' ||
   route.name === 'confirm' ||

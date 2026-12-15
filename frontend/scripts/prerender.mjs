@@ -47,7 +47,7 @@ for (const meta of pages) {
   writeFileSync(file, page(meta))
 }
 
-const PUBLIC = ['/', '/pricing', '/sample', '/about']
+const PUBLIC = ['/', '/pricing', '/sample', '/about', '/terms', '/privacy', '/refunds']
 const urls = [...PUBLIC, ...pages.map((p) => p.path)]
 writeFileSync(
   join(DIST, 'sitemap.xml'),

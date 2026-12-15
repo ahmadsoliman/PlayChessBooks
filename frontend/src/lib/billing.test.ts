@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cancelSubscription,
   describeAccess,
+  isSubscribed,
   openBillingPortal,
   yearlySaving,
   type Access,
@@ -32,6 +33,13 @@ describe('billing', () => {
     ).toBe('Free week: ends on 21 December 2026. Then US$4.99 a month.')
     expect(describeAccess({ ...base, status: 'canceled', has_access: false })).toMatch(/ended/)
     expect(describeAccess({ ...base, status: 'none', has_access: false })).toBe('No plan yet.')
+  })
+
+  it('counts a running subscription, not access given by hand, as subscribed', () => {
+    for (const status of ['trialing', 'active', 'past_due'] as const)
+      expect(isSubscribed({ ...base, status })).toBe(true)
+    for (const status of ['none', 'canceled', 'granted'] as const)
+      expect(isSubscribed({ ...base, status })).toBe(false)
   })
 
   describe('the billing API', () => {

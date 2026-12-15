@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The landing page at / (PRD §23).
 import { lazy, Suspense, type ReactNode } from 'react'
+import { useAuth } from '../../lib/auth'
+import { BILLING_ENABLED, price, TRIAL_DAYS, useAccess } from '../../lib/billing'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
 import { LANDING_GAMES, LANDING_LISTS } from './contentLinks'
@@ -24,6 +26,19 @@ const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3p
 
 const CARD =
   'block rounded-2xl border border-line bg-surface p-5 shadow-lift transition-colors hover:border-ink-soft'
+
+const PRICE_LINE = `${TRIAL_DAYS} days free, then ${price('month')} a month or ${price('year')} a year. Cancel any time.`
+
+/** Where "Start your free week" goes, or null when there's nothing to offer: billing is off
+ * (self-hosted copies), or the account already has a plan or access. Signed out, it starts with
+ * sign-up; the app then shows the free-week offer. */
+function useFreeWeekLink(): string | null {
+  const auth = useAuth()
+  const access = useAccess()
+  if (!BILLING_ENABLED || auth.status === 'loading') return null
+  if (auth.status !== 'signedIn') return `/signup?next=${encodeURIComponent('/library')}`
+  return access.status === 'ready' && !access.access.has_access ? '/pricing' : null
+}
 
 const STEPS = [
   {
@@ -65,6 +80,7 @@ function Feature({
 }
 
 export function LandingScreen() {
+  const freeWeek = useFreeWeekLink()
   return (
     <div className="min-h-dvh bg-page text-ink">
       {/* Only the Library link here, when signed in: the other tools are in the app's header. */}
@@ -81,20 +97,46 @@ export function LandingScreen() {
               and moves into lessons on a real board: step through the variations, guess the book’s
               moves, ask the AI coach why, and play the position out against the computer.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to={'/sample'} className={PRIMARY}>
-                Try the sample lesson
-              </Link>
-              <Link to="/book" className={SECONDARY}>
-                Open a PDF book
-              </Link>
-              <Link to="/import" className={SECONDARY}>
-                Upload a book page
-              </Link>
-            </div>
-            <p className="mt-5 text-sm text-ink-soft">
-              Free and open source. Sign up free; your lessons are saved in your account.
-            </p>
+            {freeWeek ? (
+              <>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Link to={freeWeek} className={PRIMARY}>
+                    Start your free week
+                  </Link>
+                  <Link to={'/sample'} className={SECONDARY}>
+                    Try the sample lesson
+                  </Link>
+                </div>
+                <p className="mt-5 text-sm text-ink-soft" data-testid="landing-price">
+                  {PRICE_LINE}{' '}
+                  <Link
+                    to="/pricing"
+                    className="font-semibold text-ink underline underline-offset-2"
+                  >
+                    See the plan
+                  </Link>
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Link to={'/sample'} className={PRIMARY}>
+                    Try the sample lesson
+                  </Link>
+                  <Link to="/book" className={SECONDARY}>
+                    Open a PDF book
+                  </Link>
+                  <Link to="/import" className={SECONDARY}>
+                    Upload a book page
+                  </Link>
+                </div>
+                <p className="mt-5 text-sm text-ink-soft">
+                  {BILLING_ENABLED
+                    ? 'Your lessons are saved in your account, on every device.'
+                    : 'Free and open source. Sign up free; your lessons are saved in your account.'}
+                </p>
+              </>
+            )}
             <p className="mt-2 text-sm text-ink-soft">
               No book at hand?{' '}
               <Link to="/games" className="font-semibold text-ink underline underline-offset-2">
@@ -275,6 +317,26 @@ export function LandingScreen() {
           </p>
         </section>
 
+        {freeWeek && (
+          <section
+            className="my-6 grid items-center gap-6 rounded-3xl border border-line bg-surface p-7 shadow-lift sm:p-10 md:grid-cols-[1fr_auto]"
+            aria-labelledby="free-week"
+          >
+            <div>
+              <h2 id="free-week" className="font-book text-3xl font-semibold tracking-tight">
+                Try every feature free for a week.
+              </h2>
+              <p className="mt-3 max-w-prose leading-relaxed text-ink-soft">
+                Read your PDFs and photos into lessons, study with Guess the move, ask the coach,
+                and play positions out against the engine. {PRICE_LINE}
+              </p>
+            </div>
+            <Link to={freeWeek} className={`${PRIMARY} justify-self-start md:justify-self-end`}>
+              Start your free week
+            </Link>
+          </section>
+        )}
+
         <section className="grid gap-8 border-t border-rule py-14 md:grid-cols-2 md:gap-14">
           <div>
             <h2 className="font-book text-3xl font-semibold tracking-tight">Private by default</h2>
@@ -303,7 +365,12 @@ export function LandingScreen() {
             Open a book and start playing.
           </h2>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/book" className={PRIMARY}>
+            {freeWeek && (
+              <Link to={freeWeek} className={PRIMARY}>
+                Start your free week
+              </Link>
+            )}
+            <Link to="/book" className={freeWeek ? SECONDARY : PRIMARY}>
               Open a PDF book
             </Link>
             <Link to="/import" className={SECONDARY}>
@@ -342,6 +409,9 @@ export function LandingScreen() {
           </Link>
           <Link to="/terms" className="hover:text-ink">
             Terms
+          </Link>
+          <Link to="/refunds" className="hover:text-ink">
+            Refunds
           </Link>
           <a href={SOURCE} className="hover:text-ink">
             Source code

@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /pricing: the one plan, how the free week works, and the usual questions. Public.
 import { useEffect, type ReactNode } from 'react'
-import { openPaymentLink, TRIAL_DAYS } from '../../lib/billing'
+import { useAuth } from '../../lib/auth'
+import {
+  BILLING_ENABLED,
+  isSubscribed,
+  openPaymentLink,
+  REFUND_DAYS,
+  TRIAL_DAYS,
+  useAccess,
+  useWelcome,
+} from '../../lib/billing'
+import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
 import { PlanCard } from './PlanCard'
 
@@ -28,14 +38,40 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: 'Your own: photos of the pages, or a PDF you own. The app reads the moves, diagrams and the author’s notes into lessons that only you can see.',
   },
   {
+    q: 'Can I get my money back?',
+    a: (
+      <>
+        Yes: ask within {REFUND_DAYS} days of a payment for a full refund, no questions asked. See
+        the <Link to="/refunds">refund policy</Link>.
+      </>
+    ),
+  },
+  {
     q: 'Who handles the payment?',
-    a: 'Paddle, our reseller, takes the payment and handles tax and receipts. We never see your card number.',
+    a: 'Our online reseller Paddle.com is the Merchant of Record for all our orders: it takes the payment, handles tax and receipts, and answers payment questions. We never see your card number. Prices include tax.',
   },
 ]
 
 export function PricingScreen() {
   // Paddle's payment links land here ("Default payment link" in Paddle): ?_ptxn=txn_…
   useEffect(() => void openPaymentLink().catch(() => undefined), [])
+  // An account that already has a plan has nothing to buy here: its plan is on the account
+  // page. A payment link (?_ptxn=, e.g. to fix a failed renewal) and a checkout that is just
+  // finishing stay.
+  const signedIn = useAuth().status === 'signedIn'
+  const access = useAccess()
+  const welcome = useWelcome()
+  const subscribed =
+    BILLING_ENABLED &&
+    signedIn &&
+    welcome === null &&
+    access.status === 'ready' &&
+    isSubscribed(access.access) &&
+    !new URLSearchParams(location.search).has('_ptxn')
+  useEffect(() => {
+    if (subscribed) navigate('/account', true)
+  }, [subscribed])
+  if (subscribed) return null
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
@@ -76,6 +112,10 @@ export function PricingScreen() {
               </div>
             ))}
           </dl>
+          <p className="mt-4 text-sm text-ink-soft [&_a]:text-link [&_a]:underline">
+            <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link> ·{' '}
+            <Link to="/refunds">Refunds</Link>
+          </p>
         </section>
       </main>
     </div>

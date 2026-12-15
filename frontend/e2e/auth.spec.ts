@@ -89,6 +89,11 @@ test('the privacy policy and terms are open to everyone and linked from sign-up'
   await page.goto('/signup')
   await page.getByRole('link', { name: 'terms' }).click()
   await expect(page.getByRole('heading', { name: 'Terms of use' })).toBeVisible()
+  // Paddle's review checks the reseller line and a refund policy anyone can open.
+  await expect(page.getByText(/Paddle.com is the\s+Merchant of Record/).first()).toBeVisible()
+  await page.getByRole('link', { name: 'refund policy' }).click()
+  await expect(page.getByRole('heading', { name: 'Refund policy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Money back within 14 days' })).toBeVisible()
 })
 
 test('an account can be deleted from the account page', async ({ page }) => {

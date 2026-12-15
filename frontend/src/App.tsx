@@ -8,6 +8,9 @@ import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
 // screen or the library code.
+const WelcomeDialog = lazy(() =>
+  import('./components/billing/WelcomeDialog').then((m) => ({ default: m.WelcomeDialog })),
+)
 const AboutScreen = lazy(() =>
   import('./components/AboutScreen').then((m) => ({ default: m.AboutScreen })),
 )
@@ -43,6 +46,9 @@ const AccountScreen = lazy(() =>
 )
 const PrivacyScreen = lazy(() =>
   import('./components/LegalScreen').then((m) => ({ default: m.PrivacyScreen })),
+)
+const RefundScreen = lazy(() =>
+  import('./components/LegalScreen').then((m) => ({ default: m.RefundScreen })),
 )
 const TermsScreen = lazy(() =>
   import('./components/LegalScreen').then((m) => ({ default: m.TermsScreen })),
@@ -114,6 +120,11 @@ export default function App() {
         <Suspense fallback={BLANK}>{screen}</Suspense>
       </div>
       {signedIn && <OfflineNotice />}
+      {signedIn && BILLING_ENABLED && (
+        <Suspense fallback={null}>
+          <WelcomeDialog />
+        </Suspense>
+      )}
     </>
   )
 }
@@ -144,6 +155,7 @@ function Screen({ route }: { route: Route }) {
     return <ContentRoute route={route} />
   if (route.name === 'privacy') return <PrivacyScreen />
   if (route.name === 'terms') return <TermsScreen />
+  if (route.name === 'refunds') return <RefundScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonRoute key={route.id} id={route.id} />
   if (route.name === 'movesReview') return <MoveReviewScreen key={route.id} id={route.id} />

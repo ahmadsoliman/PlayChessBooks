@@ -22,6 +22,14 @@ test.describe('signed out', () => {
     await expect(page.getByText('Reader Google', { exact: true })).toBeVisible()
   })
 
+  test('the landing page offers the free week, which starts with sign-up', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('landing-price')).toContainText('7 days free, then US$4.99')
+    await expect(page.getByRole('link', { name: 'Start your free week' })).toHaveCount(3)
+    await page.getByRole('link', { name: 'Start your free week' }).first().click()
+    await expect(page).toHaveURL(/\/signup\?next=%2Flibrary$/)
+  })
+
   test('the pricing page is public and starts with sign-up', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('link', { name: 'Pricing' }).first().click()
@@ -50,7 +58,18 @@ test('an account without access sees the free week, and keeps its account page',
 
   await page.goto('/library')
   await page.getByRole('button', { name: 'Start your free week' }).click()
+  // Back from checkout: the library, with a welcome that says when the free week ends.
+  const welcome = page.getByRole('dialog', { name: 'Your free week has started' })
+  await expect(welcome).toBeVisible()
+  await expect(welcome).toContainText('then US$39.99 a year')
+  await expect(page).toHaveURL(/\/library$/)
+  await welcome.getByRole('button', { name: 'Close' }).click()
+  await expect(welcome).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+
+  // With a plan, the pricing page sends the account to its plan.
+  await page.goto('/pricing')
+  await expect(page).toHaveURL(/\/account$/)
   await page.goto('/account')
   await expect(page.getByTestId('plan-status')).toContainText('Free week: ends on')
 
@@ -60,6 +79,20 @@ test('an account without access sees the free week, and keeps its account page',
   await page.getByRole('button', { name: 'Yes, cancel' }).click()
   await expect(page.getByTestId('plan-status')).toContainText('You won’t be charged.')
   await expect(page.getByRole('button', { name: 'Cancel subscription' })).toBeHidden()
+})
+
+test('the landing page offers the free week to an account without a plan, not to one with it', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Start your free week' })).toHaveCount(0)
+  await page.evaluate(() =>
+    localStorage.setItem('pcb-e2e-access', JSON.stringify({ has_access: false, status: 'none' })),
+  )
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Start your free week' }).first().click()
+  await expect(page).toHaveURL(/\/pricing$/)
+  await expect(page.getByRole('heading', { name: /One plan/ })).toBeVisible()
 })
 
 test('a cancelled account can still download its lessons', async ({ page }) => {
