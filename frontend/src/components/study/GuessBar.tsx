@@ -48,7 +48,12 @@ export function GuessBar() {
         <span className="min-w-0 flex-1 text-sm leading-snug">
           {miss ? (
             <>
-              <strong>{feedback.played} isn't mentioned in the book.</strong> Guess again.
+              <strong>
+                {feedback.sideLine
+                  ? `${feedback.played} is a side line in the book, not the main move.`
+                  : `${feedback.played} isn't mentioned in the book.`}
+              </strong>{' '}
+              Guess again.
             </>
           ) : (
             <>

@@ -8,6 +8,7 @@ export interface EngineState {
   /** Best lines for `fen`, index 0 = best. */
   lines: EngineLine[]
   toggle: () => void
+  setEnabled: (on: boolean) => void
   setLines: (fen: string, lines: EngineLine[]) => void
 }
 
@@ -16,5 +17,6 @@ export const useEngine = create<EngineState>()((set) => ({
   fen: '',
   lines: [],
   toggle: () => set((s) => ({ enabled: !s.enabled, lines: [], fen: '' })),
+  setEnabled: (on) => set((s) => (s.enabled === on ? s : { enabled: on, lines: [], fen: '' })),
   setLines: (fen, lines) => set({ fen, lines }),
 }))

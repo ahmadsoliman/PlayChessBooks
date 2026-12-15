@@ -20,6 +20,17 @@ async function clickSquare(page: Page, square: string, orientation: 'white' | 'b
   })
 }
 
+test('Explore and Analysis open with the engine on; Study keeps it off', async ({ page }) => {
+  await page.goto('/lesson/sample')
+  await expect(page.getByRole('button', { name: 'Engine on (E)' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Explore' }).click()
+  await expect(page.getByTestId('engine-lines')).toContainText('depth', { timeout: 20_000 })
+  await page.getByRole('tab', { name: 'Study' }).click()
+  await expect(page.getByTestId('engine-lines')).toHaveCount(0)
+  await page.goto('/analysis')
+  await expect(page.getByRole('button', { name: 'Engine off (E)' })).toBeVisible()
+})
+
 test('engine shows an evaluation and lines', async ({ page }) => {
   await page.goto('/lesson/sample')
   await page.getByRole('button', { name: 'Engine on (E)' }).click()
@@ -97,7 +108,8 @@ test('a finished game shows its result on the board, the eval bar and the engine
   await page.goto(`/board?fen=${encodeURIComponent('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1')}`)
   await page.getByRole('button', { name: 'Analyse in Explore' }).click()
   await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('button', { name: 'Engine on (E)' }).click()
+  // Explore opens with the engine on.
+  await expect(page.getByRole('button', { name: 'Engine off (E)' })).toBeVisible()
   // The eval bar narrows the board: wait for it before clicking squares.
   await expect(page.getByTestId('eval-bar')).toBeVisible()
   await expect(page.locator('cg-board')).toBeVisible()
