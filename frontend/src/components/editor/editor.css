@@ -13,6 +13,34 @@
   height: 100%;
 }
 
+/* In dark mode the trays sit on a plate in the board's light square colour: black pieces
+   vanish on the dark page and white ones glare against it. */
+[data-theme='dark'] .piece-tray {
+  padding: 2px;
+  border-radius: 10px;
+  background-color: var(--board-light);
+  box-shadow: inset 0 0 0 1px rgb(23 33 59 / 0.18);
+}
+@media (min-width: 640px) {
+  [data-theme='dark'] .piece-tray {
+    width: fit-content;
+  }
+}
+[data-theme='dark'] .piece-tray .tray-piece:hover {
+  background-color: color-mix(in srgb, var(--board-dark) 45%, var(--board-light));
+}
+[data-theme='dark'] .piece-tray .tray-piece[aria-pressed='true'] {
+  --tw-ring-color: var(--color-ink-on-light, #17213b);
+}
+
+/* Buttons that need a legal position look switched off while it isn't one. */
+.editor-actions:disabled button,
+.editor-actions:disabled a {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* The piece being placed is marked with the highlighter, like a move in the book text. */
 .tray-piece[aria-pressed='true'] {
   background-image: linear-gradient(var(--color-marker), var(--color-marker));

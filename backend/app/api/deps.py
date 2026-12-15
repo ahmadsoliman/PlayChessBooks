@@ -44,6 +44,8 @@ class Services:
     board_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("60/hour"))
     # Error reports from the browser (POST /client-errors): per IP, and for everyone together,
     # so they can't flood the logs.
+    # Reading fixed page text again (POST /reread): CPU only, no reader.
+    reread_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("600/hour"))
     error_report_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("30/hour"))
     error_report_total: RateLimiter = field(default_factory=lambda: RateLimiter("600/hour"))
     gemini_per_ip: DailyCapPerKey = field(default_factory=lambda: DailyCapPerKey(100))

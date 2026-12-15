@@ -16,7 +16,14 @@ from PIL import Image
 from app.annotate.resolver import add_threat_arrows, annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
 from app.metrics import METRICS
-from app.models.lesson import Lesson, ReadingNote
+from app.models.lesson import (
+    Lesson,
+    MoveSpan,
+    PageReading,
+    ReadingNote,
+    TextRun,
+    TextSpan,
+)
 from app.notation.merge import merge_readings
 from app.notation.tokens import tokenize
 from app.notation.tree import LOOKALIKES_ON, parse_notation
@@ -271,33 +278,7 @@ async def analyze(
             fen = fen_of(doc)
             nonlocal partial_fen
             partial_fen = fen
-            # Lenient: a move that can't be read is noted and its text kept, so the user
-            # gets a lesson with the problem flagged instead of an error (reading_notes).
-            parsed = parse_notation(fen, doc, strict=False)
-            node_ids: dict[int, str] = {}
-            lesson = game_to_lesson(
-                parsed.game, diagram_label=parsed.diagram_label, node_ids=node_ids
-            )
-            lesson.reading_notes = [
-                ReadingNote(
-                    kind=n.kind,
-                    node_id=node_ids[id(n.node)],
-                    message=n.message,
-                    move=n.move,
-                    sentence=n.sentence,
-                )
-                for n in parsed.notes
-            ]
-            if not doc.paragraphs:
-                lesson.reading_notes = [
-                    ReadingNote(
-                        kind="noMainLine",
-                        node_id=lesson.root.id,
-                        message="No text was found next to the diagram.",
-                    )
-                ]
-            lesson = annotate_lesson(lesson)
-            add_threat_arrows(lesson, [(node_ids[id(t.node)], t.move) for t in parsed.threats])
+            lesson = build_lesson(fen, doc)
             return lesson, lesson_to_pgn(lesson)
 
         # Each source in turn until one reads cleanly; the best reading is kept. When none
@@ -361,6 +342,53 @@ async def analyze(
         e.partial = {"startFen": partial_fen}
         raise
     return Analysis(*best)
+
+
+def build_lesson(fen: str, doc: NormalizedText) -> Lesson:
+    """The lesson read from `doc`, starting at `fen`, with the page text and where each
+    move is printed in it (`Lesson.reading`), so the user can fix a misread move."""
+    # Lenient: a move that can't be read is noted and its text kept, so the user
+    # gets a lesson with the problem flagged instead of an error (reading_notes).
+    parsed = parse_notation(fen, doc, strict=False)
+    node_ids: dict[int, str] = {}
+    lesson = game_to_lesson(parsed.game, diagram_label=parsed.diagram_label, node_ids=node_ids)
+
+    def span(at: tuple[int, int, int, int] | None) -> TextSpan | None:
+        if at is None:
+            return None
+        return TextSpan(paragraph=at[0], run=at[1], start=at[2], end=at[3])
+
+    lesson.reading_notes = [
+        ReadingNote(
+            kind=n.kind,
+            node_id=node_ids[id(n.node)],
+            message=n.message,
+            move=n.move,
+            sentence=n.sentence,
+            span=span(n.span),
+        )
+        for n in parsed.notes
+    ]
+    if not doc.paragraphs:
+        lesson.reading_notes = [
+            ReadingNote(
+                kind="noMainLine",
+                node_id=lesson.root.id,
+                message="No text was found next to the diagram.",
+            )
+        ]
+    lesson = annotate_lesson(lesson)
+    add_threat_arrows(lesson, [(node_ids[id(t.node)], t.move) for t in parsed.threats])
+    if doc.paragraphs:
+        lesson.reading = PageReading(
+            paragraphs=[[TextRun(text=r.text, bold=r.bold) for r in p] for p in doc.paragraphs],
+            moves=[
+                MoveSpan(node_id=node_ids[key], span=TextSpan(paragraph=a, run=b, start=c, end=d))
+                for key, (a, b, c, d) in parsed.spans.items()
+                if key in node_ids
+            ],
+        )
+    return lesson
 
 
 def _count_moves(game: chess.pgn.GameNode) -> int:
