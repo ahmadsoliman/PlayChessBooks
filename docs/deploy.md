@@ -412,6 +412,21 @@ unset LLAMA_CLOUD_API_KEY
   it. The logs then show `"source": "llamaparse+gemini"` (combined) or `"gemini"` for pages
   that needed it. Locally, put `GEMINI_API_KEY=...` in `backend/.env` (git-ignored).
 
+- **Gemini as the main reader** (production since 2026-12-15): `TEXT_READER=gemini`,
+  `GEMINI_MODEL=gemini-3.8-flash`, `GEMINI_THINKING_LEVEL=low` (3.8 Flash refuses `minimal`),
+  `LLM_FALLBACK=llamaparse` with `LLAMAPARSE_TIER=cost_effective` so LlamaParse reads a page
+  only when Gemini fails, and `TEXT_CROSS_CHECK=false`. On 8 real test pages it read every
+  lesson right in 4 of 4 runs at about $2.70 per 1,000 pages; LlamaParse agentic with the Gemini
+  check got 6 to 7. The coach can use the same model: `COACH_MODEL=gemini-3.8-flash`,
+  `COACH_MAX_OUTPUT_TOKENS=1500` (thinking counts toward it).
+
+  ```sh
+  gcloud run services update "$SERVICE" --region="$REGION" \
+    --update-env-vars=TEXT_READER=gemini,GEMINI_MODEL=gemini-3.8-flash,GEMINI_THINKING_LEVEL=low,LLM_FALLBACK=llamaparse,LLAMAPARSE_TIER=cost_effective,TEXT_CROSS_CHECK=false,COACH_MODEL=gemini-3.8-flash,COACH_MAX_OUTPUT_TOKENS=1500
+  ```
+
+  Back to LlamaParse: `--update-env-vars=TEXT_READER=llamaparse,LLM_FALLBACK=gemini,LLAMAPARSE_TIER=agentic,TEXT_CROSS_CHECK=true`.
+
 - **Google Cloud OCR as the main reader** (optional, `TEXT_READER=google`,
   `backend/app/providers/google_ocr.py`): Document AI's Enterprise OCR with bold detection
   (`GOOGLE_OCR_MODE=docai`, the default and what production uses, about $7.50 per 1,000

@@ -422,6 +422,28 @@ def test_build_readers_llamaparse() -> None:
         build_readers(Settings(text_reader="llamaparse", llama_cloud_api_key=None))
 
 
+def test_build_readers_gemini_with_llamaparse_fallback() -> None:
+    main, fallback = build_readers(
+        Settings(
+            text_reader="gemini",
+            gemini_api_key=SecretStr("g"),
+            llm_fallback="llamaparse",
+            llama_cloud_api_key=SecretStr("k"),
+            llamaparse_tier="cost_effective",
+        )
+    )
+    assert main.name == "gemini" and fallback is not None and fallback.name == "llamaparse"
+    with pytest.raises(PipelineError):
+        build_readers(
+            Settings(
+                text_reader="gemini",
+                gemini_api_key=SecretStr("g"),
+                llm_fallback="llamaparse",
+                llama_cloud_api_key=None,
+            )
+        )
+
+
 def test_gemini_thinking_config_per_model() -> None:
     new = GeminiReader("key", "gemini-3.5-flash-lite", DailyCap(1), "minimal")
     cfg = new._thinking()

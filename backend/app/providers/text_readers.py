@@ -384,9 +384,24 @@ _google_cap: DailyCap | None = None
 PAID_READERS = frozenset({"gemini", "llamaparse", "google_ocr"})
 
 
+def _llamaparse(settings: Settings) -> TextReader:
+    global _llama_cap
+    if not settings.llama_cloud_api_key:
+        raise PipelineError("PROVIDER_ERROR", "LlamaParse needs LLAMA_CLOUD_API_KEY.")
+    _llama_cap = _llama_cap or DailyCap(settings.llamaparse_daily_cap)
+    return LlamaParseReader(
+        settings.llama_cloud_api_key.get_secret_value(),
+        _llama_cap,
+        base_url=settings.llamaparse_base_url,
+        tier=settings.llamaparse_tier,
+        version=settings.llamaparse_version,
+        timeout_s=settings.llamaparse_timeout_s,
+    )
+
+
 def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     """The main reader and the optional fallback, from configuration."""
-    global _cap, _gemini, _llama_cap, _google_cap
+    global _cap, _gemini, _google_cap
     _cap = _cap or DailyCap(settings.gemini_daily_cap)
     gemini: TextReader | None = None
     if settings.gemini_api_key:
@@ -399,19 +414,7 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
         )
         gemini = _gemini
     if settings.text_reader == "llamaparse":
-        if not settings.llama_cloud_api_key:
-            raise PipelineError(
-                "PROVIDER_ERROR", "TEXT_READER=llamaparse needs LLAMA_CLOUD_API_KEY."
-            )
-        _llama_cap = _llama_cap or DailyCap(settings.llamaparse_daily_cap)
-        llama = LlamaParseReader(
-            settings.llama_cloud_api_key.get_secret_value(),
-            _llama_cap,
-            base_url=settings.llamaparse_base_url,
-            tier=settings.llamaparse_tier,
-            version=settings.llamaparse_version,
-            timeout_s=settings.llamaparse_timeout_s,
-        )
+        llama = _llamaparse(settings)
         return llama, gemini if settings.llm_fallback == "gemini" else None
     if settings.text_reader == "google":
         from app.providers.google_ocr import GoogleOcrReader
@@ -430,6 +433,8 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
     if settings.text_reader == "gemini":
         if not gemini:
             raise PipelineError("PROVIDER_ERROR", "TEXT_READER=gemini needs GEMINI_API_KEY.")
-        return gemini, None
+        # LLM_FALLBACK=llamaparse: LlamaParse reads a page only when Gemini fails on it (set
+        # TEXT_CROSS_CHECK=false, or it reads every page too).
+        return gemini, _llamaparse(settings) if settings.llm_fallback == "llamaparse" else None
     fallback = gemini if settings.llm_fallback == "gemini" else None
     return local, fallback
