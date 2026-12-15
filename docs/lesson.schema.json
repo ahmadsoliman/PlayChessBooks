@@ -170,6 +170,18 @@
             "$ref": "#/$defs/ReadingNote"
           },
           "type": "array"
+        },
+        "reading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageReading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page text as read; absent in lessons saved before it"
         }
       },
       "required": [
@@ -361,6 +373,51 @@
       "title": "MoveRefSegment",
       "type": "object"
     },
+    "MoveSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "nodeId": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/TextSpan"
+        }
+      },
+      "required": [
+        "nodeId",
+        "span"
+      ],
+      "title": "MoveSpan",
+      "type": "object"
+    },
+    "PageReading": {
+      "additionalProperties": false,
+      "description": "The page text as it was read, in paragraphs of runs, and where each move of the\nlesson is printed in it. Lets the user fix a misread move in the text and read the page\nagain (POST /reread) without reading the image again.",
+      "properties": {
+        "paragraphs": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/TextRun"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "moves": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/MoveSpan"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "paragraphs",
+        "moves"
+      ],
+      "title": "PageReading",
+      "type": "object"
+    },
     "ReadingNote": {
       "additionalProperties": false,
       "description": "A part of the page that could not be turned into moves. The lesson keeps the text\nas a comment on `node_id`, the last move read before it, and the app flags it.",
@@ -400,6 +457,18 @@
             }
           ],
           "default": null
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextSpan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the move that could not be read is in the page text"
         }
       },
       "required": [
@@ -505,6 +574,24 @@
       "title": "TextBlock",
       "type": "object"
     },
+    "TextRun": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "bold": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "bold"
+      ],
+      "title": "TextRun",
+      "type": "object"
+    },
     "TextSegment": {
       "additionalProperties": false,
       "properties": {
@@ -522,6 +609,32 @@
         "text"
       ],
       "title": "TextSegment",
+      "type": "object"
+    },
+    "TextSpan": {
+      "additionalProperties": false,
+      "description": "Where a move is printed in the page text (`PageReading.paragraphs`).",
+      "properties": {
+        "paragraph": {
+          "type": "integer"
+        },
+        "run": {
+          "type": "integer"
+        },
+        "start": {
+          "type": "integer"
+        },
+        "end": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "paragraph",
+        "run",
+        "start",
+        "end"
+      ],
+      "title": "TextSpan",
       "type": "object"
     }
   },

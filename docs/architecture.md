@@ -141,6 +141,12 @@ reading-board ──boardRead──► review ──readText──► working �
      through short network drops (`pollJob` in [lib/api.ts](../frontend/src/lib/api.ts)),
      and shows the job's current step: layout → board → text → tree.
 5. **Save and open.** The lesson is saved to the user's library and opens in Study.
+   If some moves could not be read (`readingNotes`), it opens first in the **move review**
+   (`/lesson/:id/review`, [components/review/](../frontend/src/components/review/)): the
+   page images in a carousel, a small board, and the text as read (`Lesson.reading`, with
+   where each move is printed). A fix replaces the printed move in that text and
+   `POST /reread` builds the lesson again from it (notation parser only, no reader), so
+   every move is checked again ([lib/moveReview.ts](../frontend/src/lib/moveReview.ts)).
 
 ## 4. PDF books
 

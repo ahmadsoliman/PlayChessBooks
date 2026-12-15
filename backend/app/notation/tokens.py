@@ -47,6 +47,8 @@ class Token:
     number: int | None = None  # NUMBER: the move number
     black: bool = False  # NUMBER: written with "..."; SAN: preceded by "..."
     nag: int | None = None  # NAG code
+    # SAN: where it is printed, as (paragraph, run, start, end) in the NormalizedText
+    span: tuple[int, int, int, int] | None = None
 
 
 def _merge_text(tokens: list[Token], text: str, bold: bool) -> None:
@@ -63,12 +65,12 @@ def tokenize(doc: NormalizedText) -> list[Token]:
     for p_index, paragraph in enumerate(doc.paragraphs):
         if p_index:
             tokens.append(Token("PARA", "\n\n"))
-        for run in paragraph:
-            _tokenize_run(run.text, run.bold, tokens)
+        for r_index, run in enumerate(paragraph):
+            _tokenize_run(run.text, run.bold, tokens, (p_index, r_index))
     return tokens
 
 
-def _tokenize_run(s: str, bold: bool, tokens: list[Token]) -> None:
+def _tokenize_run(s: str, bold: bool, tokens: list[Token], where: tuple[int, int] = (0, 0)) -> None:
     pos = 0
     while pos < len(s):
         m = _TOKEN.search(s, pos)
@@ -92,7 +94,8 @@ def _tokenize_run(s: str, bold: bool, tokens: list[Token]) -> None:
             tokens.append(Token("REF", raw, bold))
         elif kind == "SAN":
             dotted = bool(tokens) and tokens[-1].kind == "REF"
-            tokens.append(Token("SAN", raw, bold, black=dotted))
+            span = (*where, m.start(), m.end())
+            tokens.append(Token("SAN", raw, bold, black=dotted, span=span))
             while True:
                 n = _NAG_AFTER.match(s, pos)
                 if not n:
