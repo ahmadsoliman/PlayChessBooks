@@ -44,6 +44,9 @@ const AccountScreen = lazy(() =>
 const PrivacyScreen = lazy(() =>
   import('./components/LegalScreen').then((m) => ({ default: m.PrivacyScreen })),
 )
+const RefundScreen = lazy(() =>
+  import('./components/LegalScreen').then((m) => ({ default: m.RefundScreen })),
+)
 const TermsScreen = lazy(() =>
   import('./components/LegalScreen').then((m) => ({ default: m.TermsScreen })),
 )
@@ -149,6 +152,7 @@ function Screen({ route }: { route: Route }) {
     return <ContentRoute route={route} />
   if (route.name === 'privacy') return <PrivacyScreen />
   if (route.name === 'terms') return <TermsScreen />
+  if (route.name === 'refunds') return <RefundScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonRoute key={route.id} id={route.id} />
   if (route.name === 'sample') return <LessonRoute key={SAMPLE_ID} id={SAMPLE_ID} />

@@ -14,11 +14,14 @@ export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === '1'
 
 export type Interval = 'month' | 'year'
 
-/** Prices in US dollars before tax. Paddle shows the reader's own currency and tax at checkout.
+/** Prices in US dollars, tax included (Paddle tax mode "internal"). Paddle shows the reader's own
+ * currency at checkout.
  * Keep in step with the prices in Paddle. */
 export const PRICES: Record<Interval, number> = { month: 4.99, year: 39.99 }
 export const INTERVALS: Interval[] = ['year', 'month']
 export const TRIAL_DAYS = 7
+/** Days to ask for a full refund after a payment (/refunds; Paddle allows 14 to 90). */
+export const REFUND_DAYS = 14
 
 /** What the plan includes. Keep in step with private.limits (supabase/migrations). */
 export const PLAN_FEATURES: string[] = [

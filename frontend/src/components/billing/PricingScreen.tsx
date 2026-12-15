@@ -6,6 +6,7 @@ import {
   BILLING_ENABLED,
   isSubscribed,
   openPaymentLink,
+  REFUND_DAYS,
   TRIAL_DAYS,
   useAccess,
   useWelcome,
@@ -37,8 +38,17 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: 'Your own: photos of the pages, or a PDF you own. The app reads the moves, diagrams and the author’s notes into lessons that only you can see.',
   },
   {
+    q: 'Can I get my money back?',
+    a: (
+      <>
+        Yes: ask within {REFUND_DAYS} days of a payment for a full refund, no questions asked. See
+        the <Link to="/refunds">refund policy</Link>.
+      </>
+    ),
+  },
+  {
     q: 'Who handles the payment?',
-    a: 'Paddle, our reseller, takes the payment and handles tax and receipts. We never see your card number.',
+    a: 'Our online reseller Paddle.com is the Merchant of Record for all our orders: it takes the payment, handles tax and receipts, and answers payment questions. We never see your card number. Prices include tax.',
   },
 ]
 
@@ -102,6 +112,10 @@ export function PricingScreen() {
               </div>
             ))}
           </dl>
+          <p className="mt-4 text-sm text-ink-soft [&_a]:text-link [&_a]:underline">
+            <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link> ·{' '}
+            <Link to="/refunds">Refunds</Link>
+          </p>
         </section>
       </main>
     </div>

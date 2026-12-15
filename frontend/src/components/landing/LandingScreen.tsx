@@ -410,6 +410,9 @@ export function LandingScreen() {
           <Link to="/terms" className="hover:text-ink">
             Terms
           </Link>
+          <Link to="/refunds" className="hover:text-ink">
+            Refunds
+          </Link>
           <a href={SOURCE} className="hover:text-ink">
             Source code
           </a>

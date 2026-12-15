@@ -13,12 +13,13 @@ Self-hosted copies of this code have no billing: it stays off unless you turn it
 | Piece | Where | State |
 | --- | --- | --- |
 | Access in the database | `supabase/migrations/20261214170000_billing_access.sql` | Applied |
-| Webhook writes subscriptions: `public.billing_apply_event` | `supabase/migrations/20261215120000_billing_webhook.sql` | Built |
-| Paddle webhook (Edge Function `billing-webhook`) | `supabase/functions/billing-webhook/` | Built |
+| Webhook writes subscriptions: `public.billing_apply_event` | `supabase/migrations/20261215120000_billing_webhook.sql` | Applied |
+| Paddle webhook (Edge Function `billing-webhook`) | `supabase/functions/billing-webhook/` | Deployed |
 | `POST /api/v1/billing/cancel`, `POST /api/v1/billing/portal` | `backend/app/billing.py` | Built |
 | Pricing page, trial screen, account billing | `frontend/src/components/billing/`, `AccountScreen.tsx` | Built |
 | Checkout (Paddle.js), cancel button, portal link | `frontend/src/lib/billing.ts`, `lib/paddle.ts` | Built |
-| Trial reminder email (the pricing page promises one two days before the end), grace job | | Later |
+| Trial reminder email, two days before the free week ends | `supabase/functions/trial-reminders/`, `supabase/migrations/20261215170000_trial_reminders.sql` | Built |
+| Grace job | | Later |
 
 ## How access works
 
@@ -108,6 +109,42 @@ Both use the account's own token to read its row, then the Paddle API key.
    `--no-verify-jwt`: Paddle sends no Supabase token; the signature is the check.
 
 Sandbox test card: 4242 4242 4242 4242, any future date, any CVC.
+
+Prices include tax (each price's tax mode is *internal*): a reader pays the price they see, and
+Paddle takes the tax out of it.
+
+### Trial reminder email
+
+Paddle sends no reminder before a trial of 7 days or less ends, so we send our own, two days
+before (the pricing page promises it). The Edge Function `trial-reminders` claims the due
+trials with `public.trial_reminders_claim()` (each once: a free week that renews and ends in 12
+to 48 hours), emails each reader through SMTP, and releases any it couldn't send. The email is
+generated with the auth emails: edit `TRIAL_ENDING` in `supabase/templates/build.py`, then run
+it. With `PADDLE_API_KEY` set the email names the reader's real first charge (their currency,
+tax included), else the US$ list price.
+
+1. Apply `20261215170000_trial_reminders.sql`.
+2. Edge Function secrets: `SMTP_HOST`, `SMTP_PORT` (465: Supabase blocks 25 and 587), `SMTP_USER`,
+   `SMTP_PASS` (the same mailbox the auth emails use), `MAIL_FROM`
+   (`PlayChessBooks <no-reply@playchessbooks.site>`), `SITE_URL`, `CRON_SECRET` (any long random
+   string), and optionally `PADDLE_API_KEY`, `PADDLE_ENV`.
+3. `supabase functions deploy trial-reminders --no-verify-jwt`
+4. Run it every hour (SQL editor; Database > Extensions: `pg_cron`, `pg_net`). Keep the secret in
+   Vault rather than in the job:
+
+   ```sql
+   select vault.create_secret('<CRON_SECRET>', 'trial_reminders_cron_secret');
+   select cron.schedule('trial-reminders', '17 * * * *', $$
+     select net.http_post(
+       url := 'https://zozuecpvrtxhiucodnah.supabase.co/functions/v1/trial-reminders',
+       headers := jsonb_build_object('Authorization', 'Bearer ' || (
+         select decrypted_secret from vault.decrypted_secrets
+          where name = 'trial_reminders_cron_secret')))
+   $$);
+   ```
+
+Test: `node --experimental-strip-types supabase/functions/trial-reminders/fill.test.ts`, and
+`supabase/tests/trial_reminders.test.sql`.
 
 ## Launch
 

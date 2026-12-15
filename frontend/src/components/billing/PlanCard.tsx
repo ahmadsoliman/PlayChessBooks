@@ -84,8 +84,8 @@ export function PlanCard({
       </p>
       <p className="mt-1 text-sm text-ink-soft" data-testid="plan-note">
         {interval === 'year' ? `${price('year')} billed once a year` : 'Billed monthly'}
-        {trial ? `, after ${TRIAL_DAYS} free days.` : '.'} Tax and your local currency are shown at
-        checkout.
+        {trial ? `, after ${TRIAL_DAYS} free days.` : '.'} Tax included. Checkout shows the price in
+        your currency.
       </p>
 
       <ul className="mt-6 space-y-2.5">
