@@ -44,7 +44,7 @@ export function PricingScreen() {
               One plan. Every book you own, playable.
             </h1>
             <p className="mt-4 max-w-prose text-lg leading-relaxed text-ink-soft">
-              Photograph a page or open a PDF, and PlayChessBooks turns it into a lesson you can
+              Open a PDF or photograph a page, and PlayChessBooks turns it into a lesson you can
               play through: guess the author’s moves, try your own ideas, and check them with the
               engine. Try everything free for a week.
             </p>

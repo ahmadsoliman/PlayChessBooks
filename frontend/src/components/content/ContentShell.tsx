@@ -123,7 +123,7 @@ export function OwnBooksOffer() {
         Play through your own chess books like this
       </h2>
       <p className="mt-3 max-w-prose leading-relaxed text-ink-soft">
-        Photograph a page or open a PDF of a book you own, and PlayChessBooks turns it into a lesson
+        Open a PDF of a book you own or photograph a page, and PlayChessBooks turns it into a lesson
         on a real board: the author’s moves, every variation, and Guess the move. Try it free for a
         week.
       </p>
