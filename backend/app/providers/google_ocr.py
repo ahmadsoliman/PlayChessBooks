@@ -3,7 +3,8 @@
 Document OCR, which marks bold words, or Cloud Vision's document text detection, which is
 cheaper but has no bold. Both return plain OCR (no prompt), which this module turns into the
 same markdown the other readers write: paragraphs separated by blank lines, bold runs in
-`**`. Figurines come back as whatever glyph the OCR saw; the notation parser repairs them.
+`**`. Neither reads figurines: the icons they drop are recognised from the page by
+`text/figurines.py` and named by the rules of chess.
 
 Prices (2026-12-14): Document AI OCR $1.50 + font-style add-on $6 per 1,000 pages;
 Vision $1.50 per 1,000 images; both with 1,000 free a month.
@@ -18,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
-import re
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -28,6 +28,7 @@ from PIL import Image
 
 from app.pipeline.errors import PipelineError
 from app.providers.prompts import TRANSCRIBE_PAGE
+from app.text.figurines import Box, Char, Slots, compose
 
 log = logging.getLogger(__name__)
 
@@ -86,96 +87,87 @@ def _bold(token: dict[str, Any]) -> bool:
     return bool(style.get("bold")) or int(style.get("fontWeight") or 0) >= 600
 
 
-def docai_markdown(document: dict[str, Any]) -> str:
-    """Markdown from a Document AI `Document`: one paragraph per OCR paragraph, line breaks
-    inside a paragraph as spaces, and consecutive bold tokens wrapped in one `**` run. Like
-    Vision, Document AI drops figurines but leaves their gap, so a move-like word after a gap
-    of most of a letter's width gets an unknown piece, X (see `_vision_paragraph`)."""
+def docai_markdown(document: dict[str, Any], image: Image.Image | None = None) -> str:
+    """Markdown from a Document AI `Document`: one paragraph per OCR paragraph, bold runs in
+    `**`, and a placeholder for every piece icon the OCR dropped (`text/figurines.py`). The
+    icons are cut from `image` (the page sent), or from the page image Document AI returns;
+    without either, every dropped icon is X."""
     text = str(document.get("text") or "")
+    pages = document.get("pages", [])
+    if image is None and pages:
+        image = _returned_image(pages[0])
+    slots = Slots(image)
     out: list[str] = []
-    for page in document.get("pages", []):
-        tokens: list[_Token] = []
+    for page in pages:
+        size = _page_size(page, image)
+        boxes: dict[int, Box] = {}
+        for sym in page.get("symbols", []):
+            segs = _segments(sym.get("layout", {}).get("textAnchor"))
+            box = _px_box(sym.get("layout", {}).get("boundingPoly"), size)
+            if segs and box:
+                boxes[segs[0][0]] = box
+        bold: dict[int, bool] = {}
         for tok in page.get("tokens", []):
+            is_bold = _bold(tok)
             segs = _segments(tok.get("layout", {}).get("textAnchor"))
-            if segs:
-                box = _norm_box(tok.get("layout", {}).get("boundingPoly"))
-                tokens.append((segs[0][0], segs[-1][1], _bold(tok), box))
-        tokens.sort(key=lambda t: (t[0], t[1]))
+            box = _px_box(tok.get("layout", {}).get("boundingPoly"), size)
+            for start, end in segs:
+                for k in range(start, end):
+                    bold[k] = is_bold
+                if box and not page.get("symbols"):
+                    # No character boxes (enableSymbol off): share the word's box out.
+                    n = max(end - start, 1)
+                    step = (box[2] - box[0]) / n
+                    for k in range(start, end):
+                        x = box[0] + step * (k - start)
+                        boxes.setdefault(k, (x, box[1], x + step, box[3]))
         for para in page.get("paragraphs", []):
             for start, end in _segments(para.get("layout", {}).get("textAnchor")):
-                out.append(_paragraph(text, start, end, tokens))
-    return "\n\n".join(p for p in out if p)
+                chars = [Char(text[k], boxes.get(k), bold.get(k, False)) for k in range(start, end)]
+                line = compose(chars, slots)
+                if line:
+                    out.append(line)
+    return slots.finish("\n\n".join(out))
 
 
-_Box = tuple[float, float, float, float]
-_Token = tuple[int, int, bool, "_Box | None"]
-
-
-def _norm_box(poly: dict[str, Any] | None) -> _Box | None:
-    vs = (poly or {}).get("normalizedVertices") or (poly or {}).get("vertices") or []
-    if not vs:
+def _returned_image(page: dict[str, Any]) -> Image.Image | None:
+    content = (page.get("image") or {}).get("content")
+    if not content:
         return None
-    xs = [float(v.get("x", 0)) for v in vs]
-    ys = [float(v.get("y", 0)) for v in vs]
+    import io
+
+    try:
+        return Image.open(io.BytesIO(base64.b64decode(content)))
+    except Exception:  # an image we can't open: no crops, X as before
+        return None
+
+
+def _page_size(page: dict[str, Any], image: Image.Image | None) -> tuple[float, float]:
+    if image is not None:
+        return float(image.width), float(image.height)
+    dim = page.get("dimension") or {}
+    return float(dim.get("width") or 1), float(dim.get("height") or 1)
+
+
+def _px_box(poly: dict[str, Any] | None, size: tuple[float, float]) -> Box | None:
+    """A Document AI box in the image's pixels (from the normalized vertices if given)."""
+    norm = (poly or {}).get("normalizedVertices") or []
+    if norm:
+        xs = [float(v.get("x", 0)) * size[0] for v in norm]
+        ys = [float(v.get("y", 0)) * size[1] for v in norm]
+    else:
+        vs = (poly or {}).get("vertices") or []
+        if not vs:
+            return None
+        xs = [float(v.get("x", 0)) for v in vs]
+        ys = [float(v.get("y", 0)) for v in vs]
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _paragraph(text: str, start: int, end: int, tokens: list[_Token]) -> str:
-    raw: list[tuple[str, bool, _Box | None]] = []
-    for t0, t1, bold, box in tokens:
-        if t1 <= start or t0 >= end:
-            continue
-        word = text[max(t0, start) : min(t1, end)].strip()
-        if word:
-            raw.append((word, bold, box))
-    if not raw:  # no tokens: the paragraph's text as it is
-        return " ".join(text[start:end].split())
-    # A letter's width and height: the median over the paragraph's words.
-    cws = sorted((b[2] - b[0]) / len(w) for w, _, b in raw if b and b[2] > b[0])
-    hs = sorted(b[3] - b[1] for _, _, b in raw if b)
-    cw = cws[len(cws) // 2] if cws else 0.0
-    ch = hs[len(hs) // 2] if hs else 0.0
-    left = min((b[0] for _, _, b in raw if b), default=0.0)
-    words: list[tuple[str, bool]] = []
-    prev: _Box | None = None
-    for i, (word, bold, box) in enumerate(raw):
-        word = _ICON_AS_SIGN.sub("X", word)
-        if cw and box is not None and _MOVE_LIKE.match(word):
-            if prev is not None and abs(prev[1] - box[1]) < 0.6 * ch:
-                gap = box[0] - prev[2]
-                # a normal space is about a third of a letter; an icon plus spaces is more
-                limit = 1.2 * cw
-            else:  # the first word of a line: the gap from the margin
-                gap = box[0] - left
-                limit = 0.75 * cw
-            if i > 0 and gap > limit:
-                word = "X" + word
-        words.append((word, bold))
-        prev = box
-    parts: list[str] = []
-    run: list[str] = []
-    run_bold = words[0][1]
-    for word, bold in words:
-        if bold != run_bold and run:
-            parts.append(_wrap(run, run_bold))
-            run = []
-        run_bold = bold
-        run.append(word)
-    parts.append(_wrap(run, run_bold))
-    return _GLUED_NUMBER.sub(r"\1 \2", " ".join(parts))
+_BREAK_SPACE = {"SPACE", "SURE_SPACE", "EOL_SURE_SPACE", "LINE_BREAK"}
 
 
-def _wrap(words: list[str], bold: bool) -> str:
-    s = " ".join(words)
-    return f"**{s}**" if bold else s
-
-
-_BREAK_SPACE = {"SPACE", "SURE_SPACE", "EOL_SURE_SPACE", "LINE_BREAK", "HYPHEN"}
-# A word that starts like a piece move with its icon missing: "d4", "xd4", "d4+".
-_MOVE_LIKE = re.compile(r"x?[a-h][1-8](?![a-z]{2})")
-
-
-def _box(item: dict[str, Any]) -> tuple[float, float, float, float] | None:
+def _box(item: dict[str, Any]) -> Box | None:
     vs = (item.get("boundingBox") or {}).get("vertices") or []
     if not vs:
         return None
@@ -184,69 +176,30 @@ def _box(item: dict[str, Any]) -> tuple[float, float, float, float] | None:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _vision_paragraph(para: dict[str, Any]) -> str:
-    """One paragraph's text. Vision drops figurines ("2 ♔d4" comes back as "2 d4" or glued to
-    its neighbours as "d4d8"), but it leaves the gap where the icon was. A gap of most of a
-    letter's width before a word that looks like a move gets an unknown piece, X, which the
-    notation parser resolves to the piece that can legally make the move."""
-    syms: list[tuple[str, str | None, tuple[float, float, float, float] | None]] = []
-    for word in para.get("words", []):
-        for sym in word.get("symbols", []):
-            brk = ((sym.get("property") or {}).get("detectedBreak") or {}).get("type")
-            syms.append((str(sym.get("text", "")), brk, _box(sym)))
-    boxes = [b for t, _, b in syms if b and t.isalnum()]
-    widths = sorted(b[2] - b[0] for b in boxes)
-    heights = sorted(b[3] - b[1] for b in boxes)
-    cw = widths[len(widths) // 2] if widths else 0.0
-    ch = heights[len(heights) // 2] if heights else 0.0
-    text = "".join(t for t, _, _ in syms)
-    left = min((b[0] for _, _, b in syms if b), default=0.0)
-    out: list[str] = []
-    pos = 0
-    prev: tuple[str, str | None, tuple[float, float, float, float] | None] | None = None
-    for text_i, brk_i, box_i in syms:
-        sep = ""
-        gap = None
-        if prev is not None:
-            p_text, p_brk, p_box = prev
-            if p_brk == "HYPHEN":
-                sep = "-"
-            elif p_brk in _BREAK_SPACE:
-                sep = " "
-            same_line = p_box and box_i and abs(p_box[1] - box_i[1]) < 0.6 * ch
-            if same_line and cw:
-                gap = box_i[0] - p_box[2]  # type: ignore[index]
-                if not sep and gap > 0.35 * cw:
-                    sep = " "  # glued words
-        if gap is None and box_i and cw and prev is not None:
-            gap = box_i[0] - left  # the first symbol of a line: the gap from the margin
-        if gap is not None and gap > 0.75 * cw and _MOVE_LIKE.match(text, pos):
-            sep += "X"
-        out.append(sep + text_i)
-        pos += len(text_i)
-        prev = (text_i, brk_i, box_i)
-    line = " ".join("".join(out).split())
-    # A figurine read as a stray sign or letter: "Wd5" for "♕d5", "&f3" for "♔f3".
-    line = _ICON_AS_SIGN.sub("X", line)
-    # A move number glued to the move before it: "Xc89 Xg7" for "♔c8 9 ♖g7".
-    return _GLUED_NUMBER.sub(r"\1 \2", line)
-
-
-_GLUED_NUMBER = re.compile(r"(?<![\w])(X?x?[a-h][1-8])(\d{1,3})(?=\s+X?x?[a-hO])")
-_ICON_AS_SIGN = re.compile(r"(?<![\w])[W&%@$](?=x?[a-h][1-8](?![a-z]{2}))")
-
-
-def vision_markdown(annotation: dict[str, Any]) -> str:
-    """Markdown from a Vision `fullTextAnnotation`: one paragraph per OCR paragraph. Vision
-    reports no bold, so the main line is found from the move numbers (`main_line.py`)."""
+def vision_markdown(annotation: dict[str, Any], image: Image.Image | None = None) -> str:
+    """Markdown from a Vision `fullTextAnnotation`: one paragraph per OCR paragraph, with a
+    placeholder for every piece icon the OCR dropped, cut from `image` (the page sent; X
+    without it). Vision reports no bold, so the main line is found from the move numbers
+    (`main_line.py`)."""
+    slots = Slots(image)
     out: list[str] = []
     for page in annotation.get("pages", []):
         for block in page.get("blocks", []):
             for para in block.get("paragraphs", []):
-                line = _vision_paragraph(para)
+                chars: list[Char] = []
+                for word in para.get("words", []):
+                    for sym in word.get("symbols", []):
+                        chars.append(Char(str(sym.get("text", "")), _box(sym)))
+                        brk = ((sym.get("property") or {}).get("detectedBreak") or {}).get("type")
+                        if brk == "HYPHEN":
+                            chars.append(Char("-"))
+                            chars.append(Char(" "))
+                        elif brk in _BREAK_SPACE:
+                            chars.append(Char(" "))
+                line = compose(chars, slots)
                 if line:
                     out.append(line)
-    return "\n\n".join(out)
+    return slots.finish("\n\n".join(out))
 
 
 class GoogleOcrReader:
@@ -291,7 +244,12 @@ class GoogleOcrReader:
             body = {
                 "rawDocument": {"content": b64, "mimeType": "image/png"},
                 "skipHumanReview": True,
-                "processOptions": {"ocrConfig": {"premiumFeatures": {"computeStyleInfo": True}}},
+                "processOptions": {
+                    "ocrConfig": {
+                        "enableSymbol": True,  # a box per character: icon gaps
+                        "premiumFeatures": {"computeStyleInfo": True},
+                    }
+                },
             }
             return url, body
         host = "eu-vision.googleapis.com" if self.location == "eu" else "vision.googleapis.com"
@@ -340,16 +298,17 @@ class GoogleOcrReader:
                 raise PipelineError("PROVIDER_ERROR", failed)
         return data
 
-    def markdown(self, data: dict[str, Any]) -> str:
+    def markdown(self, data: dict[str, Any], image: Image.Image | None = None) -> str:
         if self.mode == "docai":
-            return docai_markdown(data.get("document") or {})
+            return docai_markdown(data.get("document") or {}, image)
         answer = (data.get("responses") or [{}])[0]
-        return vision_markdown(answer.get("fullTextAnnotation") or {})
+        return vision_markdown(answer.get("fullTextAnnotation") or {}, image)
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
         if prompt != TRANSCRIBE_PAGE:
             return ""  # OCR takes no prompt; the W/B marker is read from the glyph's shape
-        md = self.markdown(await self.read_raw(image))
+        data = await self.read_raw(image)
+        md = await asyncio.to_thread(self.markdown, data, image)
         if not md.strip():
             raise PipelineError("TEXT_UNREADABLE", "Google OCR returned no text.")
         return md

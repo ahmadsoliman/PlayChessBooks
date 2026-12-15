@@ -227,6 +227,7 @@ def test_docai_reader_calls_the_style_version_with_bold_on() -> None:
     assert req.headers["x-goog-user-project"] == "quota-proj"
     body = json.loads(req.content)
     assert body["processOptions"]["ocrConfig"]["premiumFeatures"]["computeStyleInfo"] is True
+    assert body["processOptions"]["ocrConfig"]["enableSymbol"] is True
     assert body["rawDocument"]["mimeType"] == "image/png"
 
 

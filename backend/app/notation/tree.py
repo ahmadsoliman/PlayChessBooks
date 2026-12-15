@@ -18,6 +18,7 @@ Rules, in short:
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -677,11 +678,16 @@ def line_san(line: Line) -> str:
 # printed is illegal or the moves after it are. X is a piece the reader could not tell at
 # all (`normalized.UNKNOWN_PIECE`).
 _LOOKALIKES = {"B": "K", "K": "BQR", "Q": "K", "R": "K", "X": "KQRBN"}
+# Off while `figurines.resolve_icons` tries piece letters: a wrong letter must then make the
+# move illegal instead of being repaired.
+LOOKALIKES_ON: ContextVar[bool] = ContextVar("lookalikes_on", default=True)
 _RESOLVE_BUDGET = 50_000  # positions tried by `resolve_lookalikes` before it gives up
 
 
 def _readings(san: str) -> list[str]:
     """The SAN as printed first, then each lookalike reading of its piece letters."""
+    if san[0] in "KQRBN" and not LOOKALIKES_ON.get():
+        return [san]
     if san[0] in "KQRBNX":
         heads, body = [san[0], *_LOOKALIKES.get(san[0], "")], san[1:]
         # A pawn move with a piece icon the reader made up ("10 Kd6" for "10 d6"); tried last.

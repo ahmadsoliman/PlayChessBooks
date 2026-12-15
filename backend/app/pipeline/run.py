@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 import chess
+import chess.pgn
 from PIL import Image
 
 from app.annotate.resolver import add_threat_arrows, annotate_lesson
@@ -18,7 +19,7 @@ from app.metrics import METRICS
 from app.models.lesson import Lesson, ReadingNote
 from app.notation.merge import merge_readings
 from app.notation.tokens import tokenize
-from app.notation.tree import parse_notation
+from app.notation.tree import LOOKALIKES_ON, parse_notation
 from app.pipeline.board import (
     BoardReader,
     checked_start_fen,
@@ -34,6 +35,7 @@ from app.pipeline.side import side_from_marker
 from app.providers.prompts import READ_MARKER
 from app.providers.text_readers import PAID_READERS, TextReader
 from app.styles import BookStyle
+from app.text.figurines import has_groups, resolve_icons, without_groups
 from app.text.normalized import NormalizedText, parse_markdown
 from app.text.parts import join_parts
 from app.text.text_layer import LayerItem, read_text_layer
@@ -183,7 +185,12 @@ class ReaderSource:
         # One after the other: a local reader takes one page at a time anyway, and a part
         # that fails stops the reading before the next costs a paid call.
         parts = [await self.reader.read_markdown(t) for t in texts]
-        return parse_markdown(join_parts(parts))
+        md = join_parts(parts)
+        if not has_groups(md):
+            return parse_markdown(md)
+        doc = parse_markdown(without_groups(md))
+        doc.icon_markdown = md
+        return doc
 
 
 @dataclass
@@ -240,13 +247,28 @@ async def analyze(
         progress("text")
         marker = None if confirmed else await _read_marker(readers, layout)
 
-        def build(doc: NormalizedText) -> tuple[Lesson, str]:
+        def fen_of(doc: NormalizedText) -> str:
             if confirmed:
-                fen = confirmed
-            else:
-                first_move, first_san = first_bold_move(doc)
-                side = style.side_to_move(placement, marker, first_move, first_san)
-                fen = full_fen(placement, side)
+                return confirmed
+            first_move, first_san = first_bold_move(doc)
+            side = style.side_to_move(placement, marker, first_move, first_san)
+            return full_fen(placement, side)
+
+        def name_icons(md: str) -> NormalizedText:
+            """The page with the piece icons the OCR dropped named (text/figurines.py)."""
+
+            def score(doc: NormalizedText) -> tuple[int, int]:
+                token = LOOKALIKES_ON.set(False)
+                try:
+                    parsed = parse_notation(fen_of(doc), doc, strict=False)
+                finally:
+                    LOOKALIKES_ON.reset(token)
+                return -len(parsed.notes), _count_moves(parsed.game)
+
+            return resolve_icons(md, lambda m: style.normalize(parse_markdown(m)), score)
+
+        def build(doc: NormalizedText) -> tuple[Lesson, str]:
+            fen = fen_of(doc)
             nonlocal partial_fen
             partial_fen = fen
             # Lenient: a move that can't be read is noted and its text kept, so the user
@@ -287,7 +309,10 @@ async def analyze(
         for n, src in enumerate(sources):
             progress("text")
             try:
-                doc = style.normalize(await src.read(texts))
+                raw = await src.read(texts)
+                doc = style.normalize(raw)
+                if raw.icon_markdown:
+                    doc = await asyncio.to_thread(name_icons, raw.icon_markdown)
             except PipelineError as e:
                 # A reader that fails (down, timed out, out of credits) hands over to the next.
                 last = n == len(sources) - 1
@@ -336,6 +361,10 @@ async def analyze(
         e.partial = {"startFen": partial_fen}
         raise
     return Analysis(*best)
+
+
+def _count_moves(game: chess.pgn.GameNode) -> int:
+    return sum(1 + _count_moves(v) for v in game.variations)
 
 
 def _cross_check(
