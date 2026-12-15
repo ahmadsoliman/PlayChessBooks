@@ -68,7 +68,9 @@ test('the phone Menu dropdown stays on screen', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the Menu button is phone only')
   await page.goto('/library')
   await page.getByText('Menu', { exact: true }).click()
-  const box = (await page.locator('[data-menu]').boundingBox())!
-  expect(box.x).toBeGreaterThanOrEqual(0)
+  // The menu is moved into view by the details' toggle event, which fires after the click.
+  const menu = page.locator('[data-menu]')
+  await expect.poll(async () => (await menu.boundingBox())!.x).toBeGreaterThanOrEqual(0)
+  const box = (await menu.boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 })
