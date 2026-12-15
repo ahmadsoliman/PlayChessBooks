@@ -8,6 +8,9 @@ import { isPublic, navigate, useRoute, type Route } from './lib/router'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
 // screen or the library code.
+const WelcomeDialog = lazy(() =>
+  import('./components/billing/WelcomeDialog').then((m) => ({ default: m.WelcomeDialog })),
+)
 const AboutScreen = lazy(() =>
   import('./components/AboutScreen').then((m) => ({ default: m.AboutScreen })),
 )
@@ -111,6 +114,11 @@ export default function App() {
         <Suspense fallback={BLANK}>{screen}</Suspense>
       </div>
       {signedIn && <OfflineNotice />}
+      {signedIn && BILLING_ENABLED && (
+        <Suspense fallback={null}>
+          <WelcomeDialog />
+        </Suspense>
+      )}
     </>
   )
 }

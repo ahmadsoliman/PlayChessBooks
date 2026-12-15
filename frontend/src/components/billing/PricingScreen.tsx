@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /pricing: the one plan, how the free week works, and the usual questions. Public.
 import { useEffect, type ReactNode } from 'react'
-import { openPaymentLink, TRIAL_DAYS } from '../../lib/billing'
+import { useAuth } from '../../lib/auth'
+import {
+  BILLING_ENABLED,
+  isSubscribed,
+  openPaymentLink,
+  TRIAL_DAYS,
+  useAccess,
+  useWelcome,
+} from '../../lib/billing'
+import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
 import { PlanCard } from './PlanCard'
 
@@ -36,6 +45,23 @@ const FAQ: { q: string; a: ReactNode }[] = [
 export function PricingScreen() {
   // Paddle's payment links land here ("Default payment link" in Paddle): ?_ptxn=txn_…
   useEffect(() => void openPaymentLink().catch(() => undefined), [])
+  // An account that already has a plan has nothing to buy here: its plan is on the account
+  // page. A payment link (?_ptxn=, e.g. to fix a failed renewal) and a checkout that is just
+  // finishing stay.
+  const signedIn = useAuth().status === 'signedIn'
+  const access = useAccess()
+  const welcome = useWelcome()
+  const subscribed =
+    BILLING_ENABLED &&
+    signedIn &&
+    welcome === null &&
+    access.status === 'ready' &&
+    isSubscribed(access.access) &&
+    !new URLSearchParams(location.search).has('_ptxn')
+  useEffect(() => {
+    if (subscribed) navigate('/account', true)
+  }, [subscribed])
+  if (subscribed) return null
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
