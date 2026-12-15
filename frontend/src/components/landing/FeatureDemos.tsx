@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Small looping demos beside each feature (PRD §23.2). They play only while on screen.
 import type { DrawShape } from '@lichess-org/chessground/draw'
+import { Chess } from 'chess.js'
 import type { Key } from '@lichess-org/chessground/types'
 import { useRef, type ReactNode } from 'react'
 import { useFrames, useInView } from '../../hooks/useMotion'
 import { parseFen, problems } from '../../lib/boardEdit'
+import { gameBySlug } from '../../content/games'
 import { MiniBoard } from '../MiniBoard'
 import { DemoBoard } from './DemoBoard'
 import { MAIN, START_FEN, fenBefore } from './sample'
 import './landing.css'
+
+const OPERA = gameBySlug('opera-game')!
 
 const arrow = (uci: string, brush: string): DrawShape => ({
   orig: uci.slice(0, 2) as Key,
@@ -21,16 +25,22 @@ function Demo({
   caption,
   frame,
   testId,
+  tall = false,
 }: {
   children: ReactNode
   caption: ReactNode
   frame: number
   testId: string
+  /** Room for captions of up to five lines, so the page doesn't jump. */
+  tall?: boolean
 }) {
   return (
     <div className="mx-auto w-full max-w-[19rem]" data-testid={testId} data-frame={frame}>
       {children}
-      <p className="mt-3 min-h-[3em] text-sm text-ink-soft" aria-hidden="true">
+      <p
+        className={`mt-3 text-sm text-ink-soft ${tall ? 'min-h-[7.5em]' : 'min-h-[3em]'}`}
+        aria-hidden="true"
+      >
         {caption}
       </p>
     </div>
@@ -249,6 +259,91 @@ export function BookDemo() {
               Turn into a lesson
             </span>
           )}
+        </div>
+      </Demo>
+    </div>
+  )
+}
+
+// Famous game: the last moves of Morphy's Opera Game, with our notes as captions.
+const OPERA_FRAMES = (() => {
+  const chess = new Chess()
+  const moves = OPERA.moves.split(' ')
+  const frames: { ms: number; fen: string; last?: string; caption: string }[] = []
+  moves.forEach((san, k) => {
+    const m = chess.move(san)
+    const ply = k + 1
+    if (ply < 25) return
+    const no = `${Math.ceil(ply / 2)}.${ply % 2 ? '' : '..'}`
+    frames.push({
+      ms: OPERA.notes[ply] ? 3000 : 1300,
+      fen: chess.fen(),
+      last: m.from + m.to,
+      caption: `${no} ${san}${OPERA.notes[ply] ? ` ${OPERA.notes[ply]}` : ''}`,
+    })
+  })
+  return frames
+})()
+
+export function FamousGameDemo() {
+  const box = useRef<HTMLDivElement>(null)
+  const i = useFrames(
+    OPERA_FRAMES.map((f) => f.ms),
+    useInView(box),
+    OPERA_FRAMES.length - 1,
+  )
+  const f = OPERA_FRAMES[i]
+  return (
+    <div ref={box}>
+      <Demo frame={i} testId="game-demo" caption={f.caption} tall>
+        <DemoBoard fen={f.fen} lastMove={f.last} />
+      </Demo>
+    </div>
+  )
+}
+
+// Coach: a question about the Opera Game before 16.Qb8+, and the kind of answer it gives.
+const COACH_FEN = (() => {
+  const chess = new Chess()
+  for (const san of OPERA.moves.split(' ').slice(0, 30)) chess.move(san)
+  return chess.fen()
+})()
+const COACH = [
+  { ms: 1800, shapes: [], q: false, a: false },
+  { ms: 1600, shapes: [], q: true, a: false },
+  { ms: 4200, shapes: [arrow('b3b8', 'good'), arrow('d1d8', 'good')], q: true, a: true },
+]
+
+export function CoachDemo() {
+  const box = useRef<HTMLDivElement>(null)
+  const i = useFrames(
+    COACH.map((f) => f.ms),
+    useInView(box),
+    COACH.length - 1,
+  )
+  const f = COACH[i]
+  return (
+    <div ref={box}>
+      <Demo
+        frame={i}
+        testId="coach-demo"
+        caption={f.a ? 'Every move the coach names is checked first.' : 'White to move.'}
+      >
+        <DemoBoard fen={COACH_FEN} lastMove="f6d7" shapes={f.shapes} />
+        <div className="mt-3 space-y-2 text-sm" aria-hidden="true">
+          <p
+            className="hidden-text ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-sunken px-3 py-2 text-ink"
+            data-hidden={!f.q}
+          >
+            Why can White give up the queen here?
+          </p>
+          <p
+            className="hidden-text rounded-2xl rounded-bl-sm border border-line bg-surface px-3 py-2 text-ink"
+            data-hidden={!f.a}
+          >
+            <span className="font-semibold">✦ Coach</span> After 16.Qb8+ Black must take with the
+            knight, which leaves d8. Then 17.Rd8# is mate: the bishop on g5 guards the rook.
+          </p>
         </div>
       </Demo>
     </div>

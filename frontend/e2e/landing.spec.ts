@@ -57,3 +57,24 @@ test('landing page fits a phone screen', async ({ page }) => {
   const width = await page.locator('html').evaluate((el) => el.scrollWidth)
   expect(width).toBeLessThanOrEqual(360)
 })
+
+test('landing page links the famous games, quiz, books and openings', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Play a famous game' }).click()
+  await expect(page).toHaveURL(/\/games$/)
+
+  await page.goto('/')
+  const demo = page.getByTestId('game-demo')
+  await demo.scrollIntoViewIfNeeded()
+  await expect(demo).not.toHaveAttribute('data-frame', '0', { timeout: 5000 })
+  await page.getByRole('link', { name: 'Morphy’s Opera Game' }).click()
+  await expect(page).toHaveURL(/\/games\/opera-game$/)
+
+  await page.goto('/')
+  await page.getByRole('link', { name: /Which classic fits your style/ }).click()
+  await expect(page).toHaveURL(/\/quiz$/)
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'club players' }).click()
+  await expect(page).toHaveURL(/\/best-chess-books\/club-players$/)
+})

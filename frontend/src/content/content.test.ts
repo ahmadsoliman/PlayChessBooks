@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
+import { LANDING_GAMES, LANDING_LISTS } from '../components/landing/contentLinks'
 import { parseRoute } from '../lib/router'
 import { isMemoryLesson, isPublicLesson } from '../lib/unsaved'
-import { BOOK_LISTS, BOOKS, bookBySlug } from './books'
+import { BOOK_LISTS, BOOKS, bookBySlug, listBySlug } from './books'
 import { gameFens, gameLesson, gameLessonById } from './gameLesson'
 import { GAMES, gameBySlug } from './games'
 import { allContentMeta } from './meta'
@@ -97,5 +98,13 @@ describe('content routes', () => {
     expect(isMemoryLesson('game-opera-game')).toBe(true)
     expect(isPublicLesson('game-opera-game')).toBe(true)
     expect(isPublicLesson('abc123')).toBe(false)
+  })
+})
+
+describe('landing page links', () => {
+  it('name games and lists that exist', () => {
+    for (const [slug, name, year] of LANDING_GAMES)
+      expect(gameBySlug(slug)).toMatchObject({ name, year })
+    for (const [slug] of LANDING_LISTS) expect(listBySlug(slug)).not.toBeNull()
   })
 })

@@ -3,6 +3,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
+import { LANDING_GAMES, LANDING_LISTS } from './contentLinks'
 
 // The feature demos are below the fold and bring the rules engine (the editor demo checks
 // positions), so they load after the first screen.
@@ -11,6 +12,8 @@ const BookDemo = lazy(() => demos().then((m) => ({ default: m.BookDemo })))
 const StudyDemo = lazy(() => demos().then((m) => ({ default: m.StudyDemo })))
 const PlayDemo = lazy(() => demos().then((m) => ({ default: m.PlayDemo })))
 const EditorDemo = lazy(() => demos().then((m) => ({ default: m.EditorDemo })))
+const CoachDemo = lazy(() => demos().then((m) => ({ default: m.CoachDemo })))
+const FamousGameDemo = lazy(() => demos().then((m) => ({ default: m.FamousGameDemo })))
 const DEMO_SPACE = <div className="mx-auto aspect-square w-full max-w-[19rem]" />
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
@@ -19,10 +22,13 @@ const PRIMARY = `inline-flex items-center rounded-full bg-primary px-6 py-3 font
 const SECONDARY = `inline-flex items-center rounded-full border border-line bg-surface px-6 py-3 font-semibold text-ink hover:border-ink-soft ${FOCUS}`
 const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3px] underline-offset-[5px] hover:decoration-ink ${FOCUS}`
 
+const CARD =
+  'block rounded-2xl border border-line bg-surface p-5 shadow-lift transition-colors hover:border-ink-soft'
+
 const STEPS = [
   {
-    title: 'Photograph a page or open a PDF',
-    body: 'Take a photo of a book page with one diagram and the moves that follow it, or open the whole book as a PDF and pick a lesson.',
+    title: 'Open a PDF or photograph a page',
+    body: 'Open the whole book as a PDF and pick a lesson, or take a photo of a page with one diagram and the moves that follow it.',
   },
   {
     title: 'Check the board',
@@ -71,23 +77,34 @@ export function LandingScreen() {
               Play through your chess books.
             </h1>
             <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-ink-soft">
-              Photograph a page with a diagram and its moves. PlayChessBooks turns it into a lesson
-              on a real board: step through the variations, guess the book’s moves, and play the
-              position out against the computer.
+              Open your chess book as a PDF, or photograph a page. PlayChessBooks turns its diagrams
+              and moves into lessons on a real board: step through the variations, guess the book’s
+              moves, ask the AI coach why, and play the position out against the computer.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to={'/sample'} className={PRIMARY}>
                 Try the sample lesson
               </Link>
-              <Link to="/import" className={SECONDARY}>
-                Upload a book page
-              </Link>
               <Link to="/book" className={SECONDARY}>
                 Open a PDF book
+              </Link>
+              <Link to="/import" className={SECONDARY}>
+                Upload a book page
               </Link>
             </div>
             <p className="mt-5 text-sm text-ink-soft">
               Free and open source. Sign up free; your lessons are saved in your account.
+            </p>
+            <p className="mt-2 text-sm text-ink-soft">
+              No book at hand?{' '}
+              <Link to="/games" className="font-semibold text-ink underline underline-offset-2">
+                Play a famous game
+              </Link>{' '}
+              or{' '}
+              <Link to="/quiz" className="font-semibold text-ink underline underline-offset-2">
+                find the classic book for you
+              </Link>
+              , no account needed.
             </p>
           </div>
           <HeroDemo />
@@ -148,7 +165,19 @@ export function LandingScreen() {
           </p>
         </Feature>
 
-        <Feature title="Play it out against the computer" demo={<PlayDemo />} flip>
+        <Feature title="Ask the AI coach why" demo={<CoachDemo />} flip>
+          <p>
+            Stuck on a move? Ask the coach why the book played it, what the author means, or what
+            the plan is, in your own words and your own language.
+          </p>
+          <p>
+            It explains a missed guess without giving the answer away, sums up a lesson when you
+            finish, and reviews your games against the computer. Its answers are built on
+            Stockfish’s analysis, and every move it names is checked before you see it.
+          </p>
+        </Feature>
+
+        <Feature title="Play it out against the computer" demo={<PlayDemo />}>
           <p>
             Take any position from the lesson and play it against Stockfish, with either side and at
             the strength you choose. It runs in your browser.
@@ -164,7 +193,7 @@ export function LandingScreen() {
           </p>
         </Feature>
 
-        <Feature title="Set up any position" demo={<EditorDemo />}>
+        <Feature title="Set up any position" demo={<EditorDemo />} flip>
           <p>
             No book page at hand? Place the pieces yourself, paste a FEN, or upload a photo of just
             a board.
@@ -174,6 +203,77 @@ export function LandingScreen() {
             analysis or for a game against the computer.
           </p>
         </Feature>
+
+        <Feature title="Start with a famous game" demo={<FamousGameDemo />}>
+          <p>
+            No book yet? Play through a classic like Morphy’s Opera Game or the Immortal Game,
+            guessing each move, with our notes on what makes it work. No account needed.
+          </p>
+          <ul className="space-y-1">
+            {LANDING_GAMES.map(([slug, name, year]) => (
+              <li key={slug}>
+                <Link to={`/games/${slug}`} className="text-ink underline underline-offset-2">
+                  {name}
+                </Link>{' '}
+                <span className="text-sm">({year})</span>
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link to="/games" className={QUIET}>
+              See all famous games
+            </Link>
+          </p>
+        </Feature>
+
+        <section className="border-t border-rule py-14" aria-labelledby="classics">
+          <h2 id="classics" className="font-book text-3xl font-semibold tracking-tight">
+            Find your next chess book
+          </h2>
+          <p className="mt-4 max-w-prose leading-relaxed text-ink-soft">
+            Not sure which book to open? Start here, then bring your own copy and play through it.
+          </p>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            <Link to="/quiz" className={CARD}>
+              <h3 className="font-book text-xl font-semibold">Which classic fits your style?</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Six quick questions, about a minute. Get the classic chess book that suits how you
+                play.
+              </p>
+              <span className="mt-4 inline-block font-semibold text-ink">Take the quiz →</span>
+            </Link>
+            <Link to="/chess-books" className={CARD}>
+              <h3 className="font-book text-xl font-semibold">Classic chess books</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                What Capablanca, Nimzowitsch, Lasker and others teach, and who each book is for.
+              </p>
+              <span className="mt-4 inline-block font-semibold text-ink">Browse the books →</span>
+            </Link>
+            <Link to="/openings" className={CARD}>
+              <h3 className="font-book text-xl font-semibold">Openings, through famous games</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                The ideas behind the King’s Gambit, the Caro-Kann and more, each with a game that
+                shows them.
+              </p>
+              <span className="mt-4 inline-block font-semibold text-ink">See the openings →</span>
+            </Link>
+          </div>
+          <p className="mt-6 text-sm text-ink-soft">
+            Best classic chess books for{' '}
+            {LANDING_LISTS.map(([slug, label], k) => (
+              <span key={slug}>
+                {k > 0 && (k === LANDING_LISTS.length - 1 ? ' and ' : ', ')}
+                <Link
+                  to={`/best-chess-books/${slug}`}
+                  className="text-ink underline underline-offset-2"
+                >
+                  {label}
+                </Link>
+              </span>
+            ))}
+            .
+          </p>
+        </section>
 
         <section className="grid gap-8 border-t border-rule py-14 md:grid-cols-2 md:gap-14">
           <div>
@@ -203,7 +303,10 @@ export function LandingScreen() {
             Open a book and start playing.
           </h2>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/import" className={PRIMARY}>
+            <Link to="/book" className={PRIMARY}>
+              Open a PDF book
+            </Link>
+            <Link to="/import" className={SECONDARY}>
               Upload a book page
             </Link>
             <Link to={'/sample'} className={SECONDARY}>
