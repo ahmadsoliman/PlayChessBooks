@@ -35,6 +35,27 @@ export interface GuessFeedback {
   played: string
   book: string
   nodeId: string
+  /** Retry mistakes: the missed guess is a side line in the book (it isn't opened there). */
+  sideLine?: boolean
+}
+
+/**
+ * Retry mistakes, from the end of the lesson: the board goes to each main-line move that
+ * wasn't found on the first try, in order, and waits for the guess again. A right guess counts
+ * in the lesson's score; after the last one the board goes back to the end of the lesson.
+ */
+export interface RetryState {
+  /** The moves to find, in main-line order. */
+  targets: string[]
+  /** Index into targets of the move asked now. */
+  at: number
+  /** The current move was found (or shown): the board moves on to the next one. */
+  solved: boolean
+  /** A hint was used for the current move. */
+  hinted: boolean
+  /** Guess the move settings before the retry, restored when it ends. */
+  guess: { enabled: boolean; side: Color }
+  revealedMain: number
 }
 
 /** How a guess went, by the main-line move to find: first try, after a hint, or not found. */
@@ -95,6 +116,7 @@ export interface LessonState {
   showIdeas: boolean
   /** Fixing a move: the board shows the position before it and takes the right move. */
   edit: MoveEdit | null
+  retry: RetryState | null
 
   load: (lesson: Lesson, nodeId?: string) => void
   goTo: (id: string) => void
@@ -127,6 +149,12 @@ export interface LessonState {
   cancelEdit: () => void
   /** The lesson with fixed moves: rebuild the board's tree and go to `nodeId`. */
   replaceLesson: (lesson: Lesson, nodeId: string) => void
+  /** Retry mistakes: go to the first move that wasn't found on the first try. */
+  startRetry: () => void
+  /** Retry mistakes: on to the next move to find, or back to the end of the lesson. */
+  nextRetry: () => void
+  /** Retry mistakes: stop and go back to the end of the lesson. */
+  stopRetry: () => void
   /** Replace your moves (e.g. with the saved ones when the lesson opens). */
   setUserMoves: (moves: UserMove[]) => void
   /** Remove your move `id` and every move after it; the board goes to the move before it. */
@@ -154,11 +182,12 @@ const initial = {
   guessLog: {} as Record<string, GuessResult>,
   hint: null as LessonState['hint'],
   seenAlternatives: [] as string[],
-  autoplay: { running: false, delayMs: 1500, reply: false },
+  autoplay: { running: false, delayMs: 1500, reply: true },
   replyAfter: null as string | null,
   refHighlight: null,
   showIdeas: true,
   edit: null as MoveEdit | null,
+  retry: null as RetryState | null,
 }
 
 /** The tree for a mode: Study reads the book alone. */
@@ -211,6 +240,38 @@ export const useLesson = create<LessonState>()((set, get) => {
   const logGuess = (moveId: string, result: GuessResult) => {
     const { guessLog } = get()
     if (!guessLog[moveId]) set({ guessLog: { ...guessLog, [moveId]: result } })
+  }
+
+  /** Retry mistakes: ask for target `at` (the text shows up to the position before it). */
+  const askRetry = (retry: RetryState, at: number) => {
+    const { tree } = get()
+    if (!tree) return
+    const target = node(tree, retry.targets[at])
+    const parent = parentOf(tree, target.id)
+    if (!parent) return
+    set({
+      retry: { ...retry, at, solved: false, hinted: false },
+      guess: { enabled: true, side: moverOf(target) },
+      revealedMain: tree.mainIndex.get(parent.id) ?? 0,
+      seenAlternatives: [],
+      guessFeedback: null,
+      edit: null,
+      autoplay: { ...get().autoplay, running: false },
+    })
+    goTo(parent.id)
+  }
+
+  /** Retry mistakes: end it, back to the end of the lesson with its text shown again. */
+  const endRetry = () => {
+    const { tree, retry } = get()
+    if (!tree || !retry) return
+    set({
+      retry: null,
+      guess: retry.guess,
+      revealedMain: Math.max(retry.revealedMain, tree.mainLine.length - 1),
+      guessFeedback: null,
+    })
+    goTo(tree.mainLine[tree.mainLine.length - 1].id)
   }
 
   const goTo = (id: string) => {
@@ -301,8 +362,16 @@ export const useLesson = create<LessonState>()((set, get) => {
       const s = get()
       if (!s.tree) return
       const split = mainLineSplit(s.tree, s.temp?.baseId ?? s.currentId)
-      if (split) goTo(split.id)
-      else if (s.temp) goTo(s.temp.baseId)
+      if (!split) {
+        if (s.temp) goTo(s.temp.baseId)
+        return
+      }
+      // To the main-line move itself; while that move is still hidden (a guess opened the
+      // side line before it), to the position before it, where it can be guessed.
+      const main = split.children[0]
+      const idx = s.tree.mainIndex.get(main.id)
+      const hidden = !s.revealAll && idx !== undefined && idx > s.revealedMain
+      goTo(hidden ? split.id : main.id)
     },
 
     enterVariation: () => {
@@ -339,6 +408,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         guessLog: {},
         hint: null,
         edit: null,
+        retry: null,
         autoplay: { ...autoplay, running: false },
       })
     },
@@ -358,6 +428,14 @@ export const useLesson = create<LessonState>()((set, get) => {
       const lesson = s.lesson
       if (mode === 'study' && lesson && isPositionOnly(lesson)) mode = 'explore'
       set({ mode, edit: null, autoplay: { ...s.autoplay, running: false } })
+      // Leaving Study ends Retry mistakes (the lesson's text is shown again).
+      if (mode !== 'study' && s.retry) {
+        set({
+          retry: null,
+          guess: s.retry.guess,
+          revealedMain: Math.max(s.retry.revealedMain, s.revealedMain),
+        })
+      }
       if (!lesson || !s.bookTree || !s.tree) return
       if (mode === 'study') {
         // Study reads the book alone: step back to the book move your line started from.
@@ -401,6 +479,33 @@ export const useLesson = create<LessonState>()((set, get) => {
       const book = cur.children.find((c) => c.uci === played.uci)
       if (awaitingGuess(s)) {
         const main = cur.children[0]
+        const retry = s.retry
+        if (retry && !retry.solved && retry.targets[retry.at] === main.id) {
+          // Retry mistakes: only the main move counts; anything else, guess again.
+          if (book !== main) {
+            set({
+              guessFeedback: {
+                kind: 'miss',
+                played: played.san,
+                book: main.san,
+                nodeId: cur.id,
+                sideLine: !!book,
+              },
+              guessMisses: s.guessMisses + 1,
+            })
+            return
+          }
+          const was = s.guessLog[main.id]
+          const now: GuessResult = retry.hinted ? 'hinted' : 'found'
+          const better = now === 'found' || was === 'missed'
+          goTo(main.id)
+          set({
+            guessLog: better ? { ...get().guessLog, [main.id]: now } : get().guessLog,
+            guessFeedback: { kind: 'match', played: played.san, book: main.san, nodeId: main.id },
+            retry: { ...retry, solved: true },
+          })
+          return
+        }
         if (!book) {
           // In no line of the book: say so and let the user guess again.
           logGuess(main.id, 'missed')
@@ -452,6 +557,11 @@ export const useLesson = create<LessonState>()((set, get) => {
       if (main) {
         if (awaitingGuess(s)) logGuess(main.id, 'missed')
         goTo(main.id)
+        const r = s.retry
+        if (r && !r.solved && r.targets[r.at] === main.id) {
+          set({ retry: { ...r, solved: true }, guessFeedback: null })
+          return
+        }
         set({ replyAfter: main.id, guessFeedback: null })
       }
     },
@@ -460,8 +570,14 @@ export const useLesson = create<LessonState>()((set, get) => {
       const s = get()
       if (!s.tree || !awaitingGuess(s)) return
       if (s.hint?.nodeId === s.currentId) return get().skipGuess()
-      logGuess(node(s.tree, s.currentId).children[0].id, 'hinted')
-      set({ hint: { nodeId: s.currentId, level: 1 }, guessFeedback: null })
+      const main = node(s.tree, s.currentId).children[0]
+      logGuess(main.id, 'hinted')
+      const r = s.retry
+      set({
+        hint: { nodeId: s.currentId, level: 1 },
+        guessFeedback: null,
+        retry: r && r.targets[r.at] === main.id ? { ...r, hinted: true } : r,
+      })
     },
 
     setAutoplay: (a) =>
@@ -496,9 +612,36 @@ export const useLesson = create<LessonState>()((set, get) => {
       const s = get()
       const bookTree = indexTree(lesson)
       const tree = treeFor(s.mode, lesson, bookTree, s.userMoves)
-      set({ lesson, bookTree, tree, temp: null, currentId: tree.root.id })
+      set({ lesson, bookTree, tree, temp: null, retry: null, currentId: tree.root.id })
       goTo(tree.byId.has(nodeId) ? nodeId : tree.root.id)
     },
+
+    startRetry: () => {
+      const s = get()
+      if (!s.tree) return
+      const targets = retryTargets(s.tree, s.guessLog)
+      if (!targets.length) return
+      askRetry(
+        {
+          targets,
+          at: 0,
+          solved: false,
+          hinted: false,
+          guess: s.guess,
+          revealedMain: s.revealedMain,
+        },
+        0,
+      )
+    },
+
+    nextRetry: () => {
+      const { retry } = get()
+      if (!retry) return
+      if (retry.at + 1 < retry.targets.length) askRetry(retry, retry.at + 1)
+      else endRetry()
+    },
+
+    stopRetry: endRetry,
 
     setUserMoves: (moves) => setMoves(moves),
 
@@ -593,6 +736,14 @@ export function guessScore(log: Record<string, GuessResult>): {
     hinted: r.filter((x) => x === 'hinted').length,
     asked: r.length,
   }
+}
+
+/** Main-line moves not found on the first try (missed, or found after a hint), in order. */
+export function retryTargets(t: TreeIndex, log: Record<string, GuessResult>): string[] {
+  return t.mainLine
+    .slice(1)
+    .filter((n) => log[n.id] === 'missed' || log[n.id] === 'hinted')
+    .map((n) => n.id)
 }
 
 /** The board is on the last move of the main line, in Study (the lesson is done). */

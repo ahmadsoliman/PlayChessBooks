@@ -147,11 +147,14 @@ test('guessing a side line opens and highlights it, then back to guess the main 
   await expect(page.getByText('You found the book move Kg5.')).toBeVisible()
 })
 
-test('guess the move can auto-play the book reply', async ({ page }) => {
+test('guess the move auto-plays the book reply by default', async ({ page }) => {
   await page.goto('/lesson/sample')
   await openOptions(page)
   // Guess mode turns Auto-play into an on/off toggle for the other side's replies.
   const toggle = page.getByRole('button', { name: 'Auto-play replies' }).filter({ visible: true })
+  // On by default.
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
@@ -206,7 +209,7 @@ test('explore off-book moves and come back', async ({ page }) => {
   await board.click(sq(3, 7)) // d7
   await board.click(sq(2, 7)) // c7
   await expect(page.getByTestId('your-line')).toContainText('1... Kc7')
-  await page.getByTestId('your-line').getByRole('button', { name: 'Back to book' }).click()
+  await page.getByTestId('your-line').getByRole('button', { name: 'Back to book moves' }).click()
   await expect(page.getByTestId('your-line')).toHaveCount(0)
 })
 

@@ -62,7 +62,9 @@ export function ExplorePanel() {
               onClick={() => goTo(splitId)}
               className="rounded-full bg-primary px-2.5 py-1 text-sm font-semibold text-on-primary hover:bg-primary-hover"
             >
-              {positionOnly && splitId === tree.root.id ? 'Back to the start' : 'Back to book'}
+              {positionOnly && splitId === tree.root.id
+                ? 'Back to the start'
+                : 'Back to book moves'}
             </button>
             <button onClick={() => deleteLine(line[0].id)} className={SMALL}>
               Delete this line

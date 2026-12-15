@@ -17,8 +17,8 @@ export const BRUSHES = {
   target: { key: 'target', color: '#ca8a04', opacity: 0.8, lineWidth: 6 },
   good: { key: 'good', color: '#0d9488', opacity: 0.75, lineWidth: 9 },
   bad: { key: 'bad', color: '#dc2626', opacity: 0.7, lineWidth: 8 },
-  // Guess the move hint: rings the piece to move, in the highlighter colour.
-  hint: { key: 'hint', color: '#eab308', opacity: 0.9, lineWidth: 7 },
+  // Guess the move hint: rings the piece to move, in a bright green (lighter than the engine).
+  hint: { key: 'hint', color: '#22c55e', opacity: 0.9, lineWidth: 7 },
 }
 
 /** A "no entry" sign drawn on the destination of a prevented move. */

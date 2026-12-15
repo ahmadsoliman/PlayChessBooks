@@ -107,7 +107,7 @@ test('Explore keeps every line you try, copies them as PGN, and keeps them', asy
   // From the start: 1...Kc7 (not in the book), back, then 1...Kc6.
   await move(page, 'd7', 'c7')
   await expect(page.getByTestId('your-line')).toContainText('1... Kc7')
-  await page.getByTestId('your-line').getByRole('button', { name: 'Back to book' }).click()
+  await page.getByTestId('your-line').getByRole('button', { name: 'Back to book moves' }).click()
   await move(page, 'd7', 'c6')
   const yours = page.getByTestId('move-tree').locator('[data-yours]')
   await expect(yours).toHaveText(['1... Kc7', '1... Kc6'])

@@ -57,10 +57,10 @@ test('the end card summarizes the lesson and offers the missed moves again', asy
   await expect(page.getByText('Your guess:')).toBeVisible()
   await showEveryMove(page)
 
-  const retry = page.getByTestId('retry-missed')
+  const retry = page.getByTestId('retry-mistakes')
   await expect(retry).toBeVisible()
-  const chips = retry.getByRole('button')
-  expect(await chips.count()).toBeGreaterThan(0)
+  const count = Number((await retry.textContent())!.match(/\d+/)![0])
+  expect(count).toBeGreaterThan(0)
 
   await page.getByRole('button', { name: 'Summarize this lesson' }).click()
   const answer = page.getByTestId('coach-summary')
@@ -69,19 +69,22 @@ test('the end card summarizes the lesson and offers the missed moves again', asy
   await expect(answer).toContainText('39 questions left today')
   expect(seen[0].kind).toBe('summary')
   expect(String(seen[0].lessonText)).toMatch(/\d+\.{1,3} \S/)
-  expect((seen[0].missed as string[]).length).toBe(await chips.count())
+  expect((seen[0].missed as string[]).length).toBe(count)
 
-  // Try a missed move again: back before it, waiting for the guess.
-  await chips.first().click()
+  // Retry mistakes: back before the first missed move, waiting for the guess.
+  await retry.click()
   await expect(page.getByTestId('lesson-end')).toBeHidden()
+  await expect(page.getByTestId('retry-count')).toHaveText(`1 of ${count}`)
   await expect(page.getByText('Your guess:')).toBeVisible()
+  await page.getByTestId('retry-bar').getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByTestId('lesson-end')).toBeVisible()
 })
 
 test('no coach buttons when the server has the coach off', async ({ page }) => {
   await page.route('**/api/v1/coach', (route) => route.fulfill({ json: { enabled: false } }))
   await page.goto('/lesson/sample')
   await showEveryMove(page)
-  await expect(page.getByTestId('retry-missed')).toBeVisible()
+  await expect(page.getByTestId('retry-mistakes')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Summarize this lesson' })).toHaveCount(0)
 })
 
