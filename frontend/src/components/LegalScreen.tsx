@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The privacy policy and terms of this site. They describe the hosted setup in docs/deploy.md
-// (Supabase, Google Cloud Run, Cloudflare, LlamaParse, Gemini). Running your own copy with
+// (Supabase, Google Cloud Run, Cloudflare, Gemini, LlamaParse). Running your own copy with
 // other services? Change the text to match before you invite anyone.
 import type { ReactNode } from 'react'
 import { Link, TopBar } from './TopBar'
@@ -85,12 +85,12 @@ export function PrivacyScreen() {
         </p>
         <ul>
           <li>
-            LlamaParse by LlamaIndex (United States). We delete the reading job and its result from
-            LlamaParse as soon as it is done.
+            Google Gemini (paid API, which Google does not use to train its models), which reads
+            every page.
           </li>
           <li>
-            Google Gemini (paid API, which Google does not use to train its models) when the first
-            reading needs checking or fails.
+            LlamaParse by LlamaIndex (United States), only when Gemini can't read the page. We
+            delete the reading job and its result from LlamaParse as soon as it is done.
           </li>
         </ul>
         <p>
@@ -114,7 +114,7 @@ export function PrivacyScreen() {
           <li>Google: sign-in, only if you choose Continue with Google.</li>
           <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
           <li>Cloudflare: serves the website and keeps standard request logs.</li>
-          <li>LlamaIndex and Google Gemini: reading page text and AI coach answers, as above.</li>
+          <li>Google Gemini and LlamaIndex: reading page text and AI coach answers, as above.</li>
           <li>Your email provider and Supabase's email sender, for sign-up and password emails.</li>
         </ul>
       </Section>

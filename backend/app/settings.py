@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # survive restarts; the limits themselves are in the table private.limits. memory: count
     # in this process (GEMINI_DAILY_CAP_PER_IP), as without accounts.
     paid_read_budget: Literal["database", "memory"] = "database"
-    llm_fallback: Literal["gemini", "none"] = "gemini"
+    llm_fallback: Literal["gemini", "llamaparse", "none"] = "gemini"
     # With a fallback reader, read every page with it too and take its moves where the two
     # readings differ and the page still reads as well: LlamaParse gets the bold (main line)
     # right, Gemini the pieces. About $0.001 a page more with Gemini 3.1 Flash-Lite.

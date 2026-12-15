@@ -28,9 +28,9 @@ export function AboutScreen() {
               whether the reading works or not. They are never stored there.
             </li>
             <li>
-              To read the text, the page goes to LlamaParse (LlamaIndex, United States), which
-              deletes the job once it is read, and sometimes to Google Gemini (paid API, not used to
-              train models) to check or retry the reading.
+              To read the text, the page goes to Google Gemini (paid API, not used to train models).
+              Only if Gemini can't read it does it go to LlamaParse (LlamaIndex, United States),
+              which deletes the job once it is read.
             </li>
             <li>
               You can export your library or delete your account at any time. Details are in the{' '}
