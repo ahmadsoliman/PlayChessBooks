@@ -23,6 +23,9 @@ class Run:
 @dataclass
 class NormalizedText:
     paragraphs: list[list[Run]] = field(default_factory=list)
+    # The reader's markdown with a placeholder per group of piece icons it dropped
+    # (text/figurines.py); `paragraphs` has X for each. None when there are none.
+    icon_markdown: str | None = None
 
     def plain(self) -> str:
         return "\n\n".join("".join(r.text for r in p) for p in self.paragraphs)

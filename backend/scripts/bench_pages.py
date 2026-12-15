@@ -103,7 +103,7 @@ class SavingReader:
         if read_raw is not None:
             data = await read_raw(image)
             (self.folder / f"{stem}.json").write_text(json.dumps(data), encoding="utf-8")
-            md = str(self.inner.markdown(data))  # type: ignore[attr-defined]
+            md = str(self.inner.markdown(data, image))  # type: ignore[attr-defined]
         else:
             md = await self.inner.read_markdown(image, prompt)
         (self.folder / f"{stem}.md").write_text(md, encoding="utf-8")
@@ -133,8 +133,9 @@ class JsonReader:
             raise PipelineError("TEXT_UNREADABLE", f"no saved reading for {self.page}")
         data = json.loads(found[0].read_text(encoding="utf-8"))
         if self.mode == "docai":
-            return self.convert(data.get("document") or {})
-        return self.convert(((data.get("responses") or [{}])[0]).get("fullTextAnnotation") or {})
+            return self.convert(data.get("document") or {}, image)
+        answer = (data.get("responses") or [{}])[0]
+        return self.convert(answer.get("fullTextAnnotation") or {}, image)
 
 
 class AnswerBoard:
