@@ -15,6 +15,7 @@ import { recordLesson } from '../lib/books'
 import { saveLesson } from '../lib/library'
 import { openPosition } from '../lib/openPosition'
 import { navigate } from '../lib/router'
+import { setReviewImages } from '../lib/reviewImages'
 
 const toError = (e: unknown): JobError => {
   const err = e instanceof ApiError ? e : new ApiError('NETWORK', 'Could not reach the server.')
@@ -79,7 +80,11 @@ export function useImportFlow(source: ImportSource) {
         })
         const origin = source.origin
         if (origin.kind === 'pdf') await recordLesson(origin.bookId, origin.regionId, lesson.id)
-        navigate(`/lesson/${lesson.id}?mode=study`, true)
+        // Moves that could not be read are checked against the page before the lesson.
+        if (lesson.reading && lesson.readingNotes.length) {
+          setReviewImages(lesson.id, [source.image, ...more])
+          navigate(`/lesson/${lesson.id}/review`, true)
+        } else navigate(`/lesson/${lesson.id}?mode=study`, true)
         return
       }
       dispatch({

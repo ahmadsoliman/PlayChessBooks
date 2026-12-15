@@ -4,11 +4,10 @@ import { listLessons } from '../../lib/library'
 import { nextLesson } from '../../lib/nextLesson'
 import { navigate } from '../../lib/router'
 import { analyse, type CoachRequest } from '../../lib/coach'
-import { moveLabel } from '../../lib/display'
 import { lessonText, missedMoves } from '../../lib/lessonSummary'
-import { atLessonEnd, guessScore, moverOf, useLesson } from '../../store/lessonStore'
+import { atLessonEnd, guessScore, retryTargets, useLesson } from '../../store/lessonStore'
 import { usePlay } from '../../store/playStore'
-import type { Lesson, MoveNode } from '../../types/lesson'
+import type { Lesson } from '../../types/lesson'
 import { CoachCard } from '../coach/CoachCard'
 import { useCoachOn } from '../../hooks/useCoachOn'
 import { useAuth } from '../../lib/auth'
@@ -19,7 +18,7 @@ import { isPublicLesson } from '../../lib/unsaved'
  * the final position out against the computer, go on to the next lesson, or start again).
  */
 export function LessonEndCard() {
-  const atEnd = useLesson(atLessonEnd)
+  const atEnd = useLesson((s) => atLessonEnd(s) && !s.retry)
   const lesson = useLesson((s) => s.lesson)!
   const log = useLesson((s) => s.guessLog)
   const guessing = useLesson((s) => s.guess.enabled)
@@ -48,16 +47,7 @@ export function LessonEndCard() {
   const score = guessScore(log)
   const tree = useLesson.getState().tree!
   const missed = missedMoves(tree, log)
-  // Back to the position before a missed move, with Guess the move on for its side: the
-  // board waits for the guess again (the text already read stays shown).
-  const retry = (n: MoveNode) => {
-    const s = useLesson.getState()
-    const parent = s.tree!.parent.get(n.id)
-    if (!parent) return
-    if (!s.guess.enabled || s.guess.side !== moverOf(n))
-      s.setGuess({ enabled: true, side: moverOf(n) })
-    s.goTo(parent.id)
-  }
+  const retries = retryTargets(tree, log)
   const summary = async (): Promise<CoachRequest> => {
     const last = tree.mainLine[tree.mainLine.length - 1]
     return {
@@ -127,28 +117,24 @@ export function LessonEndCard() {
         >
           Play it out vs the computer
         </button>
+        {retries.length > 0 && (
+          <button
+            onClick={useLesson.getState().startRetry}
+            data-testid="retry-mistakes"
+            title="Guess the moves you didn’t find again, one after another"
+            className="rounded-full border border-violet-300 bg-violet-50 px-3 py-1.5 font-medium text-violet-900 hover:bg-violet-100"
+          >
+            Retry {retries.length} mistake{retries.length === 1 ? '' : 's'}
+          </button>
+        )}
         <button
           onClick={useLesson.getState().restart}
           className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium hover:bg-hover"
+          title="Back to the start of the lesson, with the text hidden again"
         >
-          ↺ Try again
+          ↺ Start over
         </button>
       </div>
-      {missed.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" data-testid="retry-missed">
-          <span className="text-ink-soft">Try again:</span>
-          {missed.map((n) => (
-            <button
-              key={n.id}
-              onClick={() => retry(n)}
-              title="Go back to this position and guess the move again"
-              className="rounded-full border border-line bg-surface px-2.5 py-1 font-semibold hover:bg-hover"
-            >
-              {moveLabel(tree, n, true)}
-            </button>
-          ))}
-        </div>
-      )}
       {coachOn && (
         <CoachCard label="Summarize this lesson" build={summary} testid="coach-summary" />
       )}

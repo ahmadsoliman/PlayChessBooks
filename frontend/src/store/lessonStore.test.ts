@@ -10,6 +10,7 @@ import {
   guessScore,
   introHidden,
   replyDue,
+  retryTargets,
   useLesson,
 } from './lessonStore'
 
@@ -50,7 +51,9 @@ describe('navigation', () => {
     s().enterVariation() // 2... Bf7+
     s().next()
     s().backToMainLine()
-    expect(cur().san).toBe('Ke7')
+    // To the main-line move itself (it has been shown), not the position before it.
+    expect(cur().san).toBe('Kg5')
+    expect(cur().isMainLine).toBe(true)
   })
 })
 
@@ -397,5 +400,88 @@ describe('your moves in Explore', () => {
     const end = s().addLine('n0', ['d7c6', 'h5g6', 'c6d6'])
     expect(end).toBe('u:3')
     expect(s().addLine('n0', ['a1a2'])).toBeNull()
+  })
+})
+
+describe('defaults', () => {
+  it('turns Auto-play replies on', () => {
+    expect(useLesson.getInitialState().autoplay.reply).toBe(true)
+  })
+})
+
+describe('retry mistakes', () => {
+  /** Black's guesses: Ke7 missed, Kf7 hinted, the rest found or shown. */
+  const playLesson = () => {
+    s().setGuess({ enabled: true, side: 'black' })
+    s().playMove('d7c7') // miss
+    s().playMove('d7e7')
+    s().next() // Kg5
+    s().showHint()
+    s().playMove('e7f7')
+    s().end()
+    while (!atLessonEnd(s())) {
+      s().skipGuess()
+      s().end()
+    }
+  }
+
+  it('asks the missed and hinted moves again, in order, and counts right guesses', () => {
+    playLesson()
+    const tree = s().tree!
+    const targets = retryTargets(tree, s().guessLog)
+    expect(targets.slice(0, 2).map((id) => node(tree, id).san)).toEqual(['Ke7', 'Kf7'])
+    const before = guessScore(s().guessLog)
+    s().startRetry()
+    expect(s().retry?.at).toBe(0)
+    expect(cur()).toBe(tree.root)
+    expect(awaitingGuess(s())).toBe(true)
+    // The text is hidden again from the move to find on.
+    expect(s().revealedMain).toBe(0)
+    expect(atLessonEnd(s())).toBe(false)
+
+    s().playMove('d7c7') // wrong: guess again
+    expect(s().guessFeedback?.kind).toBe('miss')
+    expect(cur()).toBe(tree.root)
+    s().playMove('d7e7') // right
+    expect(cur().san).toBe('Ke7')
+    expect(s().retry?.solved).toBe(true)
+    expect(guessScore(s().guessLog).found).toBe(before.found + 1)
+
+    s().nextRetry()
+    expect(s().retry?.at).toBe(1)
+    expect(cur().san).toBe('Kg5')
+    expect(awaitingGuess(s())).toBe(true)
+    s().playMove('e7f7')
+    expect(guessScore(s().guessLog).found).toBe(before.found + 2)
+
+    for (let i = 2; i < targets.length; i++) {
+      s().nextRetry()
+      s().skipGuess() // "Show the move": no change to the score
+      expect(s().retry?.solved).toBe(true)
+    }
+    s().nextRetry()
+    expect(s().retry).toBeNull()
+    expect(atLessonEnd(s())).toBe(true)
+    expect(s().revealedMain).toBe(tree.mainLine.length - 1)
+    expect(s().guess.side).toBe('black')
+    expect(guessScore(s().guessLog).found).toBe(before.found + 2)
+  })
+
+  it('a hint in the retry counts as hinted, not found', () => {
+    playLesson()
+    s().startRetry()
+    s().showHint()
+    s().playMove('d7e7')
+    expect(s().guessLog[cur().id]).toBe('hinted')
+  })
+
+  it('Stop goes back to the end of the lesson', () => {
+    playLesson()
+    s().startRetry()
+    s().nextRetry()
+    expect(cur().san).toBe('Kg5')
+    s().stopRetry()
+    expect(s().retry).toBeNull()
+    expect(atLessonEnd(s())).toBe(true)
   })
 })

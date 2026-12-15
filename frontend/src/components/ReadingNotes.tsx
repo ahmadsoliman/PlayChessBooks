@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { noteHelp, noteTitle, readingNotes } from '../lib/readingNotes'
 import { useLesson } from '../store/lessonStore'
 import { startFix } from '../store/fixes'
+import { Link } from './TopBar'
 
 /** Tells the user which parts of the page were not read as moves, and where they are. */
 export function ReadingNotes() {
@@ -27,6 +28,14 @@ export function ReadingNotes() {
           !
         </span>
         <p className="min-w-0 flex-1 font-medium">{summary}</p>
+        {lesson.reading && (
+          <Link
+            to={`/lesson/${lesson.id}/review`}
+            className="shrink-0 rounded-full border border-amber-300 bg-surface px-2.5 py-0.5 font-semibold hover:bg-hover"
+          >
+            Check the moves
+          </Link>
+        )}
         <button
           className="shrink-0 rounded-full px-2 py-0.5 font-medium underline-offset-2 hover:underline"
           aria-expanded={open}

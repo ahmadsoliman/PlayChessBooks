@@ -23,13 +23,14 @@ from app.coach.models import CoachReply, CoachRequest, CoachStatus
 from app.coach.service import CoachProviderError, answer
 from app.jobs import RateLimiter
 from app.metrics import METRICS
-from app.models.lesson import Lesson
+from app.models.lesson import Lesson, TextRun
 from app.pipeline.board import fen_problems
 from app.pipeline.errors import PipelineError
 from app.pipeline.image import load_image
 from app.pipeline.regions import Box, TextItem
-from app.pipeline.run import LessonSource, Step, analyze, read_board
+from app.pipeline.run import LessonSource, Step, analyze, build_lesson, read_board
 from app.styles import STYLES
+from app.text.normalized import NormalizedText, Run, normalize_text
 from app.text.text_layer import LayerItem
 
 router = APIRouter()
@@ -327,6 +328,47 @@ async def extract(
 
     job = services.jobs.submit(data, runner, owner=user.id)
     return JobCreated(job_id=job.id)
+
+
+# Page text sent back to be read again: a page's worth, with room for the user's fixes.
+MAX_REREAD_CHARS = 20_000
+MAX_REREAD_PARAGRAPHS = 200
+
+
+class RereadRequest(Camel):
+    start_fen: str
+    paragraphs: list[list[TextRun]] = Field(max_length=MAX_REREAD_PARAGRAPHS)
+
+
+class RereadView(Camel):
+    lesson: Lesson
+
+
+@router.post("/reread", response_model=RereadView)
+async def reread(
+    request: Request,
+    services: Annotated[Services, Depends(get_services)],
+    user: CurrentUser,
+    body: RereadRequest,
+) -> RereadView | JSONResponse:
+    """Build the lesson again from page text the user fixed in the move review: no image and
+    no reader, only the notation parser, so every move is checked again."""
+    if sum(len(r.text) for p in body.paragraphs for r in p) > MAX_REREAD_CHARS:
+        return _error(413, "BAD_REQUEST", "The text is too long.")
+    problems = fen_problems(body.start_fen)
+    if problems:
+        return _error(400, "BOARD_INVALID", " ".join(problems))
+    client = _client_key(request, user, services.settings.trust_proxy_headers)
+    if not services.reread_limiter.allow(client):
+        return _error(429, "RATE_LIMITED", "Too many changes at once. Try again in a minute.")
+    # The user may type figurines or "0-0": cleaned up as a reader's text would be.
+    runs = [[Run(normalize_text(r.text), r.bold) for r in p if r.text] for p in body.paragraphs]
+    doc = STYLES["figurine-wb"].normalize(NormalizedText(paragraphs=[p for p in runs if p]))
+    try:
+        lesson = await asyncio.to_thread(build_lesson, body.start_fen, doc)
+    except PipelineError as e:
+        return _error(422, e.code, e.message)
+    return RereadView(lesson=lesson)
 
 
 @router.get("/jobs/{job_id}", response_model=JobView, response_model_exclude_none=True)

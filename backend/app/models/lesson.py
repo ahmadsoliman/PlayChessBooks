@@ -112,18 +112,53 @@ class LessonSource(CamelModel):
     book: BookRef | None = None
 
 
+class TextSpan(CamelModel):
+    """Where a move is printed in the page text (`PageReading.paragraphs`)."""
+
+    paragraph: int
+    run: int
+    start: int
+    end: int
+
+
 class ReadingNote(CamelModel):
     """A part of the page that could not be turned into moves. The lesson keeps the text
     as a comment on `node_id`, the last move read before it, and the app flags it."""
+
+    model_config = ConfigDict(json_schema_extra=lambda s: s["required"].remove("span"))
 
     kind: Literal["illegalMove", "unanchoredLine", "noMainLine"]
     node_id: str
     message: str
     move: str | None = None
     sentence: str | None = None
+    span: TextSpan | None = Field(
+        default=None, description="Where the move that could not be read is in the page text"
+    )
+
+
+class TextRun(CamelModel):
+    text: str
+    bold: bool = False
+
+
+class MoveSpan(CamelModel):
+    node_id: str
+    span: TextSpan
+
+
+class PageReading(CamelModel):
+    """The page text as it was read, in paragraphs of runs, and where each move of the
+    lesson is printed in it. Lets the user fix a misread move in the text and read the page
+    again (POST /reread) without reading the image again."""
+
+    paragraphs: list[list[TextRun]]
+    moves: list[MoveSpan] = []
 
 
 class Lesson(CamelModel):
+    model_config = ConfigDict(json_schema_extra=lambda s: s["required"].remove("reading"))
+
     schema_version: Literal[1] = SCHEMA_VERSION
     id: str
     group_id: str | None = None
@@ -136,6 +171,9 @@ class Lesson(CamelModel):
     root: MoveNode
     reading_notes: list[ReadingNote] = Field(
         default=[], description="What could not be read on the page; empty when all was read"
+    )
+    reading: PageReading | None = Field(
+        default=None, description="The page text as read; absent in lessons saved before it"
     )
 
 

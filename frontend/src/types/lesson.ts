@@ -25,6 +25,10 @@ export interface Lesson {
    * What could not be read on the page; empty when all was read
    */
   readingNotes: ReadingNote[]
+  /**
+   * The page text as read; absent in lessons saved before it
+   */
+  reading?: PageReading | null
 }
 export interface LessonSource {
   diagramLabel: string | null
@@ -128,6 +132,36 @@ export interface ReadingNote {
   message: string
   move: string | null
   sentence: string | null
+  /**
+   * Where the move that could not be read is in the page text
+   */
+  span?: TextSpan | null
+}
+/**
+ * Where a move is printed in the page text (`PageReading.paragraphs`).
+ */
+export interface TextSpan {
+  paragraph: number
+  run: number
+  start: number
+  end: number
+}
+/**
+ * The page text as it was read, in paragraphs of runs, and where each move of the
+ * lesson is printed in it. Lets the user fix a misread move in the text and read the page
+ * again (POST /reread) without reading the image again.
+ */
+export interface PageReading {
+  paragraphs: TextRun[][]
+  moves: MoveSpan[]
+}
+export interface TextRun {
+  text: string
+  bold: boolean
+}
+export interface MoveSpan {
+  nodeId: string
+  span: TextSpan
 }
 export interface Group {
   id: string

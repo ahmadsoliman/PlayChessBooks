@@ -76,6 +76,7 @@ class ReadingNote:
     move: str | None = None
     sentence: str | None = None
     at: int | None = None  # where the unread move is: characters into the page text
+    span: tuple[int, int, int, int] | None = None  # the unread move's token span
 
 
 @dataclass
@@ -94,6 +95,8 @@ class ParseResult:
     diagram_label: str | None
     notes: list[ReadingNote] = field(default_factory=list)
     threats: list[Threat] = field(default_factory=list)
+    # id(node) -> where its move is printed (Token.span), for the moves read from the text
+    spans: dict[int, tuple[int, int, int, int]] = field(default_factory=dict)
 
 
 class TreeBuilder:
@@ -103,6 +106,7 @@ class TreeBuilder:
         self.strict = strict
         self.notes: list[ReadingNote] = []
         self.threats: list[Threat] = []
+        self.spans: dict[int, tuple[int, int, int, int]] = {}
         self.past_main = False  # every bold move of the game has been read
         self.main_broken_at: int | None = None  # depth where the main line stopped
         self.main_over = False  # the game's result was printed after the main line
@@ -141,7 +145,7 @@ class TreeBuilder:
             self.game.setup(self.board0)
             self._read_caption(self.tokens)
             self.notes.append(ReadingNote("noMainLine", self.game, error.message))
-            return ParseResult(self.game, self.label, self.notes, self.threats)
+            return ParseResult(self.game, self.label, self.notes, self.threats, self.spans)
         first = bold_moves[0]
         if first > 0 and self.tokens[first - 1].kind == "NUMBER":
             num = self.tokens[first - 1]
@@ -155,7 +159,7 @@ class TreeBuilder:
         main = Line([self.game], is_main=True)
         self.lines.append(main)
         self._walk(self.tokens[first:], main)
-        return ParseResult(self.game, self.label, self.notes, self.threats)
+        return ParseResult(self.game, self.label, self.notes, self.threats, self.spans)
 
     def _note(self, kind: NoteKind, node: chess.pgn.GameNode, error: PipelineError) -> None:
         if self.strict:
@@ -168,6 +172,7 @@ class TreeBuilder:
                 move=error.detail.get("move"),
                 sentence=error.detail.get("sentence"),
                 at=error.detail.get("at"),
+                span=error.detail.get("span"),
             )
         )
 
@@ -453,6 +458,7 @@ class TreeBuilder:
                 move=f"{num.text.strip()} {san.text}",
                 sentence=self._sentence(tokens, i),
                 at=self._offset(num),
+                span=san.span,
             )
             if not (after_break or skipped_reply or after_game):
                 self._note("unanchoredLine", (ctx.run or ctx.discussed).last, error)
@@ -464,6 +470,7 @@ class TreeBuilder:
         node = parent_line.last.variation(move) if parent_line.last.has_variation(move) else None
         if node is None:
             node = parent_line.last.add_variation(move)
+            self._printed_at(node, san)
         if pre:
             node.starting_comments.append(pre)
         run = Line(parent_line.nodes + [node])
@@ -593,7 +600,13 @@ class TreeBuilder:
             move = repaired
         if parent.has_variation(move):
             return parent.variation(move)
-        return parent.add_variation(move)
+        node = parent.add_variation(move)
+        self._printed_at(node, san)
+        return node
+
+    def _printed_at(self, node: chess.pgn.GameNode, san: Token) -> None:
+        if san.span is not None:
+            self.spans[id(node)] = san.span
 
     def _illegal(self, line: Line, san: Token, sentence: str, why: str) -> PipelineError:
         number, black = self._label_of(len(line.nodes) - 1)
@@ -605,6 +618,7 @@ class TreeBuilder:
             line=line_san(line),
             sentence=sentence,
             at=self._offset(san),
+            span=san.span,
         )
 
     # --- text placement -------------------------------------------------------------

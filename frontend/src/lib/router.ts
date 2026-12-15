@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
-// /book, /book/:id, /lesson/:id, /sample, /analysis, /play, /login, /signup, /reset-password,
-// /auth/confirm, /account, /pricing, /privacy, /terms, /refunds.
+// /book, /book/:id, /lesson/:id, /lesson/:id/review, /sample, /analysis, /play, /login, /signup,
+// /reset-password, /auth/confirm, /account, /pricing, /privacy, /terms, /refunds.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -13,6 +13,8 @@ export type Route =
   | { name: 'about' }
   | { name: 'board' }
   | { name: 'lesson'; id: string }
+  /** Check the moves of a page that was not all read (components/review). */
+  | { name: 'movesReview'; id: string }
   | { name: 'sample' }
   | { name: 'analysis' }
   | { name: 'play' }
@@ -69,6 +71,8 @@ export function parseRoute(path: string): Route {
     const c = path.match(re)
     if (c) return make(c[1] ?? '')
   }
+  const rv = path.match(/^\/lesson\/([^/]+)\/review\/?$/)
+  if (rv) return { name: 'movesReview', id: decodeURIComponent(rv[1]) }
   const m = path.match(/^\/lesson\/([^/]+)\/?$/)
   if (m) {
     const id = decodeURIComponent(m[1])

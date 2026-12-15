@@ -29,6 +29,9 @@ const BookScreen = lazy(() =>
 const LessonRoute = lazy(() =>
   import('./components/LessonRoute').then((m) => ({ default: m.LessonRoute })),
 )
+const MoveReviewScreen = lazy(() =>
+  import('./components/review/MoveReviewScreen').then((m) => ({ default: m.MoveReviewScreen })),
+)
 const BoardRoute = lazy(() =>
   import('./components/LessonRoute').then((m) => ({ default: m.BoardRoute })),
 )
@@ -155,6 +158,7 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'refunds') return <RefundScreen />
   if (route.name === 'board') return <BoardScreen />
   if (route.name === 'lesson') return <LessonRoute key={route.id} id={route.id} />
+  if (route.name === 'movesReview') return <MoveReviewScreen key={route.id} id={route.id} />
   if (route.name === 'sample') return <LessonRoute key={SAMPLE_ID} id={SAMPLE_ID} />
   if (route.name === 'library') return <LibraryScreen />
   if (route.name === 'sharedGroup') return <SharedGroupScreen />

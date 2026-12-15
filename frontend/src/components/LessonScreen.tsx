@@ -25,6 +25,7 @@ import { safeBack } from '../lib/openPosition'
 import { node } from '../lib/tree'
 import { currentFen, introHidden, useLesson, type Mode } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
+import { useEngineDefault } from '../hooks/useEngineDefault'
 import { shownFen, usePlay } from '../store/playStore'
 import { turnOf } from '../lib/position'
 import { Board } from './Board'
@@ -73,6 +74,7 @@ export function LessonScreen() {
   const thinking = usePlay((p) => p.thinking)
   const viewPly = usePlay((p) => p.viewPly)
   const playing = s.mode === 'play'
+  useEngineDefault(s.mode)
   const fen = playing
     ? game
       ? shownFen(game, viewPly)

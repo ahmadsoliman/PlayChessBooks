@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Client for the extract API (PRD §16).
 import { accessToken } from './auth'
-import type { Lesson } from '../types/lesson'
+import type { Lesson, TextRun as LessonTextRun } from '../types/lesson'
 
 export type JobStep = 'layout' | 'board' | 'text' | 'tree'
 
@@ -62,6 +62,24 @@ async function postForm<T>(
     throw new ApiError(e.code ?? 'NETWORK', e.message ?? `The server answered ${r.status}.`)
   }
   return body as T
+}
+
+/**
+ * Read page text the user fixed in the move review again (no image, no reader): the
+ * lesson as the text now reads, every move checked again.
+ */
+export async function reread(startFen: string, paragraphs: LessonTextRun[][]): Promise<Lesson> {
+  const r = await fetch(`${BASE}/reread`, {
+    method: 'POST',
+    body: JSON.stringify({ startFen, paragraphs }),
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+  })
+  const body = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    const e = body.error ?? {}
+    throw new ApiError(e.code ?? 'NETWORK', e.message ?? `The server answered ${r.status}.`)
+  }
+  return (body as { lesson: Lesson }).lesson
 }
 
 /** A run of the PDF's own text inside a lesson region (PRD §24.5). */

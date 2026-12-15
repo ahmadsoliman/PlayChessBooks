@@ -17,17 +17,19 @@ export function NavCard() {
   const revealedMain = useLesson((s) => s.revealedMain)
   const revealAll = useLesson((s) => s.revealAll)
   const waiting = useLesson(awaitingGuess)
+  // Retry mistakes has its own bar: no forks or line ends in between.
+  const retrying = useLesson((s) => !!s.retry)
   const { goTo, backToMainLine, nextAlt, clearTemp } = useLesson.getState()
 
   if (temp) {
     return (
       <Card tone="violet">
         <span className="flex-1">You left the book. Your moves are not saved.</span>
-        <Btn onClick={clearTemp}>Back to book</Btn>
+        <Btn onClick={clearTemp}>Back to book moves</Btn>
       </Card>
     )
   }
-  if (waiting) return null
+  if (waiting || retrying) return null
 
   const cur = node(tree, currentId)
   if (cur.children.length > 1) {

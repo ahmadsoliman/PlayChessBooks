@@ -6,9 +6,11 @@ import {
   bookByFingerprint,
   bookFile,
   createBook,
+  deviceCopy,
   findBook,
   keepFile,
   openBooks,
+  saveDeviceCopy,
   type Book,
 } from '../../lib/books'
 import { MAX_BOOK_FILE } from '../../lib/cloudRepo'
@@ -100,6 +102,8 @@ function PdfPicker({
       let book = await openFile(file, pw, expect, (phase, pages) =>
         setProgress((p) => p && { ...p, phase, pages: pages ?? p.pages }),
       )
+      // Next time the book opens on this device without downloading or choosing it.
+      void saveDeviceCopy(book.id, file)
       if (keep) {
         if (upload && (!book.keepFile || keepAgain))
           setProgress((p) => p && { ...p, phase: 'upload', share: 0 })
@@ -232,7 +236,10 @@ export function BookScreen({ id }: { id: string | null }) {
   // The book says its PDF is kept, but it could not be loaded from the account.
   const [keptMissing, setKeptMissing] = useState(false)
   // Loading the kept PDF from the account: which step, and how far the download got.
-  const [fetching, setFetching] = useState<{ phase: Phase; share?: number } | null>(null)
+  // `here`: the PDF came from this device, so there was no download step.
+  const [fetching, setFetching] = useState<{ phase: Phase; share?: number; here?: boolean } | null>(
+    null,
+  )
 
   useEffect(() => {
     if (!id) return
@@ -243,29 +250,35 @@ export function BookScreen({ id }: { id: string | null }) {
       if (!b) return setBook('missing')
       setBook(b)
       if (openBooks.has(id)) return setReady(true)
-      // A PDF the user kept in their account opens without asking for it again. Only ask the
-      // account for books whose PDF was kept: for the others there is nothing to load.
-      if (!b.keepFile) return
-      setFetching({ phase: 'download' })
-      const file = await bookFile(id, (share) => {
-        if (live) setFetching({ phase: 'download', share })
-      })
+      // A PDF on this device opens straight away. Otherwise a PDF the user kept in their
+      // account is downloaded (once: it stays on the device). Books whose PDF is neither here
+      // nor kept ask for the file.
+      const here = await deviceCopy(id)
       if (!live) return
+      if (!here && !b.keepFile) return
+      let file = here
       if (!file) {
-        setFetching(null)
-        return setKeptMissing(true)
+        setFetching({ phase: 'download' })
+        file = await bookFile(id, (share) => {
+          if (live) setFetching({ phase: 'download', share })
+        })
+        if (!live) return
+        if (!file) {
+          setFetching(null)
+          return setKeptMissing(true)
+        }
       }
       try {
         await openFile(
           new File([file], `${b.title}.pdf`, { type: 'application/pdf' }),
           undefined,
           b,
-          (phase) => live && setFetching({ phase }),
+          (phase) => live && setFetching({ phase, here: Boolean(here) }),
         )
         if (live) setReady(true)
       } catch {
         // fall through to asking for the file
-        if (live) setKeptMissing(true)
+        if (live) setKeptMissing(b.keepFile)
       } finally {
         if (live) setFetching(null)
       }
@@ -309,16 +322,20 @@ export function BookScreen({ id }: { id: string | null }) {
             <OpenSteps
               current={fetching.phase}
               steps={[
-                {
-                  id: 'download',
-                  label: 'Getting the PDF from your account',
-                  share: fetching.share,
-                  detail: book.fileSize
-                    ? fetching.share !== undefined
-                      ? `${mb(fetching.share * book.fileSize)} of ${mb(book.fileSize)} MB`
-                      : `${mb(book.fileSize)} MB`
-                    : undefined,
-                },
+                ...(fetching.here
+                  ? []
+                  : [
+                      {
+                        id: 'download',
+                        label: 'Getting the PDF from your account',
+                        share: fetching.share,
+                        detail: book.fileSize
+                          ? fetching.share !== undefined
+                            ? `${mb(fetching.share * book.fileSize)} of ${mb(book.fileSize)} MB`
+                            : `${mb(book.fileSize)} MB`
+                          : undefined,
+                      },
+                    ]),
                 { id: 'open', label: 'Opening the PDF' },
                 { id: 'library', label: 'Showing the pages' },
               ]}

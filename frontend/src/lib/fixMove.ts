@@ -78,6 +78,8 @@ export function replaceMove(lesson: Lesson, nodeId: string, uci: string): FixRes
   node.fenAfter = played.fen
   const dropped = replay(node)
   keepNotes(copy)
+  // The page text no longer says what the moves are: the move review can't use it.
+  copy.reading = null
   return { lesson: copy, nodeId, dropped }
 }
 
@@ -125,6 +127,7 @@ export function addMove(
     isMainLine: parent.isMainLine && parent.children.length === 0,
   }
   parent.children.push(node)
+  copy.reading = null
   if (noteIndex !== undefined && copy.readingNotes) {
     copy.readingNotes = copy.readingNotes.filter((_, i) => i !== noteIndex)
   }

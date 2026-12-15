@@ -55,10 +55,21 @@ async function boardMove(page: Page, from: [number, number], to: [number, number
   await board.click(sq(to))
 }
 
+/** Auto-play replies is on by default; keep the board on the move the coach is asked about. */
+async function autoRepliesOff(page: Page) {
+  await expect(page.getByTestId('board')).toBeVisible()
+  const summary = page.getByText('Study options')
+  const folded = await summary.isVisible()
+  if (folded) await summary.click()
+  await page.getByRole('button', { name: 'Auto-play replies' }).filter({ visible: true }).click()
+  if (folded) await summary.click()
+}
+
 test('the coach explains the move on the board', async ({ page }) => {
   const asked: string[] = []
   await mockCoach(page, asked)
   await page.goto('/lesson/sample')
+  await autoRepliesOff(page)
   await page.getByRole('button', { name: 'Show the move' }).click() // 1...Ke7
   await page.getByTestId('coach-button').click()
   const panel = page.getByTestId('coach-panel')

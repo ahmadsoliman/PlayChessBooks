@@ -9,6 +9,7 @@ import { GuessBar } from './GuessBar'
 import { KeyMoments } from './KeyMoments'
 import { LessonEndCard } from './LessonEndCard'
 import { NavCard } from './NavCard'
+import { RetryBar } from './RetryBar'
 
 export function StudyPanel() {
   const lesson = useLesson((s) => s.lesson)!
@@ -95,6 +96,7 @@ export function StudyPanel() {
           <p className="mt-2 font-bold">{lesson.headers.Result}</p>
         )}
       </div>
+      <RetryBar />
       <GuessBar />
       <NavCard />
       <LessonEndCard />

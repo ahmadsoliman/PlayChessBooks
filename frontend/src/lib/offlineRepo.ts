@@ -3,10 +3,15 @@
 // what it got in this browser (an IndexedDB database per account). When the network is down,
 // reads answer from that copy. Writes still need the network: offline they fail with
 // OFFLINE_WRITE, and nothing is queued.
+//
+// Book PDFs are the exception to "cloud first": they are large and never change for a book (the
+// same fingerprint means the same file), so a PDF on this device is used as it is, and a kept PDF
+// is downloaded from the account only when this device has no copy. This keeps Storage
+// downloads (Supabase egress) to one per book per device.
 import type { Book } from './books'
 import { LibraryDb } from './db'
 import { dexieRepo } from './localRepo'
-import type { Repo } from './repo'
+import type { DeviceFiles, Repo } from './repo'
 
 export const OFFLINE_WRITE =
   'You’re offline. Your library can still be read here, but changes need a connection.'
@@ -31,7 +36,20 @@ function keep(p: Promise<unknown>): void {
   p.catch(() => {})
 }
 
-export function offlineRepo(cloud: Repo, cache: Repo): Repo {
+export function offlineRepo(cloud: Repo, cache: Repo, files?: DeviceFiles): Repo {
+  /** This device's copy of a book's PDF, if it is whole (its size is the book's). */
+  async function deviceCopy(id: string): Promise<Blob | undefined> {
+    if (!files) return undefined
+    try {
+      const f = await files.get(id)
+      if (!f) return undefined
+      const b = await cache.getBook(id)
+      return !b?.fileSize || f.size === b.fileSize ? f : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   /** Read from the cloud and copy the answer; offline, answer from the copy. */
   async function read<T>(
     fromCloud: () => Promise<T>,
@@ -174,9 +192,11 @@ export function offlineRepo(cloud: Repo, cache: Repo): Repo {
         () => cloud.deleteBook(id),
         () => cache.deleteBook(id),
       ),
-    // A kept PDF is copied too, so a book opens offline.
-    getBookFile: (id, onProgress) =>
-      read(
+    // A kept PDF is downloaded once per device: after that it opens from this device's copy.
+    getBookFile: async (id, onProgress) => {
+      const here = await deviceCopy(id)
+      if (here) return here
+      return read(
         async () => {
           const f = await cloud.getBookFile(id, onProgress)
           // Storage answers a failed download with an error, not a throw: offline, use the copy.
@@ -184,16 +204,29 @@ export function offlineRepo(cloud: Repo, cache: Repo): Repo {
         },
         () => cache.getBookFile(id),
         async (f) => {
-          if (f && (await cache.getBook(id))) await cache.setBookFile(id, f)
+          if (!f) return
+          if (files) await files.put(id, f)
+          else if (await cache.getBook(id)) await cache.setBookFile(id, f)
         },
-      ),
+      )
+    },
     setBookFile: (id, file, onProgress) =>
       write(
         () => cloud.setBookFile(id, file, onProgress),
         async () => {
-          if (await cache.getBook(id)) await cache.setBookFile(id, file)
+          if (!files) {
+            if (await cache.getBook(id)) await cache.setBookFile(id, file)
+            return
+          }
+          // The device keeps its copy when the account stops keeping the PDF: it costs no
+          // download, and the book still opens here without choosing the file again.
+          if (file) await files.put(id, file)
+          await cache.changeBook(id, (b) => {
+            b.keepFile = Boolean(file)
+          })
         },
       ),
+    deviceFiles: files,
 
     getSetting: <T>(key: string) =>
       read<T | undefined>(
@@ -228,7 +261,23 @@ export function withOfflineCopy(cloud: Repo, userId: string): Repo {
   return offlineRepo(
     cloud,
     dexieRepo(() => db),
+    deviceFiles(db),
   )
+}
+
+/** PDFs on this device, in the account's offline copy (removed with it on sign-out). Stored as
+ * bytes: WebKit can't always store a Blob. */
+export function deviceFiles(db: LibraryDb): DeviceFiles {
+  return {
+    async get(id) {
+      const file = (await db.bookFiles.get(id))?.file
+      if (!file || file instanceof Blob) return file
+      return new Blob([file], { type: 'application/pdf' })
+    },
+    async put(id, file) {
+      await db.bookFiles.put({ id, file: await file.arrayBuffer() })
+    },
+  }
 }
 
 /** Remove an account's offline copy (on sign-out and account deletion), so the next person

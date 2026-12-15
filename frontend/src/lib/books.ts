@@ -61,8 +61,57 @@ export const LOW_SCORE = 0.5
 export const MAX_PAGES = 3
 export const MAX_PARTS = 6
 
+/** Room left between two borders, and the most two borders may overlap and still be pulled
+ * apart (a share of the page). */
+const BORDER_GAP = 0.004
+const MOST_OVERLAP = 0.03
+
+/** The boxes with small overlaps taken out: two boxes that overlap (or come closer than the
+ * gap) by at most MOST_OVERLAP on one side are cut back to BORDER_GAP apart, half-way between
+ * them. Bigger overlaps (a box inside another) stay. Same rule as the server's separate_boxes
+ * (backend/app/pipeline/regions.py), for books scanned before it. */
+export function separateBoxes(boxes: PageBox[]): PageBox[] {
+  const out = boxes.map((b) => [...b] as PageBox)
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const a = out[i]
+      const b = out[j]
+      const ox = Math.min(a[2], b[2]) - Math.max(a[0], b[0]) + BORDER_GAP
+      const oy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]) + BORDER_GAP
+      if (ox <= 0 || oy <= 0) continue
+      const axis = ox <= oy ? 0 : 1
+      if ((axis === 0 ? ox : oy) > MOST_OVERLAP + BORDER_GAP) continue
+      const [first, second] = a[axis] + a[axis + 2] <= b[axis] + b[axis + 2] ? [a, b] : [b, a]
+      const mid = (first[axis + 2] + second[axis]) / 2
+      first[axis + 2] = mid - BORDER_GAP / 2
+      second[axis] = mid + BORDER_GAP / 2
+    }
+  }
+  return out
+}
+
+/** A page's scan with its borders pulled apart (scans saved before the server did it). */
+const tidied = new WeakMap<PageScan, PageScan>()
+function tidy(scan: PageScan | undefined): PageScan | undefined {
+  if (!scan) return scan
+  let t = tidied.get(scan)
+  if (!t) {
+    const lead = scan.leadParts ?? (scan.lead ? [scan.lead] : [])
+    const all = separateBoxes([...scan.regions.flatMap((r) => r.boxes), ...lead])
+    let k = 0
+    t = {
+      ...scan,
+      regions: scan.regions.map((r) => ({ ...r, boxes: r.boxes.map(() => all[k++]) })),
+      leadParts: all.slice(k),
+    }
+    tidied.set(scan, t)
+  }
+  return t
+}
+
 /** The text at the top of `page` that ends a lesson from an earlier page. */
-function leadOf(scan: PageScan | undefined): { boxes: PageBox[]; continues: boolean } {
+function leadOf(page: PageScan | undefined): { boxes: PageBox[]; continues: boolean } {
+  const scan = tidy(page)
   if (!scan) return { boxes: [], continues: false }
   const boxes = scan.leadParts ?? (scan.lead ? [scan.lead] : [])
   return { boxes, continues: Boolean(scan.leadContinues) }
@@ -70,7 +119,7 @@ function leadOf(scan: PageScan | undefined): { boxes: PageBox[]; continues: bool
 
 /** The lessons whose diagram is on `page`, with continuations, edits and drawn borders. */
 export function regionsOnPage(book: Book, page: number): BookRegion[] {
-  const scan = book.pages[page]
+  const scan = tidy(book.pages[page])
   const found: BookRegion[] = (scan?.regions ?? []).map((r) => {
     const parts: RegionPart[] = r.boxes.map((box) => ({ page, box }))
     // Follow the text over the next pages, while each one's lead fills the page.
@@ -146,6 +195,19 @@ export const findBook = (id: string) => repo().getBook(id)
 export const listBooks = () => repo().listBooks()
 export const bookByFingerprint = (fp: string) => repo().bookByFingerprint(fp)
 export const bookFile = (id: string, onProgress?: Progress) => repo().getBookFile(id, onProgress)
+
+/** The book's PDF if this device has a copy (kept in the account or not). */
+export const deviceCopy = async (id: string): Promise<Blob | undefined> =>
+  repo()
+    .deviceFiles?.get(id)
+    .catch(() => undefined)
+
+/** Keep a copy of the PDF on this device, so the book opens here without choosing it again.
+ * Best effort: a full disk must not stop the book from opening. */
+export const saveDeviceCopy = async (id: string, file: Blob): Promise<void> =>
+  repo()
+    .deviceFiles?.put(id, file)
+    .catch((e) => console.warn('Could not keep the PDF here', e))
 
 /** A new book (and its group) for a PDF that was just opened. */
 export async function createBook(open: OpenBook, size: number): Promise<Book> {
