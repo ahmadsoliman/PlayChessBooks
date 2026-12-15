@@ -12,11 +12,13 @@ Self-hosted copies of this code have no billing: it stays off unless you turn it
 
 | Piece | Where | State |
 | --- | --- | --- |
-| Access in the database | `supabase/migrations/20261214170000_billing_access.sql` | This PR |
-| Paddle webhook (Edge Function `billing-webhook`) | `supabase/functions/` | Next |
-| `require_access` in the backend, `/billing/*` endpoints | `backend/app/` | Next |
-| Pricing page, trial screen, checkout, account billing | `frontend/src/lib/billing.ts` and screens | Pricing thread, then checkout |
-| Trial reminder, grace period job, emails | | Later |
+| Access in the database | `supabase/migrations/20261214170000_billing_access.sql` | Applied |
+| Webhook writes subscriptions: `public.billing_apply_event` | `supabase/migrations/20261215120000_billing_webhook.sql` | Built |
+| Paddle webhook (Edge Function `billing-webhook`) | `supabase/functions/billing-webhook/` | Built |
+| `POST /api/v1/billing/cancel`, `POST /api/v1/billing/portal` | `backend/app/billing.py` | Built |
+| Pricing page, trial screen, account billing | `frontend/src/components/billing/`, `AccountScreen.tsx` | Built |
+| Checkout (Paddle.js), cancel button, portal link | `frontend/src/lib/billing.ts`, `lib/paddle.ts` | Built |
+| Trial reminder email (the pricing page promises one two days before the end), grace job | | Later |
 
 ## How access works
 
@@ -50,6 +52,63 @@ All in `private.limits`, changed with one `update`:
 true. The backend passes false for the fallback or cross-check reader, which reads a page the
 main reader has already counted.
 
+## Paddle
+
+How a subscription reaches the app:
+
+1. The reader presses *Start your free week*. `startCheckout()` opens Paddle.js checkout with
+   the price for the chosen period, the account's email, and `customData.user_id`.
+2. Paddle sends `subscription.created` (status `trialing`) and later updates to the
+   notification destination, the Edge Function `billing-webhook`. It checks the
+   `Paddle-Signature` header (HMAC-SHA256 of `ts:body`, at most 5 minutes old) with
+   `PADDLE_WEBHOOK_SECRET` and passes the event to `public.billing_apply_event`, which logs it
+   once (`private.billing_events`, keyed by event id), ignores events older than the row, and
+   upserts `public.subscriptions`. A database error answers 500, so Paddle retries.
+3. The app asks `my_access()` again every 1.5 s for half a minute, then opens the library.
+
+Cancel: *Cancel subscription* on /account asks first, then calls `POST /billing/cancel`, which
+cancels at the end of the period (a paused subscription: at once). *Manage billing* opens
+Paddle's customer portal (card, invoices, switch monthly/yearly) from `POST /billing/portal`.
+Both use the account's own token to read its row, then the Paddle API key.
+
+### Settings
+
+| Setting | Where | What |
+| --- | --- | --- |
+| `PADDLE_WEBHOOK_SECRET` | Supabase > Edge Functions > Secrets | The notification destination's secret key |
+| `paddle-api-key` → `PADDLE_API_KEY` | GCP Secret Manager, Cloud Run | Server API key (Paddle > Developer tools > Authentication) |
+| `PADDLE_ENV` | Cloud Run | `sandbox` (default) or `production` |
+| `VITE_PADDLE_ENV`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_PRICE_MONTH`, `VITE_PADDLE_PRICE_YEAR` | frontend build | Public. Without a token the CSP doesn't allow Paddle and checkout says it isn't open |
+
+### Setting up Paddle (sandbox first, then the same in live)
+
+1. Catalog: product "PlayChessBooks access" with two prices, US$4.99 monthly and US$39.99
+   yearly, each with a 7-day trial. Country prices go on each price ("Override price for
+   specific countries").
+2. Checkout settings: *Default payment link* `https://playchessbooks.site/pricing` (the page
+   opens `?_ptxn=` links), and the site's domain approved.
+3. Developer tools > Notifications: destination
+   `https://zozuecpvrtxhiucodnah.supabase.co/functions/v1/billing-webhook`, events
+   `subscription.*`, `transaction.completed`, `adjustment.*`. Put its secret in Supabase.
+4. Developer tools > Authentication: a client-side token (frontend) and an API key with
+   subscription and customer write access (Cloud Run):
+
+   ```sh
+   printf %s "$KEY" | gcloud secrets create paddle-api-key --data-file=- --project playchessbooks-20199
+   gcloud run services update playchessbooks-api --region europe-west1 \
+     --update-secrets PADDLE_API_KEY=paddle-api-key:latest --update-env-vars PADDLE_ENV=sandbox
+   ```
+5. Deploy the database function and the Edge Function before merging anything that needs
+   them (a merge deploys the backend):
+
+   ```sh
+   supabase db push   # or apply 20261215120000_billing_webhook.sql
+   supabase functions deploy billing-webhook --no-verify-jwt
+   ```
+   `--no-verify-jwt`: Paddle sends no Supabase token; the signature is the check.
+
+Sandbox test card: 4242 4242 4242 4242, any future date, any CVC.
+
 ## Launch
 
 1. Apply the migration (billing stays off, nothing changes for anyone).
@@ -62,6 +121,14 @@ main reader has already counted.
 
    It gives every account that exists at that moment lasting access (existing accounts become
    paid accounts) and switches billing on. Accounts created after that start with the trial.
+
+## Tests
+
+- Database: `supabase/tests/run.sh` (below) runs `billing_access` and `billing_webhook` tests.
+- Webhook signature: `node --experimental-strip-types supabase/functions/billing-webhook/signature.test.ts`.
+- Backend: `backend/tests/test_billing.py` fakes Supabase and Paddle.
+- Frontend: `src/lib/billing.test.ts`, `src/csp.test.ts`, and `e2e/account.spec.ts` (fake
+  access in `localStorage['pcb-e2e-access']`).
 
 ## Testing the migration
 

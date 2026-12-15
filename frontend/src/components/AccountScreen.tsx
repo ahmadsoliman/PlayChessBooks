@@ -14,7 +14,14 @@ import {
   useAuth,
   type Account,
 } from '../lib/auth'
-import { BILLING_ENABLED, describeAccess, openBillingPortal, useAccess } from '../lib/billing'
+import {
+  BILLING_ENABLED,
+  cancelSubscription,
+  describeAccess,
+  longDate,
+  openBillingPortal,
+  useAccess,
+} from '../lib/billing'
 import { exportAll } from '../lib/library'
 import { navigate } from '../lib/router'
 import { onSoundChange, setSoundOn, soundOn } from '../lib/sound'
@@ -316,6 +323,7 @@ function SignIn({ account }: { account: Account }) {
 function Plan() {
   const access = useAccess()
   const { busy, note, run } = useAction()
+  const [confirming, setConfirming] = useState(false)
   if (access.status !== 'ready')
     return (
       <Card title="Plan and billing" id="plan">
@@ -324,19 +332,65 @@ function Plan() {
     )
   const a = access.access
   const paying = a.status === 'trialing' || a.status === 'active' || a.status === 'past_due'
+  const ends = a.status === 'trialing' ? a.trial_ends_at : a.current_period_end
+  const cancel = () =>
+    void run(async () => {
+      await cancelSubscription()
+      setConfirming(false)
+    }, 'Cancelled. Nothing more will be charged.')
   return (
     <Card title="Plan and billing" id="plan">
       <p data-testid="plan-status">{describeAccess(a)}</p>
+      {confirming && (
+        <div
+          role="group"
+          aria-label="Cancel your subscription"
+          className="rounded-xl border border-line bg-sunken p-4"
+        >
+          <p>
+            {a.status === 'trialing'
+              ? 'Cancel your free week? You won’t be charged'
+              : 'Cancel your subscription? You won’t be charged again'}
+            {ends ? `, and you keep access until ${longDate(ends)}.` : '.'} Your lessons stay in
+            your account.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={DANGER} disabled={busy} onClick={cancel}>
+              Yes, cancel
+            </button>
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
+              Keep my plan
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {paying ? (
-          <button
-            type="button"
-            className={BUTTON}
-            disabled={busy}
-            onClick={() => void run(openBillingPortal)}
-          >
-            Manage billing or cancel
-          </button>
+          <>
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={busy}
+              onClick={() => void run(openBillingPortal)}
+            >
+              {a.status === 'past_due' ? 'Update your card' : 'Manage billing'}
+            </button>
+            {!a.cancel_at_period_end && !confirming && (
+              <button
+                type="button"
+                className={BUTTON}
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+              >
+                Cancel subscription
+              </button>
+            )}
+          </>
         ) : a.status === 'granted' ? null : (
           <Link to="/library" className={PRIMARY}>
             {a.status === 'canceled' ? 'Start again' : 'Start your free week'}

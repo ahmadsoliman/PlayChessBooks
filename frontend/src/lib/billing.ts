@@ -7,7 +7,8 @@
 // until checkout is ready) everyone who is signed in has access and the pricing page only shows
 // the plan.
 import { useSyncExternalStore } from 'react'
-import { authMode, getAuth, onAuthChange, supabase } from './auth'
+import { accessToken, authMode, getAuth, onAuthChange, supabase } from './auth'
+import { navigate } from './router'
 
 export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === '1'
 
@@ -117,8 +118,54 @@ export function useAccess(): AccessState {
   )
 }
 
-/** Starts the free week: Paddle checkout, where the reader enters a card. The payments work
- * fills this in with Paddle.js. */
+const API = `${((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')}/api/v1`
+
+/** POSTs to the API's billing endpoints; an error answer becomes an Error with its message. */
+async function billingApi<T>(path: string): Promise<T> {
+  const token = await accessToken()
+  const r = await fetch(`${API}/billing/${path}`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).catch(() => null)
+  const body = (await r?.json().catch(() => ({}))) as
+    (T & { error?: { message?: string } }) | undefined
+  if (!r?.ok) throw new Error(body?.error?.message ?? 'Something went wrong. Please try again.')
+  return body as T
+}
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/** After checkout: the webhook writes the subscription a moment later, so ask again until it
+ * shows (about half a minute), then open the library. */
+async function waitForAccess(): Promise<boolean> {
+  for (let i = 0; i < 20; i++) {
+    await refreshAccess()
+    if (state.status === 'ready' && state.access.status !== 'none' && state.access.has_access)
+      return true
+    await sleep(1500)
+  }
+  return false
+}
+
+let listening = false
+async function paddleReady() {
+  const { loadPaddle, onPaddleEvent } = await import('./paddle')
+  const paddle = await loadPaddle()
+  if (!listening) {
+    listening = true
+    onPaddleEvent((e) => {
+      if (e.name !== 'checkout.completed') return
+      void waitForAccess().then(() => {
+        paddle.Checkout.close()
+        navigate('/library')
+      })
+    })
+  }
+  return paddle
+}
+
+/** Starts the free week: Paddle checkout, where the reader enters a card. Resolves once the
+ * checkout is open; when it completes, the app waits for the webhook and opens the library. */
 export async function startCheckout(interval: Interval): Promise<void> {
   if (authMode === 'fake') {
     const ends = new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString()
@@ -128,13 +175,62 @@ export async function startCheckout(interval: Interval): Promise<void> {
     )
     return refreshAccess()
   }
-  throw new Error('Checkout isn’t open yet. Please try again soon.')
+  const auth = getAuth()
+  if (auth.status !== 'signedIn') throw new Error('Please sign in first.')
+  const { PADDLE_PRICES } = await import('./paddle')
+  const priceId = PADDLE_PRICES[interval]
+  if (!priceId) throw new Error('Checkout isn’t open yet. Please try again soon.')
+  const paddle = await paddleReady()
+  paddle.Checkout.open({
+    items: [{ priceId, quantity: 1 }],
+    ...(auth.account.email ? { customer: { email: auth.account.email } } : {}),
+    // The webhook finds the account by this id (billing_apply_event).
+    customData: { user_id: auth.account.id },
+    settings: {
+      displayMode: 'overlay',
+      variant: 'one-page',
+      allowLogout: false,
+      theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+    },
+  })
 }
 
-/** Paddle's customer portal: card, invoices, change plan, cancel. Filled in with the payments
- * work. */
+/** A Paddle payment link (/pricing?_ptxn=txn_…, e.g. from an email about a failed payment):
+ * Paddle.js opens that transaction's checkout by itself once it is loaded. */
+export async function openPaymentLink(): Promise<void> {
+  if (!new URLSearchParams(location.search).has('_ptxn')) return
+  await paddleReady()
+}
+
+/** Paddle's customer portal: card, invoices, switch between monthly and yearly. */
 export async function openBillingPortal(): Promise<void> {
-  throw new Error('Billing management isn’t open yet. Please try again soon.')
+  // Open the tab now: browsers block a window opened after an await.
+  const tab = window.open('', '_blank')
+  try {
+    const { url } = await billingApi<{ url: string }>('portal')
+    if (tab) tab.location.href = url
+    else location.href = url
+  } catch (err) {
+    tab?.close()
+    throw err
+  }
+}
+
+/** Cancels at the end of the paid period (or of the free week: then nothing is charged).
+ * Returns when access ends. */
+export async function cancelSubscription(): Promise<string | null> {
+  if (authMode === 'fake') {
+    const saved = JSON.parse(localStorage.getItem(FAKE_ACCESS_KEY) ?? '{}') as Partial<Access>
+    localStorage.setItem(FAKE_ACCESS_KEY, JSON.stringify({ ...saved, cancel_at_period_end: true }))
+    await refreshAccess()
+    return saved.trial_ends_at ?? saved.current_period_end ?? null
+  }
+  const { ends_at } = await billingApi<{ ends_at: string | null }>('cancel')
+  // The webhook updates the row a moment later; show the cancel straight away.
+  if (state.status === 'ready')
+    set({ status: 'ready', access: { ...state.access, cancel_at_period_end: true } })
+  setTimeout(() => void refreshAccess(), 4000)
+  return ends_at
 }
 
 /** "14 December 2026". */

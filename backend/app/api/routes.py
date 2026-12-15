@@ -16,6 +16,7 @@ from pydantic.alias_generators import to_camel
 
 from app.api.deps import LOCAL_USER, Services, get_services, require_user
 from app.auth import User
+from app.billing import Billing, BillingError
 from app.coach.budget import CoachBudgetError
 from app.coach.facts import FactsError, check_request
 from app.coach.models import CoachReply, CoachRequest, CoachStatus
@@ -445,3 +446,42 @@ async def coach(
         return _error(503, "PROVIDER_ERROR", str(e))
     reply.remaining = remaining
     return reply
+
+
+class BillingCancelled(BaseModel):
+    """When access ends after the cancel (the end of the paid period or the free week)."""
+
+    ends_at: str | None
+
+
+class BillingPortal(BaseModel):
+    url: str
+
+
+def _billing(services: Services) -> Billing:
+    return Billing(services.settings, services.billing_transport)
+
+
+@router.post("/billing/cancel", response_model=BillingCancelled)
+async def billing_cancel(
+    services: Annotated[Services, Depends(get_services)], user: CurrentUser
+) -> BillingCancelled | JSONResponse:
+    """Cancels the account's subscription at the end of the paid period (docs/billing.md).
+    The webhook then updates the account's row."""
+    try:
+        ends = await _billing(services).cancel(user.token)
+    except BillingError as e:
+        return _error(e.status, e.code, e.message)
+    return BillingCancelled(ends_at=ends)
+
+
+@router.post("/billing/portal", response_model=BillingPortal)
+async def billing_portal(
+    services: Annotated[Services, Depends(get_services)], user: CurrentUser
+) -> BillingPortal | JSONResponse:
+    """A signed-in link to Paddle's customer portal for the account's subscription."""
+    try:
+        url = await _billing(services).portal_url(user.token)
+    except BillingError as e:
+        return _error(e.status, e.code, e.message)
+    return BillingPortal(url=url)

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, Request
 
 from app.auth import AuthError, SupabaseAuth, User
@@ -52,6 +53,8 @@ class Services:
     coach: Callable[[], CoachModel | None] = lambda: None
     coach_limiter: RateLimiter = field(default_factory=lambda: RateLimiter("6/minute"))
     coach_counts: MemoryCoachCounts = field(default_factory=lambda: MemoryCoachCounts(40))
+    # Paddle and Supabase calls for /billing go through this (tests pass a mock transport).
+    billing_transport: httpx.AsyncBaseTransport | None = None
 
     def coach_budget_for(self, client: str, user: User) -> CoachBudget:
         """Where coach questions are counted: like paid reads (budget_for)."""

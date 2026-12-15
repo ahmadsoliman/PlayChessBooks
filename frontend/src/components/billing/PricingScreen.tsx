@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /pricing: the one plan, how the free week works, and the usual questions. Public.
-import type { ReactNode } from 'react'
-import { TRIAL_DAYS } from '../../lib/billing'
+import { useEffect, type ReactNode } from 'react'
+import { openPaymentLink, TRIAL_DAYS } from '../../lib/billing'
 import { Link, TopBar } from '../TopBar'
 import { PlanCard } from './PlanCard'
 
@@ -34,6 +34,8 @@ const FAQ: { q: string; a: ReactNode }[] = [
 ]
 
 export function PricingScreen() {
+  // Paddle's payment links land here ("Default payment link" in Paddle): ?_ptxn=txn_…
+  useEffect(() => void openPaymentLink().catch(() => undefined), [])
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />

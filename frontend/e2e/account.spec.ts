@@ -53,6 +53,13 @@ test('an account without access sees the free week, and keeps its account page',
   await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
   await page.goto('/account')
   await expect(page.getByTestId('plan-status')).toContainText('Free week: ends on')
+
+  // Cancelling asks first, then says nothing will be charged.
+  await page.getByRole('button', { name: 'Cancel subscription' }).click()
+  await expect(page.getByText('Cancel your free week? You won’t be charged')).toBeVisible()
+  await page.getByRole('button', { name: 'Yes, cancel' }).click()
+  await expect(page.getByTestId('plan-status')).toContainText('You won’t be charged.')
+  await expect(page.getByRole('button', { name: 'Cancel subscription' })).toBeHidden()
 })
 
 test('a cancelled account can still download its lessons', async ({ page }) => {

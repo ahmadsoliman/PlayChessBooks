@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     # Only for local development and tests without a Supabase project: AUTH_REQUIRED=false lets
     # anyone use the API. Leave it on (the default) anywhere reachable from the internet.
     auth_required: bool = True
+    # Paddle (docs/billing.md): the server-side API key, for cancelling a subscription and
+    # opening Paddle's customer portal. Without it /billing answers 503. PADDLE_ENV picks
+    # Paddle's sandbox or the live API; the key must belong to the same one.
+    paddle_api_key: SecretStr | None = None
+    paddle_env: Literal["sandbox", "production"] = "sandbox"
 
 
 @lru_cache
