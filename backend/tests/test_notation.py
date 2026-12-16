@@ -507,3 +507,14 @@ def test_intro_without_a_line_from_the_diagram_stays_text() -> None:
     game = parse(md, "8/7b/8/3B4/5p2/2K3k1/8/8 w - - 0 1")
     assert [c.san() for c in game.variations] == ["Kd2"]
     assert game.comments == ["Here 3 Kf6 is the key idea."]
+
+
+def test_moves_after_the_result_continue_the_game() -> None:
+    # Our own text: a sample continuation printed after the result is playable from the
+    # game's last move; a run that doesn't continue it stays text.
+    game = parse("**1 e4 e5 2 ♘f3 1-0**, since 2...♘c6 3 ♗b5 follows. Not 5 d4 at once.")
+    assert [n.san() for n in game.mainline()] == ["e4", "e5", "Nf3", "Nc6", "Bb5"]
+    nf3 = game.variations[0].variations[0].variations[0]
+    assert nf3.comments == ["since"]
+    assert nf3.variations[0].variations[0].comments == ["follows. Not 5 d4 at once."]
+    assert game.headers["Result"] == "1-0"

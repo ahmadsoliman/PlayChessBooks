@@ -28,6 +28,10 @@
   cursor: crosshair;
   pointer-events: none;
 }
+/* A lesson the reader has played to its end. */
+.region-finished {
+  border-color: var(--color-green-700);
+}
 /* The lesson the reader just came back from: a short highlighter pulse. */
 .region-returned {
   animation: region-returned 1.2s ease-in-out 2;

@@ -28,6 +28,7 @@ import {
   sideFromText,
   type PageTextLayer,
 } from '../../lib/pdf'
+import { loadProgress, type ProgressMap } from '../../lib/progress'
 import { navigate } from '../../lib/router'
 import { Link } from '../TopBar'
 import { ThemeToggle } from '../ThemeToggle'
@@ -82,6 +83,19 @@ export function BookViewer({ initial }: { initial: Book }) {
     .filter(([, st]) => st === 'finding')
     .map(([p]) => Number(p))
     .sort((a, b) => a - b)
+
+  // How far the reader got in each of the book's lessons, for the marks on the pages. The
+  // viewer opens again when the reader comes back from a lesson, so reading once is enough.
+  const [progress, setProgress] = useState<ProgressMap>({})
+  useEffect(() => {
+    let live = true
+    void loadProgress()
+      .then((m) => live && setProgress(m))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
 
   // Page size from page 1 (books keep one size); the column decides the width. Pages are
   // laid out only once both are known, so opening at a page lands on it.
@@ -519,6 +533,7 @@ export function BookViewer({ initial }: { initial: Book }) {
                 regions={byPage.get(p) ?? NONE}
                 status={finder.status[p]}
                 lessons={book.lessons}
+                progress={progress}
                 selected={selected}
                 hovered={drawing || extending ? null : hovered}
                 drawing={drawing || extending !== null}

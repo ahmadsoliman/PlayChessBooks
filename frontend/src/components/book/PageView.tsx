@@ -5,6 +5,7 @@ import type { PageBox } from '../../lib/api'
 import { keepInView } from '../../lib/keepInView'
 import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
+import type { ProgressMap } from '../../lib/progress'
 import type { PageStatus } from './useLessonFinder'
 
 /** Stable ref callback: keeps the region menu on screen and brings it into view once. */
@@ -35,6 +36,8 @@ interface Props {
   regions: BookRegion[] // every region with a part on this page
   status?: PageStatus
   lessons: Record<string, string>
+  /** How far the reader got in each lesson, by lesson id. */
+  progress: ProgressMap
   selected: string | null
   /** The lesson under the pointer: all its parts light up, on every page. */
   hovered: string | null
@@ -182,7 +185,16 @@ export function PageView(p: Props) {
           const parts = r.parts.filter((part) => part.page === page)
           const mine = r.page === page
           const done = Boolean(p.lessons[r.id])
-          const label = `${r.kind === 'lesson' ? 'Lesson' : 'Position'} on page ${r.page}${done ? ', already a lesson' : ''}`
+          const state = done ? (p.progress[p.lessons[r.id]]?.status ?? 'new') : null
+          const label = `${r.kind === 'lesson' ? 'Lesson' : 'Position'} on page ${r.page}${
+            state === 'finished'
+              ? ', lesson done'
+              : state === 'started'
+                ? ', lesson started'
+                : done
+                  ? ', already a lesson'
+                  : ''
+          }`
           return parts.map((part, i) => {
             const isEditing = editing?.id === r.id && mine && i === 0
             const [x0, y0, x1, y1] = isEditing ? norm(editing.box) : part.box
@@ -219,16 +231,11 @@ export function PageView(p: Props) {
                     p.hovered === r.id ? 'region-linked' : ''
                   } ${
                     mine ? '' : 'region-continued'
-                  } ${p.returned === r.id ? 'region-returned' : ''}`}
+                  } ${p.returned === r.id ? 'region-returned' : ''} ${
+                    state === 'finished' ? 'region-finished' : ''
+                  }`}
                 />
-                {done && mine && i === 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-3 -right-3 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-on-primary shadow-lift"
-                  >
-                    ✓
-                  </span>
-                )}
+                {state && mine && i === 0 && <LessonMark state={state} />}
                 {isEditing &&
                   ([0, 1, 2, 3] as const).map((k) => (
                     <span
@@ -343,5 +350,32 @@ export function PageView(p: Props) {
         </button>
       )}
     </div>
+  )
+}
+
+/** The mark on a region that is a lesson: made (not opened yet), started, or done. */
+function LessonMark({ state }: { state: 'new' | 'started' | 'finished' }) {
+  const base =
+    'pointer-events-none absolute -top-3 -right-3 flex h-6 items-center gap-1 rounded-full px-2 text-xs font-semibold whitespace-nowrap shadow-lift'
+  if (state === 'finished')
+    return (
+      <span
+        aria-hidden="true"
+        data-testid="lesson-mark"
+        data-state={state}
+        className={`${base} bg-green-700 text-surface`}
+      >
+        ✓ Done
+      </span>
+    )
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="lesson-mark"
+      data-state={state}
+      className={`${base} ${state === 'started' ? 'border border-primary bg-surface text-primary' : 'bg-primary text-on-primary'}`}
+    >
+      {state === 'started' ? 'Started' : 'Lesson'}
+    </span>
   )
 }

@@ -523,9 +523,17 @@ class TreeBuilder:
         # reply ("due to 2 Bd1 and 3 Bxg4"), or after the game's result ("although now
         # 9 Kxf4 wins"). Text, and not a reading problem.
         after_game = self.main_over and depth >= len(self.lines[0].nodes) - 1
-        if after_break or after_game:
-            anchor = None
-        else:
+        anchor = None
+        if after_game and not after_break and depth == len(self.lines[0].nodes) - 1:
+            # A sample continuation of the game after its result ("0-1, in view of 4...f3
+            # 5 Ke3 f2 ..."): playable from the game's last move when the run is legal there.
+            sans = self._run_tokens(tokens, i + 1, depth)
+            last = self.lines[0].last
+            if len(
+                resolve_lookalikes(last.board(), [t.text for t in sans], self.kings_as_bishops)
+            ) == len(sans):
+                anchor = (Line(self.lines[0].nodes), self._rewrite(last.board(), sans)[0])
+        elif not (after_break or after_game):
             anchor = self._anchor(ctx, depth, self._run_tokens(tokens, i + 1, depth))
         skipped_reply = anchor is None and ctx.run is not None and depth == len(ctx.run.nodes)
         if anchor is None and not after_break and not after_game:
@@ -559,7 +567,11 @@ class TreeBuilder:
         if node is None:
             node = parent_line.last.add_variation(move)
             self._printed_at(node, san)
-        if pre:
+        if pre and node is parent_line.last.variations[0]:
+            # A move that continues a line (the game, after its result): the text before it
+            # is a comment on the move before, as PGN writes it.
+            _comment(parent_line.last, pre)
+        elif pre:
             node.starting_comments.append(pre)
         run = Line(parent_line.nodes + [node])
         self.lines.append(run)
