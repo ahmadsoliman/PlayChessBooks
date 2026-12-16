@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
 import { OfflineNotice } from './components/OfflineNotice'
 import { resetLinkProblem, useAuth } from './lib/auth'
 import { BILLING_ENABLED, useAccess } from './lib/billing'
-import { isPublic, navigate, useRoute, type Route } from './lib/router'
+import { setHead } from './lib/head'
+import { routeHead } from './lib/pageMeta'
+import { isPublic, navigate, parseRoute, useRoute, type Route } from './lib/router'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
 // screen or the library code.
@@ -86,6 +88,14 @@ export default function App() {
     if (signedIn && route.name === 'login') navigate('/library', true)
   }, [signedIn, route.name])
 
+  // Title, description, canonical link and robots rule for this screen (content pages set
+  // their own).
+  const path = window.location.pathname
+  useEffect(() => {
+    const head = routeHead(parseRoute(path), path)
+    if (head) setHead(head)
+  }, [path])
+
   let screen = <Screen route={route} />
   if (auth.status === 'recovery') screen = <NewPasswordScreen invited={auth.invited} />
   // The password-reset email's link: the new-password form once the link has signed the user
@@ -117,7 +127,10 @@ export default function App() {
   return (
     <>
       <div key={screenKey(route)} className="screen">
-        <Suspense fallback={BLANK}>{screen}</Suspense>
+        <Suspense fallback={BLANK}>
+          {screen}
+          <PrerenderedDone />
+        </Suspense>
       </div>
       {signedIn && <OfflineNotice />}
       {signedIn && BILLING_ENABLED && (
@@ -127,6 +140,13 @@ export default function App() {
       )}
     </>
   )
+}
+
+/** Removes the build's static copy of the page (scripts/prerender.mjs) once the app's own screen
+ * is on show: inside the screen's Suspense, so a screen still loading keeps the copy up. */
+function PrerenderedDone() {
+  useLayoutEffect(() => document.getElementById('prerendered')?.remove(), [])
+  return null
 }
 
 /** `/login?with=link` (linked from the emails) opens the sign-in-link form. */

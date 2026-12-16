@@ -25,7 +25,7 @@ export function QuizPage() {
   }
 
   return (
-    <ContentShell title={INDEX_META.quiz.title}>
+    <ContentShell head={INDEX_META.quiz}>
       <div className="mx-auto max-w-2xl">
         <Crumbs
           trail={[
@@ -94,7 +94,7 @@ export function QuizResultPage({ slug }: { slug: string }) {
   const book = bookBySlug(slug)
   if (!book)
     return (
-      <ContentShell title="Quiz | PlayChessBooks">
+      <ContentShell head={{ title: 'Quiz | PlayChessBooks', noindex: true }}>
         <Link to="/quiz" className="text-link underline">
           Take the quiz
         </Link>
@@ -102,7 +102,7 @@ export function QuizResultPage({ slug }: { slug: string }) {
     )
   const game = gameBySlug(book.game)
   return (
-    <ContentShell title={quizResultMeta(book.slug)!.title}>
+    <ContentShell head={quizResultMeta(book.slug)!}>
       <div className="mx-auto max-w-3xl">
         <Crumbs
           trail={[

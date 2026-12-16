@@ -57,9 +57,33 @@ test('opening, book and best-books pages link to each other', async ({ page }) =
 
 test('content pages are served as prerendered HTML with link-preview tags', async ({ request }) => {
   const html = await (await request.get('/games/immortal-game')).text()
-  expect(html).toContain('<div id="prerendered">')
+  expect(html).toContain('<div id="prerendered" data-path="/games/immortal-game">')
+  expect(html).toContain('<link rel="canonical" href="')
+  expect(html).toContain('"@type":"BreadcrumbList"')
   expect(html).toContain('Immortal Game')
   expect(html).toMatch(/<meta property="og:image" content="[^"]*\/share\/game-immortal-game\.png"/)
   const sitemap = await (await request.get('/sitemap.xml')).text()
   expect(sitemap).toContain('/chess-books/my-system</loc>')
+})
+
+test('the landing page is prerendered and other addresses never show it', async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get('/')).text()
+  expect(html).toContain('<div id="prerendered" data-path="/">')
+  expect(html).toContain('Play through your chess books.')
+  expect(html).toContain('"@type":"WebApplication"')
+  const pricing = await (await request.get('/pricing')).text()
+  expect(pricing).toContain('<title>Pricing: one plan')
+
+  // An app screen gets the same file, but its static landing copy goes before anything shows,
+  // and search engines are asked not to list it.
+  await page.goto('/library')
+  await expect(page.locator('#prerendered')).toHaveCount(0)
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+  await page.goto('/about')
+  await expect(page).toHaveTitle(/About PlayChessBooks/)
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/about$/)
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0)
 })

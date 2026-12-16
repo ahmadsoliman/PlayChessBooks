@@ -165,6 +165,9 @@ function afterLink(link: EmailLink, account: Account) {
   } else navigate(link.type === 'email_change' ? '/account' : link.next, true)
 }
 
+/** What the build's static pages show (src/prerender.tsx): a visitor who isn't signed in. */
+const SERVER_STATE: AuthState = { status: 'signedOut' }
+
 export function useAuth(): AuthState {
   return useSyncExternalStore(
     (fn) => {
@@ -172,6 +175,7 @@ export function useAuth(): AuthState {
       return () => listeners.delete(fn)
     },
     () => state,
+    () => SERVER_STATE,
   )
 }
 

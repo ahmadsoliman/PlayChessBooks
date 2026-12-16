@@ -118,6 +118,7 @@ export function useAccess(): AccessState {
       return () => listeners.delete(fn)
     },
     () => state,
+    () => state,
   )
 }
 
@@ -165,6 +166,7 @@ export function useWelcome(): Welcome {
       welcomeListeners.add(fn)
       return () => welcomeListeners.delete(fn)
     },
+    () => welcome,
     () => welcome,
   )
 }
