@@ -31,6 +31,19 @@ describe('reportError', () => {
     expect(fetchMock).toHaveBeenCalledTimes(5)
   })
 
+  it("ignores Googlebot's refusal to register the service worker", () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const crawler = new Error('Rejected')
+    crawler.stack = [
+      'Error: Rejected',
+      '    at wrsParams.serviceWorkers.navigator.serviceWorker.register (<anonymous>:13:645)',
+      '    at https://playchessbooks.site/registerSW.js:1:98',
+    ].join('\n')
+    reportError(crawler, 'unhandledrejection', true)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('sends nothing when reports are off', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

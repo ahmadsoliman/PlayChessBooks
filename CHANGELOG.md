@@ -16,6 +16,8 @@
   is dropped. Off until `COACH_ENABLED=true`; daily limits per account and for the app in the
   database (`take_coach_call`, migration `20261214120000_coach_limits.sql`), 6 a minute per
   account.
+- **Error reports:** the browser no longer reports Googlebot's refusal to register the service
+  worker (`wrsParams` in the stack), which set off the browser-errors alert several times a day.
 
 ## 1.0.0 (2026-12-14)
 

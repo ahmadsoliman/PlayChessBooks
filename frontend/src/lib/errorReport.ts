@@ -15,9 +15,12 @@ const MAX_REPORTS = 5
 
 const sent = new Set<string>()
 
-/** Errors from browser extensions and other scripts, which the app can't fix. */
+/** Errors from browser extensions, crawlers and other scripts, which the app can't fix. */
 function foreign(stack: string, message: string): boolean {
   if (/chrome-extension:|moz-extension:|safari-(web-)?extension:/.test(stack)) return true
+  // Google's Web Rendering Service (Googlebot) refuses service worker registration, and its
+  // stand-in for navigator.serviceWorker.register shows up in the stack as wrsParams.
+  if (stack.includes('wrsParams')) return true
   return message === 'Script error.' || message === 'ResizeObserver loop limit exceeded'
 }
 
