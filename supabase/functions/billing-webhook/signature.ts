@@ -51,6 +51,20 @@ export async function verifyPaddleSignature(
   return h1.some((h) => sameText(h, expected))
 }
 
+/** True when any of `secrets` (blank ones skipped) signs `body`: the sandbox and the live
+ * destination each have their own key. */
+export async function verifyAny(
+  body: string,
+  header: string | null,
+  secrets: string[],
+  nowS?: number,
+): Promise<boolean> {
+  for (const secret of secrets.map((s) => s.trim()).filter(Boolean)) {
+    if (await verifyPaddleSignature(body, header, secret, nowS)) return true
+  }
+  return false
+}
+
 /** For tests: the header Paddle would send. */
 export async function signForTest(body: string, secret: string, ts: number): Promise<string> {
   return `ts=${ts};h1=${await hmacHex(secret, `${ts}:${body}`)}`

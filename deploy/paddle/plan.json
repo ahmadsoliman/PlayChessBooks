@@ -1,0 +1,212 @@
+{
+  "_comment": "The plan in Paddle (docs/billing.md). Amounts are in the currency's smallest unit and include tax. setup.py makes Paddle match this file. Keep the base prices in step with PRICES in frontend/src/lib/billing.ts.",
+  "product": {
+    "name": "PlayChessBooks access",
+    "tax_category": "saas",
+    "description": "Full access to PlayChessBooks: turn chess book pages into interactive lessons."
+  },
+  "trial_days": 7,
+  "prices": {
+    "month": {
+      "name": "Monthly",
+      "base": [
+        "499",
+        "USD"
+      ]
+    },
+    "year": {
+      "name": "Yearly",
+      "base": [
+        "3999",
+        "USD"
+      ]
+    }
+  },
+  "tiers": [
+    {
+      "name": "Western euro countries, full price",
+      "countries": [
+        "AT",
+        "BE",
+        "DE",
+        "FR",
+        "IE",
+        "LU",
+        "NL",
+        "FI"
+      ],
+      "currency": "EUR",
+      "month": "499",
+      "year": "3999"
+    },
+    {
+      "name": "United Kingdom",
+      "countries": [
+        "GB"
+      ],
+      "currency": "GBP",
+      "month": "399",
+      "year": "3199"
+    },
+    {
+      "name": "Southern and eastern euro countries, -20%",
+      "countries": [
+        "ES",
+        "PT",
+        "IT",
+        "GR",
+        "SI",
+        "CY",
+        "MT",
+        "EE",
+        "LV",
+        "LT",
+        "SK",
+        "HR"
+      ],
+      "currency": "EUR",
+      "month": "399",
+      "year": "3199"
+    },
+    {
+      "name": "Other -20%",
+      "countries": [
+        "PL",
+        "CZ",
+        "HU",
+        "RO",
+        "BG",
+        "KR",
+        "TW",
+        "CL",
+        "UY"
+      ],
+      "currency": "USD",
+      "month": "399",
+      "year": "3199"
+    },
+    {
+      "name": "-35%",
+      "countries": [
+        "MX",
+        "BR",
+        "AR",
+        "CO",
+        "PE",
+        "TR",
+        "ZA",
+        "MY",
+        "TH",
+        "CN",
+        "RS",
+        "BA",
+        "ME",
+        "MK",
+        "AL",
+        "XK",
+        "UA",
+        "GE",
+        "AM",
+        "AZ",
+        "KZ",
+        "UZ",
+        "KG",
+        "TJ",
+        "TM"
+      ],
+      "currency": "USD",
+      "month": "329",
+      "year": "2599"
+    },
+    {
+      "name": "-50%",
+      "countries": [
+        "IN",
+        "EG",
+        "PK",
+        "BD",
+        "ID",
+        "PH",
+        "VN",
+        "LK",
+        "NP",
+        "NG",
+        "KE",
+        "MA",
+        "DZ",
+        "TN",
+        "GH",
+        "ET",
+        "TZ",
+        "UG",
+        "RW",
+        "SN",
+        "CI",
+        "CM",
+        "ZM",
+        "ZW",
+        "MZ",
+        "AO",
+        "MG",
+        "MW",
+        "BJ",
+        "BF",
+        "ML",
+        "NE",
+        "TD",
+        "GN",
+        "SL",
+        "LR",
+        "TG",
+        "BW",
+        "NA",
+        "SZ",
+        "LS",
+        "GA",
+        "CG",
+        "CD",
+        "CF",
+        "SO",
+        "DJ",
+        "MR",
+        "GM",
+        "GW",
+        "CV",
+        "KM",
+        "MU",
+        "SC",
+        "ST",
+        "GQ",
+        "BI",
+        "ER",
+        "LY"
+      ],
+      "currency": "USD",
+      "month": "249",
+      "year": "1999"
+    }
+  ],
+  "webhook": {
+    "path": "/functions/v1/billing-webhook",
+    "description": "Supabase billing-webhook",
+    "events": [
+      "subscription.activated",
+      "subscription.canceled",
+      "subscription.created",
+      "subscription.imported",
+      "subscription.past_due",
+      "subscription.paused",
+      "subscription.resumed",
+      "subscription.trialing",
+      "subscription.updated",
+      "transaction.completed",
+      "adjustment.created",
+      "adjustment.updated"
+    ]
+  },
+  "client_token": {
+    "name": "PlayChessBooks web",
+    "description": "Paddle.js checkout on playchessbooks.site"
+  },
+  "default_payment_link": "https://playchessbooks.site/pricing"
+}
