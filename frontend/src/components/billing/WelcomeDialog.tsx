@@ -9,8 +9,10 @@ import {
   per,
   price,
   useAccess,
+  useLocalPrices,
   useWelcome,
   type Access,
+  type LocalPrices,
 } from '../../lib/billing'
 import { navigate } from '../../lib/router'
 
@@ -19,7 +21,7 @@ const PRIMARY =
 const SECONDARY =
   'rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-ink hover:border-ink-soft'
 
-function summary(a: Access | null): { title: string; body: string } {
+function summary(a: Access | null, local: LocalPrices | null): { title: string; body: string } {
   if (!a || (a.status !== 'trialing' && a.status !== 'active')) {
     return {
       title: 'Thank you for subscribing',
@@ -30,7 +32,7 @@ function summary(a: Access | null): { title: string; body: string } {
   if (a.status === 'trialing' && a.trial_ends_at) {
     return {
       title: 'Your free week has started',
-      body: `Everything is open until ${longDate(a.trial_ends_at)}, then ${price(interval)} a ${per(interval)}. Cancel before then in Account settings and you pay nothing.`,
+      body: `Everything is open until ${longDate(a.trial_ends_at)}, then ${price(interval, local)} a ${per(interval)}. Cancel before then in Account settings and you pay nothing.`,
     }
   }
   return {
@@ -60,7 +62,8 @@ export function WelcomeDialog() {
     welcome?.status === 'ready' && welcome.confirmed && access.status === 'ready'
       ? access.access
       : null
-  const { title, body } = summary(a)
+  const local = useLocalPrices()
+  const { title, body } = summary(a, local)
 
   return (
     <dialog

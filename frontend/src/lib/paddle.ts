@@ -49,3 +49,31 @@ export function onPaddleEvent(fn: (e: PaddleEventData) => void): () => void {
   handlers.add(fn)
   return () => handlers.delete(fn)
 }
+
+export interface LocalPrice {
+  /** "₹2.49", "€3.99": Paddle's price for the visitor's country, tax included. */
+  text: string
+  /** The same price in the currency's smallest unit, for comparing month and year. */
+  amount: number
+}
+
+/** The plan's prices for the visitor's country (Paddle finds it from their IP address),
+ * as Paddle will charge them. Null when the build has no Paddle settings. */
+export async function previewPrices(): Promise<Record<PaddleInterval, LocalPrice> | null> {
+  if (!PADDLE_PRICES.month || !PADDLE_PRICES.year) return null
+  const p = await loadPaddle()
+  const r = await p.PricePreview({
+    items: [
+      { priceId: PADDLE_PRICES.month, quantity: 1 },
+      { priceId: PADDLE_PRICES.year, quantity: 1 },
+    ],
+  })
+  const one = (interval: PaddleInterval): LocalPrice | null => {
+    const line = r.data.details.lineItems.find((l) => l.price.id === PADDLE_PRICES[interval])
+    if (!line) return null
+    return { text: line.formattedUnitTotals.total, amount: Number(line.unitTotals.total) }
+  }
+  const month = one('month')
+  const year = one('year')
+  return month && year ? { month, year } : null
+}

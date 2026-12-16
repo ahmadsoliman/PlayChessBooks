@@ -21,6 +21,7 @@ import {
   longDate,
   openBillingPortal,
   useAccess,
+  useLocalPrices,
 } from '../lib/billing'
 import { exportAll } from '../lib/library'
 import { navigate } from '../lib/router'
@@ -322,6 +323,7 @@ function SignIn({ account }: { account: Account }) {
 
 function Plan() {
   const access = useAccess()
+  const local = useLocalPrices()
   const { busy, note, run } = useAction()
   const [confirming, setConfirming] = useState(false)
   if (access.status !== 'ready')
@@ -340,7 +342,7 @@ function Plan() {
     }, 'Cancelled. Nothing more will be charged.')
   return (
     <Card title="Plan and billing" id="plan">
-      <p data-testid="plan-status">{describeAccess(a)}</p>
+      <p data-testid="plan-status">{describeAccess(a, local)}</p>
       {confirming && (
         <div
           role="group"

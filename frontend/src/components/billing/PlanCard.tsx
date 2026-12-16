@@ -10,6 +10,7 @@ import {
   per,
   price,
   startCheckout,
+  useLocalPrices,
   yearlySaving,
   type Interval,
 } from '../../lib/billing'
@@ -28,6 +29,7 @@ export function PlanCard({
   trial?: boolean
 }) {
   const signedIn = useAuth().status === 'signedIn'
+  const local = useLocalPrices()
   const [interval, setInterval] = useState<Interval>('year')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -66,7 +68,7 @@ export function PlanCard({
             {i === 'year' ? 'Yearly' : 'Monthly'}
             {i === 'year' && (
               <span className="ml-1.5 rounded-full bg-marker px-1.5 py-0.5 text-xs font-semibold text-on-marker">
-                save {yearlySaving()}%
+                save {yearlySaving(local)}%
               </span>
             )}
           </button>
@@ -77,13 +79,13 @@ export function PlanCard({
         data-testid="plan-price"
         className="mt-6 font-book text-5xl font-semibold tracking-tight text-ink"
       >
-        {price(interval)}
+        {price(interval, local)}
         <span className="ml-1 font-sans text-base font-normal text-ink-soft">
           / {per(interval)}
         </span>
       </p>
       <p className="mt-1 text-sm text-ink-soft" data-testid="plan-note">
-        {interval === 'year' ? `${price('year')} billed once a year` : 'Billed monthly'}
+        {interval === 'year' ? `${price('year', local)} billed once a year` : 'Billed monthly'}
         {trial ? `, after ${TRIAL_DAYS} free days.` : '.'} Tax included. Checkout shows the price in
         your currency.
       </p>
@@ -116,7 +118,7 @@ export function PlanCard({
         )}
         <p className="mt-3 text-center text-sm text-ink-soft">
           {trial
-            ? `${TRIAL_DAYS} days free, then ${price(interval)} a ${per(interval)}. Cancel before the week ends and you pay nothing.`
+            ? `${TRIAL_DAYS} days free, then ${price(interval, local)} a ${per(interval)}. Cancel before the week ends and you pay nothing.`
             : 'Cancel any time; you keep access until the end of the period you paid for.'}
         </p>
       </div>
