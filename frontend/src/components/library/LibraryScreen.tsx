@@ -25,6 +25,7 @@ import {
 } from '../../lib/librarySort'
 import { lastLessonId } from '../../lib/resume'
 import { countFinished, loadProgress, type ProgressMap } from '../../lib/progress'
+import { LibrarySkeleton } from './LibrarySkeleton'
 import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
 import { repo } from '../../lib/repo'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
@@ -115,13 +116,19 @@ export function LibraryScreen() {
     setLessons(l)
     setGroups(g)
   }, [])
-  useEffect(() => {
-    void Promise.all([listLessons(), listGroups(), listBooks()]).then(([l, g, b]) => {
-      setLessons(l)
-      setGroups(g)
-      setBooks(b)
-    })
+  // null while loading; a failed load says so instead of looking like an empty library.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const load = useCallback(() => {
+    Promise.all([listLessons(), listGroups(), listBooks()]).then(
+      ([l, g, b]) => {
+        setLessons(l)
+        setGroups(g)
+        setBooks(b)
+      },
+      () => setLoadFailed(true),
+    )
   }, [])
+  useEffect(load, [load])
 
   const addGroup = async (name: string) => {
     if (!name.trim()) return
@@ -307,6 +314,26 @@ export function LibraryScreen() {
           <p role="status" className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
             {message}
           </p>
+        )}
+
+        {lessons === null && !loadFailed && <LibrarySkeleton />}
+
+        {lessons === null && loadFailed && (
+          <div
+            role="alert"
+            className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4"
+          >
+            <p className="mr-auto text-ink-soft">Couldn’t load your lessons.</p>
+            <button
+              className={BUTTON}
+              onClick={() => {
+                setLoadFailed(false)
+                load()
+              }}
+            >
+              Try again
+            </button>
+          </div>
         )}
 
         {lessons?.length === 0 && <FirstRunTour />}
