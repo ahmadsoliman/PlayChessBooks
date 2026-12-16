@@ -144,6 +144,7 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   await expect(page).toHaveURL(/\/book\/.*page=1/)
   const done = page.getByRole('button', { name: 'Lesson on page 1, already a lesson' }).first()
   await expect(done).toBeVisible()
+  await expect(page.getByTestId('lesson-mark')).toHaveText('Lesson')
 
   // Just load the position → review → Explore, with a way back to the book.
   const position = page.getByRole('button', { name: 'Position on page 2' })
@@ -371,6 +372,41 @@ test('at the end of a book lesson, Next lesson takes the next one on the pages t
   await expect(page).toHaveURL(/\/import\/review$/)
   const review = page.getByRole('region', { name: 'Check the board' })
   await expect(review.getByLabel('FEN')).toHaveValue(EXERCISE_FEN)
+})
+
+test('a lesson read to its end is marked done on the page, apart from one only made', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await page.getByRole('button', { name: 'Lesson on page 1' }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Turn into a lesson' })
+    .click()
+  await page
+    .getByRole('region', { name: 'Check the board' })
+    .getByRole('button', { name: 'Looks right, read the text' })
+    .click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+
+  await expect(page.getByTestId('board')).toBeVisible()
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
+  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
+  await page.getByRole('button', { name: 'End of line (End)' }).click()
+  await expect(page.getByTestId('lesson-end')).toBeVisible()
+  await page.waitForTimeout(300) // progress is saved shortly after the end
+
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Lesson on page 1, lesson done' }).first(),
+  ).toBeVisible()
+  const mark = page.getByTestId('lesson-mark')
+  await expect(mark).toHaveText('✓ Done')
+  await expect(mark).toHaveAttribute('data-state', 'finished')
+  await expect(page.locator('.region-finished').first()).toBeVisible()
 })
 
 test('menus stay on screen on a narrow page', async ({ page }) => {

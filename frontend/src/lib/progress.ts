@@ -21,19 +21,27 @@ export async function loadProgress(): Promise<ProgressMap> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as ProgressMap) : {}
 }
 
-async function change(fn: (m: ProgressMap) => void): Promise<ProgressMap> {
-  const map = await loadProgress()
-  fn(map)
-  await repo().putSettings([{ key: KEY, value: map }])
-  return map
+// Changes run one after another: two at once (started, then finished right away) would
+// each read the old map, and the later write would undo the other.
+let queue: Promise<unknown> = Promise.resolve()
+
+/** `fn` returns false when it changed nothing, and then nothing is written. */
+function change(fn: (m: ProgressMap) => void | false): Promise<ProgressMap> {
+  const next = queue.then(async () => {
+    const map = await loadProgress()
+    if (fn(map) === false) return map
+    await repo().putSettings([{ key: KEY, value: map }])
+    return map
+  })
+  queue = next.catch(() => undefined)
+  return next
 }
 
 /** The first move made in a lesson marks it started (a finished lesson stays finished). */
 export async function markStarted(lessonId: string): Promise<void> {
-  const have = (await loadProgress())[lessonId]
-  if (have) return
   await change((m) => {
-    m[lessonId] ??= { status: 'started', at: new Date().toISOString() }
+    if (m[lessonId]) return false
+    m[lessonId] = { status: 'started', at: new Date().toISOString() }
   })
 }
 
@@ -56,9 +64,8 @@ export async function markFinished(
 }
 
 export async function forgetProgress(lessonId: string): Promise<void> {
-  const map = await loadProgress()
-  if (!(lessonId in map)) return
   await change((m) => {
+    if (!(lessonId in m)) return false
     delete m[lessonId]
   })
 }
