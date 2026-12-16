@@ -6,7 +6,7 @@
 // VITE_BILLING_ENABLED=1 turns the plan on. Without it (self-hosted copies, and the hosted site
 // until checkout is ready) everyone who is signed in has access and the pricing page only shows
 // the plan.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { accessToken, authMode, getAuth, onAuthChange, supabase } from './auth'
 import { navigate } from './router'
 
@@ -31,10 +31,48 @@ export const PLAN_FEATURES: string[] = [
   'Your library on every device, and export it any time',
 ]
 
-export const price = (interval: Interval) => `US$${PRICES[interval].toFixed(2)}`
+/** Prices for the visitor's country, from Paddle (previewPrices in lib/paddle.ts). */
+export type LocalPrices = Record<Interval, { text: string; amount: number }>
+
+/** The price as text: the visitor's local price once Paddle has answered, else US dollars. */
+export const price = (interval: Interval, local?: LocalPrices | null) =>
+  local?.[interval].text ?? `US$${PRICES[interval].toFixed(2)}`
 export const per = (interval: Interval) => (interval === 'year' ? 'year' : 'month')
 /** "save 33%": the yearly price against twelve months. */
-export const yearlySaving = () => Math.round((1 - PRICES.year / (PRICES.month * 12)) * 100)
+export const yearlySaving = (local?: LocalPrices | null) => {
+  const [m, y] = local ? [local.month.amount, local.year.amount] : [PRICES.month, PRICES.year]
+  return Math.round((1 - y / (m * 12)) * 100)
+}
+
+let localPrices: LocalPrices | null = null
+let localPricesLoad: Promise<LocalPrices | null> | null = null
+
+/** Asks Paddle once per page load for the visitor's prices. Paddle finds the country from the
+ * IP address; the prices per country are in deploy/paddle/plan.json. Null without billing or
+ * Paddle settings, or when Paddle can't be reached (US dollars are shown then). */
+export function loadLocalPrices(): Promise<LocalPrices | null> {
+  if (!BILLING_ENABLED || !import.meta.env.VITE_PADDLE_CLIENT_TOKEN) return Promise.resolve(null)
+  localPricesLoad ??= import('./paddle')
+    .then((m) => m.previewPrices())
+    .then((p) => (localPrices = p))
+    .catch(() => null)
+  return localPricesLoad
+}
+
+/** The visitor's local prices; null (US dollars shown) until Paddle answers. */
+export function useLocalPrices(): LocalPrices | null {
+  const [p, setP] = useState(localPrices)
+  useEffect(() => {
+    let on = true
+    void loadLocalPrices().then((v) => {
+      if (on) setP(v)
+    })
+    return () => {
+      on = false
+    }
+  }, [])
+  return p
+}
 
 export type AccessStatus = 'none' | 'trialing' | 'active' | 'past_due' | 'canceled' | 'granted'
 
@@ -275,12 +313,12 @@ export const isSubscribed = (a: Access) =>
   a.status === 'trialing' || a.status === 'active' || a.status === 'past_due'
 
 /** One line about the account's plan, for the account page. */
-export function describeAccess(a: Access): string {
+export function describeAccess(a: Access, local?: LocalPrices | null): string {
   const end = a.current_period_end ? longDate(a.current_period_end) : null
   switch (a.status) {
     case 'trialing':
       return a.trial_ends_at
-        ? `Free week: ends on ${longDate(a.trial_ends_at)}. ${a.cancel_at_period_end ? 'You won’t be charged.' : `Then ${price(a.interval ?? 'month')} a ${per(a.interval ?? 'month')}.`}`
+        ? `Free week: ends on ${longDate(a.trial_ends_at)}. ${a.cancel_at_period_end ? 'You won’t be charged.' : `Then ${price(a.interval ?? 'month', local)} a ${per(a.interval ?? 'month')}.`}`
         : 'Free week.'
     case 'active':
       return a.cancel_at_period_end && end

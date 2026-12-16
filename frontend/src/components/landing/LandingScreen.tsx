@@ -2,7 +2,14 @@
 // The landing page at / (PRD §23).
 import { lazy, Suspense, type ReactNode } from 'react'
 import { useAuth } from '../../lib/auth'
-import { BILLING_ENABLED, price, TRIAL_DAYS, useAccess } from '../../lib/billing'
+import {
+  BILLING_ENABLED,
+  price,
+  TRIAL_DAYS,
+  useAccess,
+  useLocalPrices,
+  type LocalPrices,
+} from '../../lib/billing'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
 import { LANDING_GAMES, LANDING_LISTS } from './contentLinks'
@@ -26,7 +33,8 @@ const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3p
 const CARD =
   'block rounded-2xl border border-line bg-surface p-5 shadow-lift transition-colors hover:border-ink-soft'
 
-const PRICE_LINE = `${TRIAL_DAYS} days free, then ${price('month')} a month or ${price('year')} a year. Cancel any time.`
+const priceLine = (local: LocalPrices | null) =>
+  `${TRIAL_DAYS} days free, then ${price('month', local)} a month or ${price('year', local)} a year. Cancel any time.`
 
 /** Where "Start your free week" goes, or null when there's nothing to offer: billing is off
  * (self-hosted copies), or the account already has a plan or access. Signed out, it starts with
@@ -80,6 +88,9 @@ function Feature({
 
 export function LandingScreen() {
   const freeWeek = useFreeWeekLink()
+  // Prices only matter with the free-week offer; before Paddle answers, US dollars show.
+  const local = useLocalPrices()
+  const PRICE_LINE = priceLine(local)
   return (
     <div className="min-h-dvh bg-page text-ink">
       {/* Only the Library link here, when signed in: the other tools are in the app's header. */}
