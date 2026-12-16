@@ -444,3 +444,66 @@ def test_text_after_the_game_ends_the_line_that_continued_it() -> None:
     game = parse("**1 e4 e5**, and now 2 ♘f3 ♘c6 wins.\n\nA famous game.")
     assert game.end().san() == "Nc6"  # type: ignore[attr-defined]
     assert game.end().comments[-1] == "A famous game."
+
+
+def test_line_before_the_main_line_is_a_side_line_from_the_diagram() -> None:
+    # Our own text: a line from the diagram position before the bold main line, with the
+    # same first move number and side, is an alternative to the main line's first move.
+    md = (
+        "A – B\n\nSomewhere 2001\n\n"
+        "The king should head for the centre. So 1 Kd4! holds after 1...Bf5 2 Ke5 Bg4 "
+        "3 Kf6!, just in time. Instead the game went **1 Kd2? Bf5 2 Kc3 Bh3 0-1**."
+    )
+    result = parse_notation("8/7b/8/3B4/5p2/2K3k1/8/8 w - - 0 1", parse_markdown(md))
+    game = result.game
+    assert not result.notes
+    assert game.headers["White"] == "A" and game.headers["Date"] == "2001.??.??"
+    assert game.comments == ["The king should head for the centre."]
+    assert tree(game) == [
+        (
+            "Kd2",
+            [chess.pgn.NAG_MISTAKE],
+            ["Instead the game went"],
+            [],
+            [("Bf5", [], [], [], [("Kc3", [], [], [], [("Bh3", [], [], [], [])])])],
+        ),
+        (
+            "Kd4",
+            [chess.pgn.NAG_GOOD_MOVE],
+            ["So"],
+            ["holds after"],
+            [
+                (
+                    "Bf5",
+                    [],
+                    [],
+                    [],
+                    [
+                        (
+                            "Ke5",
+                            [],
+                            [],
+                            [],
+                            [
+                                (
+                                    "Bg4",
+                                    [],
+                                    [],
+                                    [],
+                                    [("Kf6", [chess.pgn.NAG_GOOD_MOVE], [], ["just in time."], [])],
+                                )
+                            ],
+                        )
+                    ],
+                )
+            ],
+        ),
+    ]
+
+
+def test_intro_without_a_line_from_the_diagram_stays_text() -> None:
+    # A later move named before the main line is not a line from the diagram: plain intro.
+    md = "Here 3 Kf6 is the key idea. **1 Kd2? Bf5 2 Kc3 Bh3 0-1**"
+    game = parse(md, "8/7b/8/3B4/5p2/2K3k1/8/8 w - - 0 1")
+    assert [c.san() for c in game.variations] == ["Kd2"]
+    assert game.comments == ["Here 3 Kf6 is the key idea."]

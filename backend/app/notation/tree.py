@@ -153,13 +153,101 @@ class TreeBuilder:
             first -= 1
         self.board0.fullmove_number = self.first_number
         self.game.setup(self.board0)
-        self._read_caption(self.tokens[:first])
+        intro_at = self._intro_line_start(self.tokens[:first])
+        self._read_caption(self.tokens[:intro_at])
         self._unbold_side_lines(self.tokens[first:])
         self._resolve_main_line(self.tokens[first:])
         main = Line([self.game], is_main=True)
         self.lines.append(main)
         self._walk(self.tokens[first:], main)
+        if intro_at < first:
+            self._read_intro_lines(self.tokens[intro_at:first])
         return ParseResult(self.game, self.label, self.notes, self.threats, self.spans)
+
+    # --- lines before the main line -------------------------------------------------
+
+    def _intro_line_start(self, tokens: list[Token]) -> int:
+        """Where the commentary before the main line starts, when it plays a line from the
+        diagram ("Here 1 Kd4! draws after 1...Bf5 2 Ke5 ... The game went **1 Kd2?**"): the
+        paragraph holding a numbered move with the main line's first number and side that
+        is legal in the diagram position. `len(tokens)` when there is none: then the whole
+        commentary before the main line stays the lesson's intro text."""
+        para = 0
+        for i in range(len(tokens) - 1):
+            t = tokens[i]
+            if t.kind == "PARA":
+                para = i + 1
+            elif (
+                t.kind == "NUMBER"
+                and tokens[i + 1].kind == "SAN"
+                and t.number is not None
+                and self._depth_for(t.number, t.black) == 0
+                and resolve_lookalikes(self.board0.copy(), [tokens[i + 1].text])
+            ):
+                return para
+        return len(tokens)
+
+    def _read_intro_lines(self, tokens: list[Token]) -> None:
+        """Read the commentary before the main line as commentary on the diagram position,
+        once the main line is built (so it stays the first line): its numbered runs become
+        side lines from the start, and its sentences the lesson intro."""
+        start = Line([self.game])
+        past_main, self.past_main = self.past_main, False
+        stack = [Context(discussed=start)]
+        i = 0
+        while i < len(tokens):
+            ctx = stack[-1]
+            t = tokens[i]
+            if t.kind == "PARA":
+                self._flush_text(ctx)
+                ctx.first_in_paragraph = True
+                ctx.run = None
+                ctx.broken = False
+                if len(stack) > 1:
+                    self._close_all(stack[1:])
+                    del stack[1:]
+                i += 1
+            elif t.kind == "OPEN" and (end := self._plain_parenthesis(tokens, i)) is not None:
+                ctx.text.extend(tok.text for tok in tokens[i : end + 1])
+                i = end + 1
+            elif t.kind == "OPEN":
+                stack.append(Context(discussed=ctx.run or ctx.discussed))
+                i += 1
+            elif t.kind == "CLOSE":
+                if len(stack) > 1:
+                    self._flush_text(stack.pop())
+                else:
+                    ctx.text.append(t.text)
+                i += 1
+            elif t.kind == "NUMBER" and i + 1 < len(tokens) and tokens[i + 1].kind == "SAN":
+                i = self._read_numbered(tokens, i, ctx)
+            elif (
+                t.kind in ("SAN", "NAG")
+                and ctx.run
+                and not ctx.broken
+                and (self._directly_after_move(tokens, i))
+            ):
+                if t.kind == "SAN":
+                    i = self._continue_run(tokens, i, ctx)
+                else:
+                    self._add_nag(ctx.run.last, t)
+                    i += 1
+            else:
+                ctx.text.append(t.text)
+                i += 1
+        # The unfinished sentence at the end leads into the main line ("The game went"):
+        # it goes before the main line's first move, not at the end of the side line.
+        main_first = self.game.variations[0] if self.game.variations else None
+        ctx = stack[-1]
+        if len(stack) == 1 and ctx.run is not None and main_first is not None:
+            text = "".join(ctx.text)
+            ends = list(_SENTENCE_END.finditer(text))
+            cut = ends[-1].end() if ends else 0
+            if _MEANINGFUL.search(text[cut:]):
+                ctx.text = [text[:cut]]
+                main_first.starting_comments.insert(0, _clean(text[cut:]))
+        self._close_all(stack)
+        self.past_main = past_main
 
     def _note(self, kind: NoteKind, node: chess.pgn.GameNode, error: PipelineError) -> None:
         if self.strict:
