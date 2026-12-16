@@ -6,11 +6,17 @@ import { accessToken } from './auth'
 import { ApiError } from './api'
 import { EngineWorker } from './engine/EngineWorker'
 import type { EngineLine } from './engine/uci'
-import { playSan } from './position'
 import type { TextBlock } from '../types/lesson'
 
 export type CoachKind =
-  'why_move' | 'why_not_guess' | 'ask' | 'explain_text' | 'hint' | 'summary' | 'plan' | 'review'
+  | 'why_move'
+  | 'why_not_guess'
+  | 'position'
+  | 'explain_text'
+  | 'hint'
+  | 'summary'
+  | 'plan'
+  | 'review'
 
 /** One Stockfish line, from White's point of view (as EngineLine). */
 export interface CoachEngineLine {
@@ -37,11 +43,6 @@ export interface CoachMove {
   uci: string
 }
 
-export interface CoachTurn {
-  role: 'user' | 'coach'
-  text: string
-}
-
 export interface CoachRequest {
   kind: CoachKind
   positions: CoachPosition[]
@@ -57,8 +58,6 @@ export interface CoachRequest {
   bookText: string[]
   /** summary: the main line with the author's comments, as plain text. */
   lessonText?: string
-  question?: string
-  history?: CoachTurn[]
   /** summary: book moves the user didn't find in Guess the move (SAN). */
   missed?: string[]
   /** plan, review: the side the user plays. */
@@ -84,7 +83,7 @@ export type CoachSegment =
 
 export interface CoachReply {
   paragraphs: CoachSegment[][]
-  /** Coach questions left today, when the server counts them. */
+  /** Coach explanations left today, when the server counts them. */
   remaining: number | null
   /** Sentences dropped because a move or claim in them could not be checked. */
   dropped: number
@@ -96,9 +95,6 @@ export const COACH_LIMITS = {
   bookText: 8,
   bookTextChars: 2000,
   lessonTextChars: 20000,
-  question: 500,
-  history: 10,
-  historyChars: 2000,
 }
 
 export const COACH_DISCLAIMER =
@@ -128,10 +124,6 @@ export function clampRequest(req: CoachRequest): CoachRequest {
       .slice(0, L.bookText)
       .map((t) => cut(t, L.bookTextChars)),
     lessonText: req.lessonText === undefined ? undefined : cut(req.lessonText, L.lessonTextChars),
-    question: req.question === undefined ? undefined : cut(req.question, L.question),
-    history: req.history
-      ?.slice(-L.history)
-      .map((t) => ({ ...t, text: cut(t.text, L.historyChars) })),
     missed: req.missed?.slice(0, 30),
   }
 }
@@ -218,40 +210,14 @@ export function blocksToText(blocks: TextBlock[]): string {
     .trim()
 }
 
-/**
- * Moves the user names in a question that are legal in `fen` ("what about ...g5?",
- * "why not Nxe5"), in the order they appear, without repeats.
- */
-export function movesInQuestion(
-  fen: string,
-  question: string,
-): { san: string; uci: string; fen: string }[] {
-  const out: { san: string; uci: string; fen: string }[] = []
-  const re =
-    /(?:^|[\s(,.;:!?"'])(?:\d+\.+\s*)?\.{0,3}((?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8])(?:=?[QRBN])?[+#]?|O-O(?:-O)?)/g
-  for (const m of question.matchAll(re)) {
-    // "the knight on f3" names a square, not the pawn move f3.
-    const before = question.slice(0, m.index).trimEnd().split(/\s+/).pop()?.toLowerCase() ?? ''
-    if (
-      /^[a-h][1-8]/.test(m[1]) &&
-      !m[0].includes('.') &&
-      /^(on|to|at|from|the|square|of|and|or)$/.test(before)
-    )
-      continue
-    const played = playSan(fen, m[1])
-    if (played && !out.some((o) => o.uci === played.uci)) out.push(played)
-  }
-  return out
-}
-
 /** Friendly words for the coach's errors. */
 export function coachErrorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'COACH_LIMIT')
-      return e.message || "You've used today's coach questions. They reset at midnight UTC."
-    if (e.code === 'COACH_BUSY') return 'One question at a time, please. Try again in a minute.'
+      return e.message || "You've used today's coach explanations. They reset at midnight UTC."
+    if (e.code === 'COACH_BUSY') return 'One at a time, please. Try again in a minute.'
     if (e.code === 'COACH_OFF') return "The coach isn't available on this server."
-    if (e.code === 'AUTH_REQUIRED') return 'Sign in to ask the coach.'
+    if (e.code === 'AUTH_REQUIRED') return 'Sign in to use the coach.'
     return e.message || "The coach couldn't answer. Try again in a moment."
   }
   if (e instanceof DOMException && e.name === 'AbortError') return ''

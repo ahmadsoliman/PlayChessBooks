@@ -92,8 +92,8 @@ export function PrivacyScreen() {
             can open them. Why: it is the service you signed up for (contract).
           </li>
           <li>
-            How many pages your account had read and coach questions it asked, so the limits work
-            (contract, and our legitimate interest in keeping costs fair).
+            How many pages your account had read and move explanations it asked for, so the limits
+            work (contract, and our legitimate interest in keeping costs fair).
           </li>
           <li>
             In your browser: your sign-in session, your theme choice, and a copy of your library so
@@ -142,13 +142,13 @@ export function PrivacyScreen() {
           is read, on our server.
         </p>
       </Section>
-      <Section title="Questions to the AI coach">
+      <Section title="Move explanations">
         <p>
-          When you ask the AI coach something, your question, the position on the board, the
-          engine's lines and the author's text near the move are sent through our server to Google
-          Gemini (paid API, which Google does not use to train its models). We don't keep your
-          questions or the answers; the conversation stays in your browser while the lesson is open.
-          You can turn the coach off under Study options.
+          There is no chatbot: you can't type questions to an AI. When you press a button to explain
+          a move or position, the position on the board, the engine's lines and the author's text
+          near the move are sent through our server to Google Gemini (paid API, which Google does
+          not use to train its models). We don't keep the explanations; they stay in your browser
+          while the lesson is open. You can turn explanations off under Study options.
         </p>
       </Section>
       <Section title="Who handles your data">
@@ -158,7 +158,7 @@ export function PrivacyScreen() {
           <li>Google: sign-in, only if you choose Continue with Google.</li>
           <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
           <li>Cloudflare: serves the website and keeps standard request logs.</li>
-          <li>Google Gemini and LlamaIndex: reading page text and AI coach answers, as above.</li>
+          <li>Google Gemini and LlamaIndex: reading page text and move explanations, as above.</li>
           <li>Our email provider, for account emails and the free-week reminder.</li>
           <li>
             Professional advisers (such as an accountant) and authorities, only where the law
@@ -221,7 +221,8 @@ export function TermsScreen() {
         <p>
           PlayChessBooks turns pages of chess books you own into lessons you can play through: it
           reads the diagrams, moves and notes, and lets you study them with Guess the move, the
-          engine, the AI coach and games against the computer.
+          engine, written move explanations and games against the computer. There is no chatbot: you
+          can't chat with an AI in the service.
         </p>
         <p>
           We work to keep it running well, but we can't promise it will always be available or free
@@ -278,19 +279,18 @@ export function TermsScreen() {
       <Section title="AI features">
         <ul>
           <li>
-            Page reading and the coach use AI models. Their output can be wrong: a misread move, a
-            wrong explanation. Check the board and the book, and treat the coach as a study aid, not
-            an authority.
+            Page reading and move explanations use AI models. There is no chatbot and no free-text
+            input to them: the app picks what is sent. Their output can be wrong: a misread move, a
+            wrong explanation. Check the board and the book, and treat explanations as a study aid,
+            not an authority.
           </li>
           <li>
-            You are responsible for what you send (pages you may use, questions about chess) and for
-            how you use the answers. The lessons made from your pages are yours to use for your own
-            study.
+            You are responsible for the pages you send (only ones you may use) and for how you use
+            the results. The lessons made from your pages are yours to use for your own study.
           </li>
           <li>
-            Don't use the coach for anything other than chess, or try to make it produce harmful,
-            illegal, hateful or misleading content, or get around its limits and instructions. We
-            may limit or turn off AI features for an account that does.
+            Don't try to get around the limits of AI features or make them produce anything other
+            than chess study content. We may limit or turn off AI features for an account that does.
           </li>
         </ul>
       </Section>

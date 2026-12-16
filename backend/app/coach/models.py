@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 CoachKind = Literal[
-    "why_move", "why_not_guess", "ask", "explain_text", "hint", "summary", "plan", "review"
+    "why_move", "why_not_guess", "position", "explain_text", "hint", "summary", "plan", "review"
 ]
 PositionId = Field(pattern=r"^[a-z0-9_-]{1,16}$")
 
@@ -41,12 +41,11 @@ class MoveIn(Camel):
     uci: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 
 
-class Turn(Camel):
-    role: Literal["user", "coach"]
-    text: str = Field(max_length=2000)
-
-
 class CoachRequest(Camel):
+    """What the app asks about. There is no free text from the user: the coach only explains
+    moves and positions the app picks, so it can't be used as a chatbot. Unknown fields
+    (such as an old client's typed question) are ignored."""
+
     kind: CoachKind
     positions: list[PositionIn] = Field(min_length=1, max_length=12)
     focus: str = Field(default="", max_length=16)
@@ -55,8 +54,6 @@ class CoachRequest(Camel):
     book_move: MoveIn | None = None
     book_text: list[str] = Field(default=[], max_length=8)
     lesson_text: str | None = Field(default=None, max_length=20_000)
-    question: str | None = Field(default=None, max_length=500)
-    history: list[Turn] = Field(default=[], max_length=10)
     missed: list[str] = Field(default=[], max_length=30)
     side: Literal["w", "b"] | None = None
 

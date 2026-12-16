@@ -9,14 +9,13 @@ import {
   type CoachKind,
   type CoachReply,
   type CoachRequest,
-  type CoachTurn,
 } from '../lib/coach'
 import { repo } from '../lib/repo'
 
 export const ENABLED_KEY = 'coach:enabled'
 export const MISS_TIPS_KEY = 'coach:missTips'
 
-/** One turn of a conversation: the user's question, or the coach's answer. */
+/** One turn of the coach panel: the button the user pressed, or the coach's answer. */
 export interface Turn {
   role: 'user' | 'coach'
   text: string
@@ -49,7 +48,7 @@ export interface CoachState {
   threads: Record<string, Turn[]>
   /** The thread waiting for an answer. */
   loading: string | null
-  /** Coach questions left today, from the last answer. */
+  /** Coach explanations left today, from the last answer. */
   remaining: number | null
   tips: Record<string, Tip>
 
@@ -76,21 +75,13 @@ export interface CoachState {
 /** The conversation for a position of a lesson. */
 export const threadKey = (lessonId: string, fen: string) => `${lessonId}|${fen}`
 
-/** An answer as plain text, for the chat history sent with the next question. */
+/** An answer as plain text. */
 export function replyText(reply: Pick<CoachReply, 'paragraphs'>): string {
   return reply.paragraphs
     .map((p) =>
       p.map((s) => (s.kind === 'text' ? s.text : s.moves.map((m) => m.san).join(' '))).join(''),
     )
     .join('\n')
-}
-
-/** The turns of a conversation as the server takes them: the last 10, text only. */
-export function historyOf(turns: Turn[]): CoachTurn[] {
-  return turns
-    .filter((t) => !t.error && t.text)
-    .slice(-10)
-    .map((t) => ({ role: t.role, text: t.text }))
 }
 
 const positionsOf = (req: CoachRequest) =>

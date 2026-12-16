@@ -59,7 +59,7 @@ class Services:
     billing_transport: httpx.AsyncBaseTransport | None = None
 
     def coach_budget_for(self, client: str, user: User) -> CoachBudget:
-        """Where coach questions are counted: like paid reads (budget_for)."""
+        """Where coach explanations are counted: like paid reads (budget_for)."""
         s = self.settings
         if (
             self.auth is not None

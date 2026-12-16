@@ -127,16 +127,8 @@ def parse_answer(text: str) -> list[str] | None:
 
 
 def conversation(req: CoachRequest, facts: Facts, max_chars: int) -> list[tuple[str, str]]:
-    """The turns to send: the earlier conversation (oldest dropped first) and the facts."""
-    user = build_user_message(req, facts, max_chars=max_chars - len(SYSTEM))
-    history = [("user" if t.role == "user" else "model", t.text) for t in req.history]
-    budget = max_chars - len(SYSTEM) - len(user)
-    while history and sum(len(t) for _, t in history) > budget:
-        history.pop(0)
-    # Gemini wants the conversation to start with the user.
-    while history and history[0][0] != "user":
-        history.pop(0)
-    return [*history, ("user", user)]
+    """The one turn to send: the facts and the task. There is no earlier conversation."""
+    return [("user", build_user_message(req, facts, max_chars=max_chars - len(SYSTEM)))]
 
 
 async def answer(

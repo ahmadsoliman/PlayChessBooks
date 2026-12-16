@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Coach panel under the book text in Study and Explore (docs/ai-coach.md): quick
-// questions about the move on the board, a box to ask anything about the position, and the
-// conversation for this position.
-import { useEffect, useRef, useState } from 'react'
-import { COACH_DISCLAIMER, COACH_LIMITS } from '../../lib/coach'
+// The Coach panel under the book text in Study and Explore (docs/ai-coach.md): buttons that
+// explain the move or position on the board, and the explanations for this position. There
+// is no text box: the coach is not a chat, it only explains what the app picks.
+import { useEffect, useRef } from 'react'
+import { COACH_DISCLAIMER } from '../../lib/coach'
 import { boardMove, moveBookText, panelRequest, showLine } from '../../lib/coachFacts'
 import { awaitingGuess, currentFen, useLesson } from '../../store/lessonStore'
-import { historyOf, threadKey, useCoach, type Turn } from '../../store/coachStore'
+import { threadKey, useCoach, type Turn } from '../../store/coachStore'
 import { CoachReply, CoachThinking } from './CoachReply'
 
 const chip =
@@ -23,7 +23,6 @@ export function CoachPanel() {
   const remaining = useCoach((c) => c.remaining)
   const ask = useCoach((c) => c.ask)
   const setOpen = useCoach((c) => c.setOpen)
-  const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -35,14 +34,6 @@ export function CoachPanel() {
   const guessing = awaitingGuess(s)
   const hasText = !!moveBookText(s)
   const facts = () => useLesson.getState()
-
-  const send = (question: string) => {
-    const q = question.trim().slice(0, COACH_LIMITS.question)
-    if (!q) return
-    setText('')
-    const history = historyOf(useCoach.getState().threads[key] ?? [])
-    void ask(key, { text: q, kind: 'ask' }, () => panelRequest(facts(), 'ask', q, history))
-  }
 
   return (
     <section
@@ -56,7 +47,7 @@ export function CoachPanel() {
         </h2>
         {remaining !== null && (
           <span className="text-xs text-ink-faint" data-testid="coach-remaining">
-            {remaining} {remaining === 1 ? 'question' : 'questions'} left today
+            {remaining} {remaining === 1 ? 'explanation' : 'explanations'} left today
           </span>
         )}
         <button
@@ -83,8 +74,16 @@ export function CoachPanel() {
               Why {b.move.san}?
             </button>
           ) : (
-            <button className={chip} disabled={busy} onClick={() => send("What's the plan here?")}>
-              What's the plan here?
+            <button
+              className={chip}
+              disabled={busy}
+              onClick={() =>
+                void ask(key, { text: 'Explain this position', kind: 'position' }, () =>
+                  panelRequest(facts(), 'position'),
+                )
+              }
+            >
+              Explain this position
             </button>
           )}
           {hasText && (
@@ -114,29 +113,6 @@ export function CoachPanel() {
           <div ref={end} />
         </div>
       </div>
-      <form
-        className="flex items-center gap-2 border-t border-line-soft px-3 py-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          send(text)
-        }}
-      >
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={COACH_LIMITS.question}
-          placeholder="Ask about this position, e.g. what about ...g5?"
-          aria-label="Ask the coach"
-          className="min-w-0 flex-1 rounded-full border border-line bg-surface px-3 py-1.5 text-sm"
-        />
-        <button
-          type="submit"
-          disabled={busy || !text.trim()}
-          className="rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
-        >
-          Ask
-        </button>
-      </form>
       <p className="px-4 pb-2 text-[0.7rem] text-ink-faint">{COACH_DISCLAIMER}</p>
     </section>
   )

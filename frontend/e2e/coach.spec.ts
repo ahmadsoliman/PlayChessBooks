@@ -10,7 +10,7 @@ function reply(kind: string) {
     why_move: 'The king heads for the pawns: after ',
     why_not_guess: 'This lets White’s king in: ',
     hint: 'Think about where your king is needed most.',
-    ask: 'White keeps the opposition with ',
+    position: 'White keeps the opposition with ',
   }
   return {
     paragraphs: [
@@ -76,14 +76,11 @@ test('the coach explains the move on the board', async ({ page }) => {
   await panel.getByRole('button', { name: 'Why Ke7?' }).click()
   await expect(panel.getByTestId('coach-reply')).toContainText('The king heads for the pawns')
   await expect(panel.getByTestId('coach-line')).toContainText('Kg5')
-  await expect(panel.getByTestId('coach-remaining')).toHaveText('37 questions left today')
+  await expect(panel.getByTestId('coach-remaining')).toHaveText('37 explanations left today')
   expect(asked).toEqual(['why_move'])
 
-  await panel.getByLabel('Ask the coach').fill('What about Kg5?')
-  await panel.getByRole('button', { name: 'Ask', exact: true }).click()
-  await expect(panel.getByText('What about Kg5?')).toBeVisible()
-  await expect(panel.getByTestId('coach-reply')).toHaveCount(2)
-  expect(asked).toEqual(['why_move', 'ask'])
+  // The coach is not a chat: there is nowhere to type to it.
+  await expect(panel.getByRole('textbox')).toHaveCount(0)
 
   await panel.getByRole('button', { name: 'Close the coach' }).click()
   await expect(panel).toBeHidden()

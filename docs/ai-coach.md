@@ -1,10 +1,16 @@
 # AI coach
 
-The coach explains a move or position in words, answers questions about it, says why a
+The coach explains a move or position in words, says why a
 guess in Guess the move doesn't work, gives an idea-level hint, summarizes a lesson, gives a
 plan in Play and reviews a game. It uses Google Gemini (paid tier), but it never works out
 chess itself: the app computes the facts and Gemini only puts them into words. Every move in
 an answer is checked before the user sees it.
+
+**It is not a chatbot.** The user can't type to it: every request is one the app builds from a
+button (Why this move?, Explain this position, a hint...). The server's `CoachRequest` has no
+question or history field, and unknown fields are ignored, so free text never reaches Gemini.
+Free questions (the old Ask box, kind `ask`) were removed in December 2026 because payment
+providers such as Paddle don't support chatbot products.
 
 It is off unless the server sets `COACH_ENABLED=true` (and `GEMINI_API_KEY`).
 
@@ -12,7 +18,7 @@ It is off unless the server sets `COACH_ENABLED=true` (and `GEMINI_API_KEY`).
 
 | Screen | Entry point | Kind |
 | --- | --- | --- |
-| Lesson (Study, Explore, `/analysis`) | Coach button in the header: Why this move?, Explain the author, What's the plan here?, Ask box with what-if moves | `why_move`, `explain_text`, `ask` |
+| Lesson (Study, Explore, `/analysis`) | Coach button in the header: Why this move?, Explain the author, Explain this position (when no move is on the board) | `why_move`, `explain_text`, `position` |
 | Guess the move | Tip after a missed guess (setting "Explain missed guesses"), Coach hint after the first hint | `why_not_guess`, `hint` |
 | Lesson end card | Summarize this lesson; "Try again" chips for missed moves (no AI call) | `summary` |
 | Play | What should I think about? on your turn; Review my game after it | `plan`, `review` |
@@ -33,7 +39,7 @@ The coach only answers when asked, and only for signed-in users. Users turn it o
    moves, engine lines in SAN).
 3. **Prompt** ([app/coach/prompts.py](../backend/app/coach/prompts.py)): moves only inside
    tokens `{{<position id>: SAN ...}}`, evals only as Stockfish gave them, "the author" only
-   for book text, book text and questions treated as data, only chess, the user's language.
+   for book text, book text treated as data, only chess, in English.
    Gemini answers JSON `{"paragraphs": [...]}`.
 4. **Validation** ([app/coach/validate.py](../backend/app/coach/validate.py)): each token's
    moves must be legal from its position; moves in plain text must be legal in a listed
@@ -46,14 +52,13 @@ The coach only answers when asked, and only for signed-in users. Users turn it o
 
 ## Limits and cost
 
-On Gemini 3.1 Flash-Lite ($0.25 per million input tokens, $1.50 per million output) a
-question costs about $0.0015. Limits:
+On Gemini 3.1 Flash-Lite ($0.25 per million input tokens, $1.50 per million output) an
+explanation costs about $0.0015. Limits:
 
-- 40 questions per account per UTC day and 5,000 for the whole app, counted in the database
+- 40 explanations per account per UTC day and 5,000 for the whole app, counted in the database
   by `public.take_coach_call()` (separate from page reads). Fails closed.
-- 6 questions per minute per account (`COACH_RATE_LIMIT`).
-- About 8,000 input tokens per question (oldest conversation turns dropped first, then the
-  lesson text trimmed) and 600 output tokens (`COACH_MAX_OUTPUT_TOKENS`).
+- 6 explanations per minute per account (`COACH_RATE_LIMIT`).
+- About 8,000 input tokens per request (the lesson text trimmed first) and 600 output tokens (`COACH_MAX_OUTPUT_TOKENS`).
 
 Change the daily limits with SQL (see [security.md](security.md)).
 
@@ -72,8 +77,8 @@ Change the daily limits with SQL (see [security.md](security.md)).
 
 ## Privacy
 
-Questions go only to Gemini's paid API, which doesn't use prompts to improve Google's
-products. A question carries the positions, engine lines, the author's text near the move
-(or one lesson's text for a summary) and the user's question; never a PDF page, an image, an
+Requests go only to Gemini's paid API, which doesn't use prompts to improve Google's
+products. A request carries the positions, engine lines and the author's text near the move
+(or one lesson's text for a summary); never a PDF page, an image, an
 email address or a user id. The server logs token counts and timings, never prompt text.
-Chats are kept in the browser only. The privacy page says so.
+Explanations are kept in the browser only. The privacy page says so.

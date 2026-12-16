@@ -15,6 +15,11 @@ export function AboutScreen() {
             author's lines move by move, explore your own ideas and play the position against the
             computer.
           </p>
+          <p className="mt-2">
+            There is no chatbot: you can't chat with an AI or type questions to one. An AI model
+            reads the moves printed on your pages, and can write a short explanation of a move or
+            position, based on the chess engine's analysis, when you press a button.
+          </p>
         </section>
         <section>
           <h2 className="font-book text-xl font-semibold">Privacy</h2>

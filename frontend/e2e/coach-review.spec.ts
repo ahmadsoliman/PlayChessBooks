@@ -66,7 +66,7 @@ test('the end card summarizes the lesson and offers the missed moves again', asy
   const answer = page.getByTestId('coach-summary')
   await expect(answer.getByTestId('coach-reply')).toContainText('The king walks to the pawns')
   await expect(answer.getByTestId('coach-line')).toContainText('Kd6')
-  await expect(answer).toContainText('39 questions left today')
+  await expect(answer).toContainText('39 explanations left today')
   expect(seen[0].kind).toBe('summary')
   expect(String(seen[0].lessonText)).toMatch(/\d+\.{1,3} \S/)
   expect((seen[0].missed as string[]).length).toBe(count)

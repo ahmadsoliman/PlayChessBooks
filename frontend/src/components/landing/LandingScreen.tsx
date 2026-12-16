@@ -14,7 +14,6 @@ const BookDemo = lazy(() => demos().then((m) => ({ default: m.BookDemo })))
 const StudyDemo = lazy(() => demos().then((m) => ({ default: m.StudyDemo })))
 const PlayDemo = lazy(() => demos().then((m) => ({ default: m.PlayDemo })))
 const EditorDemo = lazy(() => demos().then((m) => ({ default: m.EditorDemo })))
-const CoachDemo = lazy(() => demos().then((m) => ({ default: m.CoachDemo })))
 const FamousGameDemo = lazy(() => demos().then((m) => ({ default: m.FamousGameDemo })))
 const DEMO_SPACE = <div className="mx-auto aspect-square w-full max-w-[19rem]" />
 
@@ -95,7 +94,7 @@ export function LandingScreen() {
             <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-ink-soft">
               Open your chess book as a PDF, or photograph a page. PlayChessBooks turns its diagrams
               and moves into lessons on a real board: step through the variations, guess the book’s
-              moves, ask the AI coach why, and play the position out against the computer.
+              moves, and play the position out against the computer.
             </p>
             {freeWeek ? (
               <>
@@ -207,19 +206,7 @@ export function LandingScreen() {
           </p>
         </Feature>
 
-        <Feature title="Ask the AI coach why" demo={<CoachDemo />} flip>
-          <p>
-            Stuck on a move? Ask the coach why the book played it, what the author means, or what
-            the plan is, in your own words and your own language.
-          </p>
-          <p>
-            It explains a missed guess without giving the answer away, sums up a lesson when you
-            finish, and reviews your games against the computer. Its answers are built on
-            Stockfish’s analysis, and every move it names is checked before you see it.
-          </p>
-        </Feature>
-
-        <Feature title="Play it out against the computer" demo={<PlayDemo />}>
+        <Feature title="Play it out against the computer" demo={<PlayDemo />} flip>
           <p>
             Take any position from the lesson and play it against Stockfish, with either side and at
             the strength you choose. It runs in your browser.
@@ -235,7 +222,7 @@ export function LandingScreen() {
           </p>
         </Feature>
 
-        <Feature title="Set up any position" demo={<EditorDemo />} flip>
+        <Feature title="Set up any position" demo={<EditorDemo />}>
           <p>
             No book page at hand? Place the pieces yourself, paste a FEN, or upload a photo of just
             a board.
@@ -246,7 +233,7 @@ export function LandingScreen() {
           </p>
         </Feature>
 
-        <Feature title="Start with a famous game" demo={<FamousGameDemo />}>
+        <Feature title="Start with a famous game" demo={<FamousGameDemo />} flip>
           <p>
             No book yet? Play through a classic like Morphy’s Opera Game or the Immortal Game,
             guessing each move, with our notes on what makes it work. No account needed.
@@ -327,8 +314,8 @@ export function LandingScreen() {
                 Try every feature free for a week.
               </h2>
               <p className="mt-3 max-w-prose leading-relaxed text-ink-soft">
-                Read your PDFs and photos into lessons, study with Guess the move, ask the coach,
-                and play positions out against the engine. {PRICE_LINE}
+                Read your PDFs and photos into lessons, study with Guess the move, and play
+                positions out against the engine. {PRICE_LINE}
               </p>
             </div>
             <Link to={freeWeek} className={`${PRIMARY} justify-self-start md:justify-self-end`}>
@@ -344,6 +331,10 @@ export function LandingScreen() {
               Your lessons and books are saved in your own account, and only you can open them.
               Photos are read once and deleted straight away. Back up your library to a file, or
               delete your account, whenever you like.
+            </p>
+            <p className="mt-4 max-w-prose leading-relaxed text-ink-soft">
+              There is no chatbot: you can’t chat with an AI in PlayChessBooks. It’s a board and a
+              chess engine for the books you own.
             </p>
           </div>
           <div>
