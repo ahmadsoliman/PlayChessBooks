@@ -51,6 +51,9 @@ function pagesHeaders(csp: string): Plugin {
       'Permissions-Policy: camera=(self), microphone=(), geolocation=()',
     ],
     '/assets/*': ['Cache-Control: public, max-age=31536000, immutable'],
+    // The workers.dev address and pull request previews show the same site: only the site's own
+    // domain should be in search results.
+    'https://:worker.:account.workers.dev/*': ['X-Robots-Tag: noindex'],
     ...Object.fromEntries(
       ['/', '/index.html', '/sw.js', '/registerSW.js', '/manifest.webmanifest'].map((p) => [
         p,

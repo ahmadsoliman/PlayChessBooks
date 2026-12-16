@@ -2,24 +2,65 @@
 // Build-time entry (vite.prerender.config.ts, scripts/prerender.mjs): renders each public
 // content page to HTML, so search engines and link previews see real text and the page shows
 // before the app's code loads. The app replaces it once it starts (ContentShell).
+import type { ComponentType } from 'react'
 import { renderToString } from 'react-dom/server'
+import { AboutScreen } from './components/AboutScreen'
+import { PricingScreen } from './components/billing/PricingScreen'
 import { ContentPage } from './components/content/ContentRoutes'
+import { LandingScreen } from './components/landing/LandingScreen'
+import { PrivacyScreen, RefundScreen, TermsScreen } from './components/LegalScreen'
 import { BOOKS } from './content/books'
 import { gameFens, START_FEN as START } from './content/gameLesson'
 import { GAMES, gameBySlug } from './content/games'
 import { allContentMeta, type PageMeta } from './content/meta'
 import { OPENINGS } from './content/openings'
+import { contentData, homeData } from './content/structuredData'
+import { BILLING_ENABLED } from './lib/billing'
+import { SITE_PAGES, type SitePageName } from './lib/pageMeta'
 import { parseRoute } from './lib/router'
 
 export interface Prerendered extends PageMeta {
+  /** The page's body; empty when the app draws it (the sample lesson). */
   html: string
+  /** schema.org JSON-LD objects for the page's <head>. */
+  jsonLd: Record<string, unknown>[]
+  /** Open Graph type. */
+  ogType: 'website' | 'article'
 }
 
-export function prerender(): Prerendered[] {
-  return allContentMeta().map((meta) => ({
-    ...meta,
-    html: renderToString(<ContentPage route={parseRoute(meta.path)} />),
-  }))
+/** The app's own public screens, drawn as a visitor who isn't signed in sees them. */
+const SCREENS: Record<SitePageName, ComponentType | null> = {
+  home: LandingScreen,
+  pricing: PricingScreen,
+  about: AboutScreen,
+  sample: null,
+  privacy: PrivacyScreen,
+  terms: TermsScreen,
+  refunds: RefundScreen,
+}
+
+/** Every public page, rendered to HTML. `site` makes the structured data's links absolute. */
+export function prerender(site: string): Prerendered[] {
+  const own = (Object.keys(SCREENS) as SitePageName[]).map((name) => {
+    const Screen = SCREENS[name]
+    return {
+      ...SITE_PAGES[name],
+      image: '/og-image.png',
+      html: Screen ? renderToString(<Screen />) : '',
+      jsonLd: name === 'home' ? homeData(site, BILLING_ENABLED) : [],
+      ogType: 'website' as const,
+    }
+  })
+  const content = allContentMeta().map((meta) => {
+    const slug = meta.path.split('/')[2]
+    return {
+      ...meta,
+      html: renderToString(<ContentPage route={parseRoute(meta.path)} />),
+      jsonLd: contentData(site, meta.path, meta.title),
+      ogType: slug ? ('article' as const) : ('website' as const),
+    }
+  })
+  return [...own, ...content]
 }
 
 /** What each link-preview picture shows (scripts/share-images.mjs). */

@@ -57,7 +57,7 @@ export function GameCard({ game }: { game: FamousGame }) {
 
 export function GamesIndexPage() {
   return (
-    <ContentShell title={INDEX_META.games.title}>
+    <ContentShell head={INDEX_META.games}>
       <Title
         trail={[
           ['/', 'Home'],
@@ -84,7 +84,7 @@ export function GamePage({ slug }: { slug: string }) {
   const plies = game.moves.split(' ')
   const keyLabel = `After ${Math.ceil(game.keyPly / 2)}${game.keyPly % 2 ? '.' : '...'} ${plies[game.keyPly - 1]}`
   return (
-    <ContentShell title={gameMeta(game.slug)!.title}>
+    <ContentShell head={gameMeta(game.slug)!}>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div>
           <Title
@@ -151,7 +151,7 @@ export function GamePage({ slug }: { slug: string }) {
 
 export function OpeningsIndexPage() {
   return (
-    <ContentShell title={INDEX_META.openings.title}>
+    <ContentShell head={INDEX_META.openings}>
       <Title
         trail={[
           ['/', 'Home'],
@@ -184,7 +184,7 @@ export function OpeningPage({ slug }: { slug: string }) {
   if (!o) return <Missing what="opening" back="/openings" />
   const game = gameBySlug(o.game)
   return (
-    <ContentShell title={openingMeta(o.slug)!.title}>
+    <ContentShell head={openingMeta(o.slug)!}>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div>
           <Title
@@ -243,7 +243,7 @@ export function BookCard({ book }: { book: Book }) {
 
 export function BooksIndexPage() {
   return (
-    <ContentShell title={INDEX_META.books.title}>
+    <ContentShell head={INDEX_META.books}>
       <Title
         trail={[
           ['/', 'Home'],
@@ -277,7 +277,7 @@ export function BookPage({ slug }: { slug: string }) {
   if (!book) return <Missing what="book" back="/chess-books" />
   const game = gameBySlug(book.game)
   return (
-    <ContentShell title={bookMeta(book.slug)!.title}>
+    <ContentShell head={bookMeta(book.slug)!}>
       <Title
         trail={[
           ['/', 'Home'],
@@ -329,7 +329,7 @@ export function BestBooksPage({ slug }: { slug: string }) {
   const list: BookList | null = BOOK_LISTS.find((l) => l.slug === slug) ?? null
   if (!list) return <Missing what="list" back="/chess-books" />
   return (
-    <ContentShell title={listMeta(list.slug)!.title}>
+    <ContentShell head={listMeta(list.slug)!}>
       <Title
         trail={[
           ['/', 'Home'],
@@ -366,7 +366,7 @@ export function BestBooksPage({ slug }: { slug: string }) {
 
 function Missing({ what, back }: { what: string; back: string }) {
   return (
-    <ContentShell title="Not found | PlayChessBooks">
+    <ContentShell head={{ title: 'Not found | PlayChessBooks', noindex: true }}>
       <p className="text-lg">We couldn’t find that {what}.</p>
       <Link to={back} className="mt-4 inline-block text-link underline">
         See them all

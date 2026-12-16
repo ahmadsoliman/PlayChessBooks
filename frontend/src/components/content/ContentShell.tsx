@@ -4,6 +4,7 @@
 // the browser while rendering: the header comes from HeaderSlot (the app's TopBar in the
 // browser, a plain header in the build).
 import { useContext, useEffect, type ReactNode } from 'react'
+import { setHead, type Head } from '../../lib/head'
 import { Link } from '../TopBar'
 import { HeaderSlot } from './headerSlot'
 
@@ -98,12 +99,13 @@ function dropPrerendered() {
   document.getElementById('prerendered')?.remove()
 }
 
-export function ContentShell({ title, children }: { title: string; children: ReactNode }) {
+export function ContentShell({ head, children }: { head: Head; children: ReactNode }) {
   const header = useContext(HeaderSlot) ?? <StaticHeader />
-  // In the app, keep the tab title in step when moving between pages.
+  // In the app, keep the title, description and canonical link in step when moving between pages.
+  const { title, description, path, noindex } = head
   useEffect(() => {
-    document.title = title
-  }, [title])
+    setHead({ title, description, path, noindex })
+  }, [title, description, path, noindex])
   // The build's static copy of this page stays on screen until this one is ready.
   useEffect(dropPrerendered, [])
   return (

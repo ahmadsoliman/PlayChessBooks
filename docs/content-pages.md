@@ -28,15 +28,33 @@ then run `npm run share-images` and commit the new picture.
 `npm run build` ends with `npm run prerender`:
 
 1. `vite.prerender.config.ts` builds `src/prerender.tsx` for Node (into `build/prerender/`).
-2. `scripts/prerender.mjs` renders each page in `src/content/meta.ts` to HTML and writes
-   `dist/<path>.html` with its title, description, canonical URL and Open Graph / Twitter tags,
-   plus `dist/sitemap.xml` and `dist/robots.txt`. Set `SITE_URL` to build for another domain
-   (default `https://playchessbooks.site`).
+2. `scripts/prerender.mjs` renders every public page to HTML: the content pages in
+   `src/content/meta.ts` and the app's own public screens in `src/lib/pageMeta.ts` (landing,
+   pricing, about, privacy, terms, refunds; the sample lesson gets its head only). Each file has
+   its title, description, canonical URL, Open Graph / Twitter tags and schema.org JSON-LD
+   (`src/content/structuredData.ts`). It also writes `dist/sitemap.xml` and `dist/robots.txt`.
+   Set `SITE_URL` to build for another domain (default `https://playchessbooks.site`).
 
 Cloudflare static assets serve `dist/games/opera-game.html` for `/games/opera-game`, so search
 engines and link previews get the full text without JavaScript. The page sits in
-`<div id="prerendered">` above the empty app root; once the app has loaded, it shows the same
-page and removes the copy (and removes it after 4 seconds in any case).
+`<div id="prerendered" data-path="…">` above the empty app root; once the app shows its own
+screen, it removes the copy (and removes it after 4 seconds in any case).
+
+The landing page is written into `dist/index.html`, which Cloudflare also serves for every
+address it has no file for (`/library`, `/lesson/…`). `public/prerender-guard.js` runs right
+after the copy and removes it when the address isn't the page's own, so app screens never flash
+the landing page. The empty shell from `vite build` is kept in `build/shell.html` so the
+prerender step can run again without a new build.
+
+## Search engines
+
+- In the app, `src/lib/head.ts` keeps the title, description, canonical link and robots rule in
+  step with the screen (`routeHead` in `src/lib/pageMeta.ts`; content pages set theirs in
+  `ContentShell`). Screens that need an account, sign-in pages and unknown addresses get
+  `noindex`; `/games/<slug>/play` points its canonical link at the game page.
+- `dist/_headers` sends `X-Robots-Tag: noindex` on every `*.workers.dev` address (the old
+  address and pull request previews), so only playchessbooks.site is listed.
+- Search Console and Bing Webmaster Tools steps: `docs/seo.md`.
 
 ## Share pictures
 
