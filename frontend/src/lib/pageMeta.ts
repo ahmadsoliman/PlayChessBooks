@@ -26,7 +26,7 @@ export const SITE_PAGES = {
     path: '/pricing',
     title: 'Pricing: one plan, every book you own | PlayChessBooks',
     description:
-      'One plan with every feature: read your chess book PDFs and photos into lessons, Guess the move, the AI coach and Stockfish. Try it free for a week.',
+      'One plan with every feature: read your chess book PDFs and photos into lessons, Guess the move and Stockfish. Try it free for a week.',
   },
   about: {
     path: '/about',

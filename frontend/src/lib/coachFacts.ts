@@ -5,13 +5,11 @@
 import {
   analyse,
   blocksToText,
-  movesInQuestion,
   type CoachKind,
   type CoachLineMove,
   type CoachMove,
   type CoachPosition,
   type CoachRequest,
-  type CoachTurn,
 } from './coach'
 import { moveNumberOf, playSan, turnOf } from './position'
 import { node, parentOf } from './tree'
@@ -99,36 +97,19 @@ async function around(
   return { positions: [before, after], focus: 'after', move: { from: 'before', uci: b.move.uci } }
 }
 
-/** "Why this move?", "Explain the author" and questions typed in the Ask box. */
+/** The coach panel's buttons: "Why this move?", "Explain this position", "Explain the author".
+ * There is no free-text question: the coach only explains what the app picks. */
 export async function panelRequest(
   s: State,
-  kind: Extract<CoachKind, 'why_move' | 'explain_text' | 'ask'>,
-  question?: string,
-  history?: CoachTurn[],
+  kind: Extract<CoachKind, 'why_move' | 'explain_text' | 'position'>,
 ): Promise<CoachRequest> {
   const b = boardMove(s)
   const facts = await around(b)
-  const req: CoachRequest = {
+  return {
     kind,
     ...facts,
     bookText: kind === 'explain_text' ? [moveBookText(s)] : seenBookText(s),
   }
-  if (kind === 'ask' && question) {
-    req.question = question
-    req.history = history
-    // "What about ...g5?": play the moves the question names and look at them too.
-    const named = movesInQuestion(b.fen, question).slice(0, 2)
-    for (const [i, m] of named.entries()) {
-      req.positions.push(
-        await position(
-          i ? `whatif${i + 1}` : 'whatif',
-          m.fen,
-          `after ${moveText(b.fen, m.san)} (asked about)`,
-        ),
-      )
-    }
-  }
-  return req
 }
 
 /** Why the user's guess isn't in the book. The book's move is still hidden: it isn't sent. */

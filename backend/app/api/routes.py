@@ -72,7 +72,7 @@ MAX_ITEMS = 5000
 MAX_ACTIVE_JOBS = 1  # queued or running reads per account
 # A lesson and up to 5 more parts (frontend MAX_PARTS = 6).
 MAX_CONTINUATIONS = 5
-# A coach question: 12 positions, 8 pieces of book text and a lesson's text at most.
+# A coach request: 12 positions, 8 pieces of book text and a lesson's text at most.
 MAX_COACH_BYTES = 96 * 1024
 
 
@@ -442,7 +442,7 @@ async def regions(
     )
 
 
-COACH_LIMIT_MESSAGE = "You've used today's coach questions. They reset at midnight UTC."
+COACH_LIMIT_MESSAGE = "You've used today's coach explanations. They reset at midnight UTC."
 
 
 @router.get("/coach", response_model=CoachStatus)
@@ -459,23 +459,23 @@ async def coach(
     services: Annotated[Services, Depends(get_services)],
     user: CurrentUser,
 ) -> CoachReply | JSONResponse:
-    """Explain a move or position, or answer a question about it, from the facts the app
-    computed; every move in the answer is checked (docs/ai-coach.md)."""
+    """Explain a move or position the app picked (no free text from the user), from the
+    facts the app computed; every move in the answer is checked (docs/ai-coach.md)."""
     model = services.coach()
     if model is None:
         return _error(503, "COACH_OFF", "The coach isn't available on this server.")
     body = await request.body()
     if len(body) > MAX_COACH_BYTES:
-        return _error(413, "BAD_REQUEST", "The question is too long.")
+        return _error(413, "BAD_REQUEST", "The request is too long.")
     try:
         req = CoachRequest.model_validate_json(body)
         facts = check_request(req)
     except (ValidationError, FactsError) as e:
-        message = str(e) if isinstance(e, FactsError) else "The question could not be read."
+        message = str(e) if isinstance(e, FactsError) else "The request could not be read."
         return _error(400, "BAD_REQUEST", message)
     client = _client_key(request, user, services.settings.trust_proxy_headers)
     if not services.coach_limiter.allow(client):
-        return _error(429, "COACH_BUSY", "One question at a time, please. Try again in a minute.")
+        return _error(429, "COACH_BUSY", "One at a time, please. Try again in a minute.")
     try:
         remaining = await services.coach_budget_for(client, user).take()
     except CoachBudgetError as e:

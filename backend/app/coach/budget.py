@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""How many coach questions an account has left today (docs/ai-coach.md, "Limits").
+"""How many coach explanations an account has left today (docs/ai-coach.md, "Limits").
 
 With accounts, `public.take_coach_call()` in Supabase counts per account and for the whole
 app per UTC day, so restarts don't reset the counts (like `take_paid_read`). Without
@@ -21,12 +21,12 @@ log = logging.getLogger(__name__)
 
 
 class CoachBudgetError(Exception):
-    """The count couldn't be checked: no question is asked (fail closed)."""
+    """The count couldn't be checked: nothing is asked (fail closed)."""
 
 
 class CoachBudget(Protocol):
     async def take(self) -> int | None:
-        """Count one question: the questions left today (None if unknown), or -1 when the
+        """Count one explanation: the ones left today (None if unknown), or -1 when the
         limit is reached. Raises CoachBudgetError when it can't be checked."""
         ...
 

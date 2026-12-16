@@ -27,7 +27,7 @@ export const PLAN_FEATURES: string[] = [
   'Turn photos and PDF pages of your chess books into lessons: up to 300 pages a month',
   'Keep up to 10 PDF books in your account',
   'Study with Guess the move, explore lines with the engine, play positions out against the computer',
-  'Ask the AI coach about a move: up to 40 questions a day',
+  'Written explanations of moves and positions, based on the engine’s analysis: up to 40 a day',
   'Your library on every device, and export it any time',
 ]
 

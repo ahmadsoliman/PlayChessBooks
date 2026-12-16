@@ -38,6 +38,10 @@ const FAQ: { q: string; a: ReactNode }[] = [
     a: 'Your own: photos of the pages, or a PDF you own. The app reads the moves, diagrams and the author’s notes into lessons that only you can see.',
   },
   {
+    q: 'Is there an AI chatbot?',
+    a: 'No. There is no chatbot, and you can’t chat with an AI or type questions to one. You study on a chess board with a chess engine. An AI model only reads the moves printed on your pages, and writes short explanations of a move or position when you press a button.',
+  },
+  {
     q: 'Can I get my money back?',
     a: (
       <>

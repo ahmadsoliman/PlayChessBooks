@@ -99,7 +99,7 @@ export function CoachCard({
           )}
           <p className="mt-2 text-xs text-ink-faint">
             {COACH_DISCLAIMER}
-            {state.reply.remaining != null && ` ${state.reply.remaining} questions left today.`}
+            {state.reply.remaining != null && ` ${state.reply.remaining} explanations left today.`}
           </p>
         </div>
       )}

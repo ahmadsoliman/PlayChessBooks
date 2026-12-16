@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { historyOf, replyText, threadKey, useCoach } from './coachStore'
+import { threadKey, useCoach } from './coachStore'
 import type { CoachReply, CoachRequest } from '../lib/coach'
 
 const reply: CoachReply = {
@@ -55,7 +55,9 @@ describe('coach store', () => {
   it('shows the server’s error in the conversation', async () => {
     mockFetch({ error: { code: 'COACH_LIMIT', message: 'No questions left today.' } }, 429)
     const key = threadKey('l1', 'fen2')
-    await useCoach.getState().ask(key, { text: 'Hi', kind: 'ask' }, async () => req)
+    await useCoach
+      .getState()
+      .ask(key, { text: 'Explain this position', kind: 'position' }, async () => req)
     const last = useCoach.getState().threads[key].at(-1)!
     expect(last.error).toBe(true)
     expect(last.text).toBe('No questions left today.')
@@ -78,18 +80,5 @@ describe('coach store', () => {
     useCoach.getState().setEnabled(false)
     expect(useCoach.getState().open).toBe(false)
     useCoach.getState().setEnabled(true)
-  })
-
-  it('sends text-only history', () => {
-    expect(
-      historyOf([
-        { role: 'user', text: 'a' },
-        { role: 'coach', text: 'oops', error: true },
-        { role: 'coach', text: replyText(reply), reply },
-      ]),
-    ).toEqual([
-      { role: 'user', text: 'a' },
-      { role: 'coach', text: 'The knight heads for Nd5.' },
-    ])
   })
 })
