@@ -95,7 +95,7 @@ export default defineConfig(({ mode }) => {
       // data). The API is never cached.
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+        includeAssets: ['favicon.svg', 'favicon.ico', 'icons/apple-touch-icon.png'],
         manifest: {
           name: 'PlayChessBooks',
           short_name: 'ChessBooks',
@@ -116,7 +116,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,webp,wasm}'],
           // The PDF viewer (pdf.js, its worker and decoders) loads only when a book is opened.
           // Stockfish (about 1.9 MB) is not precached either, so a first visit to the landing
           // page stays light; it is cached the first time a lesson starts the engine.
@@ -126,6 +126,7 @@ export default defineConfig(({ mode }) => {
             'assets/pdf*.mjs',
             'engine/**',
             'og-image.png',
+            'brand/logo-wordmark.webp',
           ],
           runtimeCaching: [
             {

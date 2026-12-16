@@ -35,7 +35,7 @@ export function Link({
   )
 }
 
-/** The knight mark and name, used in every header. */
+/** The open-book mark and name, used in every header. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link
@@ -45,7 +45,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
     >
       <span
         aria-hidden="true"
-        className="logo-knight h-8 w-8 rounded-lg bg-primary transition-transform duration-300 ease-[var(--ease-snap)] group-hover:-rotate-12"
+        className="logo-mark h-9 w-12 transition-transform duration-300 ease-[var(--ease-snap)] group-hover:-rotate-6"
       />
       <span className={compact ? 'hidden sm:inline' : ''}>PlayChessBooks</span>
     </Link>

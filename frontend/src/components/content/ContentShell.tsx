@@ -27,7 +27,7 @@ export function StaticHeader() {
           aria-label="PlayChessBooks home"
           className="inline-flex items-center gap-2 font-book text-lg font-semibold tracking-tight text-ink"
         >
-          <span aria-hidden="true" className="logo-knight h-8 w-8 rounded-lg bg-primary" />
+          <span aria-hidden="true" className="logo-mark h-9 w-12" />
           <span className="hidden sm:inline">PlayChessBooks</span>
         </Link>
         <nav className="ml-auto flex items-center gap-0.5" aria-label="Main">

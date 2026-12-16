@@ -385,7 +385,10 @@ export function LandingScreen() {
 
       <footer className="border-t border-rule">
         <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 py-6 text-sm text-ink-soft">
-          <span>PlayChessBooks, GPL-3.0</span>
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="logo-mark h-5 w-7" />
+            PlayChessBooks, GPL-3.0
+          </span>
           <Link to="/games" className="hover:text-ink">
             Famous games
           </Link>
