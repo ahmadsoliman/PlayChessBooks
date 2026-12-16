@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test'
 import { shareCards } from '../build/prerender/prerender.mjs'
 
 const OUT = 'public/share'
-const icon = `data:image/png;base64,${readFileSync('public/icons/icon-192.png').toString('base64')}`
+const icon = `data:image/webp;base64,${readFileSync('public/brand/logo-light.webp').toString('base64')}`
 const pieces = readFileSync(
   'node_modules/@lichess-org/chessground/assets/chessground.cburnett.css',
   'utf8',
@@ -46,7 +46,7 @@ body { width: 1200px; height: 630px; background: #eceff5; color: #17213b;
 h1 { margin-top: 20px; font-size: ${card.title.length > 28 ? 64 : 76}px; line-height: 1.02; letter-spacing: -.02em; }
 .sub { margin-top: 22px; font: 30px/1.35 system-ui, sans-serif; color: #4a5778; }
 .brand { margin-top: auto; font: 700 30px Georgia, serif; display: flex; align-items: center; gap: 14px; }
-.brand img { width: 44px; height: 44px; border-radius: 10px; }
+.brand img { width: 66px; height: 48px; object-fit: contain; }
 .board { width: 502px; height: 502px; display: grid; grid-template-columns: repeat(8, 1fr);
   border-radius: 18px; overflow: hidden; box-shadow: 0 18px 40px rgba(23,33,59,.18); }
 .board i { position: relative; } .l { background: #e7ebf3; } .d { background: #92a5c4; }

@@ -19,7 +19,8 @@
     "predev": "npm run copy:engine",
     "prebuild": "npm run copy:engine",
     "prerender": "vite build --config vite.prerender.config.ts --logLevel warn && node scripts/prerender.mjs",
-    "share-images": "node scripts/share-images.mjs"
+    "share-images": "node scripts/share-images.mjs",
+    "og-image": "node scripts/og-image.mjs"
   },
   "dependencies": {
     "@fontsource-variable/literata": "^5.3.1",
