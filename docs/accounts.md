@@ -72,6 +72,10 @@ In the project's dashboard (Authentication):
    sign-in screen offers them under *Email me a sign-in link instead*, for existing accounts only.
 3. **Sign In / Providers > Email:** keep *Confirm email* on. Keep *Allow anonymous sign-ins* off
    (the app and the backend refuse anonymous users anyway).
+   After an email sign-up the app shows `/check-email` (`components/CheckEmailScreen.tsx`):
+   where the link went, *send it again* (60 seconds apart, as Supabase allows), the reader's
+   webmail, and tips. Signing in before confirming leads there too. The resend uses the same
+   Turnstile check as sign-up when CAPTCHA protection is on.
 4. **Emails > SMTP:** Supabase's built-in email sender only sends a few emails an hour and is
    meant for testing. Before inviting people, set up your own SMTP server: steps for
    `playchessbooks.site` with Resend are under [Email from your domain](#email-from-your-domain).

@@ -64,6 +64,7 @@ const PRIVATE: Partial<Record<Route['name'], string>> = {
   login: 'Sign in',
   resetPassword: 'Reset your password',
   confirm: 'Signing in',
+  checkEmail: 'Confirm your email',
   library: 'Library',
   import: 'Upload a book page',
   review: 'Check the board',

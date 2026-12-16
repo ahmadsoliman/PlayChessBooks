@@ -40,6 +40,9 @@ const BoardRoute = lazy(() =>
 const AuthScreen = lazy(() =>
   import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen })),
 )
+const CheckEmailScreen = lazy(() =>
+  import('./components/CheckEmailScreen').then((m) => ({ default: m.CheckEmailScreen })),
+)
 const NewPasswordScreen = lazy(() =>
   import('./components/AuthScreen').then((m) => ({ default: m.NewPasswordScreen })),
 )
@@ -110,7 +113,9 @@ export default function App() {
     if (auth.status === 'signedOut')
       screen = <AuthScreen key="confirm" initial="magic" problem={resetLinkProblem()} />
     else screen = BLANK
-  } else if (route.name === 'login')
+  } else if (route.name === 'checkEmail')
+    screen = auth.status === 'loading' ? BLANK : <CheckEmailScreen />
+  else if (route.name === 'login')
     screen = signedIn ? BLANK : <AuthScreen initial={route.signUp ? 'signUp' : loginMode()} />
   // Screens that need an account wait for the saved session, then ask to sign in in place, so
   // the address (a lesson, a book page, a share link) opens once the user is in.
@@ -149,9 +154,12 @@ function PrerenderedDone() {
   return null
 }
 
-/** `/login?with=link` (linked from the emails) opens the sign-in-link form. */
-const loginMode = () =>
-  new URLSearchParams(window.location.search).get('with') === 'link' ? 'magic' : 'signIn'
+/** `/login?with=link` (linked from the emails) opens the sign-in-link form, `?with=forgot` the
+ * password reset. */
+function loginMode() {
+  const using = new URLSearchParams(window.location.search).get('with')
+  return using === 'link' ? 'magic' : using === 'forgot' ? 'forgot' : 'signIn'
+}
 
 function Screen({ route }: { route: Route }) {
   if (route.name === 'import') return <ImportScreen />
