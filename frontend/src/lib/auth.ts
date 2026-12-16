@@ -75,7 +75,8 @@ export function onAuthChange(fn: () => void): () => void {
 export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\'))
     return '/library'
-  if (/^\/(login|signup|auth\/confirm|reset-password)(\/|\?|$)/.test(next)) return '/library'
+  if (/^\/(login|signup|check-email|auth\/confirm|reset-password)(\/|\?|$)/.test(next))
+    return '/library'
   return next
 }
 
@@ -84,6 +85,8 @@ export const RESET_PATH = '/reset-password'
 /** Where the other account emails lead (sign-up, invitation, sign-in link, email change). Their
  * templates are in supabase/templates. */
 export const CONFIRM_PATH = '/auth/confirm'
+/** Where a new email account waits for its confirmation link (components/CheckEmailScreen). */
+export const CHECK_EMAIL_PATH = '/check-email'
 
 let linkProblem: string | null = null
 /** Why the reset link that opened the app didn't work, when it didn't. */
@@ -262,6 +265,10 @@ async function keepSignupSource(sb: SupabaseClient, source: SignupSource) {
 
 const FAKE_KEY = 'pcb-e2e-account'
 const FAKE_PROFILE = 'pcb-e2e-profile'
+/** Set by a test: sign-up then waits for an email link, like the real one. */
+const FAKE_CONFIRM = 'pcb-e2e-confirm-email'
+/** Set by a test: the addresses that already have a confirmed account. */
+const FAKE_EXISTING = 'pcb-e2e-existing'
 
 interface FakeProfile {
   name?: string | null
@@ -294,6 +301,13 @@ async function startFake(link: EmailLink | null = null) {
   set(email ? { status: 'signedIn', account: fakeAccount(email) } : { status: 'signedOut' })
 }
 
+/** Like supabase-js, a sign-in in another tab signs this one in too. */
+function followOtherTabs() {
+  window.addEventListener('storage', (e) => {
+    if (e.key === FAKE_KEY) void startFake()
+  })
+}
+
 function fakeSignIn(email: string): Promise<void> {
   localStorage.setItem(FAKE_KEY, email)
   return startFake()
@@ -307,7 +321,10 @@ const fakeRefresh = () => startFake()
 /** Restores the saved session (once). The app waits for it before showing a screen. */
 export function startAuth(): Promise<void> {
   started ??= (async () => {
-    if (authMode === 'fake') return startFake(readEmailLink())
+    if (authMode === 'fake') {
+      followOtherTabs()
+      return startFake(readEmailLink())
+    }
     if (authMode === 'unconfigured') return set({ status: 'signedOut' })
     try {
       await startSupabase()
@@ -318,12 +335,18 @@ export function startAuth(): Promise<void> {
   return started
 }
 
+/** Signing in to an account whose email isn't confirmed yet. */
+export const NOT_CONFIRMED = 'Please confirm your email first: open the link we sent you.'
+
 /** Supabase's messages, in the app's words where they're unclear. */
 function friendly(message: string): string {
   if (/invalid login credentials/i.test(message)) return 'That email and password don’t match.'
-  if (/email not confirmed/i.test(message))
-    return 'Please confirm your email first: open the link we sent you.'
+  if (/email not confirmed/i.test(message)) return NOT_CONFIRMED
   if (/already registered/i.test(message)) return 'There is already an account with this email.'
+  const wait = message.match(/after (\d+) seconds?/i)
+  if (wait) return `Please wait ${wait[1]} seconds, then try again.`
+  if (/rate limit/i.test(message))
+    return 'We’ve sent a lot of emails just now. Please wait a few minutes, then try again.'
   if (/captcha/i.test(message)) return 'Please complete the check above, then try again.'
   if (/provider is not enabled|unsupported provider/i.test(message))
     return 'Signing in with Google isn’t turned on yet. Please use your email for now.'
@@ -342,7 +365,10 @@ export async function signIn(
   password: string,
   captchaToken?: string,
 ): Promise<void> {
-  if (authMode === 'fake') return fakeSignIn(email)
+  if (authMode === 'fake') {
+    if (localStorage.getItem(FAKE_CONFIRM) === '1') throw new Error(NOT_CONFIRMED)
+    return fakeSignIn(email)
+  }
   const { error } = await supabase().auth.signInWithPassword({
     email,
     password,
@@ -351,15 +377,21 @@ export async function signIn(
   if (error) throw new Error(friendly(error.message))
 }
 
-/** Creates the account. Returns true when the user must confirm their email first. */
+/** What signing up led to: signed in at once, waiting for the email link, or (no email sent)
+ * the address already has a confirmed account. */
+export type SignUpResult = 'signedIn' | 'confirm' | 'existing'
+
+/** Creates the account. */
 export async function signUp(
   email: string,
   password: string,
   captchaToken?: string,
-): Promise<boolean> {
+): Promise<SignUpResult> {
   if (authMode === 'fake') {
+    if (JSON.parse(localStorage.getItem(FAKE_EXISTING) ?? '[]').includes(email)) return 'existing'
+    if (localStorage.getItem(FAKE_CONFIRM) === '1') return 'confirm'
     await fakeSignIn(email)
-    return false
+    return 'signedIn'
   }
   const { data, error } = await supabase().auth.signUp({
     email,
@@ -371,7 +403,32 @@ export async function signUp(
     },
   })
   if (error) throw new Error(friendly(error.message))
-  return !data.session
+  if (data.session) return 'signedIn'
+  // With "Confirm email" on, Supabase answers a sign-up for a confirmed address with a user that
+  // has no identities, and sends no email.
+  if (data.user && data.user.identities?.length === 0) return 'existing'
+  return 'confirm'
+}
+
+/** Sends the sign-up confirmation email again. Resolves to 'confirmed' when the address needs
+ * no confirming any more. */
+export async function resendConfirmation(
+  email: string,
+  captchaToken?: string,
+): Promise<'sent' | 'confirmed'> {
+  if (authMode === 'fake') {
+    return JSON.parse(localStorage.getItem(FAKE_EXISTING) ?? '[]').includes(email)
+      ? 'confirmed'
+      : 'sent'
+  }
+  const { error } = await supabase().auth.resend({
+    type: 'signup',
+    email,
+    options: { emailRedirectTo: `${window.location.origin}/library`, captchaToken },
+  })
+  if (error && /already (been )?confirmed/i.test(error.message)) return 'confirmed'
+  if (error) throw new Error(friendly(error.message))
+  return 'sent'
 }
 
 export async function sendPasswordReset(email: string, captchaToken?: string): Promise<void> {

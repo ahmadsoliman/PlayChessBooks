@@ -88,6 +88,7 @@ const PRIVATE = [
   '/analysis',
   '/shared-group',
   '/auth/',
+  '/check-email',
 ]
 writeFileSync(
   join(DIST, 'robots.txt'),

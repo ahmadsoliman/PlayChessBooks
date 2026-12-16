@@ -6,6 +6,8 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { navigate } from '../lib/router'
 import {
   authMode,
+  CHECK_EMAIL_PATH,
+  NOT_CONFIRMED,
   sendPasswordReset,
   sendSignInLink,
   setNewPassword,
@@ -16,6 +18,7 @@ import { Link, TopBar } from './TopBar'
 import { TURNSTILE_SITE_KEY } from '../lib/turnstile'
 import { Turnstile } from './Turnstile'
 import { GoogleButton, OrDivider } from './GoogleButton'
+import { clearPendingEmail, pendingEmail, rememberPendingEmail } from '../lib/checkEmail'
 
 type Mode = 'signIn' | 'signUp' | 'forgot' | 'magic'
 
@@ -27,11 +30,11 @@ function nextPath(): string {
   return pathname + search
 }
 
-const INPUT =
+export const INPUT =
   'w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-ink-faint focus:border-line-strong'
-const PRIMARY =
+export const PRIMARY =
   'w-full rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary shadow-lift hover:bg-primary-hover disabled:opacity-60'
-const TEXT_BUTTON = 'text-sm font-medium text-link underline-offset-2 hover:underline'
+export const TEXT_BUTTON = 'text-sm font-medium text-link underline-offset-2 hover:underline'
 const MIN_PASSWORD = 8
 
 const TITLES: Record<Mode, string> = {
@@ -41,11 +44,21 @@ const TITLES: Record<Mode, string> = {
   magic: 'Sign in with an email link',
 }
 
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+export function Shell({
+  title,
+  badge,
+  children,
+}: {
+  title: string
+  /** A picture above the title (the confirm-email page's envelope). */
+  badge?: ReactNode
+  children: ReactNode
+}) {
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
       <main className="mx-auto max-w-sm px-4 pt-10 pb-12 sm:px-5">
+        {badge}
         <h1 className="font-book text-3xl font-semibold tracking-tight">{title}</h1>
         {children}
       </main>
@@ -62,7 +75,8 @@ export function AuthScreen({
   problem?: string | null
 }) {
   const [mode, setMode] = useState<Mode>(initial)
-  const [email, setEmail] = useState('')
+  // Back from the confirm-email page: keep the address they used there.
+  const [email, setEmail] = useState(() => pendingEmail()?.email ?? '')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(problem)
@@ -104,16 +118,26 @@ export function AuthScreen({
     const token = captcha ?? undefined
     setBusy(true)
     try {
-      if (mode === 'signIn') await signIn(email.trim(), password, token)
-      else if (mode === 'signUp') {
-        const confirm = await signUp(email.trim(), password, token)
-        if (confirm) {
-          setNotice(
-            `We sent a link to ${email.trim()}. Open it to confirm your email, then sign in here.`,
-          )
-          setMode('signIn')
-          setPassword('')
+      if (mode === 'signIn') {
+        try {
+          await signIn(email.trim(), password, token)
+          clearPendingEmail()
+        } catch (err) {
+          // Not confirmed yet: the confirm-email page can send the link again.
+          if (err instanceof Error && err.message === NOT_CONFIRMED) {
+            rememberPendingEmail(email.trim(), null)
+            navigate(CHECK_EMAIL_PATH)
+            return
+          }
+          throw err
         }
+      } else if (mode === 'signUp') {
+        const result = await signUp(email.trim(), password, token)
+        if (result !== 'signedIn') {
+          if (result === 'existing') rememberPendingEmail(email.trim(), null, true)
+          else rememberPendingEmail(email.trim(), Date.now())
+          navigate(CHECK_EMAIL_PATH)
+        } else clearPendingEmail()
       } else if (mode === 'magic') {
         await sendSignInLink(email.trim(), token)
         setNotice(

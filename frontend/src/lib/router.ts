@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A tiny path router: / (landing), /library, /import, /import/review, /about, /board,
 // /book, /book/:id, /lesson/:id, /lesson/:id/review, /sample, /analysis, /play, /login, /signup,
-// /reset-password, /auth/confirm, /account, /pricing, /privacy, /terms, /refunds.
+// /check-email, /reset-password, /auth/confirm, /account, /pricing, /privacy, /terms, /refunds.
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -21,6 +21,8 @@ export type Route =
   | { name: 'login'; signUp: boolean }
   | { name: 'resetPassword' }
   | { name: 'confirm' }
+  /** "Confirm your email" after signing up (components/CheckEmailScreen). */
+  | { name: 'checkEmail' }
   | { name: 'account' }
   | { name: 'pricing' }
   // Public pages for new readers (src/content): famous games, openings, books, the quiz.
@@ -93,6 +95,7 @@ export function parseRoute(path: string): Route {
   if (path.startsWith('/signup')) return { name: 'login', signUp: true }
   if (/^\/reset-password\/?$/.test(path)) return { name: 'resetPassword' }
   if (/^\/auth\/confirm\/?$/.test(path)) return { name: 'confirm' }
+  if (/^\/check-email\/?$/.test(path)) return { name: 'checkEmail' }
   if (/^\/account\/?$/.test(path)) return { name: 'account' }
   if (/^\/pricing\/?$/.test(path)) return { name: 'pricing' }
   if (/^\/privacy\/?$/.test(path)) return { name: 'privacy' }
@@ -136,4 +139,5 @@ export const isPublic = (route: Route) =>
   route.name === 'login' ||
   route.name === 'resetPassword' ||
   route.name === 'confirm' ||
+  route.name === 'checkEmail' ||
   route.name === 'sample'

@@ -177,3 +177,93 @@ test('an email link that didn’t work offers a new sign-in link', async ({ page
   await expect(page.getByRole('alert')).toContainText('This link didn’t work.')
   await expect(page).toHaveURL(/\/auth\/confirm$/)
 })
+
+test.describe('confirm your email', () => {
+  // The stand-in sign-up waits for an email link, like Supabase with "Confirm email" on.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('pcb-e2e-confirm-email', '1'))
+  })
+
+  const signUp = async (page: import('@playwright/test').Page, email: string) => {
+    await page.goto('/signup')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill('long-enough-password')
+    await page.getByRole('button', { name: 'Create account' }).click()
+  }
+
+  test('sign-up shows where the link went, waits before resending, and keeps the address', async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await signUp(page, 'new.reader@gmail.com')
+    await expect(page).toHaveURL(/\/check-email$/)
+    await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible()
+    await expect(page.getByTestId('pending-email')).toHaveText('new.reader@gmail.com')
+    const gmail = page.getByRole('link', { name: 'Open Gmail' })
+    await expect(gmail).toHaveAttribute('href', /mail\.google\.com.*in%3Aanywhere/)
+    await expect(page.getByText(/Look in Spam or Junk/)).toBeVisible()
+
+    const resend = page.getByRole('button', { name: /Send the link again in \d+ s/ })
+    await expect(resend).toBeDisabled()
+    // A reload keeps the address and the wait.
+    await page.reload()
+    await expect(page.getByTestId('pending-email')).toHaveText('new.reader@gmail.com')
+    await expect(page.getByRole('button', { name: /Send the link again in \d+ s/ })).toBeDisabled()
+
+    await page.clock.runFor(61_000)
+    await page.getByRole('button', { name: 'Didn’t get it? Send it again' }).click()
+    await expect(page.getByText('We sent a new link.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Send the link again in \d+ s/ })).toBeDisabled()
+
+    // A typo: back to sign-up with the address filled in.
+    await page
+      .getByRole('button', { name: 'Wrong address? Sign up with a different email' })
+      .click()
+    await expect(page).toHaveURL(/\/signup$/)
+    await expect(page.getByLabel('Email')).toHaveValue('new.reader@gmail.com')
+  })
+
+  test('signing in before confirming leads to the same page', async ({ page }) => {
+    await page.goto('/login')
+    await page.getByLabel('Email').fill('reader@company.example')
+    await page.getByLabel('Password').fill('a-long-password')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(/\/check-email$/)
+    await expect(
+      page.getByText('Your account isn’t confirmed yet.', { exact: false }),
+    ).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(0)
+    // Nothing was sent from here yet, so it can be sent at once.
+    await expect(page.getByRole('button', { name: 'Send the link again' })).toBeEnabled()
+  })
+
+  test('an address with a confirmed account is told to sign in', async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('pcb-e2e-existing', JSON.stringify(['old@example.com'])),
+    )
+    await signUp(page, 'old@example.com')
+    await expect(page.getByRole('heading', { name: 'You already have an account' })).toBeVisible()
+    await page.getByRole('button', { name: 'Forgot your password?' }).click()
+    await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible()
+    await expect(page.getByLabel('Email')).toHaveValue('old@example.com')
+  })
+
+  test('opening the link in another tab confirms this one too', async ({ page, context }) => {
+    await signUp(page, 'tabs@example.com')
+    await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible()
+    const other = await context.newPage()
+    await other.goto('/about')
+    await other.evaluate(() => localStorage.setItem('pcb-e2e-account', 'tabs@example.com'))
+    await expect(page.getByRole('heading', { name: 'Your email is confirmed' })).toBeVisible()
+    await page.getByRole('button', { name: 'Open your library' }).click()
+    await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+  })
+
+  test('opened without an address, it asks for one', async ({ page }) => {
+    await page.goto('/check-email')
+    await page.getByLabel('Email').fill('me@yahoo.com')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByTestId('pending-email')).toHaveText('me@yahoo.com')
+    await expect(page.getByRole('link', { name: 'Open Yahoo Mail' })).toBeVisible()
+  })
+})
