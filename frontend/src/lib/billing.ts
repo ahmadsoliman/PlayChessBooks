@@ -15,8 +15,7 @@ export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === '1'
 export type Interval = 'month' | 'year'
 
 /** Prices in US dollars, tax included (Paddle tax mode "internal"). Paddle shows the reader's own
- * currency at checkout.
- * Keep in step with the prices in Paddle. */
+ * currency at checkout. Keep in step with deploy/paddle/plan.json. */
 export const PRICES: Record<Interval, number> = { month: 4.99, year: 39.99 }
 export const INTERVALS: Interval[] = ['year', 'month']
 export const TRIAL_DAYS = 7

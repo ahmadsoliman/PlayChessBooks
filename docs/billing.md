@@ -83,30 +83,44 @@ Both use the account's own token to read its row, then the Paddle API key.
 
 ### Setting up Paddle (sandbox first, then the same in live)
 
-1. Catalog: product "PlayChessBooks access" with two prices, US$4.99 monthly and US$39.99
-   yearly, each with a 7-day trial. Country prices go on each price ("Override price for
-   specific countries").
-2. Checkout settings: *Default payment link* `https://playchessbooks.site/pricing` (the page
-   opens `?_ptxn=` links), and the site's domain approved.
-3. Developer tools > Notifications: destination
-   `https://zozuecpvrtxhiucodnah.supabase.co/functions/v1/billing-webhook`, events
-   `subscription.*`, `transaction.completed`, `adjustment.*`. Put its secret in Supabase.
-4. Developer tools > Authentication: a client-side token (frontend) and an API key with
-   subscription and customer write access (Cloud Run):
+The plan lives in `deploy/paddle/plan.json`: product, the two prices with their free week, and
+the country prices (amounts include tax). `deploy/paddle/setup.py` makes a Paddle account match
+it, creating or updating by name, so it is safe to run again after changing the file:
 
-   ```sh
-   printf %s "$KEY" | gcloud secrets create paddle-api-key --data-file=- --project playchessbooks-20199
-   gcloud run services update playchessbooks-api --region europe-west1 \
-     --update-secrets PADDLE_API_KEY=paddle-api-key:latest --update-env-vars PADDLE_ENV=sandbox
-   ```
-5. Deploy the database function and the Edge Function before merging anything that needs
-   them (a merge deploys the backend):
+```sh
+PADDLE_API_KEY=... python3 deploy/paddle/setup.py --env sandbox \
+  --supabase-url https://zozuecpvrtxhiucodnah.supabase.co --dry-run   # then without --dry-run
+```
 
-   ```sh
-   supabase db push   # or apply 20261215120000_billing_webhook.sql
-   supabase functions deploy billing-webhook --no-verify-jwt
-   ```
-   `--no-verify-jwt`: Paddle sends no Supabase token; the signature is the check.
+It sets up the product and prices, the notification destination for `billing-webhook`
+(`subscription.*`, `transaction.completed`, `adjustment.*`) and a client-side token, then prints
+the IDs and the settings to copy. It never prints the webhook's secret key: copy that from
+Developer tools > Notifications (destination > Edit) into Supabase. The API key needs write
+access to products, prices, customers, subscriptions, transactions, notification settings and
+client tokens.
+
+By hand, in the dashboard (Paddle has no API for these): Checkout > Checkout settings, *Default
+payment link* `https://playchessbooks.site/pricing` (the page opens `?_ptxn=` links), and the
+site's domain approved.
+
+The API key also goes to Cloud Run (cancel and billing portal):
+
+```sh
+read -s KEY && printf %s "$KEY" | gcloud secrets versions add paddle-api-key --data-file=- \
+  --project playchessbooks-20199 && unset KEY   # "secrets create" the first time
+gcloud run services update playchessbooks-api --region europe-west1 \
+  --update-secrets PADDLE_API_KEY=paddle-api-key:latest --update-env-vars PADDLE_ENV=sandbox
+```
+
+Deploy the database function and the Edge Function before merging anything that needs them (a
+merge deploys the backend):
+
+```sh
+supabase db push   # or apply the billing migrations in the SQL editor
+supabase functions deploy billing-webhook --no-verify-jwt
+```
+
+`--no-verify-jwt`: Paddle sends no Supabase token; the signature is the check.
 
 Sandbox test card: 4242 4242 4242 4242, any future date, any CVC.
 
@@ -148,9 +162,28 @@ Test: `node --experimental-strip-types supabase/functions/trial-reminders/fill.t
 
 ## Launch
 
-1. Apply the migration (billing stays off, nothing changes for anyone).
-2. Build and test the webhook, checkout and screens against Paddle's sandbox.
-3. When everything is live, run once in the SQL editor:
+Billing stays off (`billing_enabled = 0`: everyone has access) until the last step.
+
+1. Live Paddle account verified, domain approved, default payment link set (as above).
+2. `setup.py --env production` with the live API key. Then, with the IDs it prints:
+   - Supabase Edge Function secrets: `PADDLE_WEBHOOK_SECRET` = `<live key>,<sandbox key>` (the
+     webhook accepts either while both destinations exist), `PADDLE_API_KEY` = live key,
+     `PADDLE_ENV=production` (the trial reminder shows the real first charge).
+   - Cloud Run: new version of `paddle-api-key` with the live key, `PADDLE_ENV=production`, and
+     `PADDLE_ENV: production` in `deploy/cloudrun.env.yaml`.
+   - Cloudflare build variables: `VITE_PADDLE_ENV=production`, the live client token and price
+     IDs; rebuild.
+3. Leave the sandbox: in the sandbox, cancel the test subscriptions and deactivate the
+   notification destination, set `PADDLE_WEBHOOK_SECRET` to the live key alone, then clear the
+   test rows (SQL editor):
+
+   ```sql
+   delete from public.subscriptions;      -- only sandbox test rows exist before launch
+   delete from private.billing_events;
+   ```
+4. Buy once with a real card, check the row (`trialing`), cancel, and refund it in Paddle if it
+   was charged.
+5. Run once:
 
    ```sql
    select private.launch_billing();
