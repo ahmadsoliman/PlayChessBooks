@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **CI:** every third-party GitHub Action is pinned to a commit SHA (audit S9), including the
+  Google Cloud auth step in `deploy-backend.yml`. Dependabot keeps the SHAs current.
 - **Board reading:** the chessimg2pos board model (MIT) replaces ChessQ, whose license allowed
   non-commercial use only. Same result on the 33 real diagrams we test with, steadier on blurry,
   low-resolution and photographed diagrams (docs/benchmarks/board-reading.md). It downloads

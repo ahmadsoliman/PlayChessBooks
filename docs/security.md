@@ -22,6 +22,7 @@ finding (S1 to S14).
 | The backend container runs as an unprivileged user (S13); CI builds and starts the image. | `backend/Dockerfile`, CI job `backend-image` |
 | The board model download is checked against its SHA-256 (S9). | `backend/scripts/fetch_models.py` |
 | Dependabot update pull requests for npm, uv, Actions and Docker (S9). | `.github/dependabot.yml` |
+| Every third-party action is pinned to a commit SHA, with its version in a comment; Dependabot keeps the SHAs current (S9). | `.github/workflows/` |
 
 Change a limit with SQL (Supabase dashboard, SQL editor):
 
@@ -66,7 +67,3 @@ These can't be changed from the repository. Each takes a minute or two.
    - Same page: *Leaked password protection* (paid plans).
 5. **Contact address.** Set `VITE_CONTACT_EMAIL` in the frontend build so `/privacy` and
    `/terms` show an address instead of GitHub issues.
-6. **Pin third-party actions (S9).** `deploy-backend.yml` holds Google Cloud credentials. Pin
-   `actions/checkout`, `google-github-actions/auth` and `google-github-actions/setup-gcloud`
-   (and the others) to commit SHAs, for example with `npx pin-github-action
-   .github/workflows/*.yml`; Dependabot then keeps the SHAs current.
