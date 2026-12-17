@@ -8,7 +8,7 @@ import { REFUND_DAYS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '15 December 2026'
+const UPDATED = '17 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -193,6 +193,13 @@ export function PrivacyScreen() {
           </li>
         </ul>
       </Section>
+      <Section title="Children">
+        <p>
+          PlayChessBooks is for people aged 16 and over. We don't knowingly keep data about anyone
+          younger. If you think a child under 16 has an account, write to <Contact /> and we will
+          delete it.
+        </p>
+      </Section>
       <Section title="Security">
         <p>
           Everything travels encrypted, each account can only reach its own data (checked by the
@@ -215,6 +222,12 @@ export function TermsScreen() {
           PlayChessBooks (playchessbooks.site) is run by <Operator />. These terms are an agreement
           between you and us. By creating an account or using the service, you agree to them. To
           reach us: <Contact />.
+        </p>
+      </Section>
+      <Section title="Who can use it">
+        <p>
+          You must be at least 16 years old to create an account or use the service. By creating an
+          account, you confirm that you are.
         </p>
       </Section>
       <Section title="The service">
@@ -265,6 +278,12 @@ export function TermsScreen() {
           <li>
             Only import pages from books you own or may use, and only for your own study. Book text
             and diagrams belong to their authors and publishers.
+          </li>
+          <li>
+            Don't upload a copy of a whole printed book that you scanned or photographed. In some
+            countries, such as Germany, copying a book nearly completely is only allowed with the
+            rights holder's consent, even for private study. Photos of the pages you are studying,
+            and PDFs you bought or may use, are fine.
           </li>
           <li>
             Your lessons stay private. Share links contain only the moves and your own notes, never
