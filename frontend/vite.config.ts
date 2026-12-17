@@ -136,7 +136,10 @@ export default defineConfig(({ mode }) => {
             },
           ],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
+          // Pages opened in the browser that aren't the app: the API, files such as sitemap.xml
+          // and robots.txt (opened directly, they must not show the app's landing page), and the
+          // /yt short links, which Cloudflare redirects (public/_redirects).
+          navigateFallbackDenylist: [/^\/api\//, /^\/yt(\/|$)/, /\/[^/]+\.(?!html$)[a-z0-9]+$/i],
         },
       }),
     ],
