@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Terms and privacy:** the terms set a minimum age of 16 and rule out uploading a whole
+  scanned printed book (Germany's private-copy limit, §53(4) UrhG). The privacy policy says the
+  service is for people aged 16 and over. The photo and PDF upload screens say to use only
+  books you own or may use, and link to the terms.
 - **CI:** every third-party GitHub Action is pinned to a commit SHA (audit S9), including the
   Google Cloud auth step in `deploy-backend.yml`. Dependabot keeps the SHAs current.
 - **Board reading:** the chessimg2pos board model (MIT) replaces ChessQ, whose license allowed

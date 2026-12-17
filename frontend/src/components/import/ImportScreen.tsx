@@ -233,8 +233,9 @@ export function ImportScreen() {
           {photos.length > 1 ? 'Read the lesson' : 'Read the page'}
         </button>
         <p className="mt-2 text-xs text-ink-faint">
-          The photos are sent to the server, read, and deleted right after. It may be sent to Google
-          Gemini when the local reader can't read the text.
+          Only upload pages of books you own or may use, for your own study (see the{' '}
+          <Link to="/terms">terms</Link>). The photos are sent to the server, read, and deleted
+          right after. It may be sent to Google Gemini when the local reader can't read the text.
         </p>
         <p className="mt-6 text-sm text-ink-soft">
           Have the whole book as a PDF?{' '}

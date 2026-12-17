@@ -223,8 +223,9 @@ function PdfPicker({
         </p>
       )}
       <p className="mt-6 text-xs text-ink-faint">
-        Books in DRM formats (Kindle, Adobe Digital Editions) can't be opened. Use books you own,
-        for your own study.
+        Books in DRM formats (Kindle, Adobe Digital Editions) can't be opened. Only open PDFs you
+        bought or may use, for your own study. A scan of a whole printed book isn't allowed (see the{' '}
+        <Link to="/terms">terms</Link>).
       </p>
     </main>
   )
