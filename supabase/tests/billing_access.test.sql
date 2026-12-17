@@ -26,7 +26,10 @@ update private.limits set value = 1 where name = 'billing_enabled';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select not has_access and status = 'none' from public.my_access()), 'on: no subscription, no access');
 select pg_temp.check(not public.take_paid_read('llamaparse'), 'on: read refused');
-select pg_temp.check(public.take_coach_call() = -1, 'on: coach refused');
+select pg_temp.check(public.take_coach_call() = -2, 'on: coach refused for no access, not the limit');
+select set_config('request.jwt.claims', json_build_object('sub', auth.uid(), 'is_anonymous', true)::text, false);
+select pg_temp.check(public.take_coach_call() = -3, 'on: anonymous caller refused as signed out');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 do $$ begin
   insert into public.groups (id, name) values ('g2', 'G');
   raise exception 'insert should fail';
@@ -71,6 +74,11 @@ exception when others then if sqlerrm not like 'SUBSCRIPTION_ACTIVE:%' then rais
 -- B cannot see A's subscription
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.check((select count(*) = 0 from public.subscriptions), 'rls: others rows hidden');
+reset role;
+-- The daily limit is the only refusal that answers -1 (the backend's DAILY_LIMIT_REACHED).
+update private.limits set value = 1 where name = 'coach_per_user_per_day';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(public.take_coach_call() = -1, 'trial: coach daily limit answers -1');
 reset role;
 
 -- 4-6. states

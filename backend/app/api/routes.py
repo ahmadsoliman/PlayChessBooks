@@ -17,7 +17,7 @@ from pydantic.alias_generators import to_camel
 from app.api.deps import LOCAL_USER, Services, get_services, require_user
 from app.auth import User
 from app.billing import Billing, BillingError
-from app.coach.budget import CoachBudgetError
+from app.coach.budget import NO_ACCESS, SIGNED_OUT, CoachBudgetError
 from app.coach.facts import FactsError, check_request
 from app.coach.models import CoachReply, CoachRequest, CoachStatus
 from app.coach.service import CoachProviderError, answer
@@ -443,6 +443,7 @@ async def regions(
 
 
 COACH_LIMIT_MESSAGE = "You've used today's coach explanations. They reset at midnight UTC."
+COACH_NO_ACCESS_MESSAGE = "Start your free week or subscribe to use the coach."
 
 
 @router.get("/coach", response_model=CoachStatus)
@@ -480,6 +481,10 @@ async def coach(
         remaining = await services.coach_budget_for(client, user).take()
     except CoachBudgetError as e:
         return _error(503, "PROVIDER_ERROR", str(e))
+    if remaining == NO_ACCESS:
+        return _error(403, "NO_ACCESS", COACH_NO_ACCESS_MESSAGE)
+    if remaining == SIGNED_OUT:
+        return _error(401, "AUTH_REQUIRED", "Sign in to use the coach.")
     if remaining is not None and remaining < 0:
         return _error(429, "COACH_LIMIT", COACH_LIMIT_MESSAGE)
     try:

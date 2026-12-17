@@ -20,14 +20,23 @@ from app.providers.budget import Post, _http_post
 log = logging.getLogger(__name__)
 
 
+# What `take` answers when no explanation is allowed. Only LIMIT_REACHED is the daily limit
+# (logged as DAILY_LIMIT_REACHED, which deploy/monitoring.sh alerts on); the other two are an
+# account without a free week or subscription and a caller who isn't signed in.
+LIMIT_REACHED = -1
+NO_ACCESS = -2
+SIGNED_OUT = -3
+
+
 class CoachBudgetError(Exception):
     """The count couldn't be checked: nothing is asked (fail closed)."""
 
 
 class CoachBudget(Protocol):
     async def take(self) -> int | None:
-        """Count one explanation: the ones left today (None if unknown), or -1 when the
-        limit is reached. Raises CoachBudgetError when it can't be checked."""
+        """Count one explanation: the ones left today (None if unknown), or a negative
+        answer when none is allowed (LIMIT_REACHED, NO_ACCESS, SIGNED_OUT). Raises
+        CoachBudgetError when it can't be checked."""
         ...
 
 
@@ -47,7 +56,7 @@ class MemoryCoachCounts:
                 self.day, self.counts = today, {}
             used = self.counts.get(key, 0)
             if used >= self.limit:
-                return -1
+                return LIMIT_REACHED
             self.counts[key] = used + 1
             return self.limit - used - 1
 
@@ -84,8 +93,14 @@ class SupabaseCoachBudget:
             log.warning("could not check the coach budget: %r", e)
             status, body = 0, None
         if status == 200 and isinstance(body, int) and not isinstance(body, bool):
-            if body < 0:
+            if body == NO_ACCESS:
+                log.info("COACH_NO_ACCESS reader=coach: no free week or subscription")
+            elif body == SIGNED_OUT:
+                log.info("COACH_SIGNED_OUT reader=coach: no signed-in account")
+            elif body < 0:
+                # LIMIT_REACHED, or any other refusal an older database answers with -1.
                 log.warning("DAILY_LIMIT_REACHED reader=coach scope=budget")
+                body = LIMIT_REACHED
             return body
         log.warning("coach budget check answered %s: %.200r", status, body)
         raise CoachBudgetError("The coach can't be checked right now.")

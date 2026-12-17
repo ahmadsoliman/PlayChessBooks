@@ -57,6 +57,9 @@ explanation costs about $0.0015. Limits:
 
 - 40 explanations per account per UTC day and 5,000 for the whole app, counted in the database
   by `public.take_coach_call()` (separate from page reads). Fails closed.
+  An account without a free week or subscription gets `403 NO_ACCESS` and is logged as
+  `COACH_NO_ACCESS`; only a reached limit is logged as `DAILY_LIMIT_REACHED` (the alert in
+  `deploy/monitoring.sh`).
 - 6 explanations per minute per account (`COACH_RATE_LIMIT`).
 - About 8,000 input tokens per request (the lesson text trimmed first) and 600 output tokens (`COACH_MAX_OUTPUT_TOKENS`).
 

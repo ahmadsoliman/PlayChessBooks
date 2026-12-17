@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Coach alerts:** a coach call from an account with no free week or subscription no longer
+  logs `DAILY_LIMIT_REACHED`, which set off the daily-limit alert though nobody had hit the
+  limit. `take_coach_call` (migration `20261217120000_coach_refusal_reasons.sql`) now answers
+  -1 for the limit, -2 for no access and -3 for no signed-in account; the backend logs
+  `COACH_NO_ACCESS` or `COACH_SIGNED_OUT` for the last two and answers `403 NO_ACCESS` or
+  `401 AUTH_REQUIRED` instead of `429 COACH_LIMIT`.
 - **Terms and privacy:** the terms set a minimum age of 16 and rule out uploading a whole
   scanned printed book (Germany's private-copy limit, §53(4) UrhG). The privacy policy says the
   service is for people aged 16 and over. The photo and PDF upload screens say to use only

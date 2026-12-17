@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 import chess
@@ -12,7 +13,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import default_services
-from app.coach.budget import MemoryCoachCounts, SupabaseCoachBudget
+from app.coach.budget import (
+    LIMIT_REACHED,
+    NO_ACCESS,
+    SIGNED_OUT,
+    MemoryCoachCounts,
+    SupabaseCoachBudget,
+)
 from app.coach.facts import FactsError, check_request, describe
 from app.coach.models import CoachRequest, LineSegment, TextSegment
 from app.coach.service import FALLBACK, answer, parse_answer
@@ -298,6 +305,31 @@ def test_supabase_budget_fails_closed() -> None:
         asyncio.run(b.take())
 
 
+def test_supabase_budget_logs_each_refusal(caplog: pytest.LogCaptureFixture) -> None:
+    """Only a reached limit logs DAILY_LIMIT_REACHED (the alert in deploy/monitoring.sh);
+    an account without access and a signed-out caller get lines of their own."""
+
+    async def post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
+        return answers.pop(0)
+
+    answers: list[tuple[int, Any]] = [(200, -2), (200, -3), (200, -1), (200, -9)]
+    b = SupabaseCoachBudget("https://x.supabase.co", "pk", "tok", post=post)
+    caplog.set_level(logging.INFO, logger="app.coach.budget")
+
+    assert asyncio.run(b.take()) == NO_ACCESS
+    assert "COACH_NO_ACCESS" in caplog.text and "DAILY_LIMIT_REACHED" not in caplog.text
+    caplog.clear()
+    assert asyncio.run(b.take()) == SIGNED_OUT
+    assert "COACH_SIGNED_OUT" in caplog.text and "DAILY_LIMIT_REACHED" not in caplog.text
+    caplog.clear()
+    assert asyncio.run(b.take()) == LIMIT_REACHED
+    assert "DAILY_LIMIT_REACHED" in caplog.text
+    caplog.clear()
+    # An unknown refusal still fails closed as the limit.
+    assert asyncio.run(b.take()) == LIMIT_REACHED
+    assert "DAILY_LIMIT_REACHED" in caplog.text
+
+
 # --- API -----------------------------------------------------------------------------------
 
 
@@ -332,6 +364,31 @@ def test_answer_over_http() -> None:
         "uci": "e2e4",
         "fenAfter": AFTER_E4,
     }
+
+
+class FixedBudget:
+    def __init__(self, answer: int) -> None:
+        self.answer = answer
+
+    async def take(self) -> int | None:
+        return self.answer
+
+
+@pytest.mark.parametrize(
+    ("answer", "status", "code"),
+    [
+        (LIMIT_REACHED, 429, "COACH_LIMIT"),
+        (NO_ACCESS, 403, "NO_ACCESS"),
+        (SIGNED_OUT, 401, "AUTH_REQUIRED"),
+    ],
+)
+def test_refusals_over_http(answer: int, status: int, code: str) -> None:
+    model = FakeModel(ans("{{before: e4}} takes the centre."))
+    svc = default_services(Settings(auth_required=False))
+    svc.coach = lambda: model
+    svc.coach_budget_for = lambda client, user: FixedBudget(answer)  # type: ignore[method-assign]
+    r = TestClient(create_app(svc)).post("/api/v1/coach", json=body())
+    assert r.status_code == status and r.json()["error"]["code"] == code
 
 
 def test_bad_requests() -> None:
