@@ -430,6 +430,13 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
     .evaluate((d) =>
       d.addEventListener('close', () => console.log(`paywall close ${new Error().stack}`)),
     )
+  // TEMP diagnostics for the iPhone-only failure.
+  await page.evaluate(`(() => {
+    const b = document.querySelector('[data-testid=lesson-end] button')
+    const name = (el) => el && el.tagName ? el.tagName + '.' + (el.getAttribute('class') || '').slice(0, 40) + '|' + (el.textContent || '').slice(0, 30) : String(el)
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'touchstart', 'touchend', 'focusin', 'scroll'])
+      document.addEventListener(type, (e) => console.log(type + ' ' + name(e.target) + ' top=' + Math.round(b.getBoundingClientRect().top) + ' connected=' + b.isConnected + ' y=' + (e.clientY ?? '')), true)
+  })()`)
   await next.click()
   const paywall = page.getByTestId('paywall')
   // TEMP diagnostics for the iPhone-only failure.
