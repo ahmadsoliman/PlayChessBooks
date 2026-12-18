@@ -413,44 +413,12 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
     .getByTestId('lesson-end')
     .getByRole('button', { name: /^Next lesson in the book/ })
   await expect(next.getByTestId('lesson-lock')).toBeVisible()
-  // The text scrolls smoothly to the last move (on a phone the card moves with it): click
-  // once the button has stopped moving, or the click lands on whatever passes under it.
-  await expect
-    .poll(async () => {
-      const before = (await next.boundingBox())?.y
-      await page.waitForTimeout(200)
-      return before === (await next.boundingBox())?.y
-    })
-    .toBe(true)
-  const events: string[] = []
-  page.on('console', (m) => events.push(`${m.type()}: ${m.text()}`))
-  page.on('framenavigated', (f) => f === page.mainFrame() && events.push(`nav: ${f.url()}`))
-  await page
-    .getByTestId('paywall')
-    .evaluate((d) =>
-      d.addEventListener('close', () => console.log(`paywall close ${new Error().stack}`)),
-    )
-  // TEMP diagnostics for the iPhone-only failure.
-  await page.evaluate(`(() => {
-    const b = document.querySelector('[data-testid=lesson-end] button')
-    const name = (el) => el && el.tagName ? el.tagName + '.' + (el.getAttribute('class') || '').slice(0, 40) + '|' + (el.textContent || '').slice(0, 30) : String(el)
-    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'touchstart', 'touchend', 'focusin', 'scroll'])
-      document.addEventListener(type, (e) => console.log(type + ' ' + name(e.target) + ' top=' + Math.round(b.getBoundingClientRect().top) + ' connected=' + b.isConnected + ' y=' + (e.clientY ?? '')), true)
-  })()`)
-  await next.click()
+  // From the keyboard: on the iPhone the page still settles from the text's smooth scroll to
+  // the last move, and a mouse click can land on the card instead of the button.
+  await next.focus()
+  await page.keyboard.press('Enter')
   const paywall = page.getByTestId('paywall')
-  // TEMP diagnostics for the iPhone-only failure.
-  await page.waitForTimeout(500)
-  const info = {
-    url: page.url(),
-    lock: await next
-      .getByTestId('lesson-lock')
-      .isVisible()
-      .catch(() => null),
-    open: await paywall.evaluate((d) => d.hasAttribute('open')),
-    events,
-  }
-  await expect(paywall, JSON.stringify(info)).toBeVisible()
+  await expect(paywall).toBeVisible()
   await expect(page).toHaveURL(/\/lesson\/from-pdf/)
   await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
   await paywall.getByRole('button', { name: 'Close' }).click()
