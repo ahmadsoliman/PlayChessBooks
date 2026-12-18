@@ -29,6 +29,7 @@ import {
   type PageTextLayer,
 } from '../../lib/pdf'
 import { loadProgress, type ProgressMap } from '../../lib/progress'
+import { lessonsAllowed, openPaywall } from '../../lib/paywall'
 import { navigate } from '../../lib/router'
 import { Link } from '../TopBar'
 import { ThemeToggle } from '../ThemeToggle'
@@ -259,8 +260,11 @@ export function BookViewer({ initial }: { initial: Book }) {
   const onAction = (region: BookRegion, action: RegionAction) => {
     setSelected(null)
     if (action === 'open') navigate(`/lesson/${book.lessons[region.id]}?mode=study`)
-    else if (action === 'lesson') void importRegion(region, false)
-    else if (action === 'position') void importRegion(region, true)
+    // Without the plan and with the free lessons used: the offer, not the board review.
+    else if (action === 'lesson') {
+      if (!lessonsAllowed()) openPaywall('lesson')
+      else void importRegion(region, false)
+    } else if (action === 'position') void importRegion(region, true)
     else if (action === 'remove') void updateRegion(region, true)
     else if (action === 'extend') {
       setDrawing(false)

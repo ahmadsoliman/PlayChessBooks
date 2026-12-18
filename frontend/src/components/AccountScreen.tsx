@@ -31,6 +31,7 @@ import { onSoundChange, setSoundOn, soundOn } from '../lib/sound'
 import { setTheme, useTheme } from '../lib/theme'
 import { GoogleMark } from './GoogleButton'
 import { Link, TopBar } from './TopBar'
+import { initials } from '../lib/initials'
 
 const BUTTON =
   'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-hover disabled:opacity-60'
@@ -91,14 +92,6 @@ function useAction() {
   }
   return { busy, note, run }
 }
-
-const initials = (a: Account) =>
-  (a.name ?? a.email ?? '?')
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('')
 
 function Profile({ account }: { account: Account }) {
   const [name, setName] = useState(account.name ?? '')

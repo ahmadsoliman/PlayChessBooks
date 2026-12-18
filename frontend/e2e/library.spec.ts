@@ -64,10 +64,9 @@ test('a share link opens the moves without the book text', async ({ page, browse
   await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible()
 })
 
-test('the phone Menu dropdown stays on screen', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'the Menu button is phone only')
+test('the Tools menu stays on screen', async ({ page }) => {
   await page.goto('/library')
-  await page.getByText('Menu', { exact: true }).click()
+  await page.getByTestId('tools-menu').getByText('Tools').click()
   // The menu is moved into view by the details' toggle event, which fires after the click.
   const menu = page.locator('[data-menu]')
   await expect.poll(async () => (await menu.boundingBox())!.x).toBeGreaterThanOrEqual(0)

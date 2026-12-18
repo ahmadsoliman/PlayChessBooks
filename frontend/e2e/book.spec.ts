@@ -120,6 +120,9 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   // Turn into a lesson → position review → Study. A right-click opens the same menu.
   await lessonBorder.click({ button: 'right' })
   const menu = page.getByRole('dialog', { name: 'Lesson' })
+  // With the plan, making a lesson shows no free lessons left and no lock.
+  await expect(menu.getByTestId('free-lessons-mark')).toHaveCount(0)
+  await expect(menu.getByTestId('lesson-lock')).toHaveCount(0)
   await menu.getByRole('button', { name: 'Turn into a lesson' }).click()
   await expect(page).toHaveURL(/\/import\/review$/)
   await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
@@ -372,6 +375,67 @@ test('at the end of a book lesson, Next lesson takes the next one on the pages t
   await expect(page).toHaveURL(/\/import\/review$/)
   const review = page.getByRole('region', { name: 'Check the board' })
   await expect(review.getByLabel('FEN')).toHaveValue(EXERCISE_FEN)
+})
+
+test('without the plan, the buttons that make a lesson show the free lessons left, then a lock', async ({
+  page,
+}) => {
+  await mockApi(page, { page2Lesson: true })
+  await page.goto('/')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'pcb-e2e-access',
+      JSON.stringify({ has_access: false, status: 'none', free_lessons_left: 1 }),
+    ),
+  )
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await page.getByRole('button', { name: 'Lesson on page 1' }).first().click()
+  const turn = page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Turn into a lesson' })
+  await expect(turn.getByTestId('free-lessons-mark')).toHaveText('1 free left')
+  await turn.click()
+  const read = page
+    .getByRole('region', { name: 'Check the board' })
+    .getByRole('button', { name: 'Looks right, read the text' })
+  await expect(read.getByTestId('free-lessons-mark')).toHaveText('1 free left')
+  await read.click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+
+  // That was the last free one: Next lesson in the book shows a lock and opens the offer.
+  await expect(page.getByTestId('board')).toBeVisible()
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
+  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
+  await page.getByRole('button', { name: 'End of line (End)' }).click()
+  const next = page
+    .getByTestId('lesson-end')
+    .getByRole('button', { name: /^Next lesson in the book/ })
+  await expect(next.getByTestId('lesson-lock')).toBeVisible()
+  await next.click()
+  const paywall = page.getByTestId('paywall')
+  await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
+  await expect(page).toHaveURL(/\/lesson\/from-pdf/)
+  await paywall.getByRole('button', { name: 'Close' }).click()
+  await expect(paywall).toBeHidden()
+
+  // So does Read the text too, on a position loaded from the book.
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  const position = page.getByRole('button', { name: /^Lesson on page 2/ }).first()
+  await position.scrollIntoViewIfNeeded()
+  await position.click()
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await expect(
+    menu.getByRole('button', { name: /^Turn into a lesson/ }).getByTestId('lesson-lock'),
+  ).toBeVisible()
+  await menu.getByRole('button', { name: 'Just load the position' }).click()
+  await expect(page).toHaveURL(/\/import\/review$/)
+  const readToo = page.getByRole('button', { name: /^Read the text too/ })
+  await expect(readToo.getByTestId('lesson-lock')).toBeVisible()
+  await readToo.click()
+  await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
+  await expect(page).toHaveURL(/\/import\/review$/)
 })
 
 test('a lesson read to its end is marked done on the page, apart from one only made', async ({

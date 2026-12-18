@@ -41,7 +41,7 @@ export function LessonMenu() {
     >
       <summary
         aria-label="Lesson menu"
-        className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-lg leading-none text-ink-soft hover:bg-hover hover:text-ink"
+        className="flex h-10 w-10 cursor-pointer list-none sm:h-9 sm:w-9 items-center justify-center rounded-full text-lg leading-none text-ink-soft hover:bg-hover hover:text-ink"
       >
         ⋯
       </summary>

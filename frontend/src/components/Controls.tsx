@@ -16,7 +16,7 @@ export function Controls({ fen, over }: { fen: string; over: boolean }) {
   // Phones: one row (turn disc, moves, restart) to leave room for the text below.
   // Wide screens: the turn and "Restart lesson" on a row above the moves.
   return (
-    <div className="flex items-center gap-1 pt-1 pb-1 lg:flex-wrap lg:justify-between lg:gap-2 lg:pt-2 lg:pb-0">
+    <div className="flex items-center gap-1 pt-1 pb-1 lg:flex-wrap lg:justify-between lg:gap-x-2 lg:gap-y-1 lg:pt-1.5 lg:pb-0">
       <BoardStatus fen={fen} over={over} />
     </div>
   )
@@ -124,7 +124,7 @@ function PlayNav({ engineButton }: { engineButton: React.ReactNode }) {
   const plies = game?.moves.length ?? 0
   const at = viewPly ?? plies
   return (
-    <div className="flex items-center justify-center gap-0 sm:gap-1 lg:pb-2">
+    <div className="flex items-center justify-center gap-0 sm:gap-1">
       {game && (
         <>
           <NavButton label="Start (Home)" onClick={() => viewAt(0)} disabled={at === 0}>
@@ -164,7 +164,7 @@ function BookNav({ engineButton }: { engineButton: React.ReactNode }) {
   const swipeX = useRef<number | null>(null)
   return (
     <div
-      className="flex touch-pan-y items-center justify-center gap-0 select-none sm:gap-1 lg:pb-2"
+      className="flex touch-pan-y items-center justify-center gap-0 select-none sm:gap-1"
       onPointerDown={(e) => {
         if (e.pointerType !== 'mouse') swipeX.current = e.clientX
       }}
@@ -252,7 +252,7 @@ function NavButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-10 w-7 shrink-0 items-center justify-center rounded-full text-2xl min-[360px]:w-8 text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:h-11 sm:w-11"
+      className="flex h-10 w-7 shrink-0 items-center justify-center rounded-full text-2xl min-[360px]:w-8 text-ink-soft hover:bg-hover hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent aria-pressed:bg-marker aria-pressed:text-on-marker sm:h-11 sm:w-11 lg:h-10 lg:w-10"
     >
       {children}
     </button>

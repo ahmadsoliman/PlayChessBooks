@@ -115,6 +115,17 @@ test('a missed guess is explained without giving the book move away', async ({ p
   expect(bodies[1].kind).toBe('hint')
 })
 
+test('the Coach button stays, with no switch to turn the coach off', async ({ page }) => {
+  // Turned off with the old "AI coach" switch: the button comes back all the same.
+  await page.addInitScript(() => localStorage.setItem('pcb-coach:enabled', 'false'))
+  await mockCoach(page)
+  await page.goto('/lesson/sample')
+  await expect(page.getByTestId('board')).toBeVisible()
+  await expect(page.getByTestId('coach-button')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'AI coach' })).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'Explain missed guesses' })).toHaveCount(1)
+})
+
 test('without the coach on the server there is no Coach button', async ({ page }) => {
   await page.route('**/api/v1/coach', (route) => route.fulfill({ status: 404, json: {} }))
   await page.goto('/lesson/sample')

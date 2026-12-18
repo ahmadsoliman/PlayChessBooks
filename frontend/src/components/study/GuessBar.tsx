@@ -146,7 +146,7 @@ const small =
  */
 function CoachGuessHelp({ miss, hinted }: { miss: string | null; hinted: boolean }) {
   const s = useLesson()
-  const available = useCoach((c) => c.available && c.enabled)
+  const available = useCoach((c) => c.available)
   const locks = useLocks()
   // Without the plan the buttons show a lock and open the offer, and nothing is asked unasked.
   const locked = locks.coach

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The AI coach on the lesson screen: whether it is there and turned on, the conversation for
+// The AI coach on the lesson screen: whether the server has it, the conversation for
 // each position, and the short tips in the Guess the move bar.
 import { create } from 'zustand'
 import {
@@ -13,7 +13,6 @@ import {
 import { onNoAccess } from '../lib/paywall'
 import { repo } from '../lib/repo'
 
-export const ENABLED_KEY = 'coach:enabled'
 export const MISS_TIPS_KEY = 'coach:missTips'
 
 /** One turn of the coach panel: the button the user pressed, or the coach's answer. */
@@ -39,8 +38,6 @@ export interface Tip {
 export interface CoachState {
   /** The server has the coach turned on. */
   available: boolean
-  /** The user's setting: show the Coach button and tips. */
-  enabled: boolean
   /** The user's setting: explain missed guesses without being asked. */
   missTips: boolean
   /** The Coach panel is open. */
@@ -55,7 +52,6 @@ export interface CoachState {
 
   init: () => Promise<void>
   setOpen: (open: boolean) => void
-  setEnabled: (v: boolean) => void
   setMissTips: (v: boolean) => void
   /**
    * Ask in the conversation of `key`. `build` gathers the facts (it may run the engine); the
@@ -116,7 +112,6 @@ let controller: AbortController | null = null
 
 export const useCoach = create<CoachState>()((set, get) => ({
   available: false,
-  enabled: readLocal(ENABLED_KEY, true),
   missTips: readLocal(MISS_TIPS_KEY, true),
   open: false,
   threads: {},
@@ -125,23 +120,14 @@ export const useCoach = create<CoachState>()((set, get) => ({
   tips: {},
 
   init: async () => {
-    const [available, enabled, missTips] = await Promise.all([
-      coachAvailable(),
-      setting(ENABLED_KEY),
-      setting(MISS_TIPS_KEY),
-    ])
+    const [available, missTips] = await Promise.all([coachAvailable(), setting(MISS_TIPS_KEY)])
     set({
       available,
-      ...(enabled !== undefined ? { enabled } : {}),
       ...(missTips !== undefined ? { missTips } : {}),
     })
   },
 
   setOpen: (open) => set({ open }),
-  setEnabled: (enabled) => {
-    save(ENABLED_KEY, enabled)
-    set({ enabled, ...(enabled ? {} : { open: false }) })
-  },
   setMissTips: (missTips) => {
     save(MISS_TIPS_KEY, missTips)
     set({ missTips })

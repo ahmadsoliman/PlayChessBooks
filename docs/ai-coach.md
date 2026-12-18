@@ -23,8 +23,10 @@ It is off unless the server sets `COACH_ENABLED=true` (and `GEMINI_API_KEY`).
 | Lesson end card | Summarize this lesson; "Try again" chips for missed moves (no AI call) | `summary` |
 | Play | What should I think about? on your turn; Review my game after it | `plan`, `review` |
 
-The coach only answers when asked, and only for signed-in users. Users turn it off with the
-`coach:enabled` setting (Study options).
+The coach only answers when asked, and only for signed-in users. The Coach button and the
+tips in Guess the move are always there when the server has the coach; without the plan the
+button shows a lock and opens the free week offer. "Explain missed guesses" (Study options)
+turns off only the tips that come without asking.
 
 ## Grounding
 

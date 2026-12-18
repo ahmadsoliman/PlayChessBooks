@@ -849,7 +849,7 @@ Whole-book batch conversion, EPUB, lessons that span two diagrams, reading diagr
 Added 2026-12-12 at the user's request. Fourteen changes in four areas. The rule for all of them: **build on code that already exists** rather than adding new components; each item below names what it reuses. Tasks are in `tasks/M12-library-editor-analysis.md`.
 
 ### 25.1 Navigation
-- The signed-in header (`TopBar`) gets the app's tools as links, in this order: **Analysis**, **Play**, **Set up a position**, **Library**, then About, Sign out and the theme toggle. On phones the tool links fold into a **Menu** button so the bar fits one line.
+- The signed-in header (`TopBar`) has, next to the logo, **Library** (in the primary colour, filled on the library) and a **Tools** dropdown: Play vs Stockfish, Analyze, Set up position (with image), Upload a book page, Open a PDF book. On the right, the account as a circle with its initials, and the theme toggle. About is in the footer. (Changed Dec 2026; it used to be links with a phone Menu.)
 - The signed-out header shows **none** of these app links (no Library, no Set up a position, no Analysis, no Play): only About and Sign in. The landing page header shows only **Library** of these, and only when signed in. The landing page body does not link to `/library` or `/board`.
 - New routes: `/analysis` (Explore on the starting position, §25.4) and `/play` (a full game against Stockfish from the starting position, §25.4). Both need an account like every other app screen; both accept `?fen=` to start from another position.
 - Reuses: `TopBar`, `NAV_LINK`, the router, `openPosition`/`boardOnlyLesson` and the existing lesson screen.

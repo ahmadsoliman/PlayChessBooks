@@ -45,6 +45,7 @@ import {
 import { groupPgn, pgnFileName } from '../../lib/export'
 import { collectionUrl } from '../../lib/share'
 import { copyText } from '../../lib/clipboard'
+import { SiteFooter } from '../SiteFooter'
 import { Link, TopBar } from '../TopBar'
 import { BookHome } from './BookHome'
 import { PlanBanner } from '../billing/PlanBanner'
@@ -194,7 +195,7 @@ export function LibraryScreen() {
   const last = lessons?.find((l) => l.id === lastId)
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopBar>
         {install && (
           <button
@@ -205,7 +206,7 @@ export function LibraryScreen() {
           </button>
         )}
       </TopBar>
-      <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-5">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-10 sm:px-5">
         <PlanBanner />
         {local && (
           <div
@@ -244,16 +245,16 @@ export function LibraryScreen() {
           </h1>
           <div className="flex w-full gap-2 sm:w-auto" data-testid="library-actions">
             <Link
-              to="/import"
+              to="/book"
               className={`${TOP_ACTION} bg-primary text-on-primary hover:bg-primary-hover`}
             >
-              Upload a book page
+              Open a PDF book
             </Link>
             <Link
-              to="/book"
+              to="/import"
               className={`${TOP_ACTION} border border-line bg-surface text-ink hover:border-line-strong hover:bg-hover`}
             >
-              Open a PDF book
+              Upload a book page
             </Link>
           </div>
         </div>
@@ -415,6 +416,7 @@ export function LibraryScreen() {
           </div>
         </footer>
       </main>
+      <SiteFooter />
     </div>
   )
 }

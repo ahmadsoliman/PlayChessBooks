@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Header and library:** signed in, the Library (highlighted) and a **Tools** menu (Play vs
+  Stockfish, Analyze, Set up position, Upload a book page, Open a PDF book) sit next to the
+  logo; the account is a circle with its initials, and About moved to the footer. The library
+  has the landing page's footer, and Open a PDF book comes first.
+- **Free lessons:** "Turn into a lesson", "Read the text too", "Looks right, read the text" and
+  "Next lesson in the book" show the free lessons left to a free account, then a lock that
+  opens the free week offer.
+- **Lesson page:** the AI coach switch is gone; the Coach button and the coach's tips are
+  always there when the server has the coach. A shorter header and tighter margins make the
+  page fit the window with no scrolling, the board sized to the height left.
 - **Coach alerts:** a coach call from an account with no free week or subscription no longer
   logs `DAILY_LIMIT_REACHED`, which set off the daily-limit alert though nobody had hit the
   limit. `take_coach_call` (migration `20261217120000_coach_refusal_reasons.sql`) now answers

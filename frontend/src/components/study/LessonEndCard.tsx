@@ -13,6 +13,10 @@ import { FREE_LESSONS } from '../../lib/billing'
 import { useCoachOn } from '../../hooks/useCoachOn'
 import { useAuth } from '../../lib/auth'
 import { isPublicLesson } from '../../lib/unsaved'
+import { findBook, nextRegion } from '../../lib/books'
+import { openPaywall } from '../../lib/paywall'
+import { useLessonCost } from '../../hooks/useLessonCost'
+import { LessonCostMark } from '../billing/LessonCost'
 
 /**
  * At the end of the main line in Study: the Guess the move score, then what to do next (play
@@ -41,6 +45,26 @@ export function LessonEndCard() {
       live = false
     }
   }, [atEnd, lesson, book])
+  // Whether the next lesson in the book is already made: going on to it then makes nothing,
+  // so it shows no free lessons left and no lock. Unknown (a page not looked at yet) counts
+  // as a new lesson.
+  const [nextMade, setNextMade] = useState(false)
+  useEffect(() => {
+    if (!atEnd || !book) return
+    let live = true
+    void Promise.resolve()
+      .then(() => findBook(book.bookId))
+      .then((b) => {
+        const next = b && nextRegion(b, book.regionId, (p) => !!b.pages[p])
+        if (live) setNextMade(!!next && 'region' in next && !!b.lessons[next.region.id])
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [atEnd, book])
+  const lessonCost = useLessonCost()
+  const cost = nextMade ? { locked: false, left: null } : lessonCost
   const coachOn = useCoachOn()
   const signedIn = useAuth().status === 'signedIn'
   if (!atEnd) return null
@@ -92,13 +116,17 @@ export function LessonEndCard() {
         {book && (
           <button
             onClick={() =>
-              navigate(
-                `/book/${encodeURIComponent(book.bookId)}?page=${book.page}&after=${encodeURIComponent(book.regionId)}`,
-              )
+              // Without the plan and with the free lessons used: the offer.
+              cost.locked
+                ? openPaywall('lesson')
+                : navigate(
+                    `/book/${encodeURIComponent(book.bookId)}?page=${book.page}&after=${encodeURIComponent(book.regionId)}`,
+                  )
             }
-            className="rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
+            className="inline-flex items-center rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
           >
             Next lesson in the book →
+            <LessonCostMark cost={cost} tone="onPrimary" />
           </button>
         )}
         {next && !book && (

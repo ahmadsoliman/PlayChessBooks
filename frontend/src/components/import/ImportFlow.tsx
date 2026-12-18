@@ -9,7 +9,7 @@ import { BoardEditor } from '../editor/BoardEditor'
 import { BoardPhoto } from './BoardPhoto'
 import { freeLessonsText } from '../../lib/billing'
 import { useLocks } from '../../lib/paywall'
-import { LockBadge } from '../billing/LockBadge'
+import { LessonCostMark } from '../billing/LessonCost'
 
 export const BUTTON =
   'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
@@ -43,7 +43,7 @@ export function ReviewStep({
 }) {
   // Without the plan: how many free lessons are left, and a lock once they're used.
   const locks = useLocks()
-  const lock = locks.lessons ? <LockBadge /> : null
+  const cost = { locked: locks.lessons, left: locks.freeLeft }
   return (
     <section aria-label="Check the board" className="mt-4">
       <h2 className="font-book text-xl font-semibold">Check the board</h2>
@@ -79,16 +79,22 @@ export function ReviewStep({
               <button className={BUTTON} onClick={() => onOpen(fen, 'play')}>
                 Play vs computer
               </button>
-              <button className={`relative ${BUTTON}`} onClick={() => onReadText(fen)}>
+              <button
+                className={`inline-flex items-center ${BUTTON}`}
+                onClick={() => onReadText(fen)}
+              >
                 Read the text too
-                {lock}
+                <LessonCostMark cost={cost} />
               </button>
             </>
           ) : (
             <>
-              <button onClick={() => onReadText(fen)} className={`relative ${PRIMARY_BUTTON}`}>
+              <button
+                onClick={() => onReadText(fen)}
+                className={`inline-flex items-center ${PRIMARY_BUTTON}`}
+              >
                 Looks right, read the text
-                {lock}
+                <LessonCostMark cost={cost} tone="onPrimary" />
               </button>
               <button className={BUTTON} onClick={() => onOpen(fen, 'explore')}>
                 Just explore it

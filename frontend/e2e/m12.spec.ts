@@ -28,8 +28,6 @@ async function saveSample(page: Page) {
   await expect(page).toHaveURL(/\/lesson\/(?!sample)[\w-]+/)
 }
 
-const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1000) < 768
-
 test('the header links the tools, and the library sorts, collapses and renames', async ({
   page,
 }) => {
@@ -37,18 +35,33 @@ test('the header links the tools, and the library sorts, collapses and renames',
   await page.waitForTimeout(600) // the place in the lesson is saved shortly after it opens
   await page.goto('/library')
 
-  // Header tools (§25.1): links on desktop, a Menu on phones.
+  // Header (§25.1): the Library, highlighted, and a Tools menu next to the logo; the account
+  // as a circle with its initials; no About.
   const banner = page.getByRole('banner')
-  if (isMobile(page)) await banner.getByText('Menu').click()
-  for (const name of ['Analysis', 'Play', 'Set up a position', 'Library'])
-    await expect(
-      banner.getByRole('link', { name, exact: true }).filter({ visible: true }),
-    ).toBeVisible()
-  if (isMobile(page)) await banner.getByText('Menu').click()
+  const app = banner.getByRole('navigation', { name: 'App' })
+  await expect(app.getByRole('link', { name: 'Library', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(banner.getByRole('link', { name: 'About' })).toHaveCount(0)
+  await expect(banner.getByRole('link', { name: 'Account' })).toBeVisible()
+  await expect(banner.getByTestId('account-initials')).toHaveText(/^[A-Z?]{1,2}$/)
+  const tools = page.getByTestId('tools-menu')
+  await tools.getByText('Tools').click()
+  await expect(tools.getByRole('link')).toHaveText([
+    'Play vs Stockfish',
+    'Analyze',
+    'Set up position (with image)',
+    'Upload a book page',
+    'Open a PDF book',
+  ])
+  await page.keyboard.press('Escape')
+  await expect(tools.getByRole('link', { name: 'Analyze' })).toBeHidden()
 
-  // Only two top actions.
+  // Only two top actions, Open first; the landing page's footer at the bottom.
   const actions = page.getByTestId('library-actions').getByRole('link')
-  await expect(actions).toHaveText(['Upload a book page', 'Open a PDF book'])
+  await expect(actions).toHaveText(['Open a PDF book', 'Upload a book page'])
+  await expect(page.getByTestId('site-footer')).toBeVisible()
 
   // New group can be cancelled, then made.
   await page.getByRole('button', { name: '+ New group' }).click()

@@ -13,6 +13,7 @@ import {
   type LocalPrices,
 } from '../../lib/billing'
 import { openPaywall } from '../../lib/paywall'
+import { SiteFooter } from '../SiteFooter'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
 import { LANDING_GAMES, LANDING_LISTS } from './contentLinks'
@@ -462,44 +463,7 @@ export function LandingScreen() {
         </section>
       </main>
 
-      <footer className="border-t border-rule">
-        <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 py-6 text-sm text-ink-soft">
-          <span className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className="logo-mark h-5 w-7" />
-            PlayChessBooks, GPL-3.0
-          </span>
-          <Link to="/games" className="hover:text-ink">
-            Famous games
-          </Link>
-          <Link to="/openings" className="hover:text-ink">
-            Openings
-          </Link>
-          <Link to="/chess-books" className="hover:text-ink">
-            Chess books
-          </Link>
-          <Link to="/quiz" className="hover:text-ink">
-            Book quiz
-          </Link>
-          <Link to="/pricing" className="hover:text-ink">
-            Pricing
-          </Link>
-          <Link to="/about" className="hover:text-ink">
-            About
-          </Link>
-          <Link to="/privacy" className="hover:text-ink">
-            Privacy
-          </Link>
-          <Link to="/terms" className="hover:text-ink">
-            Terms
-          </Link>
-          <Link to="/refunds" className="hover:text-ink">
-            Refunds
-          </Link>
-          <a href={SOURCE} className="hover:text-ink">
-            Source code
-          </a>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

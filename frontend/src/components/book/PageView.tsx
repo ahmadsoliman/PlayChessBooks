@@ -7,6 +7,8 @@ import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import type { ProgressMap } from '../../lib/progress'
 import type { PageStatus } from './useLessonFinder'
+import { useLessonCost } from '../../hooks/useLessonCost'
+import { LessonCostMark } from '../billing/LessonCost'
 
 /** Stable ref callback: keeps the region menu on screen and brings it into view once. */
 function revealMenu(el: HTMLDivElement | null) {
@@ -67,6 +69,8 @@ export function PageView(p: Props) {
   const [drawn, setDrawn] = useState(false)
   const [sketch, setSketch] = useState<PageBox | null>(null)
   const [editing, setEditing] = useState<{ id: string; box: PageBox } | null>(null)
+  // Without the plan: the free lessons left on the buttons that make one, or a lock.
+  const cost = useLessonCost()
   const { page, onVisible } = p
 
   // Draw the page only while it is near the screen; far pages give their memory back.
@@ -256,7 +260,7 @@ export function PageView(p: Props) {
                     role="dialog"
                     ref={revealMenu}
                     aria-label={r.kind === 'lesson' ? 'Lesson' : 'Position'}
-                    className="absolute top-2 right-2 z-20 w-60 scroll-mt-24 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
+                    className="absolute top-2 right-2 z-20 w-64 scroll-mt-24 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
                   >
                     {isEditing ? (
                       <>
@@ -283,6 +287,7 @@ export function PageView(p: Props) {
                         {r.kind === 'lesson' && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'lesson')}>
                             {done ? 'Make the lesson again' : 'Turn into a lesson'}
+                            <LessonCostMark cost={cost} />
                           </button>
                         )}
                         <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'position')}>
@@ -291,6 +296,7 @@ export function PageView(p: Props) {
                         {r.kind === 'position' && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'lesson')}>
                             Read its text as a lesson
+                            <LessonCostMark cost={cost} />
                           </button>
                         )}
                         <button

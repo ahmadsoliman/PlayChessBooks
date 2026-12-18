@@ -96,11 +96,11 @@ export function LessonScreen() {
   const result = useGameEnd()
   useAnalysis(fen, !!result)
   const engineLines = useEngine((e) => (e.enabled && e.fen === fen && !result ? e.lines : null))
-  // The AI coach: for signed-in users, when the server has it and the user didn't turn it off.
+  // The AI coach: for signed-in users, whenever the server has it.
   useEffect(() => {
     if (signedIn) void useCoach.getState().init()
   }, [signedIn])
-  const coachShown = useCoach((c) => c.available && c.enabled) && signedIn && !playing
+  const coachShown = useCoach((c) => c.available) && signedIn && !playing
   // Without the plan the Coach button shows a lock and opens the offer; so does Study, except
   // on the lessons made with the free ones (and the sample and famous games).
   const locks = useLocks()
@@ -192,7 +192,7 @@ export function LessonScreen() {
   return (
     <div className="flex h-dvh flex-col bg-canvas text-ink">
       <header className="z-30 border-b border-line-soft bg-canvas/85 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-2 py-1.5 sm:gap-x-3 sm:px-4 sm:py-2">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 px-2 py-1.5 sm:gap-x-3 sm:px-4 sm:py-1">
           {back ? (
             <Link to={back} aria-label="Back to the book" className={BACK}>
               <span aria-hidden="true">←</span>
@@ -261,7 +261,7 @@ export function LessonScreen() {
                 }
                 disabled={m.disabled}
                 onClick={() => selectMode(m.id)}
-                className={`relative z-10 rounded-full px-2 py-1 text-sm sm:py-1.5 font-semibold whitespace-nowrap transition-colors duration-300 ${
+                className={`relative z-10 rounded-full px-2 py-1 text-sm font-semibold whitespace-nowrap transition-colors duration-300 ${
                   s.mode === m.id ? 'text-on-primary' : 'text-ink-soft hover:text-ink'
                 } disabled:opacity-40`}
               >
@@ -287,7 +287,7 @@ export function LessonScreen() {
               aria-label={coachLocked ? 'AI coach (comes with the free week)' : 'AI coach'}
               title="Ask the AI coach about this position"
               data-testid="coach-button"
-              className="relative flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"
+              className="relative flex h-10 items-center gap-1 rounded-full px-2.5 text-sm sm:h-9 font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"
             >
               <span aria-hidden="true">✦</span>
               <span className="hidden sm:inline">Coach</span>
@@ -299,7 +299,7 @@ export function LessonScreen() {
             onClick={() => useShortcutsSheet.getState().setOpen(true)}
             aria-label="Shortcuts and sound (?)"
             title="Shortcuts and sound (?)"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-base font-semibold text-ink-soft hover:bg-hover hover:text-ink"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-base font-semibold sm:h-9 sm:w-9 text-ink-soft hover:bg-hover hover:text-ink"
           >
             <span
               aria-hidden="true"
@@ -308,39 +308,42 @@ export function LessonScreen() {
               ?
             </span>
           </button>
-          <ThemeToggle />
+          <ThemeToggle className="sm:h-9 sm:w-9" />
         </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-5 lg:p-5">
+      <main className="flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-5 lg:px-5 lg:py-3">
         <section
           aria-label="Board"
-          className="w-full shrink-0 px-2 pt-2 lg:w-[min(calc(100dvh-10rem),58vw)] lg:p-0"
+          className="w-full shrink-0 px-2 pt-2 lg:flex lg:w-[min(calc(100dvh-7.25rem),58vw)] lg:min-h-0 lg:flex-col lg:p-0"
         >
           {/* On phones the board is kept short to leave room for the text; the controls
-              under it still get the screen's full width. */}
-          <div
-            className={`mx-auto flex transition-[max-width] duration-300 lg:max-w-none ${
-              textExpanded ? 'max-w-[30dvh]' : 'max-w-[min(100%,44dvh)]'
-            }`}
-          >
-            <EvalBar orientation={s.orientation} fen={fen} result={result} />
-            <div className="min-w-0 flex-1 rounded-md shadow-lift">
-              <Board
-                fen={fen}
-                orientation={s.orientation}
-                lastMove={lastMove}
-                movableColor={movableColor}
-                shapes={shapes}
-                onMove={
-                  playing
-                    ? usePlay.getState().userMove
-                    : s.edit
-                      ? (uci) => void applyFix(uci)
-                      : s.playMove
-                }
-                resetKey={s.guessMisses}
-              />
+              under it still get the screen's full width. On wide screens the board takes the
+              height left over by the controls, so the page fits the window without scrolling. */}
+          <div className="lg:min-h-0 lg:flex-1 lg:[container-type:size]">
+            <div
+              className={`mx-auto flex transition-[max-width] duration-300 lg:h-[min(100cqh,calc(100cqw-1.625rem))] lg:w-fit lg:max-w-none ${
+                textExpanded ? 'max-w-[30dvh]' : 'max-w-[min(100%,44dvh)]'
+              }`}
+            >
+              <EvalBar orientation={s.orientation} fen={fen} result={result} />
+              <div className="min-w-0 flex-1 rounded-md shadow-lift lg:aspect-square lg:h-full lg:flex-none">
+                <Board
+                  fen={fen}
+                  orientation={s.orientation}
+                  lastMove={lastMove}
+                  movableColor={movableColor}
+                  shapes={shapes}
+                  onMove={
+                    playing
+                      ? usePlay.getState().userMove
+                      : s.edit
+                        ? (uci) => void applyFix(uci)
+                        : s.playMove
+                  }
+                  resetKey={s.guessMisses}
+                />
+              </div>
             </div>
           </div>
           {!playing && <FixMoveBar />}
@@ -404,4 +407,4 @@ export function LessonScreen() {
 }
 
 const BACK =
-  'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink'
+  'inline-flex h-10 min-w-10 sm:h-9 sm:min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink'
