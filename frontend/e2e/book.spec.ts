@@ -422,10 +422,29 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
       return before === (await next.boundingBox())?.y
     })
     .toBe(true)
+  const events: string[] = []
+  page.on('console', (m) => events.push(`${m.type()}: ${m.text()}`))
+  page.on('framenavigated', (f) => f === page.mainFrame() && events.push(`nav: ${f.url()}`))
+  await page
+    .getByTestId('paywall')
+    .evaluate((d) =>
+      d.addEventListener('close', () => console.log(`paywall close ${new Error().stack}`)),
+    )
   await next.click()
-  await expect(page).toHaveURL(/\/lesson\/from-pdf/)
   const paywall = page.getByTestId('paywall')
-  await expect(paywall).toBeVisible()
+  // TEMP diagnostics for the iPhone-only failure.
+  await page.waitForTimeout(500)
+  const info = {
+    url: page.url(),
+    lock: await next
+      .getByTestId('lesson-lock')
+      .isVisible()
+      .catch(() => null),
+    open: await paywall.evaluate((d) => (d as HTMLDialogElement).open),
+    events,
+  }
+  await expect(paywall, JSON.stringify(info)).toBeVisible()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf/)
   await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
   await paywall.getByRole('button', { name: 'Close' }).click()
   await expect(paywall).toBeHidden()
