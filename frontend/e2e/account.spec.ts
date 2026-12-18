@@ -47,7 +47,7 @@ test.describe('signed out', () => {
     await page.goto('/')
     await page.getByRole('link', { name: 'Pricing' }).first().click()
     await expect(page.getByRole('heading', { name: /One plan/ })).toBeVisible()
-    await expect(page.getByTestId('free-plan')).toContainText('Play')
+    await expect(page.getByTestId('free-plan')).toContainText('play it out against the computer')
     await expect(page.getByTestId('plan-card-note')).toContainText('Card required')
     await expect(page.getByTestId('plan-price')).toContainText('US$39.99')
     await page.getByRole('radio', { name: 'Monthly' }).click()

@@ -75,7 +75,7 @@ test('the landing page is prerendered and other addresses never show it', async 
   expect(html).toContain('Play through your chess books.')
   expect(html).toContain('"@type":"WebApplication"')
   const pricing = await (await request.get('/pricing')).text()
-  expect(pricing).toContain('<title>Pricing: one plan')
+  expect(pricing).toContain('<title>Pricing: free to start')
 
   // An app screen gets the same file, but its static landing copy goes before anything shows,
   // and search engines are asked not to list it.
