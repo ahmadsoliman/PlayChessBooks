@@ -423,9 +423,10 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
     })
     .toBe(true)
   await next.click()
-  const paywall = page.getByTestId('paywall')
-  await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
   await expect(page).toHaveURL(/\/lesson\/from-pdf/)
+  const paywall = page.getByTestId('paywall')
+  await expect(paywall).toBeVisible()
+  await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
   await paywall.getByRole('button', { name: 'Close' }).click()
   await expect(paywall).toBeHidden()
 
