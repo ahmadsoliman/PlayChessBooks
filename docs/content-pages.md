@@ -2,15 +2,16 @@
 
 Pages anyone can open without an account, meant to be found in search and shared:
 
-| Path                                       | What it is                                                                                                                                                                          |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/games`, `/games/<slug>`                  | Famous games with our own story and notes                                                                                                                                           |
-| `/games/<slug>/play`                       | The game as a lesson: Study, Guess the move, Explore, Play. Kept in memory, nothing saved. Ends with "Do this with your own chess books" and "Start your free week" when signed out |
-| `/openings`, `/openings/<slug>`            | An opening's ideas and tips, and a famous game that shows it                                                                                                                        |
-| `/chess-books`, `/chess-books/<slug>`      | Classic chess books described in our own words: what they teach, who they suit                                                                                                      |
-| `/best-chess-books/<slug>`                 | Lists: `beginners`, `club-players`, `attacking-chess`                                                                                                                               |
-| `/quiz`, `/quiz/<slug>`                    | "Which classic chess book fits your style?" and a shareable result page per book                                                                                                    |
-| `/yt`, `/yt/<video>`, `/yt/<video>/<game>` | Short links for YouTube descriptions (`public/_redirects`), adding `utm_source=youtube&utm_medium=video&utm_campaign=<video>`. Sign-up saves the UTM tags as `signup_source`        |
+| Path                                                                   | What it is                                                                                                                                                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/games`, `/games/<slug>`                                              | Famous games with our own story and notes                                                                                                                                                               |
+| `/games/<slug>/play`                                                   | The game as a lesson: Study, Guess the move, Explore, Play. Kept in memory, nothing saved. Ends with "Do this with your own chess books" and "Start your free week" when signed out                     |
+| `/openings`, `/openings/<slug>`                                        | An opening's ideas and tips, and a famous game that shows it                                                                                                                                            |
+| `/chess-books`, `/chess-books/<slug>`                                  | Classic chess books described in our own words: what they teach, who they suit                                                                                                                          |
+| `/best-chess-books/<slug>`                                             | Lists: `beginners`, `club-players`, `attacking-chess`                                                                                                                                                   |
+| `/quiz`, `/quiz/<slug>`                                                | "Which classic chess book fits your style?" and a shareable result page per book                                                                                                                        |
+| `/yt`, `/yt/<video>`, `/yt/<video>/<game>`                             | Short links for YouTube descriptions (`public/_redirects`), adding `utm_source=youtube&utm_medium=video&utm_campaign=<video>`. Sign-up saves the UTM tags as `signup_source`                            |
+| `/tt`, `/ig`, `/th`, `/x` (and `/<post>`, `/<post>/<game>` after each) | Short links for TikTok, Instagram, Threads and X: the bare link is the profile (bio) link, adding `utm_source=<platform>&utm_medium=social&utm_campaign=bio`; with a post it adds `utm_campaign=<post>` |
 
 ## Content rules
 
