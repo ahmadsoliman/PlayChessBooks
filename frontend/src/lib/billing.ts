@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The paid plan: one plan, a free week that starts once a card is entered, then monthly or
-// yearly. Access comes from the database (`public.my_access()`, built with the Paddle webhook);
+// yearly. Everything else is free with an account (PDF books, analysis, play, set up a
+// position); the plan adds making lessons (after 3 free ones), their Study mode and the coach. Access comes from the database (`public.my_access()`, built with the Paddle webhook);
 // the screens read it with useAccess().
 //
 // VITE_BILLING_ENABLED=1 turns the plan on. Without it (self-hosted copies, and the hosted site
@@ -19,15 +20,28 @@ export type Interval = 'month' | 'year'
 export const PRICES: Record<Interval, number> = { month: 4.99, year: 39.99 }
 export const INTERVALS: Interval[] = ['year', 'month']
 export const TRIAL_DAYS = 7
+/** Lessons a new account can make without the plan. Keep in step with
+ * private.limits('free_lessons_per_account') (supabase/migrations). */
+export const FREE_LESSONS = 3
+/** Under every "Start your free week" button, so the card form is no surprise. */
+export const CARD_NOTE = `Card required. Cancel before day ${TRIAL_DAYS} and pay nothing.`
 /** Days to ask for a full refund after a payment (/refunds; Paddle allows 14 to 90). */
 export const REFUND_DAYS = 14
 
-/** What the plan includes. Keep in step with private.limits (supabase/migrations). */
+/** Free with an account, no card. Keep in step with private.limits (supabase/migrations). */
+export const FREE_FEATURES: string[] = [
+  'Open your PDF chess books and keep up to 10 in your account',
+  'Analyze any position with the engine, or play it out against the computer',
+  'Set up any position on a board',
+  `Turn ${FREE_LESSONS} book pages into lessons, with Study mode, to see how it works`,
+]
+
+/** What the plan adds. Keep in step with private.limits (supabase/migrations). */
 export const PLAN_FEATURES: string[] = [
   'Turn photos and PDF pages of your chess books into lessons: up to 300 pages a month',
-  'Keep up to 10 PDF books in your account',
-  'Study with Guess the move, explore lines with the engine, play positions out against the computer',
-  'Written explanations of moves and positions, based on the engine’s analysis: up to 40 a day',
+  'Study every lesson with Guess the move',
+  'The AI coach: written explanations of moves and positions, based on the engine’s analysis, up to 40 a day',
+  'Everything that is free: PDF books, analysis, play against the computer, set up a position',
   'Your library on every device, and export it any time',
 ]
 
@@ -84,6 +98,11 @@ export interface Access {
   current_period_end: string | null
   cancel_at_period_end: boolean
   interval: Interval | null
+  /** Lessons this account can still make without the plan (0 once used, also after a new
+   * account on the same mailbox). */
+  free_lessons_left: number
+  /** The lessons made with the free ones: their Study mode stays open without the plan. */
+  free_lesson_ids: string[]
 }
 
 export type AccessState = { status: 'loading' } | { status: 'ready'; access: Access }
@@ -95,9 +114,23 @@ const OPEN: Access = {
   current_period_end: null,
   cancel_at_period_end: false,
   interval: null,
+  free_lessons_left: 0,
+  free_lesson_ids: [],
 }
 
 const NONE: Access = { ...OPEN, has_access: false, status: 'none' }
+
+/** A row from the database, filled in where an older `my_access()` (before the free lessons)
+ * leaves the new columns out. */
+export function toAccess(row: Partial<Access> | undefined | null): Access {
+  if (!row) return NONE
+  return {
+    ...NONE,
+    ...row,
+    free_lessons_left: Math.max(0, row.free_lessons_left ?? 0),
+    free_lesson_ids: row.free_lesson_ids ?? [],
+  }
+}
 
 let state: AccessState = BILLING_ENABLED ? { status: 'loading' } : { status: 'ready', access: OPEN }
 let loadedFor: string | null = null
@@ -112,14 +145,41 @@ export const FAKE_ACCESS_KEY = 'pcb-e2e-access'
 
 async function fetchAccess(): Promise<Access> {
   if (authMode === 'fake') {
-    // The stand-in account has access unless a test says otherwise.
+    // The stand-in account has access unless a test says otherwise; a test's account
+    // without access starts with its free lessons.
     const saved = localStorage.getItem(FAKE_ACCESS_KEY)
-    return saved ? { ...NONE, ...(JSON.parse(saved) as Partial<Access>) } : OPEN
+    return saved
+      ? toAccess({ free_lessons_left: FREE_LESSONS, ...(JSON.parse(saved) as Partial<Access>) })
+      : OPEN
   }
   const { data, error } = await supabase().rpc('my_access')
   if (error) throw new Error(error.message)
-  const row = (Array.isArray(data) ? data[0] : data) as Access | undefined
-  return row ?? NONE
+  return toAccess((Array.isArray(data) ? data[0] : data) as Partial<Access> | undefined)
+}
+
+/** After a lesson is saved: the database may have used a free lesson for it, so read the
+ * access again. The e2e stand-in counts the free lesson here (it has no database). */
+export async function lessonSaved(id: string): Promise<void> {
+  if (!BILLING_ENABLED) return
+  if (authMode === 'fake') {
+    const saved = localStorage.getItem(FAKE_ACCESS_KEY)
+    if (saved) {
+      const a = toAccess({
+        free_lessons_left: FREE_LESSONS,
+        ...(JSON.parse(saved) as Partial<Access>),
+      })
+      if (!a.has_access && a.free_lessons_left > 0 && !a.free_lesson_ids.includes(id))
+        localStorage.setItem(
+          FAKE_ACCESS_KEY,
+          JSON.stringify({
+            ...a,
+            free_lessons_left: a.free_lessons_left - 1,
+            free_lesson_ids: [...a.free_lesson_ids, id],
+          }),
+        )
+    }
+  }
+  await refreshAccess()
 }
 
 /** Reads the signed-in account's access again (after checkout, or when it may have changed). */
@@ -134,8 +194,8 @@ export async function refreshAccess(): Promise<void> {
   try {
     set({ status: 'ready', access: await fetchAccess() })
   } catch {
-    // Can't tell (offline, or billing not deployed yet): don't lock the reader out of their
-    // own library over it. The server still refuses paid work without access.
+    // Can't tell (offline, or billing not deployed yet): don't lock anything over it. The
+    // server still refuses paid work without access.
     set({ status: 'ready', access: OPEN })
   }
 }
@@ -147,6 +207,9 @@ if (BILLING_ENABLED) {
     if (id !== loadedFor) void refreshAccess()
   })
 }
+
+/** The signed-in account's access, once read (null while loading or signed out). */
+export const currentAccess = (): Access | null => (state.status === 'ready' ? state.access : null)
 
 export function useAccess(): AccessState {
   return useSyncExternalStore(
@@ -327,10 +390,25 @@ export function describeAccess(a: Access, local?: LocalPrices | null): string {
     case 'past_due':
       return 'Your last payment didn’t go through. Please update your card to keep access.'
     case 'canceled':
-      return 'Your plan has ended. Your lessons are safe: start again any time.'
+      return 'Your plan has ended. Your lessons and books are safe, and everything free stays open: start again any time to make lessons and use the coach.'
     case 'granted':
       return 'Full access.'
     default:
-      return 'No plan yet.'
+      return a.free_lessons_left > 0
+        ? `Free account: ${freeLessonsText(a.free_lessons_left)} left to make.`
+        : 'Free account.'
   }
 }
+
+/** "1 free lesson", "3 free lessons". */
+export const freeLessonsText = (n: number) => `${n} free ${n === 1 ? 'lesson' : 'lessons'}`
+
+/** Without the plan: no new lessons once the free ones are used. */
+export const lessonsLocked = (a: Access) => !a.has_access && a.free_lessons_left <= 0
+/** Without the plan: Study mode only on the lessons made with the free ones. */
+export const studyLocked = (a: Access, lessonId: string) =>
+  !a.has_access && !a.free_lesson_ids.includes(lessonId)
+/** The coach comes with the plan (the free week included). */
+export const coachLocked = (a: Access) => !a.has_access
+/** Had a plan that ended (or a payment that failed): "Start again", no second free week. */
+export const isLapsed = (a: Access) => a.status === 'canceled' || a.status === 'past_due'

@@ -25,19 +25,14 @@ reset role;
 update private.limits set value = 1 where name = 'billing_enabled';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select not has_access and status = 'none' from public.my_access()), 'on: no subscription, no access');
-select pg_temp.check(not public.take_paid_read('llamaparse'), 'on: read refused');
+select pg_temp.check(public.take_page_read('llamaparse') >= 0, 'on: no access reads with a free lesson (free_tier)');
 select pg_temp.check(public.take_coach_call() = -2, 'on: coach refused for no access, not the limit');
 select set_config('request.jwt.claims', json_build_object('sub', auth.uid(), 'is_anonymous', true)::text, false);
 select pg_temp.check(public.take_coach_call() = -3, 'on: anonymous caller refused as signed out');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-do $$ begin
-  insert into public.groups (id, name) values ('g2', 'G');
-  raise exception 'insert should fail';
-exception when others then
-  if sqlerrm not like 'NO_ACCESS:%' then raise; end if;
-  raise notice 'ok: write refused with NO_ACCESS';
-end $$;
-select pg_temp.check((select count(*) = 1 from public.groups), 'on: library still readable');
+insert into public.groups (id, name) values ('g2', 'G');
+select pg_temp.check((select count(*) = 2 from public.groups), 'on: groups are free (free_tier)');
+delete from public.groups where id = 'g2';
 delete from public.groups where id = 'g1';
 select pg_temp.check((select count(*) = 0 from public.groups), 'on: delete still allowed');
 insert into public.user_settings (key, value) values ('k', '1');
@@ -47,25 +42,22 @@ do $$ begin
   raise exception 'should fail';
 exception when insufficient_privilege then raise notice 'ok: users cannot write subscriptions';
 end $$;
-do $$ begin
-  insert into storage.objects (bucket_id, name) values ('book-files', auth.uid()::text || '/b.pdf');
-  raise exception 'should fail';
-exception when insufficient_privilege then raise notice 'ok: PDF upload refused without access';
-end $$;
+insert into storage.objects (bucket_id, name) values ('book-files', auth.uid()::text || '/a.pdf');
+select pg_temp.check(true, 'on: keeping a PDF is free (free_tier)');
 reset role;
 
 -- 3. trialing
 insert into public.subscriptions (user_id, provider_subscription_id, status, trial_ends_at, billing_interval, had_trial, last_event_at)
  values ('00000000-0000-0000-0000-00000000000a', 'sub_a', 'trialing', now() + interval '7 days', 'month', true, now());
-update private.limits set value = 2 where name = 'paid_reads_per_user_per_month';
+update private.limits set value = 3 where name = 'paid_reads_per_user_per_month';
 update private.limits set value = 100 where name = 'paid_reads_per_user_per_day';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select has_access and status = 'trialing' and "interval" = 'month' from public.my_access()), 'trial: access');
 insert into public.groups (id, name) values ('g3', 'G');
 insert into storage.objects (bucket_id, name) values ('book-files', auth.uid()::text || '/b.pdf');
-select pg_temp.check(public.take_paid_read('google_ocr'), 'trial: google_ocr read 1 (month count was 1 from step 1)');
+select pg_temp.check(public.take_paid_read('google_ocr'), 'trial: google_ocr read 1 (month count was 2 from steps 1 and 2)');
 select pg_temp.check(public.take_paid_read('gemini', false), 'trial: cross-check does not count a page');
-select pg_temp.check(not public.take_paid_read('llamaparse'), 'trial: monthly cap of 2 pages reached');
+select pg_temp.check(not public.take_paid_read('llamaparse'), 'trial: monthly cap of 3 pages reached');
 select pg_temp.check(public.take_paid_read('gemini', p_new_page => false), 'trial: cross-check still allowed at cap');
 select pg_temp.check(public.take_coach_call() >= 0, 'trial: coach works');
 do $$ begin perform public.delete_my_account(); raise exception 'should fail';

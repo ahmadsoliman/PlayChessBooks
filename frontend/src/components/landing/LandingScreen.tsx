@@ -4,12 +4,15 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { useAuth } from '../../lib/auth'
 import {
   BILLING_ENABLED,
+  CARD_NOTE,
+  FREE_LESSONS,
   price,
   TRIAL_DAYS,
   useAccess,
   useLocalPrices,
   type LocalPrices,
 } from '../../lib/billing'
+import { openPaywall } from '../../lib/paywall'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
 import { LANDING_GAMES, LANDING_LISTS } from './contentLinks'
@@ -33,19 +36,50 @@ const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3p
 const CARD =
   'block rounded-2xl border border-line bg-surface p-5 shadow-lift transition-colors hover:border-ink-soft'
 
-const priceLine = (local: LocalPrices | null) =>
-  `${TRIAL_DAYS} days free, then ${price('month', local)} a month or ${price('year', local)} a year. Cancel any time.`
+const SIGN_UP = `/signup?next=${encodeURIComponent('/library')}`
 
-/** Where "Start your free week" goes, or null when there's nothing to offer: billing is off
- * (self-hosted copies), or the account already has a plan or access. Signed out, it starts with
- * sign-up; the app then shows the free-week offer. */
-function useFreeWeekLink(): string | null {
+const priceLine = (local: LocalPrices | null) =>
+  `${TRIAL_DAYS} days free, then ${price('month', local)} a month or ${price('year', local)} a year.`
+
+/** Who the offers are for: 'signedOut' (sign up free, or start the free week after sign-up),
+ * 'free' (signed in without the plan: the free week opens the checkout), or null when there's
+ * nothing to offer: billing is off (self-hosted copies), or the account already has access. */
+type Offer = 'signedOut' | 'free' | null
+function useOffer(): Offer {
   const auth = useAuth()
   const access = useAccess()
   if (!BILLING_ENABLED || auth.status === 'loading') return null
-  if (auth.status !== 'signedIn') return `/signup?next=${encodeURIComponent('/library')}`
-  return access.status === 'ready' && !access.access.has_access ? '/pricing' : null
+  if (auth.status !== 'signedIn') return 'signedOut'
+  return access.status === 'ready' && !access.access.has_access ? 'free' : null
 }
+
+/** "Start your free week": signed out, sign up first (then the plan); signed in, the checkout
+ * opens over the page. The card line is under it, so the card form is no surprise. */
+function FreeWeekButton({ offer, className }: { offer: Exclude<Offer, null>; className: string }) {
+  return offer === 'signedOut' ? (
+    <Link to={`/signup?next=${encodeURIComponent('/pricing')}`} className={className}>
+      Start your free week
+    </Link>
+  ) : (
+    <button type="button" className={className} onClick={() => openPaywall('plan')}>
+      Start your free week
+    </button>
+  )
+}
+
+const FREE_LIST = [
+  'Open your PDF chess books',
+  'Analyze any position with Stockfish',
+  'Play any position against the computer',
+  'Set up a position, or read one from a photo',
+  `Turn ${FREE_LESSONS} book pages into lessons, with Study mode`,
+]
+const PLAN_LIST = [
+  'Turn every page of your books into lessons',
+  'Study them all with Guess the move',
+  'Ask the AI coach why a move works, or why yours doesn’t',
+  'Everything in the free account',
+]
 
 const STEPS = [
   {
@@ -87,7 +121,7 @@ function Feature({
 }
 
 export function LandingScreen() {
-  const freeWeek = useFreeWeekLink()
+  const offer = useOffer()
   // Prices only matter with the free-week offer; before Paddle answers, US dollars show.
   const local = useLocalPrices()
   const PRICE_LINE = priceLine(local)
@@ -107,23 +141,28 @@ export function LandingScreen() {
               and moves into lessons on a real board: step through the variations, guess the book’s
               moves, and play the position out against the computer.
             </p>
-            {freeWeek ? (
+            {offer === 'signedOut' ? (
               <>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <Link to={freeWeek} className={PRIMARY}>
-                    Start your free week
+                  <Link to={SIGN_UP} className={PRIMARY}>
+                    Start free
                   </Link>
                   <Link to={'/sample'} className={SECONDARY}>
                     Try the sample lesson
                   </Link>
                 </div>
-                <p className="mt-5 text-sm text-ink-soft" data-testid="landing-price">
-                  {PRICE_LINE}{' '}
+                <p className="mt-5 max-w-[34rem] text-sm text-ink-soft" data-testid="landing-free">
+                  <strong className="text-ink">Free, no card:</strong> open your PDFs, analyze and
+                  play any position against the computer, and turn {FREE_LESSONS} pages into
+                  lessons.
+                </p>
+                <p className="mt-2 max-w-[34rem] text-sm text-ink-soft" data-testid="landing-price">
+                  Unlimited lessons and the AI coach: {PRICE_LINE} {CARD_NOTE}{' '}
                   <Link
                     to="/pricing"
                     className="font-semibold text-ink underline underline-offset-2"
                   >
-                    See the plan
+                    See what’s free
                   </Link>
                 </p>
               </>
@@ -141,9 +180,11 @@ export function LandingScreen() {
                   </Link>
                 </div>
                 <p className="mt-5 text-sm text-ink-soft">
-                  {BILLING_ENABLED
-                    ? 'Your lessons are saved in your account, on every device.'
-                    : 'Free and open source. Sign up free; your lessons are saved in your account.'}
+                  {offer === 'free'
+                    ? `PDFs, analysis, play and set up are free on your account, with ${FREE_LESSONS} free lessons to try.`
+                    : BILLING_ENABLED
+                      ? 'Your lessons are saved in your account, on every device.'
+                      : 'Free and open source. Sign up free; your lessons are saved in your account.'}
                 </p>
               </>
             )}
@@ -190,9 +231,10 @@ export function LandingScreen() {
             notes below it, gets a border as you scroll.
           </p>
           <p>
-            Pick one to turn it into a lesson, or just load its position. Either way you check the
-            board first. The PDF stays on your device unless you choose to keep it in your account,
-            and books with their own text skip the slow reading step.
+            Pick one to turn it into a lesson, or just load its position to analyze or play it,
+            free. Either way you check the board first. The PDF stays on your device unless you
+            choose to keep it in your account, and books with their own text skip the slow reading
+            step.
           </p>
           <p>
             <Link to="/book" className={QUIET}>
@@ -224,7 +266,7 @@ export function LandingScreen() {
           </p>
           <p>
             Turn on the engine to see the evaluation bar and arrows for its two best moves, or leave
-            it off and find the plan yourself.
+            it off and find the plan yourself. Free with any account, on any position.
           </p>
           <p>
             <Link to={'/sample?mode=play'} className={QUIET}>
@@ -240,7 +282,7 @@ export function LandingScreen() {
           </p>
           <p>
             The editor tells you in plain words what makes a position illegal, then opens it for
-            analysis or for a game against the computer.
+            analysis or for a game against the computer. Free with any account.
           </p>
         </Feature>
 
@@ -315,23 +357,58 @@ export function LandingScreen() {
           </p>
         </section>
 
-        {freeWeek && (
-          <section
-            className="my-6 grid items-center gap-6 rounded-3xl border border-line bg-surface p-7 shadow-lift sm:p-10 md:grid-cols-[1fr_auto]"
-            aria-labelledby="free-week"
-          >
-            <div>
-              <h2 id="free-week" className="font-book text-3xl font-semibold tracking-tight">
-                Try every feature free for a week.
-              </h2>
-              <p className="mt-3 max-w-prose leading-relaxed text-ink-soft">
-                Read your PDFs and photos into lessons, study with Guess the move, and play
-                positions out against the engine. {PRICE_LINE}
-              </p>
+        {offer && (
+          <section className="my-6 grid gap-5 md:grid-cols-2" aria-labelledby="free-week">
+            <h2 id="free-week" className="sr-only">
+              Free account and the free week
+            </h2>
+            <div className="flex flex-col rounded-3xl border border-line bg-surface p-7 shadow-lift sm:p-9">
+              <h3 className="font-book text-3xl font-semibold tracking-tight">Free, for good.</h3>
+              <p className="mt-2 text-ink-soft">Just an account. No card.</p>
+              <ul className="mt-5 space-y-2">
+                {FREE_LIST.map((f) => (
+                  <li key={f} className="flex gap-3">
+                    <span aria-hidden="true" className="font-semibold text-primary">
+                      ✓
+                    </span>
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-auto pt-7">
+                {offer === 'signedOut' ? (
+                  <Link to={SIGN_UP} className={SECONDARY}>
+                    Create a free account
+                  </Link>
+                ) : (
+                  <Link to="/book" className={SECONDARY}>
+                    Open a PDF book
+                  </Link>
+                )}
+              </div>
             </div>
-            <Link to={freeWeek} className={`${PRIMARY} justify-self-start md:justify-self-end`}>
-              Start your free week
-            </Link>
+            <div className="flex flex-col rounded-3xl border-2 border-primary/60 bg-surface p-7 shadow-lift sm:p-9">
+              <h3 className="font-book text-3xl font-semibold tracking-tight">
+                Every book, every lesson.
+              </h3>
+              <p className="mt-2 text-ink-soft">{PRICE_LINE}</p>
+              <ul className="mt-5 space-y-2">
+                {PLAN_LIST.map((f) => (
+                  <li key={f} className="flex gap-3">
+                    <span aria-hidden="true" className="font-semibold text-primary">
+                      ✓
+                    </span>
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-auto pt-7">
+                <FreeWeekButton offer={offer} className={PRIMARY} />
+                <p className="mt-2 text-sm text-ink-soft" data-testid="free-week-card-note">
+                  {CARD_NOTE}
+                </p>
+              </div>
+            </div>
           </section>
         )}
 
@@ -367,12 +444,12 @@ export function LandingScreen() {
             Open a book and start playing.
           </h2>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            {freeWeek && (
-              <Link to={freeWeek} className={PRIMARY}>
-                Start your free week
+            {offer === 'signedOut' && (
+              <Link to={SIGN_UP} className={PRIMARY}>
+                Start free
               </Link>
             )}
-            <Link to="/book" className={freeWeek ? SECONDARY : PRIMARY}>
+            <Link to="/book" className={offer === 'signedOut' ? SECONDARY : PRIMARY}>
               Open a PDF book
             </Link>
             <Link to="/import" className={SECONDARY}>

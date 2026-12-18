@@ -218,6 +218,7 @@ export function coachErrorText(e: unknown): string {
     if (e.code === 'COACH_BUSY') return 'One at a time, please. Try again in a minute.'
     if (e.code === 'COACH_OFF') return "The coach isn't available on this server."
     if (e.code === 'AUTH_REQUIRED') return 'Sign in to use the coach.'
+    if (e.code === 'NO_ACCESS') return 'The AI coach comes with the free week.'
     return e.message || "The coach couldn't answer. Try again in a moment."
   }
   if (e instanceof DOMException && e.name === 'AbortError') return ''

@@ -10,6 +10,7 @@ import {
   type CoachReply,
   type CoachRequest,
 } from '../lib/coach'
+import { onNoAccess } from '../lib/paywall'
 import { repo } from '../lib/repo'
 
 export const ENABLED_KEY = 'coach:enabled'
@@ -168,6 +169,7 @@ export const useCoach = create<CoachState>()((set, get) => ({
       set({ remaining: reply.remaining ?? get().remaining })
     } catch (e) {
       if (mine.signal.aborted) return
+      onNoAccess(e, 'coach')
       add({ role: 'coach', text: coachErrorText(e), error: true })
     } finally {
       if (controller === mine) {

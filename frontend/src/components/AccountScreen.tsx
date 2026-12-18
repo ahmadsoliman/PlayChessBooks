@@ -22,7 +22,9 @@ import {
   openBillingPortal,
   useAccess,
   useLocalPrices,
+  CARD_NOTE,
 } from '../lib/billing'
+import { openPaywall } from '../lib/paywall'
 import { exportAll } from '../lib/library'
 import { navigate } from '../lib/router'
 import { onSoundChange, setSoundOn, soundOn } from '../lib/sound'
@@ -354,7 +356,7 @@ function Plan() {
               ? 'Cancel your free week? You won’t be charged'
               : 'Cancel your subscription? You won’t be charged again'}
             {ends ? `, and you keep access until ${longDate(ends)}.` : '.'} Your lessons stay in
-            your account.
+            your account, and PDFs, Explore, Play vs computer and Set up stay free.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={DANGER} disabled={busy} onClick={cancel}>
@@ -394,14 +396,15 @@ function Plan() {
             )}
           </>
         ) : a.status === 'granted' ? null : (
-          <Link to="/library" className={PRIMARY}>
+          <button type="button" className={PRIMARY} onClick={() => openPaywall('plan')}>
             {a.status === 'canceled' ? 'Start again' : 'Start your free week'}
-          </Link>
+          </button>
         )}
         <Link to="/pricing" className={BUTTON}>
           See the plan
         </Link>
       </div>
+      {!paying && a.status === 'none' && <p className="text-sm text-ink-faint">{CARD_NOTE}</p>}
       <Note note={note} />
     </Card>
   )

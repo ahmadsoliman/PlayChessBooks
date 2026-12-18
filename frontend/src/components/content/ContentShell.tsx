@@ -126,15 +126,16 @@ export function OwnBooksOffer() {
       </h2>
       <p className="mt-3 max-w-prose leading-relaxed text-ink-soft">
         Open a PDF of a book you own or photograph a page, and PlayChessBooks turns it into a lesson
-        on a real board: the author’s moves, every variation, and Guess the move. Try it free for a
-        week.
+        on a real board: the author’s moves, every variation, and Guess the move. A free account
+        opens your PDFs, analyzes and plays any position, and turns 3 pages into lessons. No card
+        needed.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link to="/signup?next=%2Flibrary" className={PRIMARY}>
-          Start your free week
+          Start free
         </Link>
         <Link to="/pricing" className={SECONDARY}>
-          See pricing
+          What’s free
         </Link>
       </div>
     </section>

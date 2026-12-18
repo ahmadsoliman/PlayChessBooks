@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The one plan: yearly or monthly, what it includes, and the button that starts the free week.
-// Used on /pricing and on the screen shown to accounts without access.
+// The one plan: yearly or monthly, what it adds to the free account, and the button that
+// starts the free week (with the card line under it). Used on /pricing.
 import { useState } from 'react'
 import {
   BILLING_ENABLED,
+  CARD_NOTE,
   INTERVALS,
   PLAN_FEATURES,
   TRIAL_DAYS,
@@ -35,7 +36,7 @@ export function PlanCard({
   const [error, setError] = useState<string | null>(null)
 
   const start = async () => {
-    if (!signedIn) return navigate(`/signup?next=${encodeURIComponent('/library')}`)
+    if (!signedIn) return navigate(`/signup?next=${encodeURIComponent('/pricing')}`)
     setBusy(true)
     setError(null)
     try {
@@ -116,9 +117,9 @@ export function PlanCard({
             {error}
           </p>
         )}
-        <p className="mt-3 text-center text-sm text-ink-soft">
+        <p className="mt-3 text-center text-sm text-ink-soft" data-testid="plan-card-note">
           {trial
-            ? `${TRIAL_DAYS} days free, then ${price(interval, local)} a ${per(interval)}. Cancel before the week ends and you pay nothing.`
+            ? `${TRIAL_DAYS} days free, then ${price(interval, local)} a ${per(interval)}. ${CARD_NOTE}`
             : 'Cancel any time; you keep access until the end of the period you paid for.'}
         </p>
       </div>

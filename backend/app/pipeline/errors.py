@@ -16,6 +16,8 @@ ErrorCode = Literal[
     "MODEL_MISSING",
     "TIMEOUT",
     "NOT_FOUND",
+    "NO_ACCESS",
+    "AUTH_REQUIRED",
 ]
 
 

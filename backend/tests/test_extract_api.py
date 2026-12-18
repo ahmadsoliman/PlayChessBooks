@@ -126,6 +126,26 @@ def test_fallback_reader_used_when_the_first_reader_fails(tmp_path: Path) -> Non
     assert job.analysis is not None and job.analysis.text_reader == "gemini"
 
 
+class NoAccessText(StubText):
+    async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+        if prompt == READ_MARKER:
+            return "25c\nB"
+        self.calls += 1
+        raise PipelineError("NO_ACCESS", "You've used your free lessons.")
+
+
+def test_no_access_stops_the_reading_without_trying_other_readers(tmp_path: Path) -> None:
+    """Free lessons used and no plan: the user is told so, not handed an empty lesson."""
+    locked = NoAccessText("llamaparse", "")
+    other = StubText("gemini", SAMPLE_MD)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), locked, other))
+    with client:
+        body = wait(client, post(client, page_png()).json()["jobId"])
+    assert body["status"] == "error", body
+    assert body["error"]["code"] == "NO_ACCESS"
+    assert locked.calls == 1 and other.calls == 0
+
+
 def test_two_readings_with_different_misreads_are_combined(tmp_path: Path) -> None:
     first = StubText("llamaparse", SAMPLE_MD.replace("**6 g5! ♗c2", "**6 g6! ♗c2"))
     second = StubText("gemini", SAMPLE_MD.replace("8 ♔g4 ♗b1", "8 ♔g4 ♗b7"))

@@ -305,10 +305,10 @@ export function BookPage({ slug }: { slug: string }) {
           <h2 className="font-book text-lg font-semibold">Own a copy?</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             Photograph its pages or open your PDF in PlayChessBooks, and every diagram becomes a
-            board you can play on, with the author’s moves and variations.
+            board you can play on, with the author’s moves and variations. Free to start, no card.
           </p>
           <Link to="/signup?next=%2Flibrary" className={`${PRIMARY} mt-4 w-full`}>
-            Start your free week
+            Start free
           </Link>
         </aside>
       </div>

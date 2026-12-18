@@ -24,9 +24,9 @@ export const SITE_PAGES = {
   },
   pricing: {
     path: '/pricing',
-    title: 'Pricing: one plan, every book you own | PlayChessBooks',
+    title: 'Pricing: free to start, one plan for every book | PlayChessBooks',
     description:
-      'One plan with every feature: read your chess book PDFs and photos into lessons, Guess the move and Stockfish. Try it free for a week.',
+      'Free with an account: open your chess book PDFs, analyze and play any position against Stockfish, and make 3 lessons. One plan adds unlimited lessons and the AI coach, free for a week.',
   },
   about: {
     path: '/about',
@@ -54,7 +54,7 @@ export const SITE_PAGES = {
   refunds: {
     path: '/refunds',
     title: 'Refund policy | PlayChessBooks',
-    description: `Cancel the free week and you are never charged; ask for a full refund within ${REFUND_DAYS} days of a payment.`,
+    description: `Cancel before the free week ends and you pay nothing; ask for a full refund within ${REFUND_DAYS} days of a payment.`,
   },
 } satisfies Record<string, SitePage>
 

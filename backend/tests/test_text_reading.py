@@ -232,11 +232,11 @@ def test_signed_in_users_paid_reads_are_counted_in_the_database(tmp_path: Any) -
     assert isinstance(text, CappedReader) and isinstance(text.budget, MemoryBudget)
 
 
-def test_database_budget_calls_take_paid_read_as_the_user() -> None:
+def test_database_budget_calls_take_page_read_as_the_user() -> None:
     from app.providers.budget import SupabaseBudget
 
     seen: list[tuple[str, dict[str, str], dict[str, Any]]] = []
-    answers: list[tuple[int, Any]] = [(200, True), (200, False), (500, {"message": "x"})]
+    answers: list[tuple[int, Any]] = [(200, 4), (200, -1), (500, {"message": "x"})]
 
     async def post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
         seen.append((url, headers, body))
@@ -248,11 +248,54 @@ def test_database_budget_calls_take_paid_read_as_the_user() -> None:
     with pytest.raises(PipelineError):  # fails closed when the count can't be checked
         asyncio.run(budget.take("llamaparse"))
     url, headers, body = seen[0]
-    assert url == "https://ref.supabase.co/rest/v1/rpc/take_paid_read"
+    assert url == "https://ref.supabase.co/rest/v1/rpc/take_page_read"
     assert headers["Authorization"] == "Bearer tok"
     assert headers["apikey"] == "sb_publishable_x"
     assert body == {"p_reader": "llamaparse", "p_new_page": True}
     assert seen[1][2] == {"p_reader": "gemini", "p_new_page": False}
+
+
+def test_database_budget_explains_no_access_and_signed_out(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """-2: free lessons used and no plan, so the user is offered the free week; -3: signed out."""
+    from app.providers.budget import SupabaseBudget
+
+    answers: list[tuple[int, Any]] = [(200, -2), (200, -3), (200, 0)]
+
+    async def post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
+        return answers.pop(0)
+
+    budget = SupabaseBudget("https://ref.supabase.co", "k", "tok", post=post)
+    with caplog.at_level("WARNING"), pytest.raises(PipelineError) as e:
+        asyncio.run(budget.take("llamaparse"))
+    assert e.value.code == "NO_ACCESS"
+    assert "free week" in e.value.message
+    assert "READ_NO_ACCESS reader=llamaparse" in caplog.text
+    assert "DAILY_LIMIT_REACHED" not in caplog.text
+    with pytest.raises(PipelineError) as e:
+        asyncio.run(budget.take("llamaparse"))
+    assert e.value.code == "AUTH_REQUIRED"
+    assert asyncio.run(budget.take("llamaparse")) is True  # 0 reads left after this one
+
+
+def test_database_budget_falls_back_to_take_paid_read_before_the_migration() -> None:
+    """A database without take_page_read (404) still counts reads with take_paid_read."""
+    from app.providers.budget import SupabaseBudget
+
+    seen: list[str] = []
+    answers: list[tuple[int, Any]] = [(404, {"code": "PGRST202"}), (200, True)]
+
+    async def post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
+        seen.append(url)
+        return answers.pop(0)
+
+    budget = SupabaseBudget("https://ref.supabase.co", "k", "tok", post=post)
+    assert asyncio.run(budget.take("llamaparse")) is True
+    assert seen == [
+        "https://ref.supabase.co/rest/v1/rpc/take_page_read",
+        "https://ref.supabase.co/rest/v1/rpc/take_paid_read",
+    ]
 
 
 def test_fallback_after_a_paid_reader_does_not_count_a_new_page(tmp_path: Any) -> None:

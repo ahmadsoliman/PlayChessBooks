@@ -222,5 +222,8 @@ describe('friendlyError', () => {
     expect(friendlyError('SUBSCRIPTION_ACTIVE: cancel your subscription first.')).toMatch(
       /^Cancel your subscription/,
     )
+    expect(friendlyError('FREE_LESSONS_USED: you have used your 3 free lessons.')).toBe(
+      'You’ve made your 3 free lessons. Start your free week to make more.',
+    )
   })
 })

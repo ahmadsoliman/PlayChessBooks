@@ -4,11 +4,11 @@
 // what Paddle's domain review asks for (docs/billing.md). Running your own copy with other
 // services? Change the text to match before you invite anyone.
 import type { ReactNode } from 'react'
-import { REFUND_DAYS } from '../lib/billing'
+import { FREE_LESSONS, REFUND_DAYS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '17 December 2026'
+const UPDATED = '18 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -96,6 +96,12 @@ export function PrivacyScreen() {
             work (contract, and our legitimate interest in keeping costs fair).
           </li>
           <li>
+            How many free lessons and free page readings were used, counted against your account and
+            against a one-way hash of your email address (so a new account with the same address
+            doesn't get new free lessons). The hash is all we keep, and we keep it after you delete
+            your account, only for this (our legitimate interest in keeping the free lessons fair).
+          </li>
+          <li>
             In your browser: your sign-in session, your theme choice, and a copy of your library so
             it opens without a connection. Signing out deletes that copy. We set no cookies.
           </li>
@@ -175,7 +181,9 @@ export function PrivacyScreen() {
         <p>
           Your account and library stay until you delete them. Deleting your account deletes them at
           once; backups expire within days. Payment and tax records are kept by Paddle for as long
-          as tax law requires. Server logs are kept for about 30 days.
+          as tax law requires. Server logs are kept for about 30 days. The hash of your email
+          address and its count of free lessons used stay after you delete your account, so the free
+          lessons can't be used again with a new account.
         </p>
       </Section>
       <Section title="Your rights">
@@ -246,13 +254,18 @@ export function TermsScreen() {
       <Section title="Your plan and payments">
         <ul>
           <li>
+            A free account opens PDF books, analyzes and plays any position against the engine, sets
+            up positions, and makes {FREE_LESSONS} lessons. Making more lessons, Guess the move on
+            them and the AI coach come with the plan.
+          </li>
+          <li>
             There is one plan, paid monthly or yearly. Prices on the{' '}
             <Link to="/pricing">pricing page</Link> include tax.
           </li>
           <li>
-            A new account starts with a free week after you enter a card. Unless you cancel before
-            the week ends, the plan starts and renews automatically every month or year until you
-            cancel. We email you two days before your free week ends.
+            You can start the plan with a free week after you enter a card. Cancel before day 7 and
+            you pay nothing. Otherwise the plan starts and renews automatically every month or year
+            until you cancel. We email you two days before your free week ends.
           </li>
           <li>
             Cancel any time on your <Link to="/account">Account</Link> page. You keep access until
@@ -369,8 +382,9 @@ export function RefundScreen() {
   return (
     <Page title="Refund policy">
       <p>
-        We want you to be happy with PlayChessBooks. The free week lets you try everything before
-        you pay; cancel before it ends and you are never charged.
+        We want you to be happy with PlayChessBooks. A free account lets you try it with your own
+        book, and the free week lets you try the whole plan before you pay; cancel before it ends
+        and you are never charged.
       </p>
       <Section title={`Money back within ${REFUND_DAYS} days`}>
         <p>

@@ -1,6 +1,7 @@
 # Billing: paid access
 
-PlayChessBooks has one plan: access or no access. There is no free tier. A new account starts a
+PlayChessBooks is free to use with an account, except making lessons (past 3 free ones), Guess
+the move on your own lessons, and the AI coach, which come with one plan. The plan starts with a
 7-day free trial after entering a card, then pays $4.99 a month or $39.99 a year, with prices set
 per country in Paddle. Paddle is the merchant of record: it sells to the customer, charges and
 files VAT and sales tax, and pays the business in Egypt. The full plan and the reasons behind it
@@ -16,9 +17,10 @@ Self-hosted copies of this code have no billing: it stays off unless you turn it
 | Webhook writes subscriptions: `public.billing_apply_event` | `supabase/migrations/20261215120000_billing_webhook.sql` | Applied |
 | Paddle webhook (Edge Function `billing-webhook`) | `supabase/functions/billing-webhook/` | Deployed |
 | `POST /api/v1/billing/cancel`, `POST /api/v1/billing/portal` | `backend/app/billing.py` | Built |
-| Pricing page, trial screen, account billing | `frontend/src/components/billing/`, `AccountScreen.tsx` | Built |
+| Pricing page, free-week window (`PaywallDialog`), library banner, lock icons, account billing | `frontend/src/components/billing/`, `AccountScreen.tsx` | Built |
 | Checkout (Paddle.js), cancel button, portal link | `frontend/src/lib/billing.ts`, `lib/paddle.ts` | Built |
 | Trial reminder email, two days before the free week ends | `supabase/functions/trial-reminders/`, `supabase/migrations/20261215170000_trial_reminders.sql` | Built |
+| Free tier: 3 free lessons, free tools | `supabase/migrations/20261218120000_free_tier.sql` | Built |
 | Grace job | | Later |
 
 ## How access works
@@ -33,9 +35,35 @@ Self-hosted copies of this code have no billing: it stays off unless you turn it
   `active`, `past_due`, `canceled`, `granted`), `trial_ends_at`, `current_period_end`,
   `cancel_at_period_end`, `interval`. Add columns at the end only; the frontend depends on these.
 
-Without access an account keeps everything it has: it can sign in, read its library, export,
-delete lessons and delete the account. It cannot add or change lessons, books or groups (the
-database answers `NO_ACCESS: ...`), keep new PDFs, read pages, or ask the coach.
+## The free tier
+
+What a signed-up account gets without the plan, enforced where it says:
+
+| Feature | Free account | Enforced |
+| --- | --- | --- |
+| Open PDF books, keep them (up to `book_files_per_user`), bookmarks, groups | Yes | Database (no access trigger on books and groups) |
+| Analyze / Explore, Play vs computer, Set up a position, open any board | Yes | Runs in the browser |
+| Make a lesson (read a page into a lesson, save a sample or shared lesson) | 3 free lessons | Database: `lessons_access` trigger answers `FREE_LESSONS_USED: ...` |
+| Pages read by the AI | Only toward a free lesson (`free_page_reads_per_account`, 15) | `take_page_read` answers -2, backend says `NO_ACCESS` |
+| Study (Guess the move) | On the free lessons, the sample and shared lessons | In the app |
+| AI coach | No | `take_coach_call` answers -2, backend 403 `NO_ACCESS` |
+
+Free lessons are counted in `private.free_usage`, which no user can read, twice: against the
+account (`user:<id>`) and against a SHA-256 hash of its normalized email (`email:<hash>`), and the
+larger count wins. Normalizing lowercases the address, drops a `+tag` on every domain, maps
+googlemail.com to gmail.com and drops the dots on Gmail. The email row stays after the account
+is deleted, so deleting and signing up again, or a `+tag`/dot variant of the same Gmail address,
+doesn't give new free lessons. Each saved free lesson is marked `lessons.free = true`; saving a
+lesson again (same id) doesn't count twice, and deleting a lesson doesn't give it back.
+
+`my_access()` adds `free_lessons_left` and `free_lesson_ids` (the lessons Study is open for).
+
+Deploy order for the free tier: apply the migration, then deploy the backend, then the
+frontend. Before the migration the backend falls back to `take_paid_read`, and the app treats a
+missing `free_lessons_left` as 0.
+
+An account with no plan keeps everything it has: it can sign in, read its library, export,
+delete lessons and delete the account, and use every free tool above.
 
 ## Limits with access
 
@@ -49,7 +77,14 @@ All in `private.limits`, changed with one `update`:
 | `book_files_per_user` | 10 PDFs |
 | `lessons_per_user` | 5,000 |
 
-`take_paid_read(reader, p_new_page)` counts a page against the month only when `p_new_page` is
+| `free_lessons_per_account` | 3 lessons |
+| `free_page_reads_per_account` | 15 pages |
+
+`take_page_read(reader, p_new_page)` answers 0 or more (allowed), -1 (a limit, or an unknown
+reader), -2 (no plan and no free lessons or free reads left; the backend answers `NO_ACCESS` and
+logs `READ_NO_ACCESS`) or -3 (signed out). Without the plan a page counts against the free reads
+only when `p_new_page` is true. `take_paid_read` is the old yes/no version, kept for a backend
+that is older than the migration. Either counts a page against the month only when `p_new_page` is
 true. The backend passes false for the fallback or cross-check reader, which reads a page the
 main reader has already counted.
 

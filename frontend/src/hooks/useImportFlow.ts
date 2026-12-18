@@ -14,6 +14,8 @@ import { bookRef, returnPath, type ImportSource } from '../lib/importSource'
 import { recordLesson } from '../lib/books'
 import { saveLesson } from '../lib/library'
 import { openPosition } from '../lib/openPosition'
+import { lessonSaved } from '../lib/billing'
+import { lessonsAllowed, onNoAccess, openPaywall } from '../lib/paywall'
 import { navigate } from '../lib/router'
 import { setReviewImages } from '../lib/reviewImages'
 
@@ -59,8 +61,10 @@ export function useImportFlow(source: ImportSource) {
     return () => abort.current?.abort()
   }, [readFirst])
 
-  /** Read the text from the confirmed position; the lesson opens in Study. */
+  /** Read the text from the confirmed position; the lesson opens in Study. Without the plan,
+   * only while free lessons are left (else the offer opens, and nothing is read). */
   const readText = async (startFen: string) => {
+    if (!lessonsAllowed()) return openPaywall('lesson')
     const ctrl = new AbortController()
     abort.current = ctrl
     dispatch({ type: 'readText' })
@@ -78,6 +82,7 @@ export function useImportFlow(source: ImportSource) {
           groupId: source.groupId,
           source: { ...job.lesson.source, book: bookRef(source.origin) },
         })
+        void lessonSaved(lesson.id)
         const origin = source.origin
         if (origin.kind === 'pdf') await recordLesson(origin.bookId, origin.regionId, lesson.id)
         // Moves that could not be read are checked against the page before the lesson.
@@ -87,6 +92,7 @@ export function useImportFlow(source: ImportSource) {
         } else navigate(`/lesson/${lesson.id}?mode=study`, true)
         return
       }
+      if (job.error?.code === 'NO_ACCESS') onNoAccess(new ApiError('NO_ACCESS', ''), 'lesson')
       dispatch({
         type: 'failed',
         error: job.error ?? { code: 'UNKNOWN', message: 'Something went wrong.', detail: {} },
@@ -94,6 +100,13 @@ export function useImportFlow(source: ImportSource) {
       })
     } catch (e) {
       if (ctrl.signal.aborted) return
+      // The free lessons ran out since the access was read (another tab or device).
+      if (onNoAccess(e, 'lesson') && !(e instanceof ApiError))
+        return dispatch({
+          type: 'failed',
+          error: { code: 'NO_ACCESS', message: (e as Error).message, detail: {} },
+          startFen,
+        })
       dispatch({ type: 'failed', error: toError(e), startFen })
     }
   }

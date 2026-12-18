@@ -43,6 +43,8 @@ import { StudyPanel } from './study/StudyPanel'
 import { StudyToolbar } from './StudyToolbar'
 import { CoachPanel } from './coach/CoachPanel'
 import { useCoach } from '../store/coachStore'
+import { openPaywall, useLocks } from '../lib/paywall'
+import { LockBadge } from './billing/LockBadge'
 import { ThemeToggle } from './ThemeToggle'
 
 const MODES: { id: Mode; label: string; disabled?: boolean }[] = [
@@ -99,7 +101,15 @@ export function LessonScreen() {
     if (signedIn) void useCoach.getState().init()
   }, [signedIn])
   const coachShown = useCoach((c) => c.available && c.enabled) && signedIn && !playing
-  const coachOpen = useCoach((c) => c.open) && coachShown
+  // Without the plan the Coach button shows a lock and opens the offer; so does Study, except
+  // on the lessons made with the free ones (and the sample and famous games).
+  const locks = useLocks()
+  const coachLocked = locks.coach
+  const studyLocked = locks.study(lesson.id)
+  const coachOpen = useCoach((c) => c.open) && coachShown && !coachLocked
+  useEffect(() => {
+    if (studyLocked && s.mode === 'study') useLesson.getState().setMode('explore')
+  }, [studyLocked, s.mode])
   const [textExpanded, setTextExpanded] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
 
@@ -167,6 +177,7 @@ export function LessonScreen() {
   ])
 
   const selectMode = (mode: Mode) => {
+    if (mode === 'study' && studyLocked) return openPaywall('study')
     if (mode === 'play' && s.mode !== 'play' && !usePlay.getState().game) {
       usePlay.getState().openSetup(currentFen(s), s.temp ? null : s.currentId)
     }
@@ -243,7 +254,11 @@ export function LessonScreen() {
                 key={m.id}
                 role="tab"
                 aria-selected={s.mode === m.id}
-                aria-label={m.label}
+                aria-label={
+                  m.id === 'study' && studyLocked
+                    ? `${m.label} (comes with the free week)`
+                    : m.label
+                }
                 disabled={m.disabled}
                 onClick={() => selectMode(m.id)}
                 className={`relative z-10 rounded-full px-2 py-1 text-sm sm:py-1.5 font-semibold whitespace-nowrap transition-colors duration-300 ${
@@ -258,21 +273,25 @@ export function LessonScreen() {
                 ) : (
                   m.label
                 )}
+                {m.id === 'study' && studyLocked && <LockBadge className="top-0 right-1" />}
               </button>
             ))}
           </nav>
           {coachShown && (
             <button
               type="button"
-              onClick={() => useCoach.getState().setOpen(!coachOpen)}
+              onClick={() =>
+                coachLocked ? openPaywall('coach') : useCoach.getState().setOpen(!coachOpen)
+              }
               aria-pressed={coachOpen}
-              aria-label="AI coach"
+              aria-label={coachLocked ? 'AI coach (comes with the free week)' : 'AI coach'}
               title="Ask the AI coach about this position"
               data-testid="coach-button"
-              className="flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"
+              className="relative flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"
             >
               <span aria-hidden="true">✦</span>
               <span className="hidden sm:inline">Coach</span>
+              {coachLocked && <LockBadge className="top-0.5 right-0" />}
             </button>
           )}
           <button

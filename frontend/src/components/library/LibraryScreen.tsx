@@ -28,6 +28,7 @@ import { countFinished, loadProgress, type ProgressMap } from '../../lib/progres
 import { LibrarySkeleton } from './LibrarySkeleton'
 import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
 import { repo } from '../../lib/repo'
+import { onNoAccess } from '../../lib/paywall'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
 import { listBooks, type Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
@@ -46,6 +47,7 @@ import { collectionUrl } from '../../lib/share'
 import { copyText } from '../../lib/clipboard'
 import { Link, TopBar } from '../TopBar'
 import { BookHome } from './BookHome'
+import { PlanBanner } from '../billing/PlanBanner'
 import { LessonCard } from './LessonCard'
 import { ProgressBar } from './Progress'
 import { FirstRunTour } from './FirstRunTour'
@@ -148,6 +150,7 @@ export function LibraryScreen() {
       setMessage(`Imported ${r.lessons} lessons and ${r.groups} groups.`)
       await refresh()
     } catch (e) {
+      onNoAccess(e, 'lesson')
       setMessage(e instanceof Error ? e.message : 'Could not import that file.')
     }
   }
@@ -203,6 +206,7 @@ export function LibraryScreen() {
         )}
       </TopBar>
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-5">
+        <PlanBanner />
         {local && (
           <div
             role="note"

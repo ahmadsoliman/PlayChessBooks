@@ -69,13 +69,24 @@ export function homeData(site: string, billing: boolean): Json[] {
       image: `${site}/og-image.png`,
       license: 'https://www.gnu.org/licenses/gpl-3.0.html',
       ...(billing && {
-        offers: {
-          '@type': 'Offer',
-          price: PRICES.month.toFixed(2),
-          priceCurrency: 'USD',
-          description: '7 days free, then a monthly subscription. Cancel any time.',
-          url: `${site}${SITE_PAGES.pricing.path}`,
-        },
+        offers: [
+          {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+            description:
+              'Free account: open PDF books, analyze and play any position, set up positions, and make 3 lessons.',
+            url: `${site}${SITE_PAGES.pricing.path}`,
+          },
+          {
+            '@type': 'Offer',
+            price: PRICES.month.toFixed(2),
+            priceCurrency: 'USD',
+            description:
+              'Unlimited lessons and the AI coach: 7 days free (card required), then a monthly subscription. Cancel before day 7 and pay nothing.',
+            url: `${site}${SITE_PAGES.pricing.path}`,
+          },
+        ],
       }),
     },
   ]

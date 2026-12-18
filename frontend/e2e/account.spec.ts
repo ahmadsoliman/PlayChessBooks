@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Google sign-in, the account page, pricing and the free-week offer (stand-in account and plan:
 // VITE_FAKE_AUTH and VITE_BILLING_ENABLED, see playwright.config.ts).
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test.describe('signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -22,55 +22,93 @@ test.describe('signed out', () => {
     await expect(page.getByText('Reader Google', { exact: true })).toBeVisible()
   })
 
-  test('the landing page offers the free week, which starts with sign-up', async ({ page }) => {
+  test('the landing page is free to start, and says the free week needs a card', async ({
+    page,
+  }) => {
     await page.goto('/')
-    await expect(page.getByTestId('landing-price')).toContainText('7 days free, then US$4.99')
-    await expect(page.getByRole('link', { name: 'Start your free week' })).toHaveCount(3)
-    await page.getByRole('link', { name: 'Start your free week' }).first().click()
+    await expect(page.getByTestId('landing-free')).toContainText('Free, no card')
+    const price = page.getByTestId('landing-price')
+    await expect(price).toContainText('7 days free, then US$4.99')
+    await expect(price).toContainText('Card required. Cancel before day 7 and pay nothing.')
+    await expect(page.getByTestId('free-week-card-note')).toHaveText(
+      'Card required. Cancel before day 7 and pay nothing.',
+    )
+    await page.getByRole('link', { name: 'Start free' }).first().click()
     await expect(page).toHaveURL(/\/signup\?next=%2Flibrary$/)
+
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Start your free week' }).click()
+    await expect(page).toHaveURL(/\/signup\?next=%2Fpricing$/)
   })
 
-  test('the pricing page is public and starts with sign-up', async ({ page }) => {
+  test('the pricing page is public, lists what is free and starts with sign-up', async ({
+    page,
+  }) => {
     await page.goto('/')
     await page.getByRole('link', { name: 'Pricing' }).first().click()
     await expect(page.getByRole('heading', { name: /One plan/ })).toBeVisible()
+    await expect(page.getByTestId('free-plan')).toContainText('Play')
+    await expect(page.getByTestId('plan-card-note')).toContainText('Card required')
     await expect(page.getByTestId('plan-price')).toContainText('US$39.99')
     await page.getByRole('radio', { name: 'Monthly' }).click()
     await expect(page.getByTestId('plan-price')).toContainText('US$4.99')
     await page.getByRole('button', { name: 'Start your free week' }).click()
-    await expect(page).toHaveURL(/\/signup\?next=/)
+    await expect(page).toHaveURL(/\/signup\?next=%2Fpricing$/)
   })
 })
 
-test('an account without access sees the free week, and keeps its account page', async ({
+const noPlan = (page: Page, access: Record<string, unknown> = {}) =>
+  page.evaluate(
+    (a) =>
+      localStorage.setItem(
+        'pcb-e2e-access',
+        JSON.stringify({ has_access: false, status: 'none', ...a }),
+      ),
+    access,
+  )
+
+test('a free account opens every tool, with its free lessons, and starts the free week', async ({
   page,
 }) => {
   await page.goto('/')
-  await page.evaluate(() =>
-    localStorage.setItem('pcb-e2e-access', JSON.stringify({ has_access: false, status: 'none' })),
-  )
-  for (const path of ['/library', '/import', '/play']) {
-    await page.goto(path)
-    await expect(page.getByRole('heading', { name: 'Start your free week' })).toBeVisible()
-  }
-  await page.goto('/account')
-  await expect(page.getByTestId('plan-status')).toHaveText('No plan yet.')
-
+  await noPlan(page)
   await page.goto('/library')
-  await page.getByRole('button', { name: 'Start your free week' }).click()
-  // Back from checkout: the library, with a welcome that says when the free week ends.
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+  await expect(page.getByTestId('plan-banner')).toContainText('You have 3 free lessons to make')
+  await page.goto('/play')
+  await expect(page.getByTestId('board')).toBeVisible()
+  await page.goto('/account')
+  await expect(page.getByTestId('plan-status')).toHaveText(
+    'Free account: 3 free lessons left to make.',
+  )
+
+  // The sample lesson studies freely; the coach shows a lock and opens the offer.
+  await page.route('**/api/v1/coach', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { enabled: true } })
+      : route.fulfill({ status: 403, json: { error: { code: 'NO_ACCESS', message: 'No plan.' } } }),
+  )
+  await page.goto('/lesson/sample')
+  await expect(page.getByText('Your guess:')).toBeVisible()
+  const coach = page.getByTestId('coach-button')
+  await expect(coach.getByTestId('lock-badge')).toBeVisible()
+  await coach.click()
+  const paywall = page.getByTestId('paywall')
+  await expect(paywall.getByRole('heading')).toHaveText('The AI coach comes with the free week')
+  await expect(paywall.getByTestId('paywall-card-note')).toContainText(
+    'Card required. Cancel before day 7 and pay nothing.',
+  )
+  await paywall.getByTestId('paywall-start').click()
+  // Back from checkout: a welcome that says when the free week ends, and no more locks.
   const welcome = page.getByRole('dialog', { name: 'Your free week has started' })
   await expect(welcome).toBeVisible()
   await expect(welcome).toContainText('then US$39.99 a year')
-  await expect(page).toHaveURL(/\/library$/)
   await welcome.getByRole('button', { name: 'Close' }).click()
   await expect(welcome).toBeHidden()
-  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
 
   // With a plan, the pricing page sends the account to its plan.
   await page.goto('/pricing')
   await expect(page).toHaveURL(/\/account$/)
-  await page.goto('/account')
   await expect(page.getByTestId('plan-status')).toContainText('Free week: ends on')
 
   // Cancelling asks first, then says nothing will be charged.
@@ -81,32 +119,46 @@ test('an account without access sees the free week, and keeps its account page',
   await expect(page.getByRole('button', { name: 'Cancel subscription' })).toBeHidden()
 })
 
+test('with the free lessons used, the library offers the free week', async ({ page }) => {
+  await page.goto('/')
+  await noPlan(page, { free_lessons_left: 0, free_lesson_ids: ['a', 'b', 'c'] })
+  await page.goto('/library')
+  const banner = page.getByTestId('plan-banner')
+  await expect(banner).toContainText('You’ve made your 3 free lessons.')
+  await expect(banner).toContainText('Card required')
+  await banner.getByRole('button', { name: 'Start your free week' }).click()
+  await expect(page.getByTestId('paywall').getByRole('heading')).toHaveText(
+    'You’ve made your 3 free lessons',
+  )
+  await page.getByTestId('paywall').getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByTestId('paywall')).toBeHidden()
+})
+
 test('the landing page offers the free week to an account without a plan, not to one with it', async ({
   page,
 }) => {
   await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Start your free week' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Start your free week' })).toHaveCount(0)
-  await page.evaluate(() =>
-    localStorage.setItem('pcb-e2e-access', JSON.stringify({ has_access: false, status: 'none' })),
-  )
+  await noPlan(page)
   await page.goto('/')
-  await page.getByRole('link', { name: 'Start your free week' }).first().click()
-  await expect(page).toHaveURL(/\/pricing$/)
-  await expect(page.getByRole('heading', { name: /One plan/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Start your free week' }).click()
+  await expect(page.getByTestId('paywall')).toBeVisible()
+  await expect(page.getByTestId('paywall-card-note')).toContainText('Card required')
 })
 
-test('a cancelled account can still download its lessons', async ({ page }) => {
+test('after the plan ends, the account keeps its library and every free tool', async ({ page }) => {
   await page.goto('/')
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'pcb-e2e-access',
-      JSON.stringify({ has_access: false, status: 'canceled' }),
-    ),
-  )
+  await noPlan(page, { status: 'canceled' })
   await page.goto('/library')
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your lessons' })).toBeVisible()
+  const banner = page.getByTestId('plan-banner')
+  await expect(banner).toContainText('Your plan has ended.')
+  await banner.getByRole('button', { name: 'Start again' }).click()
+  await expect(page.getByTestId('paywall-start')).toHaveText('Start again')
+  await page.getByTestId('paywall').getByRole('button', { name: 'Close' }).click()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download a backup of my lessons' }).click()
+  await page.getByRole('button', { name: 'Export backup' }).click()
   expect((await download).suggestedFilename()).toMatch(/^playchessbooks-.*\.json$/)
 })
 

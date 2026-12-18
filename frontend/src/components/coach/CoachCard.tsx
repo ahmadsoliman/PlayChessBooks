@@ -9,6 +9,8 @@ import {
   type CoachReply as Reply,
   type CoachRequest,
 } from '../../lib/coach'
+import { onNoAccess, openPaywall, useLocks } from '../../lib/paywall'
+import { LockBadge } from '../billing/LockBadge'
 import { CoachReply, CoachThinking } from './CoachReply'
 
 type State =
@@ -31,11 +33,14 @@ export function CoachCard({
   disabled?: boolean
   icon?: ReactNode
 }) {
+  const locked = useLocks().coach
   const [state, setState] = useState<State>({ kind: 'idle' })
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
   const ask = async () => {
+    // Without the plan: the offer, with the free week one tap away.
+    if (locked) return openPaywall('coach')
     abort.current?.abort()
     const ctl = new AbortController()
     abort.current = ctl
@@ -52,6 +57,7 @@ export function CoachCard({
       if (!ctl.signal.aborted) setState({ kind: 'answer', reply })
     } catch (e) {
       if (ctl.signal.aborted) return
+      if (onNoAccess(e, 'coach')) return setState({ kind: 'idle' })
       setState({ kind: 'error', text: coachErrorText(e) })
     }
   }
@@ -63,12 +69,14 @@ export function CoachCard({
           type="button"
           onClick={ask}
           disabled={disabled || state.kind === 'working'}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
+          aria-label={locked ? `${label} (comes with the free week)` : undefined}
+          className="relative inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
         >
           <span aria-hidden="true" className="text-primary">
             {icon}
           </span>
           {label}
+          {locked && <LockBadge />}
         </button>
       )}
       {state.kind === 'working' &&

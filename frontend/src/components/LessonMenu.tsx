@@ -7,6 +7,8 @@ import { keepInView } from '../lib/keepInView'
 import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
 import { lichessUrl } from '../lib/export'
+import { lessonSaved } from '../lib/billing'
+import { onNoAccess, openPaywall, useLocks } from '../lib/paywall'
 import { navigate } from '../lib/router'
 import { shareUrl } from '../lib/share'
 import { isMemoryLesson } from '../lib/unsaved'
@@ -27,6 +29,7 @@ export function LessonMenu() {
     }
   }, [lesson])
   const signedIn = useAuth().status === 'signedIn'
+  const locks = useLocks()
   const inMemory = isMemoryLesson(lesson.id)
   return (
     <details
@@ -88,13 +91,26 @@ export function LessonMenu() {
             onClick={async () => {
               // The public sample can be open signed out: saving needs an account.
               if (!signedIn) return navigate('/signup')
-              const saved = await saveLesson({ ...lesson, id: crypto.randomUUID() })
+              // Without the plan a saved copy is a new lesson: it uses a free one.
+              if (locks.lessons) return openPaywall('lesson')
+              let saved
+              try {
+                saved = await saveLesson({ ...lesson, id: crypto.randomUUID() })
+              } catch (e) {
+                if (onNoAccess(e, 'lesson')) return
+                throw e
+              }
+              void lessonSaved(saved.id)
               // Your Explore moves come along.
               await saveUserMoves(saved.id, useLesson.getState().userMoves).catch(() => undefined)
               navigate(`/lesson/${saved.id}`, true)
             }}
           >
-            {signedIn ? 'Save to library' : 'Sign up to save it'}
+            {!signedIn
+              ? 'Sign up to save it'
+              : locks.freeLeft !== null && locks.freeLeft > 0
+                ? 'Save to library (uses a free lesson)'
+                : 'Save to library'}
           </button>
         )}
       </div>

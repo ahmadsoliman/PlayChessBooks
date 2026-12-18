@@ -9,6 +9,7 @@ import { atLessonEnd, guessScore, retryTargets, useLesson } from '../../store/le
 import { usePlay } from '../../store/playStore'
 import type { Lesson } from '../../types/lesson'
 import { CoachCard } from '../coach/CoachCard'
+import { FREE_LESSONS } from '../../lib/billing'
 import { useCoachOn } from '../../hooks/useCoachOn'
 import { useAuth } from '../../lib/auth'
 import { isPublicLesson } from '../../lib/unsaved'
@@ -144,14 +145,15 @@ export function LessonEndCard() {
           className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2.5"
         >
           <span className="min-w-0 flex-1 basis-60">
-            <strong>Do this with your own chess books.</strong> Open a PDF or photograph a page and
-            play through it like this.
+            <strong>Do this with your own chess books.</strong> A free account opens your PDFs,
+            analyzes any position and turns {FREE_LESSONS} pages into lessons like this one. No card
+            needed.
           </span>
           <button
             onClick={() => navigate('/signup?next=%2Flibrary')}
             className="rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-primary-hover"
           >
-            Start your free week
+            Create a free account
           </button>
         </div>
       )}

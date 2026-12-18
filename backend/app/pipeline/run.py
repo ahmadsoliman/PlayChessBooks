@@ -296,7 +296,11 @@ async def analyze(
                     doc = await asyncio.to_thread(name_icons, raw.icon_markdown)
             except PipelineError as e:
                 # A reader that fails (down, timed out, out of credits) hands over to the next.
+                # No access (free lessons used) or signed out: every other reader answers
+                # the same, and the lesson couldn't be saved, so say so straight away.
                 last = n == len(sources) - 1
+                if e.code in ("NO_ACCESS", "AUTH_REQUIRED"):
+                    raise
                 if best is None and isinstance(src, ReaderSource) and last:
                     raise
                 log.warning("text source %s failed (%s)", src.name, e.code)

@@ -4,6 +4,8 @@ import { hintRequest, missRequest, seenBookText, showLine } from '../../lib/coac
 import { node, parentOf, variationStarts } from '../../lib/tree'
 import { awaitingGuess, guessScore, useLesson, type LessonState } from '../../store/lessonStore'
 import { useCoach } from '../../store/coachStore'
+import { openPaywall, useLocks } from '../../lib/paywall'
+import { LockBadge } from '../billing/LockBadge'
 import { CoachReply } from '../coach/CoachReply'
 
 /**
@@ -135,7 +137,7 @@ export function GuessBar() {
 }
 
 const small =
-  'rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium hover:bg-hover'
+  'relative rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium hover:bg-hover'
 
 /**
  * The coach in the guess bar: why a missed guess doesn't work (on its own with "Explain missed
@@ -145,7 +147,10 @@ const small =
 function CoachGuessHelp({ miss, hinted }: { miss: string | null; hinted: boolean }) {
   const s = useLesson()
   const available = useCoach((c) => c.available && c.enabled)
-  const missTips = useCoach((c) => c.missTips)
+  const locks = useLocks()
+  // Without the plan the buttons show a lock and open the offer, and nothing is asked unasked.
+  const locked = locks.coach
+  const missTips = useCoach((c) => c.missTips) && locks.ready && !locked
   const tips = useCoach((c) => c.tips)
   const tip = useCoach((c) => c.tip)
   const hideTip = useCoach((c) => c.hideTip)
@@ -155,6 +160,7 @@ function CoachGuessHelp({ miss, hinted }: { miss: string | null; hinted: boolean
   const hintKey = at ? `hint|${lessonId}|${at.id}` : null
 
   const askMiss = () => {
+    if (locked) return openPaywall('coach')
     if (!missKey || !at || !miss) return
     const st = useLesson.getState()
     void tip(missKey, () => missRequest(at.fenAfter, miss, seenBookText(st)), true)
@@ -175,7 +181,7 @@ function CoachGuessHelp({ miss, hinted }: { miss: string | null; hinted: boolean
     <div className="flex basis-full flex-wrap items-start gap-2 text-sm">
       {missKey && !missTip && (
         <button type="button" className={small} onClick={askMiss}>
-          ✦ Why not {miss}?
+          ✦ Why not {miss}?{locked && <LockBadge />}
         </button>
       )}
       {missKey && missTip && <TipView tipKey={missKey} label={`Why not ${miss}?`} hide={hideTip} />}
@@ -184,11 +190,12 @@ function CoachGuessHelp({ miss, hinted }: { miss: string | null; hinted: boolean
           type="button"
           className={small}
           onClick={() => {
+            if (locked) return openPaywall('coach')
             const st = useLesson.getState()
             void tip(hintKey!, () => hintRequest(at.fenAfter, main.uci, seenBookText(st)), true)
           }}
         >
-          ✦ Coach hint
+          ✦ Coach hint{locked && <LockBadge />}
         </button>
       )}
       {hinted && hintTip && <TipView tipKey={hintKey!} label="Coach hint" hide={hideTip} />}

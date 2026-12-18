@@ -25,7 +25,7 @@ function summary(a: Access | null, local: LocalPrices | null): { title: string; 
   if (!a || (a.status !== 'trialing' && a.status !== 'active')) {
     return {
       title: 'Thank you for subscribing',
-      body: 'Your payment went through. Your plan can take a minute to appear: if the app asks you to start your free week, reload the page.',
+      body: 'Your payment went through. Your plan can take a minute to appear: if lessons or the coach still show a lock, reload the page.',
     }
   }
   const interval = a.interval ?? 'month'

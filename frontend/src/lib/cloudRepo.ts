@@ -4,6 +4,7 @@
 // in the private book-files bucket; the user_id filters below are for the indexes, not safety.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Book } from './books'
+import { FREE_LESSONS } from './billing'
 import type { Repo } from './repo'
 import { canTrack, downloadWithProgress, uploadWithProgress } from './storageTransfer'
 import type { Group, Lesson } from '../types/lesson'
@@ -64,6 +65,8 @@ export function friendlyError(message: string): string {
     const why = quota[1].charAt(0).toUpperCase() + quota[1].slice(1)
     return `${why} Delete some lessons or books to make room.`
   }
+  if (message.startsWith('FREE_LESSONS_USED:'))
+    return `You’ve made your ${FREE_LESSONS} free lessons. Start your free week to make more.`
   if (message.startsWith('NO_ACCESS:'))
     return 'Your free week or subscription has ended, so nothing new can be saved. Start a subscription on the Account page to keep adding lessons.'
   if (message.startsWith('SUBSCRIPTION_ACTIVE:'))
@@ -73,7 +76,11 @@ export function friendlyError(message: string): string {
 
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
   if (res.error)
-    throw Object.assign(new Error(friendlyError(res.error.message)), { code: res.error.code })
+    throw Object.assign(new Error(friendlyError(res.error.message)), {
+      code: res.error.code,
+      // The plan is needed (lib/paywall.ts shows the offer).
+      noAccess: /^(FREE_LESSONS_USED|NO_ACCESS):/.test(res.error.message),
+    })
   return res.data
 }
 

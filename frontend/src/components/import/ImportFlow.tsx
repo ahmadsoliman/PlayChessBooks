@@ -7,6 +7,9 @@ import type { ImportPhase } from '../../lib/importFlow'
 import type { EditorPosition } from '../../lib/boardEdit'
 import { BoardEditor } from '../editor/BoardEditor'
 import { BoardPhoto } from './BoardPhoto'
+import { freeLessonsText } from '../../lib/billing'
+import { useLocks } from '../../lib/paywall'
+import { LockBadge } from '../billing/LockBadge'
 
 export const BUTTON =
   'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
@@ -38,6 +41,9 @@ export function ReviewStep({
   onReadText: (fen: string) => void
   onOpen: (fen: string, mode: 'explore' | 'play') => void
 }) {
+  // Without the plan: how many free lessons are left, and a lock once they're used.
+  const locks = useLocks()
+  const lock = locks.lessons ? <LockBadge /> : null
   return (
     <section aria-label="Check the board" className="mt-4">
       <h2 className="font-book text-xl font-semibold">Check the board</h2>
@@ -46,6 +52,13 @@ export function ReviewStep({
         {phase.sideKnown ? '' : ', including who is to move'}.
         {positionOnly ? '' : ' The moves in the text are read from this position.'}
       </p>
+      {locks.freeLeft !== null && (
+        <p className="mb-3 text-sm text-ink-soft" data-testid="free-lessons-left">
+          {locks.freeLeft > 0
+            ? `Reading the text makes a lesson: you have ${freeLessonsText(locks.freeLeft)} left. Explore and Play vs computer are always free.`
+            : 'You’ve used your free lessons. Explore and Play vs computer are always free; start your free week to make more lessons.'}
+        </p>
+      )}
       <BoardEditor
         value={phase.position}
         unsure={phase.unsure}
@@ -66,14 +79,16 @@ export function ReviewStep({
               <button className={BUTTON} onClick={() => onOpen(fen, 'play')}>
                 Play vs computer
               </button>
-              <button className={BUTTON} onClick={() => onReadText(fen)}>
+              <button className={`relative ${BUTTON}`} onClick={() => onReadText(fen)}>
                 Read the text too
+                {lock}
               </button>
             </>
           ) : (
             <>
-              <button onClick={() => onReadText(fen)} className={PRIMARY_BUTTON}>
+              <button onClick={() => onReadText(fen)} className={`relative ${PRIMARY_BUTTON}`}>
                 Looks right, read the text
+                {lock}
               </button>
               <button className={BUTTON} onClick={() => onOpen(fen, 'explore')}>
                 Just explore it

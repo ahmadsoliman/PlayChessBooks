@@ -49,7 +49,7 @@ token>` of a signed-in user (`backend/app/auth.py`):
 | `AUTH_REQUIRED` | backend | `true` (default). `false` only for local development without Supabase |
 | `VITE_SUPABASE_URL` | frontend build, `frontend/.env` | same as `SUPABASE_URL` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | frontend build | same publishable key |
-| `VITE_BILLING_ENABLED` | frontend build | `1` turns on the paid plan: accounts without access see the free-week offer (`frontend/src/lib/billing.ts`). Leave unset until checkout works; self-hosted copies leave it unset |
+| `VITE_BILLING_ENABLED` | frontend build | `1` turns on the paid plan: accounts without it get the free tools and 3 free lessons, with lock icons on lessons and the coach that open the free-week window (`frontend/src/lib/billing.ts`, `lib/paywall.ts`). Leave unset until checkout works; self-hosted copies leave it unset |
 | `VITE_PADDLE_ENV`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_PRICE_MONTH`, `VITE_PADDLE_PRICE_YEAR` | frontend build | Paddle checkout (docs/billing.md). Public values; the CSP allows `*.paddle.com` only when the token is set |
 
 Never put the secret key or the `service_role` key anywhere in this app: nothing needs it, and a

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
-test('a famous game plays without an account and ends with the free-week offer', async ({
+test('a famous game plays without an account and ends with the free-account offer', async ({
   page,
 }) => {
   await page.goto('/games')
@@ -25,7 +25,7 @@ test('a famous game plays without an account and ends with the free-week offer',
   await page.getByRole('button', { name: 'End of line (End)' }).click()
   const offer = page.getByTestId('own-books-offer')
   await expect(offer).toBeVisible()
-  await offer.getByRole('button', { name: 'Start your free week' }).click()
+  await offer.getByRole('button', { name: 'Create a free account' }).click()
   await expect(page).toHaveURL(/\/signup\?next=%2Flibrary/)
 })
 

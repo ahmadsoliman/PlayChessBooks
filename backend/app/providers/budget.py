@@ -2,8 +2,9 @@
 """How many paid reads (LlamaParse, Gemini) an account may still make today.
 
 With accounts (Supabase), the counts live in the database, so they survive restarts and
-deploys: `public.take_paid_read(reader)` (supabase/migrations) checks the account's daily
-limit and the reader's daily limit for the whole app, and counts the read. It runs as the
+deploys: `public.take_page_read(reader)` (supabase/migrations) checks the account's daily
+limit and the reader's daily limit for the whole app, checks the account may read (a paid
+plan, the free week, or free lessons still to make), and counts the read. It runs as the
 signed-in user, with their own access token, so a user calling it directly only uses up
 their own budget. Without accounts (local development), counts are kept in memory per client.
 """
@@ -55,13 +56,25 @@ async def _http_post(url: str, headers: dict[str, str], body: dict[str, Any]) ->
         return r.status_code, None
 
 
+NO_ACCESS_MESSAGE = (
+    "You've used your free lessons. Start your free week to keep turning pages into lessons."
+)
+
+
 class SupabaseBudget:
-    """Counts in the database, through the `take_paid_read` function, as the signed-in user."""
+    """Counts in the database, through the `take_page_read` function, as the signed-in user.
+
+    `take_page_read` answers 0 or more (reads left today), -1 (a limit is reached), -2 (no
+    plan or free week, and no free lessons or free reads left) or -3 (signed out). A database
+    that predates it (the migration not yet run) has only `take_paid_read`, a yes or no, so
+    the old function is used then and a deploy can go out in either order."""
 
     def __init__(
         self, url: str, publishable_key: str, access_token: str, post: Post | None = None
     ) -> None:
-        self.endpoint = f"{url.rstrip('/')}/rest/v1/rpc/take_paid_read"
+        base = f"{url.rstrip('/')}/rest/v1/rpc"
+        self.endpoint = f"{base}/take_page_read"
+        self.legacy_endpoint = f"{base}/take_paid_read"
         self.key = publishable_key
         self.token = access_token
         self.post = post or _http_post
@@ -72,15 +85,28 @@ class SupabaseBudget:
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
         }
-        try:
-            status, body = await self.post(
-                self.endpoint, headers, {"p_reader": reader, "p_new_page": new_page}
-            )
-        except httpx.HTTPError as e:
-            log.warning("could not check the paid-read budget: %r", e)
-            status, body = 0, None
-        if status == 200 and isinstance(body, bool):
-            return body
+        args = {"p_reader": reader, "p_new_page": new_page}
+        status, body = await self._call(self.endpoint, headers, args)
+        if status == 404:  # take_page_read isn't in this database yet
+            status, body = await self._call(self.legacy_endpoint, headers, args)
+            if status == 200 and isinstance(body, bool):
+                return body
+        elif status == 200 and isinstance(body, int) and not isinstance(body, bool):
+            if body == -2:
+                log.warning("READ_NO_ACCESS reader=%s", reader)
+                raise PipelineError("NO_ACCESS", NO_ACCESS_MESSAGE)
+            if body == -3:
+                raise PipelineError("AUTH_REQUIRED", "Please sign in again to read pages.")
+            return body >= 0
         # Fail closed: without the count, a paid read could run up costs unchecked.
         log.warning("paid-read budget check answered %s: %.200r", status, body)
         raise PipelineError("PROVIDER_ERROR", "AI reading can't be checked right now.")
+
+    async def _call(
+        self, url: str, headers: dict[str, str], body: dict[str, Any]
+    ) -> tuple[int, Any]:
+        try:
+            return await self.post(url, headers, body)
+        except httpx.HTTPError as e:
+            log.warning("could not check the paid-read budget: %r", e)
+            return 0, None

@@ -2,8 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cancelSubscription,
+  coachLocked,
   describeAccess,
+  freeLessonsText,
+  isLapsed,
   isSubscribed,
+  lessonsLocked,
+  studyLocked,
+  toAccess,
   openBillingPortal,
   yearlySaving,
   type Access,
@@ -16,6 +22,8 @@ const base: Access = {
   current_period_end: '2027-01-14T10:00:00Z',
   cancel_at_period_end: false,
   interval: 'month',
+  free_lessons_left: 0,
+  free_lesson_ids: [],
 }
 
 describe('billing', () => {
@@ -32,7 +40,40 @@ describe('billing', () => {
       describeAccess({ ...base, status: 'trialing', trial_ends_at: '2026-12-21T10:00:00Z' }),
     ).toBe('Free week: ends on 21 December 2026. Then US$4.99 a month.')
     expect(describeAccess({ ...base, status: 'canceled', has_access: false })).toMatch(/ended/)
-    expect(describeAccess({ ...base, status: 'none', has_access: false })).toBe('No plan yet.')
+    expect(
+      describeAccess({ ...base, status: 'none', has_access: false, free_lessons_left: 3 }),
+    ).toBe('Free account: 3 free lessons left to make.')
+    expect(describeAccess({ ...base, status: 'none', has_access: false })).toBe('Free account.')
+  })
+
+  it('fills in the free lessons when the database is older than them', () => {
+    const old = { ...base, status: 'none' as const, has_access: false }
+    delete (old as Partial<Access>).free_lessons_left
+    delete (old as Partial<Access>).free_lesson_ids
+    expect(toAccess(old)).toMatchObject({ free_lessons_left: 0, free_lesson_ids: [] })
+    expect(toAccess({ ...old, free_lessons_left: -2 }).free_lessons_left).toBe(0)
+    expect(toAccess(null)).toMatchObject({ has_access: false, status: 'none' })
+    expect(freeLessonsText(1)).toBe('1 free lesson')
+    expect(freeLessonsText(3)).toBe('3 free lessons')
+  })
+
+  it('locks lessons, Study and the coach only without the plan', () => {
+    const free = { ...base, has_access: false, status: 'none' as const }
+    // The plan (or the free week): nothing locked.
+    expect(lessonsLocked(base)).toBe(false)
+    expect(studyLocked(base, 'any')).toBe(false)
+    expect(coachLocked(base)).toBe(false)
+    // A free account with lessons left: lessons yes, Study only on its free lessons, no coach.
+    const left = { ...free, free_lessons_left: 2, free_lesson_ids: ['a'] }
+    expect(lessonsLocked(left)).toBe(false)
+    expect(studyLocked(left, 'a')).toBe(false)
+    expect(studyLocked(left, 'b')).toBe(true)
+    expect(coachLocked(left)).toBe(true)
+    // Free lessons used: no new lessons.
+    expect(lessonsLocked({ ...left, free_lessons_left: 0 })).toBe(true)
+    // After the plan ends.
+    expect(isLapsed({ ...free, status: 'canceled' })).toBe(true)
+    expect(isLapsed(free)).toBe(false)
   })
 
   it('counts a running subscription, not access given by hand, as subscribed', () => {
