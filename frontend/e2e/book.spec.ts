@@ -440,7 +440,7 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
       .getByTestId('lesson-lock')
       .isVisible()
       .catch(() => null),
-    open: await paywall.evaluate((d) => (d as HTMLDialogElement).open),
+    open: await paywall.evaluate((d) => d.hasAttribute('open')),
     events,
   }
   await expect(paywall, JSON.stringify(info)).toBeVisible()
