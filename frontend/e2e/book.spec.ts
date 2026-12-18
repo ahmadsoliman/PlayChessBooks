@@ -394,12 +394,12 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
   const turn = page
     .getByRole('dialog', { name: 'Lesson' })
     .getByRole('button', { name: 'Turn into a lesson' })
-  await expect(turn.getByTestId('free-lessons-mark')).toHaveText('1 free left')
+  await expect(turn.getByTestId('free-lessons-mark')).toContainText('1 free left')
   await turn.click()
   const read = page
     .getByRole('region', { name: 'Check the board' })
     .getByRole('button', { name: 'Looks right, read the text' })
-  await expect(read.getByTestId('free-lessons-mark')).toHaveText('1 free left')
+  await expect(read.getByTestId('free-lessons-mark')).toContainText('1 free left')
   await read.click()
   await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
 

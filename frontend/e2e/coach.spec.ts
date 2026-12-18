@@ -122,8 +122,11 @@ test('the Coach button stays, with no switch to turn the coach off', async ({ pa
   await page.goto('/lesson/sample')
   await expect(page.getByTestId('board')).toBeVisible()
   await expect(page.getByTestId('coach-button')).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: 'AI coach' })).toHaveCount(0)
+  // Phones fold the study options away.
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
   await expect(page.getByRole('checkbox', { name: 'Explain missed guesses' })).toHaveCount(1)
+  await expect(page.getByRole('checkbox', { name: 'AI coach' })).toHaveCount(0)
 })
 
 test('without the coach on the server there is no Coach button', async ({ page }) => {
