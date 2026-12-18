@@ -413,6 +413,15 @@ test('without the plan, the buttons that make a lesson show the free lessons lef
     .getByTestId('lesson-end')
     .getByRole('button', { name: /^Next lesson in the book/ })
   await expect(next.getByTestId('lesson-lock')).toBeVisible()
+  // The text scrolls smoothly to the last move (on a phone the card moves with it): click
+  // once the button has stopped moving, or the click lands on whatever passes under it.
+  await expect
+    .poll(async () => {
+      const before = (await next.boundingBox())?.y
+      await page.waitForTimeout(200)
+      return before === (await next.boundingBox())?.y
+    })
+    .toBe(true)
   await next.click()
   const paywall = page.getByTestId('paywall')
   await expect(paywall.getByRole('heading')).toHaveText('You’ve made your 3 free lessons')
