@@ -13,8 +13,11 @@ describe('Content-Security-Policy', () => {
     expect(caddySnippet(CSP)).toBe(`header Content-Security-Policy "${CSP}"\n`)
   })
 
-  it('allows no inline scripts and no eval', () => {
-    expect(directive(CSP, 'script-src')).toBe("script-src 'self' 'wasm-unsafe-eval'")
+  it('allows no inline scripts and no eval, only Cloudflare Web Analytics from outside', () => {
+    expect(directive(CSP, 'script-src')).toBe(
+      "script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com",
+    )
+    expect(directive(CSP, 'connect-src')).toContain('https://cloudflareinsights.com')
   })
 
   it('allows only this app’s Supabase project and API', () => {
@@ -25,7 +28,7 @@ describe('Content-Security-Policy', () => {
       }),
     )
     expect(directive(csp, 'connect-src')).toBe(
-      "connect-src 'self' https://api.example.run.app https://abcdefgh.supabase.co",
+      "connect-src 'self' https://cloudflareinsights.com https://api.example.run.app https://abcdefgh.supabase.co",
     )
     expect(directive(csp, 'frame-src')).toBeUndefined()
   })
@@ -33,7 +36,7 @@ describe('Content-Security-Policy', () => {
   it('allows Cloudflare Turnstile only when a site key is set', () => {
     const csp = cspFor(cspOptions({ VITE_TURNSTILE_SITE_KEY: '0x4AAA' }))
     expect(directive(csp, 'script-src')).toBe(
-      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+      "script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://challenges.cloudflare.com",
     )
     expect(directive(csp, 'frame-src')).toBe('frame-src https://challenges.cloudflare.com')
   })
@@ -44,7 +47,7 @@ describe('Content-Security-Policy', () => {
       cspOptions({ VITE_PADDLE_CLIENT_TOKEN: 'test_abc', VITE_TURNSTILE_SITE_KEY: '0x4AAA' }),
     )
     expect(directive(csp, 'script-src')).toBe(
-      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://*.paddle.com",
+      "script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://*.paddle.com",
     )
     expect(directive(csp, 'frame-src')).toBe(
       'frame-src https://challenges.cloudflare.com https://*.paddle.com',
