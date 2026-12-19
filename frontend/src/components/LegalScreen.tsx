@@ -65,8 +65,8 @@ export function PrivacyScreen() {
       <p>
         PlayChessBooks is run by <Operator />, who decides what happens with your data (the
         controller). It has no ads and no tracking across sites, and your data is never sold. We
-        count visits with Cloudflare Web Analytics, which sets no cookies and keeps no personal data.
-        Questions about your data: <Contact />.
+        count visits with Cloudflare Web Analytics, which sets no cookies and keeps no personal
+        data. Questions about your data: <Contact />.
       </p>
       <Section title="What is stored, and why">
         <ul>
@@ -165,9 +165,9 @@ export function PrivacyScreen() {
           <li>Google: sign-in, only if you choose Continue with Google.</li>
           <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
           <li>
-            Cloudflare: serves the website and keeps standard request logs. Its Web Analytics
-            counts page loads, the page and site you came from, your country, device and browser,
-            and how fast the page loaded, without cookies and without identifying you.
+            Cloudflare: serves the website and keeps standard request logs. Its Web Analytics counts
+            page loads, the page and site you came from, your country, device and browser, and how
+            fast the page loaded, without cookies and without identifying you.
           </li>
           <li>Google Gemini and LlamaIndex: reading page text and move explanations, as above.</li>
           <li>Our email provider, for account emails and the free-week reminder.</li>
