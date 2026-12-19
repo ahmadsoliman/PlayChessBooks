@@ -7,6 +7,10 @@
   from its own checks, and errors and AI usage from Google Cloud and the database, behind
   Cloudflare Access. Migration `20261219120000_dashboard_stats.sql` adds the read-only
   `dashboard_stats()` it reads, callable by the service role only.
+- **Play vs computer:** a **Reset board** button goes back to the starting position of a game
+  (same side and strength; during or after a game it starts a new one there), and **Edit
+  position** opens Set up position on the position the board shows. Each computer strength
+  shows a rough Elo estimate, e.g. "Club (1400)".
 - **Header and library:** signed in, the Library (highlighted) and a **Tools** menu (Play vs
   Stockfish, Analyze, Set up position, Upload a book page, Open a PDF book) sit next to the
   logo; the account is a circle with its initials, and About moved to the footer. The library

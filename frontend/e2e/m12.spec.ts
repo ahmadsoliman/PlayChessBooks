@@ -172,7 +172,7 @@ test('Play opens a full game against the computer with graded levels', async ({ 
   await expect(page.getByTestId('play-setup')).toBeVisible()
   const slider = page.getByLabel('Computer strength')
   await slider.fill('0')
-  await expect(page.getByTestId('play-level')).toHaveText('Beginner')
+  await expect(page.getByTestId('play-level')).toHaveText('Beginner (800)')
   await page.getByRole('button', { name: 'Start game' }).click()
   await move(page, 'e2', 'e4')
   await expect(page.getByLabel('Game moves').locator('li')).toHaveCount(2, { timeout: 15000 })
@@ -180,6 +180,30 @@ test('Play opens a full game against the computer with graded levels', async ({ 
   await page.getByRole('button', { name: 'Analyse in Explore' }).click()
   await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('move-tree').locator('[data-yours]')).toHaveCount(2)
+})
+
+test('Play: Reset board goes back to the start, Edit position opens the board editor', async ({
+  page,
+}) => {
+  const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'
+  await page.goto(`/play?fen=${encodeURIComponent(fen)}`)
+  const resetBtn = page.getByRole('button', { name: 'Reset board' })
+  await page.getByLabel('Computer strength').fill('0')
+  await page.getByRole('button', { name: 'Start game' }).click()
+  await move(page, 'e2', 'e4')
+  await expect(page.getByLabel('Game moves').locator('li')).toHaveCount(2, { timeout: 15000 })
+
+  // A new game from the starting position, same side and strength.
+  await resetBtn.click()
+  await expect(page.getByLabel('Game moves').locator('li')).toHaveCount(0)
+  await expect(resetBtn).toBeDisabled()
+  await move(page, 'd2', 'd4')
+  await expect(page.getByLabel('Game moves')).toContainText('d4')
+
+  await page.getByRole('button', { name: 'Edit position' }).click()
+  await expect(page).toHaveURL(/\/board\?fen=/)
+  await expect(page.getByRole('heading', { name: 'Set up a position' })).toBeVisible()
+  await expect(page.getByLabel('FEN')).toHaveValue(/\/3P4\//)
 })
 
 test('board editor: drag a piece from the tray, and a new piece replaces the old one', async ({

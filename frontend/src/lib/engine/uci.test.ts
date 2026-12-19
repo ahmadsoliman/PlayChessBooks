@@ -4,6 +4,7 @@ import {
   formatScore,
   FULL_STRENGTH,
   LEVELS,
+  levelName,
   parseBestMove,
   parseInfo,
   pvMoves,
@@ -68,6 +69,11 @@ describe('computer levels', () => {
   it('never use UCI_Elo, which did not grade the levels', () => {
     for (const l of LEVELS) expect(l.options.UCI_LimitStrength).toBe(false)
     expect(LEVELS[FULL_STRENGTH].label).toBe('Full strength')
+  })
+  it('show an estimated Elo that rises with each level', () => {
+    for (let i = 1; i < LEVELS.length; i++)
+      expect(parseInt(LEVELS[i].elo)).toBeGreaterThan(parseInt(LEVELS[i - 1].elo))
+    expect(levelName(LEVELS[2])).toBe('Club (1400)')
   })
 })
 

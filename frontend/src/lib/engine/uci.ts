@@ -62,6 +62,12 @@ export function whiteShare(s: Score): number {
  */
 export interface Level {
   label: string
+  /**
+   * A rough human Elo estimate, shown next to the label. Not measured against people: it
+   * comes from the average loss per move (PRD §25.4) and Lichess's ratings for its own
+   * skill-plus-depth levels, which these settings follow.
+   */
+  elo: string
   options: Record<string, string | number | boolean>
   /** Arguments of the UCI `go` command. */
   go: string
@@ -70,14 +76,17 @@ export interface Level {
 const skill = (n: number) => ({ UCI_LimitStrength: false, 'Skill Level': n })
 
 export const LEVELS: Level[] = [
-  { label: 'Beginner', options: skill(0), go: 'depth 1' },
-  { label: 'Casual', options: skill(3), go: 'depth 3' },
-  { label: 'Club', options: skill(6), go: 'depth 5' },
-  { label: 'Strong club', options: skill(10), go: 'depth 8' },
-  { label: 'Expert', options: skill(14), go: 'depth 10' },
-  { label: 'Master', options: skill(18), go: 'depth 14 movetime 900' },
-  { label: 'Full strength', options: skill(20), go: 'movetime 1500' },
+  { label: 'Beginner', elo: '800', options: skill(0), go: 'depth 1' },
+  { label: 'Casual', elo: '1100', options: skill(3), go: 'depth 3' },
+  { label: 'Club', elo: '1400', options: skill(6), go: 'depth 5' },
+  { label: 'Strong club', elo: '1700', options: skill(10), go: 'depth 8' },
+  { label: 'Expert', elo: '2000', options: skill(14), go: 'depth 10' },
+  { label: 'Master', elo: '2300', options: skill(18), go: 'depth 14 movetime 900' },
+  { label: 'Full strength', elo: '2800+', options: skill(20), go: 'movetime 1500' },
 ]
+
+/** A level's name with its estimated Elo, e.g. "Club (1400)". */
+export const levelName = (l: Level) => `${l.label} (${l.elo})`
 
 export const FULL_STRENGTH = LEVELS.length - 1
 
