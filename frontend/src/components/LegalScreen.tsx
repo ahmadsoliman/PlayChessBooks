@@ -8,7 +8,7 @@ import { FREE_LESSONS, REFUND_DAYS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '18 December 2026'
+const UPDATED = '19 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -64,7 +64,8 @@ export function PrivacyScreen() {
     <Page title="Privacy policy">
       <p>
         PlayChessBooks is run by <Operator />, who decides what happens with your data (the
-        controller). It has no ads, no analytics and no tracking, and your data is never sold.
+        controller). It has no ads and no tracking across sites, and your data is never sold. We
+        count visits with Cloudflare Web Analytics, which sets no cookies and keeps no personal data.
         Questions about your data: <Contact />.
       </p>
       <Section title="What is stored, and why">
@@ -163,7 +164,11 @@ export function PrivacyScreen() {
           <li>Paddle: payments, tax and receipts, as above.</li>
           <li>Google: sign-in, only if you choose Continue with Google.</li>
           <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
-          <li>Cloudflare: serves the website and keeps standard request logs.</li>
+          <li>
+            Cloudflare: serves the website and keeps standard request logs. Its Web Analytics
+            counts page loads, the page and site you came from, your country, device and browser,
+            and how fast the page loaded, without cookies and without identifying you.
+          </li>
           <li>Google Gemini and LlamaIndex: reading page text and move explanations, as above.</li>
           <li>Our email provider, for account emails and the free-week reminder.</li>
           <li>

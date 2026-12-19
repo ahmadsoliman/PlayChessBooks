@@ -116,16 +116,11 @@ Access emails you, and the page loads.
 Want it at `stats.playchessbooks.site`? Add it as a custom domain on the Worker, add the
 same hostname to the Access application, and set `workers_dev` to false.
 
-## Web Analytics sees almost no visits
+## Web Analytics
 
 Cloudflare Web Analytics is switched on for playchessbooks.site and adds its script to every
-page, but the site's Content Security Policy (`frontend/csp.config.ts`) allows scripts from the
-site only, so browsers block it. Zone analytics (requests, unique visitors, countries) still
-work, because Cloudflare counts those at the edge. To get real visits, referrers, pages and Core
-Web Vitals, allow `https://static.cloudflareinsights.com` in `script-src` and
-`https://cloudflareinsights.com` in `connect-src`. Web Analytics sets no cookies and keeps no
-personal data, but the privacy policy currently says the site has "no analytics", so update that
-sentence in the same change.
+page. The site's Content Security Policy (`frontend/csp.config.ts`) allows it since Dec 19, 2026;
+before that, browsers blocked it and "Real visits" stayed near 0.
 
 ## Working on it
 

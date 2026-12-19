@@ -10,6 +10,9 @@
 //   challenges.cloudflare.com: the Turnstile check at sign-up, only when it is turned on.
 //   *.paddle.com: Paddle.js checkout (script, styles, frame, API, card logos), only when a
 //     Paddle client token is set.
+//   cloudflareinsights.com: Cloudflare Web Analytics, which Cloudflare adds to every page it
+//     serves (its script, and where it sends page loads). It sets no cookies. A copy served
+//     elsewhere (Caddy) never loads it, so allowing it there changes nothing.
 
 export interface CspOptions {
   /** VITE_API_BASE: the API's address when it isn't on this site. */
@@ -24,6 +27,8 @@ export interface CspOptions {
 
 const TURNSTILE = 'https://challenges.cloudflare.com'
 const PADDLE = 'https://*.paddle.com'
+const INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com'
+const INSIGHTS = 'https://cloudflareinsights.com'
 
 export function cspFor({ apiBase, supabaseUrl, turnstile, paddle }: CspOptions = {}): string {
   const origin = (u?: string) => (u ? ` ${new URL(u).origin}` : '')
@@ -32,12 +37,12 @@ export function cspFor({ apiBase, supabaseUrl, turnstile, paddle }: CspOptions =
   const frames = [turnstile && TURNSTILE, paddle && PADDLE].filter(Boolean).join(' ')
   return [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval'${turnstile ? ` ${TURNSTILE}` : ''}${pad}`,
+    `script-src 'self' 'wasm-unsafe-eval' ${INSIGHTS_SCRIPT}${turnstile ? ` ${TURNSTILE}` : ''}${pad}`,
     "worker-src 'self'",
     `style-src 'self' 'unsafe-inline'${pad}`,
     `img-src 'self' data: blob:${pad}`,
     "font-src 'self' data:",
-    `connect-src 'self'${origin(apiBase)}${supabase}${pad}`,
+    `connect-src 'self' ${INSIGHTS}${origin(apiBase)}${supabase}${pad}`,
     ...(frames ? [`frame-src ${frames}`] : []),
     "manifest-src 'self'",
     "object-src 'none'",

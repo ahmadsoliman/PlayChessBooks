@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Visit counts:** the Content Security Policy allows Cloudflare Web Analytics
+  (`static.cloudflareinsights.com`, `cloudflareinsights.com`), which Cloudflare adds to every
+  page but browsers were blocking, so the metrics dashboard sees real visits, pages, referrers
+  and page speed. The privacy policy says so; Web Analytics sets no cookies.
 - **Metrics dashboard:** a private Cloudflare Worker (`dashboard/`) shows accounts, the
   sign-up → free week → paying funnel, revenue from Paddle, visitors from Cloudflare, uptime
   from its own checks, and errors and AI usage from Google Cloud and the database, behind

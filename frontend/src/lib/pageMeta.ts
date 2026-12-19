@@ -44,7 +44,7 @@ export const SITE_PAGES = {
     path: '/privacy',
     title: 'Privacy policy | PlayChessBooks',
     description:
-      'What PlayChessBooks stores, why, for how long, and your rights. No ads, no analytics, no tracking.',
+      'What PlayChessBooks stores, why, for how long, and your rights. No ads, no cookies, no tracking across sites.',
   },
   terms: {
     path: '/terms',
