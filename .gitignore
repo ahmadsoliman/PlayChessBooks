@@ -18,3 +18,4 @@ deploy/cloudrun.env.yaml
 .wrangler/
 frontend/build/
 .DS_Store
+.dev.vars
