@@ -6,6 +6,9 @@ import { Chess, type Square } from 'chess.js'
 import type { Color } from './fen'
 export { moveNumberOf, turnOf, type Color } from './fen'
 
+/** The starting position of a game of chess. */
+export const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
 /** Legal destinations in chessground's format. */
 export function legalDests(fen: string): Map<Square, Square[]> {
   const dests = new Map<Square, Square[]>()

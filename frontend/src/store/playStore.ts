@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { EngineWorker } from '../lib/engine/EngineWorker'
 import { FULL_STRENGTH, LEVELS } from '../lib/engine/uci'
 import { gameResult, type GameResult } from '../lib/game'
-import { playUci, turnOf, type Color, type PlayedMove } from '../lib/position'
+import { INITIAL_FEN, playUci, turnOf, type Color, type PlayedMove } from '../lib/position'
 
 export interface Game {
   startFen: string
@@ -31,6 +31,12 @@ export interface PlayState {
   viewStep: (delta: number) => void
   openSetup: (startFen: string, bookNodeId: string | null) => void
   updateSetup: (s: Partial<NonNullable<PlayState['setup']>>) => void
+  /**
+   * Back to the starting position of a game of chess, with the same side and strength. During
+   * or after a game, a new game starts there at once. `bookNodeId` is the lesson node at that
+   * position, if the lesson starts there.
+   */
+  resetBoard: (bookNodeId: string | null) => void
   start: () => void
   userMove: (uci: string) => void
   takeBack: () => void
@@ -120,6 +126,20 @@ export const usePlay = create<PlayState>()((set, get) => {
       })),
 
     updateSetup: (u) => set((s) => (s.setup ? { setup: { ...s.setup, ...u } } : {})),
+
+    resetBoard: (bookNodeId) => {
+      const s = get().setup
+      if (!s) return
+      opponent?.stop()
+      const playing = !!get().game
+      set({
+        setup: { ...s, startFen: INITIAL_FEN, bookNodeId },
+        game: null,
+        thinking: false,
+        viewPly: null,
+      })
+      if (playing) get().start()
+    },
 
     start: () => {
       const s = get().setup
