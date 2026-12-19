@@ -1,0 +1,517 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PlayChessBooks metrics</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #ffffff; --border: #e3e3df; --grid: #ececea;
+  --text: #191919; --text-2: #5f5f5f; --text-3: #8a8a8a;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #6a4ce2;
+  --good: #0aac23; --good-text: #006c10; --warn: #fbb315; --warn-text: #8a5a00; --bad: #dc3c3d; --bad-text: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --border: #2c2c2c; --grid: #262626;
+    --text: #efefef; --text-2: #b0b0b0; --text-3: #8a8a8a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #9887ef;
+    --good: #0aac23; --good-text: #3fd25a; --warn: #fbb315; --warn-text: #fbb315; --bad: #dc3c3d; --bad-text: #ff7b7b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+header .sp { flex: 1; }
+header .who, header .upd { color: var(--text-3); font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button, .btn { background: var(--surface); color: var(--text); border: 0; padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+.btn { border: 1px solid var(--border); border-radius: 8px; }
+main { padding: 8px 24px 48px; max-width: 1400px; margin: 0 auto; }
+section { margin-top: 28px; }
+section > h2 { font-size: 15px; margin: 0 0 4px; font-weight: 650; }
+section > p.lead { margin: 0 0 12px; color: var(--text-2); font-size: 13px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-height: 86px; }
+.tile .l { color: var(--text-2); font-size: 12px; }
+.tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; letter-spacing: -0.01em; }
+.tile .s { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; margin-top: 10px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.card .note { color: var(--text-3); font-size: 12px; margin-top: 6px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); margin: -2px 0 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.chart { position: relative; }
+.chart svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface); border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap; z-index: 3; display: none; }
+.tip b { font-weight: 600; }
+.bars { display: grid; grid-template-columns: minmax(80px, 40%) 1fr auto; gap: 4px 8px; align-items: center; font-size: 13px; }
+.bars .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.bars .track { height: 10px; }
+.bars .fill { height: 10px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
+.bars .num { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.ok { color: var(--good-text); } .warn { color: var(--warn-text); } .bad { color: var(--bad-text); }
+.missing { background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; padding: 12px 14px; color: var(--text-2); font-size: 13px; margin-top: 10px; }
+.missing.err { border-color: var(--bad); }
+table.list { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.list td { padding: 5px 6px; border-top: 1px solid var(--grid); vertical-align: top; }
+table.list td:first-child { color: var(--text-3); white-space: nowrap; width: 1%; }
+table.list code { font-size: 12px; word-break: break-word; }
+details { margin-top: 6px; } summary { cursor: pointer; color: var(--text-2); font-size: 12px; }
+.empty { color: var(--text-3); font-size: 13px; padding: 8px 0; }
+@media (max-width: 520px) { header, main { padding-left: 12px; padding-right: 12px; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>PlayChessBooks metrics</h1>
+  <div class="seg" role="group" aria-label="Time range">
+    <button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button>
+  </div>
+  <button class="btn" id="refresh">Refresh</button>
+  <span class="upd" id="updated">Loading…</span>
+  <span class="sp"></span>
+  <span class="who">{{EMAIL}}</span>
+</header>
+<main id="app"><p class="empty">Loading…</p></main>
+<script nonce="{{NONCE}}">
+'use strict'
+const $app = document.getElementById('app')
+let DAYS = Number(new URLSearchParams(location.search).get('days')) || 30
+
+// ---------- formatting ----------
+const nf = new Intl.NumberFormat('en-US')
+const n = (v) => (v == null || Number.isNaN(v) ? '–' : nf.format(Math.round(v)))
+const n1 = (v) => (v == null ? '–' : new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(v))
+const pct = (a, b) => (b ? `${n1((100 * a) / b)}%` : '–')
+const pctv = (v) => (v == null ? '–' : `${n1(100 * v)}%`)
+const money = (minor, cur) => (cur ? new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format((minor || 0) / 100) : '–')
+const bytes = (b) => (b > 1e9 ? `${n1(b / 1e9)} GB` : `${n1(b / 1e6)} MB`)
+const sum = (arr, k) => arr.reduce((s, r) => s + (Number(r[k]) || 0), 0)
+const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const when = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+
+// ---------- building blocks ----------
+function el(tag, cls, html) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (html != null) e.innerHTML = html
+  return e
+}
+function section(title, lead) {
+  const s = el('section')
+  s.append(el('h2', null, esc(title)))
+  if (lead) s.append(el('p', 'lead', lead))
+  $app.append(s)
+  return s
+}
+function tiles(parent, items) {
+  const t = el('div', 'tiles')
+  for (const [label, value, sub] of items) {
+    t.append(el('div', 'tile', `<div class="l">${esc(label)}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}`))
+  }
+  parent.append(t)
+  return t
+}
+function grid(parent) {
+  const g = el('div', 'grid')
+  parent.append(g)
+  return g
+}
+function card(parent, title) {
+  const c = el('div', 'card')
+  c.append(el('h3', null, esc(title)))
+  parent.append(c)
+  return c
+}
+function noteOn(c, html) {
+  c.append(el('div', 'note', html))
+}
+function missing(parent, name, p, how) {
+  const m = el('div', `missing${p.setup ? '' : ' err'}`)
+  m.innerHTML = p.setup
+    ? `<b>${esc(name)}</b> isn't connected yet. ${how}`
+    : `<b>${esc(name)}</b> couldn't be read: <code>${esc(p.error)}</code>`
+  parent.append(m)
+}
+function statusText(kind, label) {
+  return `<span class="status ${kind}">${esc(label)}</span>`
+}
+
+// Horizontal bars for a ranked list. Text stays in text colors; the bar carries the magnitude.
+function bars(parent, entries, fmt = n, color = '--s1') {
+  if (!entries || !entries.length) {
+    parent.append(el('div', 'empty', 'Nothing yet.'))
+    return
+  }
+  const max = Math.max(...entries.map((e) => e[1]), 1)
+  const b = el('div', 'bars')
+  for (const [label, value] of entries) {
+    b.append(el('div', 'lab', esc(label)))
+    const track = el('div', 'track')
+    const fill = el('div', 'fill')
+    fill.style.width = `${(100 * value) / max}%`
+    fill.style.background = `var(${color})`
+    track.append(fill)
+    b.append(track)
+    b.append(el('div', 'num', fmt(value)))
+  }
+  parent.append(b)
+}
+
+// A day-by-day chart: bars and/or lines on one shared y axis, with a hover tooltip per day.
+// series: [{ name, values: number|null[], kind: 'bar'|'line', color: '--s1', fmt }]
+function chart(parent, days, series, opts = {}) {
+  // Drawn at the card's own width so text is never stretched; the page redraws on resize.
+  const W = Math.max(280, (parent.clientWidth || 668) - 28), H = 180, L = 44, R = 8, T = 8, B = 22
+  const fmt = opts.fmt || n
+  const all = series.flatMap((s) => s.values).filter((v) => v != null)
+  const max = opts.max ?? Math.max(1, ...all)
+  const nice = niceMax(max)
+  const x = (i) => L + ((W - L - R) * (i + 0.5)) / days.length
+  const y = (v) => T + (H - T - B) * (1 - v / nice)
+  const bw = Math.max(1, ((W - L - R) / days.length) * (series.filter((s) => s.kind === 'bar').length > 1 ? 0.4 : 0.66))
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(', '))} by day">`
+  for (const f of [0, 0.5, 1]) {
+    const yy = y(nice * f)
+    svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${css('--grid')}" stroke-width="1" vector-effect="non-scaling-stroke"/>`
+    svg += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${esc(fmt(nice * f))}</text>`
+  }
+  const barSeries = series.filter((s) => s.kind === 'bar')
+  barSeries.forEach((s, k) => {
+    const off = barSeries.length > 1 ? (k - (barSeries.length - 1) / 2) * (bw + 2) : 0
+    s.values.forEach((v, i) => {
+      if (!v) return
+      const top = y(v), h = Math.max(1, y(0) - top)
+      svg += `<rect x="${x(i) - bw / 2 + off}" y="${top}" width="${bw}" height="${h}" rx="${Math.min(3, bw / 2)}" fill="${css(s.color)}"/>`
+    })
+  })
+  for (const s of series.filter((s) => s.kind === 'line')) {
+    let d = ''
+    s.values.forEach((v, i) => {
+      if (v == null) return
+      d += `${d && s.values[i - 1] != null ? 'L' : 'M'}${x(i)},${y(v)}`
+    })
+    svg += `<path d="${d}" fill="none" stroke="${css(s.color)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+    if (days.length <= 31) s.values.forEach((v, i) => { if (v != null) svg += `<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${css(s.color)}"/>` })
+  }
+  const ticks = days.length <= 8 ? days.map((_, i) => i) : [0, Math.floor(days.length / 2), days.length - 1]
+  for (const i of ticks) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(shortDay(days[i]))}</text>`
+  svg += `<line id="xh" y1="${T}" y2="${H - B}" stroke="${css('--text-3')}" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>`
+  svg += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`
+  svg += '</svg>'
+
+  const box = el('div', 'chart')
+  if (series.length > 1) {
+    box.append(el('div', 'legend', series.map((s) => `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join('')))
+  }
+  box.insertAdjacentHTML('beforeend', svg)
+  const tip = el('div', 'tip')
+  box.append(tip)
+  const svgEl = box.querySelector('svg')
+  const xh = box.querySelector('#xh')
+  svgEl.addEventListener('mousemove', (ev) => {
+    const r = svgEl.getBoundingClientRect()
+    const px = ((ev.clientX - r.left) / r.width) * W
+    const i = Math.min(days.length - 1, Math.max(0, Math.floor(((px - L) / (W - L - R)) * days.length)))
+    xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible')
+    tip.innerHTML = `<b>${esc(shortDay(days[i]))}</b><br>` + series.map((s) => `${esc(s.name)}: ${esc((s.fmt || fmt)(s.values[i]))}`).join('<br>')
+    tip.style.display = 'block'
+    const left = ((x(i) / W) * r.width)
+    tip.style.left = `${Math.min(r.width - tip.offsetWidth, Math.max(0, left + 10))}px`
+    tip.style.top = `${(svgEl.offsetTop || 0) + 4}px`
+  })
+  svgEl.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden') })
+  parent.append(box)
+  // The same numbers as a table, for reading exact values.
+  const det = el('details')
+  det.innerHTML = `<summary>Show as table</summary><table class="list"><tbody>${days.map((d, i) => `<tr><td>${esc(shortDay(d))}</td><td>${series.map((s) => `${esc(s.name)}: ${esc((s.fmt || fmt)(s.values[i]))}`).join(' · ')}</td></tr>`).join('')}</tbody></table>`
+  parent.append(det)
+}
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)))
+  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p
+  return 10 * p
+}
+
+// Core Web Vitals: Google's thresholds for good / needs improvement / poor.
+function vital(value, good, poor, unit) {
+  if (value == null) return ['–', '']
+  const kind = value <= good ? 'ok' : value <= poor ? 'warn' : 'bad'
+  const label = kind === 'ok' ? 'Good' : kind === 'warn' ? 'Needs work' : 'Poor'
+  return [`${unit === 'ms' ? n(value) + ' ms' : n1(value)}`, statusText(kind, label)]
+}
+
+// ---------- the page ----------
+async function load(fresh) {
+  document.getElementById('updated').textContent = 'Loading…'
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === DAYS))
+  try {
+    const r = await fetch(`/api/metrics?days=${DAYS}${fresh ? '&fresh=1' : ''}`, { credentials: 'same-origin' })
+    if (!r.ok) throw new Error(`The dashboard answered ${r.status}`)
+    render(await r.json())
+    document.getElementById('updated').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  } catch (e) {
+    $app.innerHTML = `<div class="missing err">${esc(e.message)}</div>`
+    document.getElementById('updated').textContent = 'Failed'
+  }
+}
+
+let LAST = null
+let resizeTimer = 0
+addEventListener('resize', () => {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => LAST && render(LAST), 200)
+})
+
+function render(m) {
+  LAST = m
+  $app.innerHTML = ''
+  const db = m.db.ok ? m.db.data : null
+  const pd = m.paddle.ok ? m.paddle.data : null
+  const cf = m.cloudflare.ok ? m.cloudflare.data : null
+  const gc = m.gcp.ok ? m.gcp.data : null
+  const up = m.uptime.ok ? m.uptime.data : null
+  const days = (db?.daily || cf?.daily || gc?.daily || pd?.daily || []).map((d) => d.day)
+
+  // ---- Right now ----
+  const now = section('Right now')
+  const last = up?.last || {}
+  const siteNow = last.site ? (last.site.ok ? statusText('ok', 'Up') : statusText('bad', 'Down')) : '–'
+  const apiNow = last.api ? (last.api.ok ? statusText('ok', 'Up') : statusText('bad', 'Down')) : '–'
+  const g1 = gc?.daily?.at(-1)
+  const errsToday = g1 ? g1.errors + g1.s5xx : null
+  tiles(now, [
+    ['Website', siteNow, last.site ? `${n(last.site.ms)} ms · checked ${when(last.site.at)}` : 'No check yet'],
+    ['API', apiNow, last.api ? `${n(last.api.ms)} ms · checked ${when(last.api.at)}` : 'Checked hourly'],
+    ['Server errors today', errsToday == null ? '–' : errsToday ? statusText(errsToday > 5 ? 'bad' : 'warn', n(errsToday)) : statusText('ok', '0'), 'Logged errors and HTTP 5xx'],
+    ['Browser errors today', g1 ? (g1.browserErrors ? statusText('warn', n(g1.browserErrors)) : statusText('ok', '0')) : '–', 'Reports from readers\u2019 browsers'],
+    ['Failed payments', pd ? (pd.revenue.pastDue ? statusText('bad', n(pd.revenue.pastDue)) : statusText('ok', '0')) : '–', `In the last ${m.days} days`],
+    ['Failed webhooks', pd && pd.failedWebhooks != null ? (pd.failedWebhooks ? statusText('bad', n(pd.failedWebhooks)) : statusText('ok', '0')) : '–', 'Paddle → Supabase deliveries'],
+  ])
+
+  // ---- Business ----
+  const biz = section('Accounts and subscribers', 'From the database. "Active" means signed in during the period; a session can last weeks, so it undercounts regular readers.')
+  if (!db) missing(biz, 'Supabase', m.db, 'Apply the dashboard migration and add the <code>SUPABASE_SECRET_KEY</code> secret (README, step 3).')
+  else {
+    const u = db.users, b = db.billing
+    const trialing = b.by_status.trialing || 0
+    const paying = (b.by_status.active || 0) + (b.by_status.past_due || 0)
+    const uniques = cf ? sum(cf.daily, 'uniques') : null
+    const signupsInRange = sum(db.daily, 'signups')
+    tiles(biz, [
+      ['Accounts', n(u.total), `+${n(u.new_7d)} this week · +${n(u.new_today)} today`],
+      ['Active this week', n(u.active_7d), `${pct(u.active_7d, u.total)} of accounts · ${n(u.active_30d)} in 30 days`],
+      ['On the free week', n(trialing), `${n(b.trials_ending_7d)} end in the next 7 days`],
+      ['Paying', n(paying), `${n(b.canceling)} set to cancel · ${n(b.grants_active)} given access by hand`],
+      ['Trial → paid', b.ever_trialed ? pct(b.paid_after_trial, b.ever_trialed) : '–', `${n(b.paid_after_trial)} of ${n(b.ever_trialed)} free weeks`],
+      ['Account → free week', pct(b.ever_trialed, u.total), 'Of all accounts'],
+      ['Visitor → account', uniques ? pct(signupsInRange, uniques) : '–', uniques ? `${n(signupsInRange)} sign-ups · ${n(uniques)} visitors, counted per day` : 'Needs Cloudflare'],
+      ['Lessons made', n(db.content.lessons), `${n1(db.content.lessons_per_owner_avg)} per lesson maker · ${n(db.content.books)} PDF books`],
+    ])
+    const g = grid(biz)
+    const c1 = card(g, 'Accounts over time')
+    chart(c1, days, [{ name: 'Accounts', kind: 'line', color: '--s1', values: db.daily.map((d) => d.users_total) }])
+    const c2 = card(g, 'New each day')
+    chart(c2, days, [
+      { name: 'Sign-ups', kind: 'bar', color: '--s1', values: db.daily.map((d) => d.signups) },
+      { name: 'Free weeks started', kind: 'bar', color: '--s2', values: db.daily.map((d) => d.trials) },
+    ])
+    const c3 = card(g, 'Funnel, all time')
+    const steps = [
+      ['Accounts', u.total],
+      ['Made a lesson', u.with_lessons],
+      [`Used all ${db.free_tier.limit ?? 3} free lessons`, db.free_tier.used_all],
+      ['Started the free week', b.ever_trialed],
+      ['Paying', paying],
+    ]
+    bars(c3, steps.map(([l, v], i) => [`${l}${i ? ` (${pct(v, steps[i - 1][1])})` : ''}`, v]))
+    noteOn(c3, 'In brackets: the share of the step above. Accounts with access given by hand skip the free lessons.')
+    const c4 = card(g, 'Free lessons used per account')
+    const ft = db.free_tier
+    bars(c4, [['None yet', ft.used_0], ['1', ft.used_1], ['2', ft.used_2], [`All ${ft.limit ?? 3}`, ft.used_all]], n, '--s3')
+    noteOn(c4, 'Readers who used all free lessons are the ones who see the free-week offer.')
+    const c5 = card(g, 'Where sign-ups came from')
+    bars(c5, Object.entries(u.by_source).sort((a, b) => b[1] - a[1]), n, '--s4')
+    noteOn(c5, 'From the <code>utm_source</code> or <code>ref</code> of the link a reader arrived on. Use links like <code>playchessbooks.site/?utm_source=youtube</code> in posts to fill this.')
+    const c6 = card(g, 'How people sign in')
+    bars(c6, Object.entries(u.by_provider).sort((a, b) => b[1] - a[1]), n, '--s4')
+  }
+
+  // ---- Revenue ----
+  const rev = section('Revenue', 'From Paddle. Earnings are what reaches you after tax and Paddle\u2019s fee, in your payout currency.')
+  if (!pd) missing(rev, 'Paddle', m.paddle, 'Add a read-only <code>PADDLE_API_KEY</code> secret (README, step 3).')
+  else {
+    const curs = Object.keys(pd.mrr).length ? Object.keys(pd.mrr) : Object.keys(pd.trialMrr)
+    const mrrText = curs.length ? curs.map((c) => money(pd.mrr[c] || 0, c)).join(' + ') : money(0, pd.revenue.currency || 'USD')
+    const trialText = Object.keys(pd.trialMrr).length ? Object.entries(pd.trialMrr).map(([c, v]) => money(v, c)).join(' + ') : '–'
+    const r = pd.revenue
+    tiles(rev, [
+      ['Monthly recurring revenue', mrrText, 'Paying subscriptions, before tax and fees'],
+      ['If every free week converts', trialText, 'Added monthly revenue'],
+      [`Earnings, ${m.days} days`, money(r.earnings, r.currency || 'USD'), `${n(r.payments)} payments`],
+      ['Paid in tax and fees', money(r.tax + r.fee, r.currency || 'USD'), `Tax ${money(r.tax, r.currency || 'USD')} · Paddle ${money(r.fee, r.currency || 'USD')}`],
+      ['Subscriptions in Paddle', n(pd.subscriptions.total), Object.entries(pd.subscriptions.byStatus).map(([k, v]) => `${v} ${k}`).join(' · ') || 'None'],
+      ['Set to cancel', n(pd.subscriptions.canceling), 'At the end of their period'],
+    ])
+    const g = grid(rev)
+    const c = card(g, 'Earnings per day')
+    chart(c, days, [{ name: 'Earnings', kind: 'bar', color: '--s3', values: pd.daily.map((d) => d.earnings), fmt: (v) => money(v, r.currency || 'USD') }])
+    if (db) {
+      const c2 = card(g, 'Plan of current subscribers')
+      bars(c2, Object.entries(db.billing.by_interval).map(([k, v]) => [k === 'month' ? 'Monthly' : k === 'year' ? 'Yearly' : k, v]))
+    }
+  }
+
+  // ---- Traffic ----
+  const tr = section('Visitors and traffic', 'Requests and visitors are counted by Cloudflare for every request, bots included. "Visits" come from Web Analytics, which counts real browsers.')
+  if (!cf) missing(tr, 'Cloudflare', m.cloudflare, 'Add a <code>CF_API_TOKEN</code> secret with Analytics read access (README, step 3).')
+  else {
+    const visits = sum(cf.daily, 'visits')
+    tiles(tr, [
+      ['Unique visitors per day', n(sum(cf.daily, 'uniques') / Math.max(1, cf.daily.filter((d) => d.requests).length)), `Average · ${n(cf.daily.at(-1).uniques)} today`],
+      ['Page views', n(sum(cf.daily, 'pageViews')), `In ${m.days} days`],
+      ['Real visits', n(visits), visits < sum(cf.daily, 'uniques') / 20 ? statusText('warn', 'Web Analytics is missing most visits') : 'Web Analytics'],
+      ['Requests', n(cf.totals.requests), `${pctv(cf.totals.cacheRatio)} from Cloudflare\u2019s cache · ${bytes(cf.totals.bytes)}`],
+      ['Threats blocked', n(sum(cf.daily, 'threats')), 'By Cloudflare'],
+      ['Edge errors', n(sum(cf.daily, 's5xx')), `5xx · ${n(sum(cf.daily, 's4xx'))} 4xx`],
+    ])
+    const g = grid(tr)
+    const c1 = card(g, 'Visitors per day')
+    chart(c1, days, [
+      { name: 'Unique visitors', kind: 'bar', color: '--s1', values: cf.daily.map((d) => d.uniques) },
+      { name: 'Page views', kind: 'line', color: '--s2', values: cf.daily.map((d) => d.pageViews) },
+    ])
+    const c2 = card(g, 'Countries (requests)')
+    bars(c2, cf.countries)
+    const c3 = card(g, 'Top pages (real visits)')
+    bars(c3, cf.visitors.pages)
+    const c4 = card(g, 'Referrers (real visits)')
+    bars(c4, cf.visitors.referrers)
+    const c5 = card(g, 'Devices and browsers (real visits)')
+    bars(c5, [...cf.visitors.devices, ...cf.visitors.browsers.map(([k, v]) => [`  ${k}`, v])], n, '--s4')
+    const c6 = card(g, 'Speed for real visitors (Core Web Vitals, 75th percentile)')
+    const v = cf.vitals
+    if (!v) c6.append(el('div', 'empty', 'No samples yet.'))
+    else {
+      const t = el('div', 'tiles')
+      for (const [label, [value, st]] of [
+        ['Largest paint (LCP)', vital(v.lcpMs, 2500, 4000, 'ms')],
+        ['Response to taps (INP)', vital(v.inpMs, 200, 500, 'ms')],
+        ['Layout shift (CLS)', vital(v.cls, 0.1, 0.25)],
+      ]) t.append(el('div', 'tile', `<div class="l">${esc(label)}</div><div class="v">${value}</div><div class="s">${st}</div>`))
+      c6.append(t)
+      noteOn(c6, `${n(v.samples)} samples.`)
+    }
+    if (visits < sum(cf.daily, 'uniques') / 20) {
+      noteOn(c3, 'Web Analytics sees few visits because the site\u2019s Content Security Policy blocks its script. See the README, "Web Analytics".')
+    }
+  }
+
+  // ---- Reliability ----
+  const rel = section('Uptime and errors', 'Uptime comes from this dashboard\u2019s own checks: the website every 5 minutes, the API once an hour.')
+  if (!up) missing(rel, 'Uptime', m.uptime, 'Create the D1 database (README, step 2).')
+  else {
+    tiles(rel, [
+      [`Website uptime, ${m.days} days`, pctv(up.site.pct), `${n(up.site.checks)} checks`],
+      [`API uptime, ${m.days} days`, pctv(up.api.pct), `${n(up.api.checks)} checks`],
+      ['Website response', up.site.daily.at(-1).ms == null ? '–' : `${n(up.site.daily.at(-1).ms)} ms`, 'Average today'],
+      ['Failed checks', n(up.failures.length), up.failures[0] ? `Last: ${up.failures[0].target}, ${when(up.failures[0].at)}` : 'None'],
+    ])
+    const g = grid(rel)
+    const c1 = card(g, 'Uptime per day')
+    chart(c1, days, [
+      { name: 'Website', kind: 'line', color: '--s1', values: up.site.daily.map((d) => (d.pct == null ? null : 100 * d.pct)) },
+      { name: 'API', kind: 'line', color: '--s2', values: up.api.daily.map((d) => (d.pct == null ? null : 100 * d.pct)) },
+    ], { max: 100, fmt: (v) => (v == null ? '–' : `${n1(v)}%`) })
+    const c2 = card(g, 'Response time')
+    chart(c2, days, [
+      { name: 'Website', kind: 'line', color: '--s1', values: up.site.daily.map((d) => d.ms) },
+      { name: 'API', kind: 'line', color: '--s2', values: up.api.daily.map((d) => d.ms) },
+    ], { fmt: (v) => (v == null ? '–' : `${n(v)} ms`) })
+    if (up.failures.length) {
+      const c3 = card(g, 'Recent failed checks')
+      c3.insertAdjacentHTML('beforeend', `<table class="list"><tbody>${up.failures.map((f) => `<tr><td>${esc(when(f.at))}</td><td>${esc(f.target)} · ${f.status == null ? 'no answer' : `HTTP ${f.status}`}</td></tr>`).join('')}</tbody></table>`)
+    }
+  }
+  if (!gc) missing(rel, 'Google Cloud', m.gcp, 'Add a <code>GCP_SA_KEY</code> secret for a read-only service account (README, step 3).')
+  else {
+    const g = grid(rel)
+    const c1 = card(g, 'Backend requests per day')
+    chart(c1, days, [
+      { name: 'Requests', kind: 'bar', color: '--s1', values: gc.daily.map((d) => d.requests) },
+      { name: 'Server errors (5xx)', kind: 'bar', color: '--s2', values: gc.daily.map((d) => d.s5xx) },
+    ])
+    const c2 = card(g, 'Backend response time (95th percentile)')
+    chart(c2, days, [{ name: 'p95', kind: 'line', color: '--s4', values: gc.daily.map((d) => d.p95ms) }], { fmt: (v) => (v == null ? '–' : `${n(v)} ms`) })
+    const c3 = card(g, 'Errors and warnings in the logs')
+    chart(c3, days, [
+      { name: 'Errors', kind: 'line', color: '--s2', values: gc.daily.map((d) => d.errors) },
+      { name: 'Warnings', kind: 'line', color: '--s1', values: gc.daily.map((d) => d.warnings) },
+      { name: 'Browser errors', kind: 'line', color: '--s3', values: gc.daily.map((d) => d.browserErrors) },
+    ])
+    if (gc.logsTruncated) noteOn(c3, 'More than 3,000 lines: older days are incomplete.')
+    const c4 = card(g, 'Latest errors')
+    if (!gc.latestErrors.length) c4.append(el('div', 'empty', 'None in this period.'))
+    else c4.insertAdjacentHTML('beforeend', `<table class="list"><tbody>${gc.latestErrors.map((e) => `<tr><td>${esc(when(e.at))}</td><td>${e.kind === 'browser' ? 'Browser · ' : ''}<code>${esc(e.text)}</code></td></tr>`).join('')}</tbody></table>`)
+    noteOn(c4, 'Full logs: Google Cloud Console, Logs Explorer.')
+  }
+  if (cf && cf.serverErrors24h.length) {
+    const c = card(grid(rel), 'Cloudflare 5xx answers, last 24 hours')
+    bars(c, cf.serverErrors24h.map((e) => [`${e.status} ${e.path}`, e.count]), n, '--s2')
+  }
+
+  // ---- AI and cost ----
+  const ai = section('AI reading and Google Cloud usage', 'Pages read by the AI readers come from the database; calls to Google APIs and Cloud Run time from Google Cloud.')
+  const g = grid(ai)
+  if (db) {
+    tiles(ai, [
+      ['Pages read this month', n(db.ai.page_reads_month), `${n(db.ai.page_readers_month)} readers · ${n(db.ai.page_reads_today)} today`],
+      ['Most by one reader', n(db.ai.page_reads_max_user_month), `Limit ${n(db.ai.monthly_page_limit)} a month`],
+      ['AI coach questions today', n(db.ai.coach_today), ''],
+    ]).after(g)
+    const c1 = card(g, 'AI work per day')
+    chart(c1, days, [
+      { name: 'Pages read', kind: 'bar', color: '--s1', values: db.daily.map((d) => d.page_reads) },
+      { name: 'Coach questions', kind: 'bar', color: '--s2', values: db.daily.map((d) => d.coach_calls) },
+      { name: 'Lessons made', kind: 'line', color: '--s3', values: db.daily.map((d) => d.lessons) },
+    ])
+    const c2 = card(g, 'Pages by reader')
+    bars(c2, Object.entries(db.ai.by_reader).sort((a, b) => b[1] - a[1]))
+    noteOn(c2, 'Includes fallback and cross-check reads, so it can be higher than pages read.')
+  }
+  if (gc) {
+    const c3 = card(g, 'Calls to Google APIs')
+    bars(c3, gc.apiCalls)
+    const c4 = card(g, 'Cloud Run billed time per day')
+    chart(c4, days, [{ name: 'Billed instance time', kind: 'bar', color: '--s4', values: gc.daily.map((d) => d.billableSec / 60) }], { fmt: (v) => (v == null ? '–' : `${n1(v)} min`) })
+    noteOn(c4, 'Cloud Run charges for this time. For your exact spend, see Billing in the Google Cloud Console.')
+  }
+}
+
+for (const b of document.querySelectorAll('.seg button')) {
+  b.addEventListener('click', () => {
+    DAYS = Number(b.dataset.days)
+    history.replaceState(null, '', `?days=${DAYS}`)
+    load(false)
+  })
+}
+document.getElementById('refresh').addEventListener('click', () => load(true))
+load(false)
+setInterval(() => { if (!document.hidden) load(false) }, 5 * 60_000)
+</script>
+</body>
+</html>

@@ -576,6 +576,9 @@ path without its query string, and the release (the commit the website was built
 holds no account and no lesson content. Reports are limited to 30 an hour per IP address and
 600 an hour in total.
 
+For charts of the same numbers (and accounts, revenue and visitors), see the private metrics
+dashboard in [dashboard/README.md](../dashboard/README.md).
+
 The backend's `/api/v1/health` is not checked by default. Cloud Run bills the instance while it
 runs, and checks every 15 minutes would keep it running all day. Add `API_UPTIME=1` to the
 command if you want that check anyway. The *Deploy backend* workflow already checks the health

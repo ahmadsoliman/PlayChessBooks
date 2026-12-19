@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The owner's metrics dashboard (README.md). A separate Worker from the website: it serves one
+// private page and a JSON endpoint, and checks the site every 5 minutes for the uptime chart.
+// Keys are Worker secrets (`npx wrangler secret put NAME`), never in this file.
+{
+  "name": "playchessbooks-dashboard",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Reached only through Cloudflare Access (README.md, step 4). The Worker also checks the
+  // Access token itself and answers 403 without one, so a missing Access app fails closed.
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pcb-dashboard",
+      // From `npx wrangler d1 create pcb-dashboard` (README.md, step 2).
+      "database_id": "eacfd14b-d032-4feb-b393-8fcf5881bdea"
+    }
+  ],
+  "observability": { "enabled": true },
+  "vars": {
+    "SITE_URL": "https://playchessbooks.site/",
+    // Checked once an hour only: each check wakes the Cloud Run instance (docs/deploy.md, Alerts).
+    "API_HEALTH_URL": "https://playchessbooks-api-5vptribv2q-ew.a.run.app/api/v1/health",
+    "SUPABASE_URL": "https://zozuecpvrtxhiucodnah.supabase.co",
+    "PADDLE_ENV": "production",
+    "CF_ACCOUNT_ID": "d3a55f4ef0338dda2a1caba17e2959cd",
+    "CF_ZONE_ID": "3c82cd5d945240e3746b60654a2068b9",
+    "CF_WORKER_NAME": "playchessbooks",
+    "CF_RUM_SITE_TAG": "5887af6897a4492c80bdc2d72fd99cf9",
+    "GCP_PROJECT_ID": "playchessbooks-20199",
+    "GCP_RUN_SERVICE": "playchessbooks-api"
+  }
+  // Secrets, set in the Cloudflare dashboard or with `npx wrangler secret put` (README.md):
+  //   SUPABASE_SECRET_KEY, PADDLE_API_KEY, CF_API_TOKEN, GCP_SA_KEY   the data sources
+  //   ACCESS_TEAM_DOMAIN, ACCESS_AUD, ADMIN_EMAILS                    who may open the page
+  // The last three are secrets too so that your email and Access settings stay out of this
+  // public repository.
+}

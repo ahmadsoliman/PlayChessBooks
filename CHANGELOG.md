@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Metrics dashboard:** a private Cloudflare Worker (`dashboard/`) shows accounts, the
+  sign-up → free week → paying funnel, revenue from Paddle, visitors from Cloudflare, uptime
+  from its own checks, and errors and AI usage from Google Cloud and the database, behind
+  Cloudflare Access. Migration `20261219120000_dashboard_stats.sql` adds the read-only
+  `dashboard_stats()` it reads, callable by the service role only.
 - **Play vs computer:** a **Reset board** button goes back to the starting position of a game
   (same side and strength; during or after a game it starts a new one there), and **Edit
   position** opens Set up position on the position the board shows. Each computer strength
