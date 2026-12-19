@@ -48,10 +48,12 @@ npx wrangler login
 
 ### 1. The database function
 
-Apply `supabase/migrations/20261219120000_dashboard_stats.sql` to the Supabase project the same
-way as the other migrations. It adds one read-only function that only the service role can call.
+`supabase/migrations/20261219120000_dashboard_stats.sql` adds one read-only function that only
+the service role can call. It is applied to the live project (Dec 19, 2026).
 
 ### 2. The uptime database (D1)
+
+Already made for playchessbooks.site (its id is in `wrangler.jsonc`). For a new account:
 
 ```sh
 npx wrangler d1 create pcb-dashboard
@@ -94,7 +96,8 @@ gcloud iam service-accounts keys create pcb-dashboard.json \
 npx wrangler deploy
 ```
 
-It answers 403 to everyone until Access is set up:
+(Deployed once already on Dec 19, 2026; run it again after changing the code.) It answers 403
+to everyone until Access is set up:
 
 1. In the Cloudflare dashboard open **Zero Trust**. The first time, choose a team name (this
    gives you `<team>.cloudflareaccess.com`) and the **Free** plan (up to 50 people). Cloudflare
