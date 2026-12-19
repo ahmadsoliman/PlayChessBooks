@@ -892,7 +892,8 @@ Added 2026-12-12 at the user's request. Fourteen changes in four areas. The rule
 | Master | Skill 18, depth 14, ≤ 0.9 s | 13 cp | 0 / 140 |
 | Full strength | Skill 20, 1.5 s | 10 cp | 0 / 140 |
 
-  Labels no longer quote Elo numbers, because the levels are not calibrated in Elo.
+  Each label shows a rough Elo estimate, e.g. "Club (1400)": Beginner 800, Casual 1100, Club 1400, Strong club 1700, Expert 2000, Master 2300, Full strength 2800+. They are not measured against people. They follow Lichess's ratings for its own skill-plus-depth levels (these levels search a little deeper at the same skill) and the average loss per move above. The setup card says they are rough estimates.
+- **Reset board and Edit position** (Play vs computer): **Reset board** goes back to the starting position of a game with the same side and strength; during or after a game it starts a new game there at once. **Edit position** opens the board editor (`/board?fen=`) on the position the board shows, from where **Play vs computer** comes back to a game.
 
 ### 25.5 Not in M12
 Saving your Explore moves into the lesson itself (they live in the settings), sharing them in share links, renaming or annotating your moves, saving Play games to the library, clocks.

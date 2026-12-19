@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { previewProps } from '../../lib/movePreview'
 import { useState } from 'react'
-import { LEVELS } from '../../lib/engine/uci'
+import { LEVELS, levelName } from '../../lib/engine/uci'
 import { isUserNode } from '../../lib/exploreTree'
 import { gamePgn } from '../../lib/game'
-import { turnOf } from '../../lib/position'
+import { INITIAL_FEN, turnOf } from '../../lib/position'
+import { navigate } from '../../lib/router'
 import { isPositionOnly } from '../../lib/positionOnly'
 import { useEngine } from '../../store/engineStore'
 import { useLesson } from '../../store/lessonStore'
-import { gameFen, usePlay, type Game } from '../../store/playStore'
+import { gameFen, shownFen, usePlay, type Game } from '../../store/playStore'
 import { analyse, type CoachRequest } from '../../lib/coach'
 import { reviewGame, reviewRequest } from '../../lib/gameReview'
 import { CoachCard } from '../coach/CoachCard'
@@ -18,6 +19,45 @@ import { useCoachOn } from '../../hooks/useCoachOn'
 export function PlayPanel() {
   const game = usePlay((s) => s.game)
   return <div className="h-full overflow-y-auto p-4">{game ? <GameView /> : <Setup />}</div>
+}
+
+/** The same position, whatever the move counters say. */
+const samePosition = (a: string, b: string) =>
+  a.split(' ').slice(0, 4).join(' ') === b.split(' ').slice(0, 4).join(' ')
+
+const OUTLINE =
+  'rounded-full border border-line px-3 py-1 text-sm hover:bg-hover disabled:opacity-40'
+
+/**
+ * Reset board (back to the starting position of a game) and Edit position (the board editor,
+ * on the position the board shows now).
+ */
+function BoardButtons({ fen, atStart }: { fen: string; atStart: boolean }) {
+  const lesson = useLesson((s) => s.lesson)
+  const reset = () => {
+    // Moves still count as book moves when the lesson itself starts from the start position.
+    const book = lesson && samePosition(lesson.startFen, INITIAL_FEN) ? lesson.root.id : null
+    usePlay.getState().resetBoard(book)
+  }
+  const edit = () => {
+    usePlay.getState().close()
+    navigate(`/board?fen=${encodeURIComponent(fen)}`)
+  }
+  return (
+    <>
+      <button
+        onClick={reset}
+        disabled={atStart}
+        className={OUTLINE}
+        title="Start again from the starting position of a game"
+      >
+        Reset board
+      </button>
+      <button onClick={edit} className={OUTLINE} title="Set up this position in the board editor">
+        Edit position
+      </button>
+    </>
+  )
 }
 
 function Setup() {
@@ -34,6 +74,12 @@ function Setup() {
             {toMove} is to move. There is no score: turn the engine on during or after the game to
             judge your moves.
           </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <BoardButtons
+              fen={setup.startFen}
+              atStart={samePosition(setup.startFen, INITIAL_FEN)}
+            />
+          </div>
         </div>
 
         <fieldset>
@@ -92,7 +138,7 @@ function Setup() {
               className="rounded-full bg-marker px-2.5 py-0.5 text-sm font-semibold text-on-marker"
               data-testid="play-level"
             >
-              {LEVELS[setup.level].label}
+              {levelName(LEVELS[setup.level])}
             </span>
           </div>
           <input
@@ -104,7 +150,7 @@ function Setup() {
             onChange={(e) => updateSetup({ level: Number(e.target.value) })}
             className="w-full accent-[var(--primary)]"
             aria-label="Computer strength"
-            aria-valuetext={LEVELS[setup.level].label}
+            aria-valuetext={levelName(LEVELS[setup.level])}
           />
           <div aria-hidden="true" className="mt-1 flex justify-between px-[7px]">
             {LEVELS.map((l, i) => (
@@ -115,9 +161,10 @@ function Setup() {
             ))}
           </div>
           <div className="mt-1 flex justify-between text-xs text-ink-faint">
-            <span>{LEVELS[0].label}</span>
-            <span>{LEVELS[LEVELS.length - 1].label}</span>
+            <span>{levelName(LEVELS[0])}</span>
+            <span>{levelName(LEVELS[LEVELS.length - 1])}</span>
           </div>
+          <p className="mt-1 text-xs text-ink-faint">Elo numbers are rough estimates.</p>
         </div>
 
         <button
@@ -172,6 +219,12 @@ function GameView() {
   }
 
   const fen = gameFen(game)
+  const boardButtons = (
+    <BoardButtons
+      fen={shownFen(game, viewPly)}
+      atStart={samePosition(game.startFen, INITIAL_FEN) && !game.moves.length}
+    />
+  )
   const yourTurn = turnOf(fen) === game.userColor
 
   const copyPgn = async () => {
@@ -265,7 +318,7 @@ function GameView() {
         />
       )}
       {!game.result && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={takeBack}
             disabled={!game.moves.length}
@@ -276,6 +329,7 @@ function GameView() {
           <button onClick={resign} className="rounded-full border border-line px-3 py-1 text-sm">
             Resign
           </button>
+          {boardButtons}
         </div>
       )}
       {game.result && (
@@ -329,6 +383,7 @@ function GameView() {
             >
               {lesson && isPositionOnly(lesson) ? 'Back to analysis' : 'Back to lesson'}
             </button>
+            {boardButtons}
           </div>
           {coachOn &&
             game.moves.some(
