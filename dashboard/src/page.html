@@ -344,11 +344,26 @@ function render(m) {
     const ft = db.free_tier
     bars(c4, [['None yet', ft.used_0], ['1', ft.used_1], ['2', ft.used_2], [`All ${ft.limit ?? 3}`, ft.used_all]], n, '--s3')
     noteOn(c4, 'Readers who used all free lessons are the ones who see the free-week offer.')
+    const byCount = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1])
     const c5 = card(g, 'Where sign-ups came from')
-    bars(c5, Object.entries(u.by_source).sort((a, b) => b[1] - a[1]), n, '--s4')
-    noteOn(c5, 'From the <code>utm_source</code> or <code>ref</code> of the link a reader arrived on. Use links like <code>playchessbooks.site/?utm_source=youtube</code> in posts to fill this.')
+    bars(c5, byCount(u.by_source), n, '--s4')
+    noteOn(c5, 'The <code>utm_source</code> or <code>ref</code> of the link a reader arrived on, else the site that sent them (<code>producthunt</code>, <code>google</code>, …), else <code>direct</code>. <code>not recorded</code>: accounts made before sources were saved.')
+    if (u.by_source_7d) {
+      const c5b = card(g, 'Where sign-ups came from, last 7 days')
+      bars(c5b, byCount(u.by_source_7d), n, '--s4')
+    }
+    if (u.by_campaign) {
+      const c5c = card(g, 'Posts and videos that brought sign-ups')
+      bars(c5c, byCount(u.by_campaign), n, '--s3')
+      noteOn(c5c, 'Source and <code>utm_campaign</code>, from the short links (<code>/yt/&lt;video&gt;</code>, <code>/tt/&lt;post&gt;</code>, …).')
+    }
+    if (u.by_landing) {
+      const c5d = card(g, 'First page of the visit')
+      bars(c5d, byCount(u.by_landing), n, '--s2')
+      noteOn(c5d, 'The page a new reader opened first, e.g. <code>/sample</code> from the Product Hunt comment.')
+    }
     const c6 = card(g, 'How people sign in')
-    bars(c6, Object.entries(u.by_provider).sort((a, b) => b[1] - a[1]), n, '--s4')
+    bars(c6, byCount(u.by_provider), n, '--s4')
   }
 
   // ---- Revenue ----

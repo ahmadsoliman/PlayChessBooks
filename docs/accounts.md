@@ -122,9 +122,22 @@ for Google's verification (a few business days).
 
 ## Where new accounts came from
 
-A visit that arrives with `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` or `ref` in
-its address keeps those values in memory (no cookie or storage) and saves them once on the new
-account as `user_metadata.signup_source` (`frontend/src/lib/signupSource.ts`). To see them:
+Every new account saves where its reader came from as `user_metadata.signup_source`
+(`frontend/src/lib/signupSource.ts`), kept in memory during the visit (no cookie or storage):
+
+- `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` and `ref` from the address the visit
+  started on (the `/yt`, `/tt`, `/ig`, `/th` and `/x` short links, Product Hunt's
+  `?ref=producthunt`);
+- `referrer`: the site the browser says the visit came from, as a short name (`producthunt`,
+  `google`, `reddit`, `x`, `hackernews`, …) or its host name. Never the page;
+- `landing`: the first page of the visit (`/`, `/sample`, `/games/opera-game`), without its query,
+  and `/lesson` or `/book` without the id.
+
+Google sign-ups carry these through Google's redirect in `/auth/confirm`'s address. Accounts
+with no `signup_source` at all were made before this was added (December 2026) and show as
+`not recorded`. The metrics dashboard
+(`dashboard_stats()`) counts sign-ups by `utm_source`, else `ref`, else `referrer`, else
+`direct`, and by campaign and landing page. To see them by hand:
 
 ```sql
 select raw_user_meta_data->'signup_source' as source, count(*)
