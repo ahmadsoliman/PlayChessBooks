@@ -149,6 +149,25 @@ class ClientError(BaseModel):
 
 MAX_REPORT_BYTES = 8192
 _QUERY = re.compile(r"[?#].*$")
+_EXTENSION = re.compile(r"chrome-extension:|moz-extension:|safari-(web-)?extension:")
+# Crypto wallet extensions set window.ethereum or web3 in every page; the app uses neither.
+_WALLET = re.compile(r"\b(ethereum|web3)\b", re.IGNORECASE)
+_PLACE = re.compile(r"https?://[^\s()@]+")
+_LINE_ONE = re.compile(r":1:\d+$")
+_SCRIPT_FILE = re.compile(r"\.(m?js|tsx?)(\?[^:]*)?:\d+:\d+$")
+
+
+def _foreign(report: ClientError) -> bool:
+    """Errors from browser extensions, which the app can't fix. lib/errorReport.ts drops them
+    first; this catches reports from an older release still open in a browser."""
+    if _EXTENSION.search(report.stack):
+        return True
+    if _WALLET.search(report.message) or _WALLET.search(report.stack):
+        return True
+    # Every place in the stack is the page itself at line 1 (code an extension injected, as
+    # in Safari's "global code@https://playchessbooks.site/about:1:16"): no inline scripts.
+    places = _PLACE.findall(report.stack)
+    return bool(places) and all(_LINE_ONE.search(p) and not _SCRIPT_FILE.search(p) for p in places)
 
 
 @router.post("/client-errors", status_code=204, include_in_schema=False)
@@ -167,6 +186,8 @@ async def client_errors(
     try:
         report = ClientError.model_validate_json(body)
     except ValidationError:
+        return Response(status_code=204)
+    if _foreign(report):
         return Response(status_code=204)
     one_line = (report.stack or report.message).replace("\n", " | ")[:2000]
     log.error(
