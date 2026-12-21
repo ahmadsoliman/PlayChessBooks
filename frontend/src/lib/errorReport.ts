@@ -15,9 +15,24 @@ const MAX_REPORTS = 5
 
 const sent = new Set<string>()
 
+/** Crypto wallet extensions (MetaMask and the like) set window.ethereum or web3 in every page,
+ * and their scripts fail on their own; the app never touches either. */
+const WALLET = /\b(ethereum|web3)\b/i
+
+/** True when every place the stack names is the page itself at line 1 rather than one of the
+ * app's script files: code that an extension injected into the page, as in Safari's
+ * "global code@https://playchessbooks.site/about:1:16". The app runs no inline scripts. */
+function injected(stack: string): boolean {
+  const places = stack.match(/https?:\/\/[^\s()@]+/g)
+  if (!places) return false
+  return places.every((p) => /:1:\d+$/.test(p) && !/\.(m?js|tsx?)(\?[^:]*)?:\d+:\d+$/.test(p))
+}
+
 /** Errors from browser extensions, crawlers and other scripts, which the app can't fix. */
 function foreign(stack: string, message: string): boolean {
   if (/chrome-extension:|moz-extension:|safari-(web-)?extension:/.test(stack)) return true
+  if (WALLET.test(message) || WALLET.test(stack)) return true
+  if (injected(stack)) return true
   // Google's Web Rendering Service (Googlebot) refuses service worker registration, and its
   // stand-in for navigator.serviceWorker.register shows up in the stack as wrsParams.
   if (stack.includes('wrsParams')) return true

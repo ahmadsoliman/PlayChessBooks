@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Error reports:** errors from visitors' crypto wallet extensions (anything naming
+  `window.ethereum` or `web3`) and from scripts an extension injects into the page (a stack
+  that only points at the page itself at line 1, like Safari's `global code@…/about:1:16`) are
+  no longer reported, in the browser and again in `POST /client-errors`, so `CLIENT_ERROR`
+  alerts count the app's own errors.
+
 - **Visit counts:** the Content Security Policy allows Cloudflare Web Analytics
   (`static.cloudflareinsights.com`, `cloudflareinsights.com`), which Cloudflare adds to every
   page but browsers were blocking, so the metrics dashboard sees real visits, pages, referrers
