@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /lesson/:id/review — check the moves of a page that was not all read, before the lesson.
 // The page images on one side; on the other a small board, the problem being fixed, and the
-// text as read with every move marked. A fix changes the move in the text and the server
-// reads the whole text again (lib/moveReview.ts), so every move is checked again.
+// text as read with every move marked. A fix changes the move in the text, or the user's own
+// edit replaces a whole paragraph; the changed text is saved and the server checks every move
+// in it again (POST /reread, lib/moveReview.ts). The page image is not read again.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
@@ -17,8 +18,8 @@ import {
   paragraphMarkdown,
   pieces,
   problemNotes,
-  replaceParagraph,
   replaceSpan,
+  withEditedParagraph,
   type Piece,
 } from '../../lib/moveReview'
 import { playUci, turnOf } from '../../lib/position'
@@ -93,20 +94,27 @@ function Review({ initial }: { initial: Lesson }) {
   const noMoves = (lesson.readingNotes ?? []).some((n) => n.kind === 'noMainLine')
   const left = problems.length + (noMoves ? 1 : 0)
 
-  /** Send the changed text to be read again; the lesson as it now reads replaces this one. */
-  const apply = async (paragraphs: TextRun[][]) => {
+  const keep = async (l: Lesson) => {
+    if (!isMemoryLesson(l.id)) await saveLesson(l)
+  }
+
+  /** Check every move of the changed text again; the lesson as it now reads replaces this
+   *  one and is saved. `edited` = the user's own text for a paragraph, already saved. */
+  const apply = async (paragraphs: TextRun[][], edited?: Lesson) => {
     setBusy(true)
     setNews(null)
     try {
       const next = mergeReread(lesson, await reread(lesson.startFen, paragraphs))
       const gained = countMoves(next) - countMoves(lesson)
       const remaining = problemNotes(next).length
-      setHistory((h) => [...h, lesson])
+      // An edited paragraph went into the history when it was saved.
+      if (!edited) setHistory((h) => [...h, lesson])
       setLesson(next)
       setSel(firstProblem(next))
       setNews({
         good: remaining < problems.length || gained > 0,
         text:
+          (edited ? 'Your paragraph is saved. ' : '') +
           (gained > 0
             ? `${gained} more move${gained === 1 ? '' : 's'} read. `
             : gained < 0
@@ -117,18 +125,39 @@ function Review({ initial }: { initial: Lesson }) {
             : remaining > problems.length
               ? 'That made another move unreadable: check it, or undo.'
               : remaining === problems.length && gained === 0
-                ? 'The text changed, but the same moves are read.'
+                ? 'The same moves are read as before.'
                 : `${remaining} left to check.`),
       })
-      if (!isMemoryLesson(next.id)) await saveLesson(next)
+      await keep(next)
     } catch (e) {
+      const why = e instanceof ApiError ? e.message : 'The change could not be saved. Try again.'
       setNews({
         good: false,
-        text: e instanceof ApiError ? e.message : 'The change could not be saved. Try again.',
+        text: edited ? `Your paragraph is saved, but its moves couldn’t be checked: ${why}` : why,
       })
     } finally {
       setBusy(false)
     }
+  }
+
+  /** The user's text for paragraph `p`: saved into the lesson first, then its moves checked. */
+  const saveParagraph = async (p: number, text: string) => {
+    const edited = withEditedParagraph(lesson, p, text)
+    setBusy(true)
+    setNews(null)
+    try {
+      await keep(edited)
+    } catch (e) {
+      setBusy(false)
+      setNews({
+        good: false,
+        text: `Your paragraph couldn’t be saved: ${e instanceof Error ? e.message : String(e)}`,
+      })
+      return
+    }
+    setHistory((h) => [...h, lesson])
+    setLesson(edited)
+    await apply(edited.reading!.paragraphs, edited)
   }
 
   const undo = () => {
@@ -193,7 +222,8 @@ function Review({ initial }: { initial: Lesson }) {
               sel={sel}
               busy={busy}
               news={news}
-              onApply={apply}
+              onApply={(paragraphs) => apply(paragraphs)}
+              onSaveParagraph={saveParagraph}
               onSelect={setSel}
               onStart={start}
             />
@@ -295,6 +325,7 @@ function FixCard({
   busy,
   news,
   onApply,
+  onSaveParagraph,
   onSelect,
   onStart,
 }: {
@@ -304,6 +335,7 @@ function FixCard({
   busy: boolean
   news: { text: string; good: boolean } | null
   onApply: (paragraphs: TextRun[][]) => Promise<void>
+  onSaveParagraph: (p: number, text: string) => Promise<void>
   onSelect: (s: Selection) => void
   onStart: () => void
 }) {
@@ -458,7 +490,7 @@ function FixCard({
                 data-testid="review-input"
               />
               <button className={PRIMARY} disabled={busy}>
-                {busy ? 'Reading…' : 'Fix'}
+                {busy ? 'Checking…' : 'Fix'}
               </button>
               {note && (
                 <button
@@ -520,7 +552,7 @@ function FixCard({
         <ParagraphEditor
           runs={reading.paragraphs[editing]}
           busy={busy}
-          onSave={(text) => void onApply(replaceParagraph(reading, editing, text))}
+          onSave={(text) => void onSaveParagraph(editing, text)}
           onCancel={() => (sel?.kind === 'paragraph' ? onSelect(null) : setEditing(null))}
         />
       )}
@@ -549,7 +581,7 @@ function ParagraphEditor({
       }}
     >
       <label htmlFor="review-paragraph" className="text-sm font-semibold">
-        The paragraph as read
+        The paragraph: fix it to match the book
       </label>
       <textarea
         id="review-paragraph"
@@ -562,7 +594,7 @@ function ParagraphEditor({
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button className={PRIMARY} disabled={busy}>
-          {busy ? 'Reading…' : 'Read it again'}
+          {busy ? 'Checking…' : 'Recheck moves'}
         </button>
         <button type="button" className={BTN} onClick={onCancel}>
           Cancel
