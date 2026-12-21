@@ -54,11 +54,16 @@ _SPACED_NAG = re.compile(r"(?<=[a-h][1-8])([+#]?)[ \t]+(\?\?|!!|\?!|!\?|\?|!)(?=
 
 
 # A piece letter set apart from its square by spaces, a line break, or the end and start
-# of two bold runs ("K e2", "N\nxf7", "**12 N** **xf7**").
+# of two bold runs ("K e2", "N\nxf7", "**12 N** **xf7**"). Not a promotion piece: in
+# "f8=Q b1=N+" the Q ends one move and b1 starts the next.
 _SPACED_PIECE = re.compile(
-    rf"(?<![A-Za-z])([KQRBN{UNKNOWN_PIECE}])"
+    rf"(?<![A-Za-z0-9=])([KQRBN{UNKNOWN_PIECE}])"
     r"(?:[ \t]*\n[ \t]*|[ \t]+|[ \t]*\*\*[ \t]*\n?[ \t]*\*\*[ \t]*)"
     r"(?=x?[a-h][1-8](?![a-z0-9]))"
+)
+# A promotion ("=Q") with the next move printed right after it, with no space.
+_JOINED_AFTER_PROMOTION = re.compile(
+    rf"(?<=[a-h][18])(=[QRBN{UNKNOWN_PIECE}])(?=(?:[KQRBN{UNKNOWN_PIECE}][a-h]?[1-8]?x?|[a-h]x?)?[a-h][1-8])"
 )
 # The multiplication sign (and lookalikes) printed or read for "takes": "R×d7", "e×d5".
 _TIMES = re.compile(r"(?<=[KQRBNa-h1-8X])[ \t]*[×✕⨯][ \t]*(?=[a-h][1-8])")
@@ -117,6 +122,8 @@ def normalize_text(s: str) -> str:
     s = _SPACED_NAG.sub(r"\1\2", s)
     # "K e2", "B xg4", "1...K g3": a piece letter set apart from its square.
     s = _SPACED_PIECE.sub(r"\1", s)
+    # Two moves run together after a promotion ("f8=Qb1=N+" for "f8=Q b1=N+").
+    s = _JOINED_AFTER_PROMOTION.sub(r"\1 ", s)
     # A capture whose piece icon was dropped ("xd4" for "♖xd4", Google's OCR): unknown piece.
     s = re.sub(r"(?<![\w.])x(?=[a-h][1-8](?![\w]))", UNKNOWN_PIECE + "x", s)
     return s
