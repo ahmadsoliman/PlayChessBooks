@@ -69,3 +69,47 @@ test('fix misread moves in the move review, then start the lesson', async ({ pag
   await expect(page).toHaveURL(/\/lesson\/review1\?mode=study/)
   await expect(page.getByTestId('reading-notes')).toHaveCount(0)
 })
+
+test('an edited paragraph is saved and its moves checked again', async ({ page }) => {
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({
+      json: { fen: misread.startFen, lowConfidence: [], flipped: false, sideKnown: true },
+    }),
+  )
+  await page.route('**/api/v1/extract', (route) =>
+    route.fulfill({ status: 202, json: { jobId: 'job1' } }),
+  )
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: { status: 'done', lesson: misread } }),
+  )
+  const sent: string[] = []
+  await page.route('**/api/v1/reread', (route) => {
+    sent.push(route.request().postData() ?? '')
+    return route.fulfill({ json: { lesson: oneFixed } })
+  })
+
+  await page.goto('/import')
+  await page.getByLabel('Page image').setInputFiles({
+    name: 'page.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not really a png'),
+  })
+  await page.getByRole('button', { name: 'Read the page' }).click()
+  await page.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page.getByRole('heading', { name: "Couldn't play 3.g5" })).toBeVisible()
+
+  // The user's own text for the whole paragraph is what gets sent, not the text as read.
+  await page.getByRole('button', { name: '✎ Edit the paragraph' }).click()
+  const box = page.getByTestId('review-paragraph')
+  await box.fill((await box.inputValue()).replace('3 g5', '3 g4') + ' My own note.')
+  await expect(page.getByRole('button', { name: 'Read it again' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Recheck moves' }).click()
+  expect(sent).toHaveLength(1)
+  const text = JSON.parse(sent[0])
+    .paragraphs.flat()
+    .map((r: { text: string }) => r.text)
+    .join('')
+  expect(text).toContain('3 g4')
+  expect(text).toContain('My own note.')
+  await expect(page.getByRole('status')).toContainText('Your paragraph is saved.')
+})

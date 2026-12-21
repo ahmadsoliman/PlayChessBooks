@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /lesson/:id/review — check the moves of a page that was not all read, before the lesson.
 // The page images on one side; on the other a small board, the problem being fixed, and the
-// text as read with every move marked. A fix changes the move in the text and the server
-// reads the whole text again (lib/moveReview.ts), so every move is checked again.
+// text as read with every move marked. A fix changes the move in the text, or the user's own
+// edit replaces a whole paragraph; the changed text is saved and the server checks every move
+// in it again (POST /reread, lib/moveReview.ts). The page image is not read again.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
@@ -93,8 +94,9 @@ function Review({ initial }: { initial: Lesson }) {
   const noMoves = (lesson.readingNotes ?? []).some((n) => n.kind === 'noMainLine')
   const left = problems.length + (noMoves ? 1 : 0)
 
-  /** Send the changed text to be read again; the lesson as it now reads replaces this one. */
-  const apply = async (paragraphs: TextRun[][]) => {
+  /** Save the changed text and check every move in it again; the lesson as it now reads
+   *  replaces this one. `edited` = the user rewrote a paragraph (said so in the news). */
+  const apply = async (paragraphs: TextRun[][], edited = false) => {
     setBusy(true)
     setNews(null)
     try {
@@ -107,6 +109,7 @@ function Review({ initial }: { initial: Lesson }) {
       setNews({
         good: remaining < problems.length || gained > 0,
         text:
+          (edited ? 'Your paragraph is saved. ' : '') +
           (gained > 0
             ? `${gained} more move${gained === 1 ? '' : 's'} read. `
             : gained < 0
@@ -117,7 +120,7 @@ function Review({ initial }: { initial: Lesson }) {
             : remaining > problems.length
               ? 'That made another move unreadable: check it, or undo.'
               : remaining === problems.length && gained === 0
-                ? 'The text changed, but the same moves are read.'
+                ? 'The same moves are read as before.'
                 : `${remaining} left to check.`),
       })
       if (!isMemoryLesson(next.id)) await saveLesson(next)
@@ -303,7 +306,7 @@ function FixCard({
   sel: Selection
   busy: boolean
   news: { text: string; good: boolean } | null
-  onApply: (paragraphs: TextRun[][]) => Promise<void>
+  onApply: (paragraphs: TextRun[][], edited?: boolean) => Promise<void>
   onSelect: (s: Selection) => void
   onStart: () => void
 }) {
@@ -458,7 +461,7 @@ function FixCard({
                 data-testid="review-input"
               />
               <button className={PRIMARY} disabled={busy}>
-                {busy ? 'Reading…' : 'Fix'}
+                {busy ? 'Checking…' : 'Fix'}
               </button>
               {note && (
                 <button
@@ -520,7 +523,7 @@ function FixCard({
         <ParagraphEditor
           runs={reading.paragraphs[editing]}
           busy={busy}
-          onSave={(text) => void onApply(replaceParagraph(reading, editing, text))}
+          onSave={(text) => void onApply(replaceParagraph(reading, editing, text), true)}
           onCancel={() => (sel?.kind === 'paragraph' ? onSelect(null) : setEditing(null))}
         />
       )}
@@ -549,7 +552,7 @@ function ParagraphEditor({
       }}
     >
       <label htmlFor="review-paragraph" className="text-sm font-semibold">
-        The paragraph as read
+        The paragraph: fix it to match the book
       </label>
       <textarea
         id="review-paragraph"
@@ -562,7 +565,7 @@ function ParagraphEditor({
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button className={PRIMARY} disabled={busy}>
-          {busy ? 'Reading…' : 'Read it again'}
+          {busy ? 'Checking…' : 'Recheck moves'}
         </button>
         <button type="button" className={BTN} onClick={onCancel}>
           Cancel
