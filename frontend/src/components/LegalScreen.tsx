@@ -8,7 +8,7 @@ import { FREE_LESSONS, REFUND_DAYS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '19 December 2026'
+const UPDATED = '21 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -82,10 +82,12 @@ export function PrivacyScreen() {
             sees. Why: to know whether your account has access (contract).
           </li>
           <li>
-            Where you came from when you created your account, if the link you arrived on said so
-            (for example "youtube" and the video's name in its utm_ fields). Nothing else about your
-            visit, and nothing before you sign up. Why: to know which videos and posts work (our
-            legitimate interest).
+            Where you came from when you created your account: the tags of the link you arrived on,
+            if it had any (for example "youtube" and the video's name in its utm_ fields), the
+            website that sent you, if your browser said so (only the site, like "producthunt" or
+            "google", not the page), and the first page of ours you opened. Nothing else about your
+            visit, and nothing is saved before you sign up. Why: to know which videos, posts and
+            sites work (our legitimate interest).
           </li>
           <li>
             Your library: lessons, groups, books (pages scanned, borders, bookmarks), reading

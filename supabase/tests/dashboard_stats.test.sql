@@ -34,7 +34,7 @@ select pg_temp.check((select (j #>> '{users,total}')::int = 3 from s), 'three ac
 select pg_temp.check((select (j #>> '{users,new_7d}')::int = 2 from s), 'two new this week');
 select pg_temp.check((select (j #>> '{users,active_7d}')::int = 2 from s), 'two active this week');
 select pg_temp.check((select (j #>> '{users,with_lessons}')::int = 2 from s), 'two lesson makers');
-select pg_temp.check((select j #>> '{users,by_source,youtube}' = '1' and j #>> '{users,by_source,reddit}' = '1' and j #>> '{users,by_source,direct}' = '1' from s), 'sign-up sources');
+select pg_temp.check((select j #>> '{users,by_source,youtube}' = '1' and j #>> '{users,by_source,reddit}' = '1' and j #>> '{users,by_source,not recorded}' = '1' from s), 'sign-up sources');
 select pg_temp.check((select j #>> '{users,by_provider,google}' = '1' and j #>> '{users,by_provider,email}' = '2' from s), 'sign-in methods');
 select pg_temp.check((select (j #>> '{content,lessons}')::int = 3 and (j #>> '{content,free_lessons}')::int = 2 from s), 'lessons');
 select pg_temp.check((select j #>> '{billing,by_status,active}' = '1' and j #>> '{billing,by_status,trialing}' = '1' from s), 'subscriptions by status');

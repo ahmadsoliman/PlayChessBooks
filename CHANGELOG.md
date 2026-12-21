@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Sign-up sources:** every new account now saves where its reader came from, not only
+  visits on a tagged link: beside the `utm_*` fields and `ref` (Product Hunt adds
+  `?ref=producthunt`), `signup_source` keeps the site the browser says sent the visit (`referrer`,
+  a short name like `producthunt`, `google`, `reddit`, never the page) and the first page opened
+  (`landing`, like `/sample`). Still in memory only, no cookie or storage; Google sign-ups carry it
+  through the redirect. The privacy policy says so. Migration
+  `20261221120000_signup_sources.sql` updates `dashboard_stats()`: a source falls back to the
+  referrer, older accounts show as `not recorded` instead of `direct`, and the dashboard adds
+  sources for the last 7 days, by post (`utm_campaign`) and by first page.
+
 - **Error reports:** errors from visitors' crypto wallet extensions (anything naming
   `window.ethereum` or `web3`) and from scripts an extension injects into the page (a stack
   that only points at the page itself at line 1, like Safari's `global code@…/about:1:16`) are
