@@ -74,3 +74,27 @@ def test_reread_cleans_typed_figurines_and_checks_its_input() -> None:
         client.post("/api/v1/reread", json={"startFen": START, "paragraphs": long}).status_code
         == 413
     )
+
+
+# Two promotions in a row, as one book page was read: "17. f8=Qb1=N+" (no space).
+PROMOTIONS = "8/5P2/8/8/8/8/1p1K4/7k w - - 0 17"
+
+
+def test_two_promotions_run_together_are_two_moves() -> None:
+    for text in ["**17. f8=Qb1=N+ 18. Kc2**", "**17. f8=Q b1=N+ 18. Kc2**"]:
+        lesson = build_lesson(PROMOTIONS, parse_markdown(text))
+        assert lesson.reading_notes == [], text
+        assert moves(lesson.root) == ["f8=Q", "b1=N+", "Kc2"], text
+
+
+def test_a_space_typed_after_a_promotion_is_kept_on_reread() -> None:
+    # The user's fix in the move review: a space (or two) between the two moves.
+    for text in ["17. f8=Q b1=N+ 18. Kc2", "17. f8=Q  b1=N+ 18. Kc2"]:
+        r = client.post(
+            "/api/v1/reread",
+            json={"startFen": PROMOTIONS, "paragraphs": [[{"text": text, "bold": True}]]},
+        )
+        assert r.status_code == 200, r.text
+        lesson = Lesson.model_validate(r.json()["lesson"])
+        assert lesson.reading_notes == [], text
+        assert moves(lesson.root) == ["f8=Q", "b1=N+", "Kc2"], text
