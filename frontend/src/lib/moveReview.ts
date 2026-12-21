@@ -122,6 +122,39 @@ export function replaceParagraph(reading: PageReading, p: number, text: string):
     .filter((runs) => runs.length > 0)
 }
 
+/**
+ * The lesson with paragraph `p` of its page text replaced by the user's `text` (markdown, an
+ * empty text removes it), before its moves are checked again: what is saved first, so the
+ * edit is kept even if the check fails. Marks inside that paragraph are dropped (they point
+ * at the old text) and marks after a removed paragraph move up one.
+ */
+export function withEditedParagraph(lesson: Lesson, p: number, text: string): Lesson {
+  const reading = lesson.reading
+  if (!reading) return lesson
+  const runs = markdownRuns(text.replace(/\n{2,}/g, '\n'))
+  const removed = runs.length === 0
+  const moveSpan = (span: TextSpan): TextSpan | null =>
+    span.paragraph === p
+      ? null
+      : removed && span.paragraph > p
+        ? { ...span, paragraph: span.paragraph - 1 }
+        : span
+  return {
+    ...lesson,
+    reading: {
+      paragraphs: replaceParagraph(reading, p, text),
+      moves: reading.moves.flatMap((m) => {
+        const span = moveSpan(m.span)
+        return span ? [{ ...m, span }] : []
+      }),
+    },
+    readingNotes: (lesson.readingNotes ?? []).map((n) => ({
+      ...n,
+      span: n.span ? moveSpan(n.span) : n.span,
+    })),
+  }
+}
+
 /** A typed move ("Nf3", "♘f3", "g1f3", "12...Nf3") as SAN from `fen`, or null if not legal. */
 export function legalTyped(fen: string, typed: string): string | null {
   const FIGURINES: Record<string, string> = {

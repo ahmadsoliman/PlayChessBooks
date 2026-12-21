@@ -14,6 +14,7 @@ import {
   problemNotes,
   replaceParagraph,
   replaceSpan,
+  withEditedParagraph,
 } from './moveReview'
 
 const bad = misread as Lesson
@@ -73,5 +74,38 @@ describe('move review', () => {
     expect(merged.id).toBe('mine')
     expect(merged.title).toBe('My title')
     expect(countMoves(merged)).toBeGreaterThan(countMoves(bad))
+  })
+})
+
+describe('withEditedParagraph', () => {
+  const lesson = {
+    id: 'l',
+    readingNotes: [
+      { kind: 'illegalMove', nodeId: 'n2', message: '', move: '2.Kx', sentence: null, span: { paragraph: 1, run: 0, start: 0, end: 4 } },
+      { kind: 'illegalMove', nodeId: 'n3', message: '', move: '3.Ky', sentence: null, span: { paragraph: 2, run: 0, start: 0, end: 4 } },
+    ],
+    reading: {
+      paragraphs: [[{ text: '1 e4', bold: true }], [{ text: 'old text', bold: false }], [{ text: '3 Ky', bold: false }]],
+      moves: [
+        { nodeId: 'n1', span: { paragraph: 0, run: 0, start: 2, end: 4 } },
+        { nodeId: 'n9', span: { paragraph: 1, run: 0, start: 0, end: 3 } },
+      ],
+    },
+  } as unknown as Lesson // prettier-ignore
+
+  it('keeps the user text and drops the marks inside it', () => {
+    const l = withEditedParagraph(lesson, 1, '**2 Kd2** my note')
+    expect(l.reading!.paragraphs[1]).toEqual([
+      { text: '2 Kd2', bold: true },
+      { text: ' my note', bold: false },
+    ])
+    expect(l.reading!.moves.map((m) => m.nodeId)).toEqual(['n1'])
+    expect(l.readingNotes.map((n) => n.span?.paragraph ?? null)).toEqual([null, 2])
+  })
+
+  it('moves the marks after a removed paragraph up one', () => {
+    const l = withEditedParagraph(lesson, 1, '')
+    expect(l.reading!.paragraphs).toHaveLength(2)
+    expect(l.readingNotes[1].span?.paragraph).toBe(1)
   })
 })

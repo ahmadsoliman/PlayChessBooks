@@ -85,7 +85,13 @@ test('an edited paragraph is saved and its moves checked again', async ({ page }
   const sent: string[] = []
   await page.route('**/api/v1/reread', (route) => {
     sent.push(route.request().postData() ?? '')
-    return route.fulfill({ json: { lesson: oneFixed } })
+    // The first check fails: the edit must be kept all the same.
+    return sent.length === 1
+      ? route.fulfill({
+          status: 503,
+          json: { error: { code: 'UNAVAILABLE', message: 'The server is busy.' } },
+        })
+      : route.fulfill({ json: { lesson: oneFixed } })
   })
 
   await page.goto('/import')
@@ -104,6 +110,7 @@ test('an edited paragraph is saved and its moves checked again', async ({ page }
   await box.fill((await box.inputValue()).replace('3 g5', '3 g4') + ' My own note.')
   await expect(page.getByRole('button', { name: 'Read it again' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Recheck moves' }).click()
+  await expect(page.getByRole('status')).toBeVisible()
   expect(sent).toHaveLength(1)
   const text = JSON.parse(sent[0])
     .paragraphs.flat()
@@ -111,5 +118,21 @@ test('an edited paragraph is saved and its moves checked again', async ({ page }
     .join('')
   expect(text).toContain('3 g4')
   expect(text).toContain('My own note.')
-  await expect(page.getByRole('status')).toContainText('Your paragraph is saved.')
+  await expect(page.getByRole('status')).toContainText(
+    'Your paragraph is saved, but its moves couldn’t be checked: The server is busy.',
+  )
+  const readText = page.getByRole('region', { name: 'The text as read' })
+  await expect(readText).toContainText('3 g4 Bf3 4 h5 Kg7! My own note.')
+  // Saved in the library, not only on screen.
+  await page.reload()
+  await expect(readText).toContainText('3 g4 Bf3 4 h5 Kg7! My own note.')
+
+  // Checked again: the editor opens with the saved text, not the text as first read.
+  await page.getByRole('button', { name: 'Edit paragraph 10' }).click()
+  await expect(box).toHaveValue('**2...Kf7 3 g4 Bf3 4 h5 Kg7!** My own note.')
+  await page.getByRole('button', { name: 'Recheck moves' }).click()
+  await expect(page.getByRole('status')).toContainText('Your paragraph is saved. 39 more')
+  expect(sent).toHaveLength(2)
+  expect(sent[1]).toContain('My own note.')
+  await expect(page.getByRole('heading', { name: "Couldn't play 7.g6" })).toBeVisible()
 })

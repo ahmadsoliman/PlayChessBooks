@@ -18,8 +18,8 @@ import {
   paragraphMarkdown,
   pieces,
   problemNotes,
-  replaceParagraph,
   replaceSpan,
+  withEditedParagraph,
   type Piece,
 } from '../../lib/moveReview'
 import { playUci, turnOf } from '../../lib/position'
@@ -94,16 +94,21 @@ function Review({ initial }: { initial: Lesson }) {
   const noMoves = (lesson.readingNotes ?? []).some((n) => n.kind === 'noMainLine')
   const left = problems.length + (noMoves ? 1 : 0)
 
-  /** Save the changed text and check every move in it again; the lesson as it now reads
-   *  replaces this one. `edited` = the user rewrote a paragraph (said so in the news). */
-  const apply = async (paragraphs: TextRun[][], edited = false) => {
+  const keep = async (l: Lesson) => {
+    if (!isMemoryLesson(l.id)) await saveLesson(l)
+  }
+
+  /** Check every move of the changed text again; the lesson as it now reads replaces this
+   *  one and is saved. `edited` = the user's own text for a paragraph, already saved. */
+  const apply = async (paragraphs: TextRun[][], edited?: Lesson) => {
     setBusy(true)
     setNews(null)
     try {
       const next = mergeReread(lesson, await reread(lesson.startFen, paragraphs))
       const gained = countMoves(next) - countMoves(lesson)
       const remaining = problemNotes(next).length
-      setHistory((h) => [...h, lesson])
+      // An edited paragraph went into the history when it was saved.
+      if (!edited) setHistory((h) => [...h, lesson])
       setLesson(next)
       setSel(firstProblem(next))
       setNews({
@@ -123,15 +128,36 @@ function Review({ initial }: { initial: Lesson }) {
                 ? 'The same moves are read as before.'
                 : `${remaining} left to check.`),
       })
-      if (!isMemoryLesson(next.id)) await saveLesson(next)
+      await keep(next)
     } catch (e) {
+      const why = e instanceof ApiError ? e.message : 'The change could not be saved. Try again.'
       setNews({
         good: false,
-        text: e instanceof ApiError ? e.message : 'The change could not be saved. Try again.',
+        text: edited ? `Your paragraph is saved, but its moves couldn’t be checked: ${why}` : why,
       })
     } finally {
       setBusy(false)
     }
+  }
+
+  /** The user's text for paragraph `p`: saved into the lesson first, then its moves checked. */
+  const saveParagraph = async (p: number, text: string) => {
+    const edited = withEditedParagraph(lesson, p, text)
+    setBusy(true)
+    setNews(null)
+    try {
+      await keep(edited)
+    } catch (e) {
+      setBusy(false)
+      setNews({
+        good: false,
+        text: `Your paragraph couldn’t be saved: ${e instanceof Error ? e.message : String(e)}`,
+      })
+      return
+    }
+    setHistory((h) => [...h, lesson])
+    setLesson(edited)
+    await apply(edited.reading!.paragraphs, edited)
   }
 
   const undo = () => {
@@ -196,7 +222,8 @@ function Review({ initial }: { initial: Lesson }) {
               sel={sel}
               busy={busy}
               news={news}
-              onApply={apply}
+              onApply={(paragraphs) => apply(paragraphs)}
+              onSaveParagraph={saveParagraph}
               onSelect={setSel}
               onStart={start}
             />
@@ -298,6 +325,7 @@ function FixCard({
   busy,
   news,
   onApply,
+  onSaveParagraph,
   onSelect,
   onStart,
 }: {
@@ -306,7 +334,8 @@ function FixCard({
   sel: Selection
   busy: boolean
   news: { text: string; good: boolean } | null
-  onApply: (paragraphs: TextRun[][], edited?: boolean) => Promise<void>
+  onApply: (paragraphs: TextRun[][]) => Promise<void>
+  onSaveParagraph: (p: number, text: string) => Promise<void>
   onSelect: (s: Selection) => void
   onStart: () => void
 }) {
@@ -523,7 +552,7 @@ function FixCard({
         <ParagraphEditor
           runs={reading.paragraphs[editing]}
           busy={busy}
-          onSave={(text) => void onApply(replaceParagraph(reading, editing, text), true)}
+          onSave={(text) => void onSaveParagraph(editing, text)}
           onCancel={() => (sel?.kind === 'paragraph' ? onSelect(null) : setEditing(null))}
         />
       )}
