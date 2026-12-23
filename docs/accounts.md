@@ -131,13 +131,16 @@ Every new account saves where its reader came from as `user_metadata.signup_sour
 - `referrer`: the site the browser says the visit came from, as a short name (`producthunt`,
   `google`, `reddit`, `x`, `hackernews`, …) or its host name. Never the page;
 - `landing`: the first page of the visit (`/`, `/sample`, `/games/opera-game`), without its query,
-  and `/lesson` or `/book` without the id.
+  and `/lesson` or `/book` without the id;
+- `heard`: the reader's answer to the optional "Where did you hear about PlayChessBooks?" on the
+  sign-up screen (`tiktok`, `youtube`, `instagram`, `x`, `threads`, `reddit`, `producthunt`,
+  `chess-site`, `search`, `friend` or `other`), if they chose one.
 
 Google sign-ups carry these through Google's redirect in `/auth/confirm`'s address. Accounts
 with no `signup_source` at all were made before this was added (December 2026) and show as
 `not recorded`. The metrics dashboard
 (`dashboard_stats()`) counts sign-ups by `utm_source`, else `ref`, else `referrer`, else
-`direct`, and by campaign and landing page. To see them by hand:
+`direct`, by campaign and landing page, and by the sign-up answer (`by_heard`). To see them by hand:
 
 ```sql
 select raw_user_meta_data->'signup_source' as source, count(*)

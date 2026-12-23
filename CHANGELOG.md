@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Bio links open the sample lesson:** the bare short links `/tt`, `/ig`, `/th`, `/x` and `/yt`
+  now go to `/sample` (no account needed) instead of the home page, with the same tags, so a
+  viewer can try the app straight from a bio or channel link. Links with a post or video are
+  unchanged.
+- **"Where did you hear about PlayChessBooks?":** an optional question on the sign-up screen,
+  saved as `signup_source.heard` for Google and email sign-ups alike, to catch what links can't
+  tag. The privacy policy says so. Migration `20261223120000_signup_heard.sql` adds
+  `users.by_heard` to `dashboard_stats()`, and the dashboard shows it.
+- **README:** a link to the free sample lesson, a screenshot of Study mode and what sets the app
+  apart.
+
 - **Sign-up sources:** every new account now saves where its reader came from, not only
   visits on a tagged link: beside the `utm_*` fields and `ref` (Product Hunt adds
   `?ref=producthunt`), `signup_source` keeps the site the browser says sent the visit (`referrer`,

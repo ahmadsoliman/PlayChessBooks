@@ -362,6 +362,11 @@ function render(m) {
       bars(c5d, byCount(u.by_landing), n, '--s2')
       noteOn(c5d, 'The page a new reader opened first, e.g. <code>/sample</code> from the Product Hunt comment.')
     }
+    if (u.by_heard && Object.keys(u.by_heard).length) {
+      const c5e = card(g, 'Where they say they heard about us')
+      bars(c5e, byCount(u.by_heard), n, '--s3')
+      noteOn(c5e, 'Their own answer on the sign-up screen (optional), for readers who answered. It catches what links can\u2019t tag, like a friend\u2019s tip.')
+    }
     const c6 = card(g, 'How people sign in')
     bars(c6, byCount(u.by_provider), n, '--s4')
   }
