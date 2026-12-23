@@ -22,7 +22,8 @@
   fetch dynamically imported module" and the like, or Vite's `vite:preloadError`), the page
   reloads once instead of staying blank (`lib/chunkReload.ts`). A note in sessionStorage keeps
   it to one reload in two minutes; if the code fails again, the error page shows and the error
-  is reported as before.
+  is reported as before. A load cancelled because the visitor is leaving the page (Safari's
+  `Importing a module script failed.` on navigation) neither reloads nor is reported.
 
 - **Error report noise:** a few more errors that aren't the app's are no longer reported, in
   the browser and in `POST /client-errors`: an extension refusing service worker registration

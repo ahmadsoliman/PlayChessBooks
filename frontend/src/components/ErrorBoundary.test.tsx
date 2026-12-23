@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetChunkReload } from '../lib/chunkReload'
+import { resetChunkReload, startChunkReload } from '../lib/chunkReload'
 import { ErrorBoundary } from './ErrorBoundary'
 
 const report = vi.hoisted(() => vi.fn())
@@ -19,8 +19,10 @@ const chunk = () =>
 let reload: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  vi.useFakeTimers()
   sessionStorage.clear()
   resetChunkReload()
+  startChunkReload()
   report.mockClear()
   reload = vi.fn()
   vi.stubGlobal('location', { ...window.location, reload })
@@ -30,6 +32,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('ErrorBoundary', () => {
@@ -39,6 +42,7 @@ describe('ErrorBoundary', () => {
         <Throws error={chunk()} />
       </ErrorBoundary>,
     )
+    vi.runAllTimers()
     expect(reload).toHaveBeenCalledTimes(1)
     expect(report).not.toHaveBeenCalled()
     expect(container.innerHTML).toBe('')

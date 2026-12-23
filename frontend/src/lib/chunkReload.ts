@@ -2,12 +2,21 @@
 // When the code for a screen fails to load (a dropped connection, or a release that replaced
 // the file), the page reloads once instead of staying blank. A note in sessionStorage keeps it
 // to one reload: if the code fails again soon after, the error is shown and reported as usual.
+// Only after startChunkReload (main.tsx, in production builds).
 
 const KEY = 'pcb:chunk-reload'
 /** A failure this soon after the last reload doesn't reload again. */
 const WINDOW_MS = 2 * 60 * 1000
 
 let reloading = false
+let started = false
+/** Set while the page is navigating away. Leaving a page cancels the script files it is still
+ * loading (Safari reports "Importing a module script failed."), and reloading then would cancel
+ * the visitor's navigation. */
+let leaving = false
+let leavingTimer: ReturnType<typeof setTimeout> | undefined
+/** How long to wait before reloading, so a navigation that cancelled the load is seen first. */
+const RELOAD_DELAY_MS = 100
 
 /** The messages browsers and Vite give when a script file of the app can't be fetched. */
 const CHUNK_LOAD =
@@ -25,8 +34,8 @@ function reloadedRecently(): boolean {
 
 /** True when reloadForChunkError would reload for this error (or a reload has started). */
 export function willReloadFor(error: unknown): boolean {
-  if (!isChunkLoadError(error)) return false
-  if (reloading) return true
+  if (!started || !isChunkLoadError(error)) return false
+  if (reloading || leaving) return true
   try {
     return !reloadedRecently()
   } catch {
@@ -37,29 +46,57 @@ export function willReloadFor(error: unknown): boolean {
 /** Reload the page once for a chunk load error. True when the page is reloading, so the
  * caller shouldn't report the error or show it; false otherwise, including the second time. */
 export function reloadForChunkError(error: unknown): boolean {
-  if (!isChunkLoadError(error)) return false
-  if (reloading) return true
+  if (!started || !isChunkLoadError(error)) return false
+  // The page is going away: the failed load is the navigation's doing, not worth a report.
+  if (reloading || leaving) return true
   try {
     if (reloadedRecently()) return false
-    sessionStorage.setItem(KEY, String(Date.now()))
   } catch {
     // No sessionStorage (some private windows): without the note a reload could repeat.
     return false
   }
   reloading = true
-  window.location.reload()
+  setTimeout(() => {
+    if (leaving) return
+    try {
+      sessionStorage.setItem(KEY, String(Date.now()))
+    } catch {
+      reloading = false
+      return
+    }
+    window.location.reload()
+  }, RELOAD_DELAY_MS)
   return true
 }
 
 /** Vite fires vite:preloadError when a dynamic import or one of its files fails. The error is
  * left to go on to the error boundary, which sees that the page is already reloading. */
 export function startChunkReload(): void {
+  if (started) return
+  started = true
   window.addEventListener('vite:preloadError', (ev) => {
     reloadForChunkError((ev as Event & { payload?: unknown }).payload)
+  })
+  const leave = () => {
+    leaving = true
+    // A navigation the visitor called off (a "leave this page?" prompt) leaves the page here.
+    clearTimeout(leavingTimer)
+    leavingTimer = setTimeout(() => (leaving = false), 10_000)
+  }
+  window.addEventListener('beforeunload', leave)
+  window.addEventListener('pagehide', leave)
+  // Back on the page from the back/forward cache: it can reload again if it needs to.
+  window.addEventListener('pageshow', (ev) => {
+    if (!ev.persisted) return
+    clearTimeout(leavingTimer)
+    leaving = false
+    reloading = false
   })
 }
 
 /** For tests. */
 export function resetChunkReload(): void {
   reloading = false
+  leaving = false
+  clearTimeout(leavingTimer)
 }

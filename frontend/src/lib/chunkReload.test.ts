@@ -16,13 +16,16 @@ const chunk = () =>
 let reload: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  vi.useFakeTimers()
   sessionStorage.clear()
   resetChunkReload()
+  startChunkReload()
   reload = vi.fn()
   vi.stubGlobal('location', { ...window.location, reload })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -43,30 +46,56 @@ describe('reloadForChunkError', () => {
   it('reloads once, then lets a second failure through to be shown and reported', () => {
     expect(willReloadFor(chunk())).toBe(true)
     expect(reloadForChunkError(chunk())).toBe(true)
-    expect(reload).toHaveBeenCalledTimes(1)
     // Other reports of the same failure while the page reloads stay quiet.
     expect(reloadForChunkError(chunk())).toBe(true)
+    vi.runAllTimers()
     expect(reload).toHaveBeenCalledTimes(1)
 
     // The page after the reload: the note in sessionStorage is still there.
     resetChunkReload()
     expect(willReloadFor(chunk())).toBe(false)
     expect(reloadForChunkError(chunk())).toBe(false)
+    vi.runAllTimers()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it('reloads again once the last reload is a few minutes old', () => {
-    vi.useFakeTimers()
     expect(reloadForChunkError(chunk())).toBe(true)
+    vi.runAllTimers()
     resetChunkReload()
     vi.advanceTimersByTime(3 * 60 * 1000)
     expect(reloadForChunkError(chunk())).toBe(true)
+    vi.runAllTimers()
     expect(reload).toHaveBeenCalledTimes(2)
+  })
+
+  it("doesn't reload, or report, when leaving the page cancelled the load", () => {
+    window.dispatchEvent(new Event('beforeunload'))
+    expect(reloadForChunkError(new TypeError('Importing a module script failed.'))).toBe(true)
+    vi.advanceTimersByTime(1000)
+    expect(reload).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('pcb:chunk-reload')).toBeNull()
+  })
+
+  it('drops a pending reload when the page starts to leave', () => {
+    expect(reloadForChunkError(chunk())).toBe(true)
+    window.dispatchEvent(new Event('pagehide'))
+    vi.runAllTimers()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('reloads again after a navigation the visitor called off', () => {
+    window.dispatchEvent(new Event('beforeunload'))
+    vi.advanceTimersByTime(11_000)
+    expect(reloadForChunkError(chunk())).toBe(true)
+    vi.runAllTimers()
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it('leaves other errors alone', () => {
     expect(reloadForChunkError(new TypeError('x is not a function'))).toBe(false)
     expect(willReloadFor(new TypeError('x is not a function'))).toBe(false)
+    vi.runAllTimers()
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -75,15 +104,15 @@ describe('reloadForChunkError', () => {
       throw new Error('SecurityError')
     })
     expect(reloadForChunkError(chunk())).toBe(false)
+    vi.runAllTimers()
     expect(reload).not.toHaveBeenCalled()
-    vi.restoreAllMocks()
   })
 
   it("reloads on Vite's preload error without swallowing it", () => {
-    startChunkReload()
     const ev = new Event('vite:preloadError', { cancelable: true }) as Event & { payload: unknown }
     ev.payload = chunk()
     window.dispatchEvent(ev)
+    vi.runAllTimers()
     expect(reload).toHaveBeenCalledTimes(1)
     expect(ev.defaultPrevented).toBe(false)
   })
