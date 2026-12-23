@@ -55,7 +55,7 @@ function pagesHeaders(csp: string): Plugin {
     // domain should be in search results.
     'https://:worker.:account.workers.dev/*': ['X-Robots-Tag: noindex'],
     ...Object.fromEntries(
-      ['/', '/index.html', '/sw.js', '/registerSW.js', '/manifest.webmanifest'].map((p) => [
+      ['/', '/index.html', '/sw.js', '/manifest.webmanifest'].map((p) => [
         p,
         ['Cache-Control: no-cache'],
       ]),
@@ -95,6 +95,9 @@ export default defineConfig(({ mode }) => {
       // data). The API is never cached.
       VitePWA({
         registerType: 'autoUpdate',
+        // src/lib/serviceWorker.ts registers sw.js itself, so a refused registration is caught
+        // rather than reported as an error.
+        injectRegister: false,
         includeAssets: ['favicon.svg', 'favicon.ico', 'icons/apple-touch-icon.png'],
         manifest: {
           name: 'PlayChessBooks',

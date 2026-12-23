@@ -155,12 +155,27 @@ _WALLET = re.compile(r"\b(ethereum|web3)\b", re.IGNORECASE)
 _PLACE = re.compile(r"https?://[^\s()@]+")
 _LINE_ONE = re.compile(r":1:\d+$")
 _SCRIPT_FILE = re.compile(r"\.(m?js|tsx?)(\?[^:]*)?:\d+:\d+$")
+# An extension that wraps navigator.serviceWorker.register and refuses with a bare "Rejected".
+_SW_WRAPPER = re.compile(r"ServiceWorkerContainer\.\S+ \(<anonymous>")
+# Browser messages that say nothing about the app: sw.js can't be fetched in a private window or
+# under strict privacy settings, Microsoft's link scanners, and ResizeObserver's warnings.
+_NOISE = re.compile(
+    r"^(Script error\.?$"
+    r"|ResizeObserver loop (limit exceeded|completed with undelivered notifications)"
+    r"|Failed to register a ServiceWorker\b.*An unknown error occurred when fetching the script"
+    r"|Object Not Found Matching Id:\d+)"
+)
 
 
 def _foreign(report: ClientError) -> bool:
-    """Errors from browser extensions, which the app can't fix. lib/errorReport.ts drops them
-    first; this catches reports from an older release still open in a browser."""
+    """Errors from browser extensions, bots and browsers, which the app can't fix.
+    lib/errorReport.ts drops them first; this catches reports from an older release still open
+    in a browser."""
     if _EXTENSION.search(report.stack):
+        return True
+    if _NOISE.search(report.message):
+        return True
+    if report.message == "Rejected" and _SW_WRAPPER.search(report.stack):
         return True
     if _WALLET.search(report.message) or _WALLET.search(report.stack):
         return True

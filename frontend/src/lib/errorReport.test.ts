@@ -87,3 +87,47 @@ describe('reportError', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('reportError noise', () => {
+  it('ignores service worker refusals, link scanners and ResizeObserver warnings', () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    // An extension that wraps serviceWorker.register.
+    const rejected = new Error('Rejected')
+    rejected.stack = [
+      'Error: Rejected',
+      '    at ServiceWorkerContainer.<anonymous> (<anonymous>:573:453)',
+      '    at ServiceWorkerContainer.register (<anonymous>:364:195)',
+      '    at https://playchessbooks.site/registerSW.js:1:98',
+    ].join('\n')
+    reportError(rejected, 'unhandledrejection', true)
+    const sw = new TypeError(
+      "Failed to register a ServiceWorker for scope ('https://playchessbooks.site/') with script ('https://playchessbooks.site/sw.js'): An unknown error occurred when fetching the script.",
+    )
+    reportError(sw, 'unhandledrejection', true)
+    reportError(
+      'Object Not Found Matching Id:1, MethodName:update, ParamCount:4',
+      'unhandledrejection',
+      true,
+    )
+    reportError('ResizeObserver loop completed with undelivered notifications.', 'error', true)
+    reportError('ResizeObserver loop limit exceeded', 'error', true)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('still reports a plain "Rejected" from the app and other service worker failures', () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const ours = new Error('Rejected')
+    ours.stack = 'Error: Rejected\n    at https://playchessbooks.site/assets/index-abc.js:1:500'
+    reportError(ours, 'unhandledrejection', true)
+    reportError(
+      new TypeError(
+        "Failed to register a ServiceWorker for scope ('https://playchessbooks.site/') with script ('https://playchessbooks.site/sw.js'): The script has an unsupported MIME type ('text/html').",
+      ),
+      'unhandledrejection',
+      true,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})

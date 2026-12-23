@@ -3,6 +3,8 @@
 // alerts in deploy/monitoring.sh. Only the error's message, its stack and the page's path go:
 // no query string, no lesson content, no account. Off in development and in the e2e build.
 
+import { reloadForChunkError } from './chunkReload'
+
 type Kind = 'error' | 'unhandledrejection' | 'react'
 
 const API = `${((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')}/api/v1`
@@ -36,8 +38,21 @@ function foreign(stack: string, message: string): boolean {
   // Google's Web Rendering Service (Googlebot) refuses service worker registration, and its
   // stand-in for navigator.serviceWorker.register shows up in the stack as wrsParams.
   if (stack.includes('wrsParams')) return true
-  return message === 'Script error.' || message === 'ResizeObserver loop limit exceeded'
+  // An extension that wraps navigator.serviceWorker.register in code of its own and turns the
+  // registration down with a bare "Rejected".
+  if (message === 'Rejected' && /ServiceWorkerContainer\.\S+ \(<anonymous>/.test(stack)) return true
+  return NOISE.some((re) => re.test(message))
 }
+
+/** Browser messages that say nothing about the app: the service worker can't be fetched in a
+ * private window or under strict privacy settings (the site works without it), Microsoft's link
+ * scanners checking a link, and ResizeObserver's harmless warnings. */
+const NOISE = [
+  /^Script error\.?$/,
+  /^ResizeObserver loop (limit exceeded|completed with undelivered notifications)/,
+  /^Failed to register a ServiceWorker\b.*An unknown error occurred when fetching the script/,
+  /^Object Not Found Matching Id:\d+/,
+]
 
 export function reportError(error: unknown, kind: Kind = 'error', send = ON): void {
   if (!send || sent.size >= MAX_REPORTS) return
@@ -66,10 +81,13 @@ export function reportError(error: unknown, kind: Kind = 'error', send = ON): vo
 /** Report uncaught errors and rejected promises from now on. */
 export function startErrorReports(): void {
   if (!ON) return
-  window.addEventListener('error', (ev) => reportError(ev.error ?? ev.message, 'error'))
-  window.addEventListener('unhandledrejection', (ev) =>
-    reportError(ev.reason, 'unhandledrejection'),
-  )
+  window.addEventListener('error', (ev) => {
+    const error = ev.error ?? ev.message
+    if (!reloadForChunkError(error)) reportError(error, 'error')
+  })
+  window.addEventListener('unhandledrejection', (ev) => {
+    if (!reloadForChunkError(ev.reason)) reportError(ev.reason, 'unhandledrejection')
+  })
 }
 
 /** For tests. */

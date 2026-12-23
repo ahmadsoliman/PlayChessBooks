@@ -46,6 +46,23 @@ def test_client_error_reports_from_browser_extensions_are_dropped(caplog) -> Non
         {"message": wallet, "stack": "global code@https://playchessbooks.site/about:1:16"},
         {"message": "x is not a function", "stack": "global code@https://playchessbooks.site/:1:3"},
         {"message": "boom", "stack": "Error: boom\n    at chrome-extension://abc/x.js:1:2"},
+        {
+            "kind": "unhandledrejection",
+            "message": "Rejected",
+            "stack": "Error: Rejected\n"
+            "    at ServiceWorkerContainer.<anonymous> (<anonymous>:573:453)\n"
+            "    at ServiceWorkerContainer.register (<anonymous>:364:195)\n"
+            "    at https://playchessbooks.site/registerSW.js:1:98",
+        },
+        {
+            "kind": "unhandledrejection",
+            "message": "Failed to register a ServiceWorker for scope ('https://playchessbooks.site/')"
+            " with script ('https://playchessbooks.site/sw.js'): An unknown error occurred when"
+            " fetching the script.",
+        },
+        {"message": "Object Not Found Matching Id:1, MethodName:update, ParamCount:4"},
+        {"message": "ResizeObserver loop completed with undelivered notifications."},
+        {"message": "ResizeObserver loop limit exceeded"},
     ]
     kept = [
         {
@@ -54,13 +71,22 @@ def test_client_error_reports_from_browser_extensions_are_dropped(caplog) -> Non
             "global code@https://playchessbooks.site/about:1:16",
         },
         {"message": "theme", "stack": "global code@https://playchessbooks.site/theme-init.js:1:9"},
+        {
+            "message": "Rejected",
+            "stack": "Error: Rejected\n    at https://playchessbooks.site/assets/index-abc.js:1:5",
+        },
+        {
+            "message": "Failed to fetch dynamically imported module: "
+            "https://playchessbooks.site/assets/AuthScreen-03RY1_Fp.js",
+        },
     ]
     with caplog.at_level("ERROR", logger="app.api.routes"):
         for report in dropped + kept:
             assert c.post("/api/v1/client-errors", json=report).status_code == 204
     lines = [m for m in caplog.messages if m.startswith("CLIENT_ERROR")]
-    assert len(lines) == 2
+    assert len(lines) == 4
     assert "message='ours'" in lines[0] and "message='theme'" in lines[1]
+    assert "message='Rejected'" in lines[2] and "dynamically imported" in lines[3]
 
 
 def test_client_error_reports_are_limited_and_bad_ones_ignored(caplog) -> None:  # type: ignore[no-untyped-def]
