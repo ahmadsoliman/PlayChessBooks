@@ -18,6 +18,20 @@
   no longer reported, in the browser and again in `POST /client-errors`, so `CLIENT_ERROR`
   alerts count the app's own errors.
 
+- **Pages whose code fails to load:** when a screen's script file can't be fetched ("Failed to
+  fetch dynamically imported module" and the like, or Vite's `vite:preloadError`), the page
+  reloads once instead of staying blank (`lib/chunkReload.ts`). A note in sessionStorage keeps
+  it to one reload in two minutes; if the code fails again, the error page shows and the error
+  is reported as before.
+
+- **Error report noise:** a few more errors that aren't the app's are no longer reported, in
+  the browser and in `POST /client-errors`: an extension refusing service worker registration
+  with a bare `Rejected`, `Failed to register a ServiceWorker … An unknown error occurred when
+  fetching the script` (private windows, strict privacy settings), Microsoft's link scanners'
+  `Object Not Found Matching Id:`, and both ResizeObserver loop warnings. The app now registers
+  `sw.js` itself (`lib/serviceWorker.ts`, `injectRegister: false`) and catches a refused
+  registration, so `registerSW.js` is gone.
+
 - **Visit counts:** the Content Security Policy allows Cloudflare Web Analytics
   (`static.cloudflareinsights.com`, `cloudflareinsights.com`), which Cloudflare adds to every
   page but browsers were blocking, so the metrics dashboard sees real visits, pages, referrers

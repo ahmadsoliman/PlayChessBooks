@@ -20,7 +20,7 @@
 		# Hashed assets can be cached forever; the app shell and service worker must not.
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@shell path / /index.html /sw.js /registerSW.js /manifest.webmanifest
+		@shell path / /index.html /sw.js /manifest.webmanifest
 		header @shell Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
