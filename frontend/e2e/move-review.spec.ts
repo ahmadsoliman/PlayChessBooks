@@ -53,6 +53,7 @@ test('fix misread moves in the move review, then start the lesson', async ({ pag
   // Fixed in place: the move's text changes and the whole page is read again.
   await page.getByTestId('review-input').fill('g4')
   await page.getByRole('button', { name: 'Fix', exact: true }).click()
+  await expect.poll(() => sent.length).toBe(1)
   expect(
     JSON.parse(sent[0])
       .paragraphs.flat()

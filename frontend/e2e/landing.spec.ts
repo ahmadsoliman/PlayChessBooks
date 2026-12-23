@@ -43,6 +43,8 @@ test('reduced motion shows the final frames and no pause button', async ({ page 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const hero = page.getByTestId('hero-demo')
+  // The jump to the final frame happens once the page has started; wait for it before reading.
+  await expect.poll(async () => Number(await hero.getAttribute('data-frame'))).toBeGreaterThan(10)
   const last = await hero.getAttribute('data-frame')
   await page.waitForTimeout(2500)
   await expect(hero).toHaveAttribute('data-frame', last!)
