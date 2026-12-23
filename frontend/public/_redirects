@@ -2,27 +2,30 @@
 # The utm_ fields tell which platform, profile or video brought a new account
 # (src/lib/signupSource.ts).
 #
-# YouTube video descriptions:
-#   /yt                     -> home page
+# The bare links (/yt, /tt, /ig, /th, /x) go to the free sample lesson, which needs no account,
+# so a viewer can try the app straight from a bio or channel link.
+#
+# YouTube video descriptions and channel links:
+#   /yt                     -> the sample lesson
 #   /yt/<video>             -> home page, tagged with the video
 #   /yt/<video>/<game>      -> that famous game, open to play, tagged with the video
-/yt                 /?utm_source=youtube&utm_medium=video                                      302
+/yt                 /sample?utm_source=youtube&utm_medium=video                                302
 /yt/:video          /?utm_source=youtube&utm_medium=video&utm_campaign=:video                  302
 /yt/:video/:game    /games/:game/play?mode=study&utm_source=youtube&utm_medium=video&utm_campaign=:video 302
 
 # TikTok (/tt), Instagram (/ig), Threads (/th) and X (/x):
-#   /tt                     -> home page, tagged as the profile (bio) link
+#   /tt                     -> the sample lesson, tagged as the profile (bio) link
 #   /tt/<post>              -> home page, tagged with the post
 #   /tt/<post>/<game>       -> that famous game, open to play, tagged with the post
-/tt                 /?utm_source=tiktok&utm_medium=social&utm_campaign=bio                     302
+/tt                 /sample?utm_source=tiktok&utm_medium=social&utm_campaign=bio                     302
 /tt/:post           /?utm_source=tiktok&utm_medium=social&utm_campaign=:post                   302
 /tt/:post/:game     /games/:game/play?mode=study&utm_source=tiktok&utm_medium=social&utm_campaign=:post 302
-/ig                 /?utm_source=instagram&utm_medium=social&utm_campaign=bio                  302
+/ig                 /sample?utm_source=instagram&utm_medium=social&utm_campaign=bio                  302
 /ig/:post           /?utm_source=instagram&utm_medium=social&utm_campaign=:post                302
 /ig/:post/:game     /games/:game/play?mode=study&utm_source=instagram&utm_medium=social&utm_campaign=:post 302
-/th                 /?utm_source=threads&utm_medium=social&utm_campaign=bio                    302
+/th                 /sample?utm_source=threads&utm_medium=social&utm_campaign=bio                    302
 /th/:post           /?utm_source=threads&utm_medium=social&utm_campaign=:post                  302
 /th/:post/:game     /games/:game/play?mode=study&utm_source=threads&utm_medium=social&utm_campaign=:post 302
-/x                  /?utm_source=x&utm_medium=social&utm_campaign=bio                          302
+/x                  /sample?utm_source=x&utm_medium=social&utm_campaign=bio                          302
 /x/:post            /?utm_source=x&utm_medium=social&utm_campaign=:post                        302
 /x/:post/:game      /games/:game/play?mode=study&utm_source=x&utm_medium=social&utm_campaign=:post 302

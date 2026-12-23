@@ -2,6 +2,18 @@
 
 Turn a photo of a chess book page into an interactive lesson: the diagram becomes a live board, the author's moves and variations become a navigable tree, and the author's notes appear at the right moment. Then play the position against Stockfish.
 
+**Try it, no account needed:** [a free sample lesson](https://playchessbooks.site/sample?utm_source=github&utm_medium=readme) on [playchessbooks.site](https://playchessbooks.site/?utm_source=github&utm_medium=readme).
+
+![A lesson in Study mode: the board on the left, the author's text and variations on the right, with guess-the-move on](docs/screenshots/readme/study.png)
+
+What sets it apart from other chess book readers:
+
+- **A phone photo of a printed page works**, not only a PDF.
+- **The author's notes stay with their moves:** each note shows at the move it is about, in a tree of the main line and every variation.
+- **Guess the move:** hide the next move and find it yourself, with hints, like a coach turning the page.
+- **Play from any position** against Stockfish, or set one up in the board editor.
+- **Free and open source** under GPL-3.0: run it on your own server (see [Self-hosting](#self-hosting)).
+
 Features: a landing page at `/`, upload a book page (with a check of the board before the text is read), Study, Explore, Play vs computer, a board editor to set up any position, and a library in the browser (`/library`).
 
 Status: [v1.0.0](https://github.com/ahmadsoliman/PlayChessBooks/releases/tag/v1.0.0) released on 2026-12-14, live at https://playchessbooks.site. See the [PRD](docs/PRD.md), [how the app works](docs/architecture.md), the [implementation tasks](tasks/README.md) and the [changelog](CHANGELOG.md).

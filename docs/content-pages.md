@@ -10,8 +10,8 @@ Pages anyone can open without an account, meant to be found in search and shared
 | `/chess-books`, `/chess-books/<slug>`                                  | Classic chess books described in our own words: what they teach, who they suit                                                                                                                          |
 | `/best-chess-books/<slug>`                                             | Lists: `beginners`, `club-players`, `attacking-chess`                                                                                                                                                   |
 | `/quiz`, `/quiz/<slug>`                                                | "Which classic chess book fits your style?" and a shareable result page per book                                                                                                                        |
-| `/yt`, `/yt/<video>`, `/yt/<video>/<game>`                             | Short links for YouTube descriptions (`public/_redirects`), adding `utm_source=youtube&utm_medium=video&utm_campaign=<video>`. Sign-up saves the UTM tags as `signup_source` (docs/accounts.md)         |
-| `/tt`, `/ig`, `/th`, `/x` (and `/<post>`, `/<post>/<game>` after each) | Short links for TikTok, Instagram, Threads and X: the bare link is the profile (bio) link, adding `utm_source=<platform>&utm_medium=social&utm_campaign=bio`; with a post it adds `utm_campaign=<post>` |
+| `/yt`, `/yt/<video>`, `/yt/<video>/<game>`                             | Short links for YouTube descriptions (`public/_redirects`); the bare `/yt` opens the free sample lesson (`/sample`). They add `utm_source=youtube&utm_medium=video&utm_campaign=<video>`. Sign-up saves the UTM tags as `signup_source` (docs/accounts.md)         |
+| `/tt`, `/ig`, `/th`, `/x` (and `/<post>`, `/<post>/<game>` after each) | Short links for TikTok, Instagram, Threads and X: the bare link is the profile (bio) link, opening the free sample lesson (`/sample`) and adding `utm_source=<platform>&utm_medium=social&utm_campaign=bio`; with a post it adds `utm_campaign=<post>` |
 
 ## Content rules
 

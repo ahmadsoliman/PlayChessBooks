@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
-import { cleanPath, readSource, referrerSite, resetSource, sourceParams } from './signupSource'
+import {
+  cleanPath,
+  readSource,
+  referrerSite,
+  resetSource,
+  setHeard,
+  sourceParams,
+} from './signupSource'
 
 describe('signup source', () => {
   it('keeps the utm fields and ref of the address the visit started on, and its page', () => {
@@ -63,5 +70,25 @@ describe('signup source', () => {
       landing: '/games/opera-game',
     })
     expect(readSource(new URLSearchParams('referrer=<x>&landing=/a%20b'))).toBeNull()
+  })
+
+  it('adds the answer to "Where did you hear about us?", only from the list', () => {
+    resetSource('?utm_source=tiktok', '/sample')
+    setHeard('friend')
+    expect(readSource()).toEqual({ utm_source: 'tiktok', landing: '/sample', heard: 'friend' })
+    expect(sourceParams()).toEqual({ utm_source: 'tiktok', landing: '/sample', heard: 'friend' })
+    setHeard('<script>')
+    expect(readSource()).toEqual({ utm_source: 'tiktok', landing: '/sample' })
+    setHeard('youtube')
+    setHeard(null)
+    expect(readSource()).toEqual({ utm_source: 'tiktok', landing: '/sample' })
+  })
+
+  it('carries the answer through a redirect, and drops answers not in the list', () => {
+    expect(readSource(new URLSearchParams('via=google&heard=reddit&landing=/'))).toEqual({
+      heard: 'reddit',
+      landing: '/',
+    })
+    expect(readSource(new URLSearchParams('heard=elsewhere'))).toBeNull()
   })
 })

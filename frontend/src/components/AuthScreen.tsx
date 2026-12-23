@@ -19,8 +19,39 @@ import { TURNSTILE_SITE_KEY } from '../lib/turnstile'
 import { Turnstile } from './Turnstile'
 import { GoogleButton, OrDivider } from './GoogleButton'
 import { clearPendingEmail, pendingEmail, rememberPendingEmail } from '../lib/checkEmail'
+import { HEARD_OPTIONS, readSource, setHeard } from '../lib/signupSource'
 
 type Mode = 'signIn' | 'signUp' | 'forgot' | 'magic'
+
+/** "Where did you hear about PlayChessBooks?": optional, saved with the new account's
+ * signup_source (lib/signupSource.ts), whether it is made with Google or by email. */
+function HeardQuestion() {
+  const [answer, setAnswer] = useState(() => readSource()?.heard ?? '')
+  return (
+    <label className="mt-6 block">
+      <span className="mb-1 block text-sm font-medium">
+        Where did you hear about PlayChessBooks?{' '}
+        <span className="font-normal text-ink-faint">(optional)</span>
+      </span>
+      <select
+        name="heard"
+        value={answer}
+        onChange={(e) => {
+          setAnswer(e.target.value)
+          setHeard(e.target.value || null)
+        }}
+        className={INPUT}
+      >
+        <option value="">Choose one</option>
+        {HEARD_OPTIONS.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
 /** Where to go once signed in: `?next=` on /login and /signup, else the screen that asked. */
 function nextPath(): string {
@@ -170,6 +201,7 @@ export function AuthScreen({
               ? 'No password needed: we’ll email you a link that signs you in.'
               : 'Sign in to open your library, read pages and study your lessons.'}
       </p>
+      {mode === 'signUp' && <HeardQuestion />}
       {mode !== 'forgot' && (
         <div className="mt-6">
           <GoogleButton next={nextPath()} onError={setError} />
