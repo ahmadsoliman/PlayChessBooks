@@ -87,8 +87,8 @@ export function PrivacyScreen() {
             website that sent you, if your browser said so (only the site, like "producthunt" or
             "google", not the page), the first page of ours you opened, and your answer to "Where
             did you hear about PlayChessBooks?" if you chose one. Nothing else about your visit, and
-            nothing is saved before you sign up. Why: to know which videos, posts and
-            sites work (our legitimate interest).
+            nothing is saved before you sign up. Why: to know which videos, posts and sites work
+            (our legitimate interest).
           </li>
           <li>
             Your library: lessons, groups, books (pages scanned, borders, bookmarks), reading
