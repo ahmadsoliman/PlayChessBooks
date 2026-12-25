@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hover board switch:** the small board that shows when you hover a move can be turned off,
+  under Preferences in account settings or in the keyboard shortcuts sheet (`?`). On by default,
+  saved on the device, and it applies at once. Touch screens have no hover, so the switch is
+  hidden there.
 - **Bio links open the sample lesson:** the bare short links `/tt`, `/ig`, `/th`, `/x` and `/yt`
   now go to `/sample` (no account needed) instead of the home page, with the same tags, so a
   viewer can try the app straight from a bio or channel link. Links with a post or video are

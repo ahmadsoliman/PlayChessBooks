@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { describe, expect, it } from 'vitest'
-import { previewPlace, previewProps, previewTarget } from './movePreview'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  movePreviewOn,
+  previewPlace,
+  previewProps,
+  previewTarget,
+  setMovePreviewOn,
+} from './movePreview'
 
 describe('move preview', () => {
   it('finds the move under the pointer, from a child element too', () => {
@@ -21,5 +27,32 @@ describe('move preview', () => {
     expect(previewPlace(5, 100, 180, view).left).toBe(8)
     expect(previewPlace(795, 100, 180, view).left).toBe(612)
     expect(previewPlace(400, 550, 180, view).top).toBe(550 - 18 - 180)
+  })
+})
+
+describe('the move preview setting', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('is on until turned off, and the choice is saved', () => {
+    expect(movePreviewOn()).toBe(true)
+    setMovePreviewOn(false)
+    expect(movePreviewOn()).toBe(false)
+    expect(localStorage.getItem('pcb-move-preview')).toBe('off')
+    setMovePreviewOn(true)
+    expect(movePreviewOn()).toBe(true)
+  })
+
+  it('keeps the choice for this page when the browser refuses to store it', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('refused', 'QuotaExceededError')
+    })
+    setMovePreviewOn(false)
+    expect(movePreviewOn()).toBe(false)
+    setItem.mockRestore()
+    setMovePreviewOn(true)
+    expect(movePreviewOn()).toBe(true)
   })
 })

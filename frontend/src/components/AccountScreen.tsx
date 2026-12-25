@@ -26,6 +26,7 @@ import {
 } from '../lib/billing'
 import { openPaywall } from '../lib/paywall'
 import { exportAll } from '../lib/library'
+import { setMovePreviewOn, useMovePreviewOn } from '../lib/movePreview'
 import { navigate } from '../lib/router'
 import { onSoundChange, setSoundOn, soundOn } from '../lib/sound'
 import { setTheme, useTheme } from '../lib/theme'
@@ -406,6 +407,7 @@ function Plan() {
 function Preferences() {
   const theme = useTheme()
   const sound = useSyncExternalStore(onSoundChange, soundOn)
+  const preview = useMovePreviewOn()
   return (
     <Card title="Preferences" id="preferences">
       <p className="text-sm text-ink-soft">Saved on this device.</p>
@@ -434,6 +436,16 @@ function Preferences() {
           onChange={(e) => setSoundOn(e.target.checked)}
         />
         Move sounds
+      </label>
+      {/* Touch screens have no hover, so the switch would do nothing there. */}
+      <label className="flex items-center gap-3 [@media(any-hover:none)]:hidden">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-current"
+          checked={preview}
+          onChange={(e) => setMovePreviewOn(e.target.checked)}
+        />
+        Show a small board when hovering a move
       </label>
     </Card>
   )
