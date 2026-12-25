@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Hide done lessons:** a **Hide done** checkbox next to Sort in the library leaves finished
+  lessons out, and is remembered in the account. Group counts, progress bars, PGN files and share
+  links still include them, each group says how many are hidden, and a search still finds them.
+- **Mark as done:** a lesson can be marked done (and not done again) under **More** on its card
+  in the library. Guess the move scores are kept.
+- **Rename in the lesson:** a click on the lesson's name at the top of the lesson edits it. Enter
+  or a click elsewhere saves, Escape keeps the old name. Lessons that aren't in the library, like
+  the sample and the famous games, have no saved name to change.
+- **Lesson menu:** the ⋯ menu closes on a click outside it and on Escape, like the Tools menu.
+- **Back button in a lesson:** it goes to the library, and to the book only when the lesson was
+  opened from the book's page. "Next lesson in the book" keeps whichever the lesson before it had.
 - **Hover board switch:** the small board that shows when you hover a move can be turned off,
   under Preferences in account settings or in the keyboard shortcuts sheet (`?`). On by default,
   saved on the device, and it applies at once. Touch screens have no hover, so the switch is

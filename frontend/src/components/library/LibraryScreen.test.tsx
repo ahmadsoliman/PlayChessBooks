@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import fixture from '../../fixtures/bishop-vs-pawns.lesson.json'
+import { createGroup, saveLesson } from '../../lib/library'
+import { loadLibraryView } from '../../lib/librarySort'
 import { localRepo } from '../../lib/localRepo'
 import { setRepo, type Repo } from '../../lib/repo'
 import type { Lesson } from '../../types/lesson'
 import { LibraryScreen } from './LibraryScreen'
+
+vi.mock('../MiniBoard', () => ({ MiniBoard: () => null }))
+vi.mock('../../lib/share', () => ({ collectionUrl: () => Promise.resolve('') }))
 
 /** The browser library, but listing lessons waits until the test says so. */
 function slowRepo() {
@@ -49,5 +55,45 @@ describe('LibraryScreen loading', () => {
     setRepo(localRepo)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.getByText('No lessons yet')).toBeTruthy())
+  })
+})
+
+describe('done lessons', () => {
+  it('can be marked done by hand and hidden, without looking lost', async () => {
+    const group = await createGroup('Endgames')
+    for (const title of ['First', 'Second'])
+      await saveLesson({ ...(fixture as Lesson), id: title, title, groupId: group.id })
+    show()
+    const section = within(await screen.findByRole('region', { name: 'Endgames' }))
+    const card = (title: string) => section.queryByRole('listitem', { name: title })
+
+    // Hiding with nothing done changes nothing.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Hide done' }))
+    expect(card('First')).toBeTruthy()
+    expect(section.queryByTestId('done-hidden')).toBeNull()
+
+    // Marked done, it leaves the cards; the group still counts it and says it is hidden.
+    await userEvent.click(within(card('First')!).getByText('More'))
+    await userEvent.click(within(card('First')!).getByRole('button', { name: 'Mark as done' }))
+    await waitFor(() => expect(card('First')).toBeNull())
+    expect(card('Second')).toBeTruthy()
+    expect(section.getByTestId('done-hidden').textContent).toBe('1 done lesson hidden')
+    expect(section.getByRole('heading', { name: 'Endgames 2' })).toBeTruthy()
+    expect((await loadLibraryView()).hideDone).toBe(true)
+
+    // A search finds it all the same.
+    const search = screen.getByRole('searchbox', { name: 'Search lessons' })
+    await userEvent.type(search, 'First')
+    expect(card('First')).toBeTruthy()
+    await userEvent.clear(search)
+    expect(card('First')).toBeNull()
+
+    // Shown again, it can be marked as not done.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Hide done' }))
+    const first = within(card('First')!)
+    expect(first.getByTestId('progress-pill').textContent).toContain('Done')
+    await userEvent.click(first.getByText('More'))
+    await userEvent.click(first.getByRole('button', { name: 'Mark as not done' }))
+    await waitFor(() => expect(first.getByTestId('progress-pill').textContent).toBe('Started'))
   })
 })

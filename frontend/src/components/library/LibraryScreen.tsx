@@ -16,6 +16,7 @@ import {
 import {
   loadLibraryView,
   saveCollapsed,
+  saveHideDone,
   saveSort,
   sortGroups,
   sortLessons,
@@ -24,7 +25,7 @@ import {
   type SortKey,
 } from '../../lib/librarySort'
 import { lastLessonId } from '../../lib/resume'
-import { countFinished, loadProgress, type ProgressMap } from '../../lib/progress'
+import { countFinished, isDone, loadProgress, type ProgressMap } from '../../lib/progress'
 import { LibrarySkeleton } from './LibrarySkeleton'
 import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/localMove'
 import { repo } from '../../lib/repo'
@@ -95,17 +96,23 @@ export function LibraryScreen() {
 
   const [sort, setSort] = useState<SortKey>('newest')
   const [collapsed, setCollapsed] = useState<string[]>([])
+  const [hideDone, setHideDone] = useState(false)
   useEffect(() => {
     void loadLibraryView()
       .then((v) => {
         setSort(v.sort)
         setCollapsed(v.collapsed)
+        setHideDone(v.hideDone)
       })
       .catch(() => undefined)
   }, [])
   const changeSort = (key: SortKey) => {
     setSort(key)
     void saveSort(key).catch(() => undefined)
+  }
+  const changeHideDone = (hide: boolean) => {
+    setHideDone(hide)
+    void saveHideDone(hide).catch(() => undefined)
   }
   const changeCollapsed = (ids: string[]) => {
     setCollapsed(ids)
@@ -115,9 +122,14 @@ export function LibraryScreen() {
     changeCollapsed(collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id])
 
   const refresh = useCallback(async () => {
-    const [l, g] = await Promise.all([listLessons(), listGroups()])
+    const [l, g, p] = await Promise.all([
+      listLessons(),
+      listGroups(),
+      loadProgress().catch(() => null),
+    ])
     setLessons(l)
     setGroups(g)
+    if (p) setProgress(p)
   }, [])
   // null while loading; a failed load says so instead of looking like an empty library.
   const [loadFailed, setLoadFailed] = useState(false)
@@ -192,7 +204,9 @@ export function LibraryScreen() {
   const sectionId = (g: Group | null) => g?.id ?? UNGROUPED
   const allCollapsed =
     visible.length > 0 && visible.every((v) => collapsed.includes(sectionId(v.group)))
-  const last = lessons?.find((l) => l.id === lastId)
+  // A search shows every match, done or not.
+  const hiding = hideDone && !query
+  const last = lessons?.find((l) => l.id === lastId && !(hiding && isDone(progress, l.id)))
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
@@ -290,6 +304,17 @@ export function LibraryScreen() {
                 ))}
               </select>
             </label>
+            {!query && (
+              <label className="flex cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm hover:border-line-strong hover:bg-hover">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-current"
+                  checked={hideDone}
+                  onChange={(e) => changeHideDone(e.target.checked)}
+                />
+                Hide done
+              </label>
+            )}
             {!query && visible.length > 0 && (
               <button
                 type="button"
@@ -375,6 +400,7 @@ export function LibraryScreen() {
             lessons={items}
             groups={groups}
             progress={progress}
+            hideDone={hiding}
             onChange={refresh}
             // A search shows every match, so it opens every group.
             open={!!query || !collapsed.includes(sectionId(group))}
@@ -447,6 +473,7 @@ function GroupSection({
   lessons,
   groups,
   progress,
+  hideDone,
   onChange,
   open,
   onToggle,
@@ -456,6 +483,9 @@ function GroupSection({
   lessons: Lesson[]
   groups: Group[]
   progress: ProgressMap
+  /** Leave done lessons out of the cards. The group's count, progress bar, PGN file and share
+   * link still have them all. */
+  hideDone: boolean
   onChange: () => Promise<void>
   open: boolean
   onToggle: () => void
@@ -465,6 +495,8 @@ function GroupSection({
   const [name, setName] = useState(group?.name ?? '')
   const [confirm, setConfirm] = useState(false)
   const title = group ? group.name : 'Not in a group'
+  const cards = hideDone ? lessons.filter((l) => !isDone(progress, l.id)) : lessons
+  const hidden = lessons.length - cards.length
   // The group's share link, made ahead of the click: Safari only lets a page copy right after
   // the tap.
   const shareName = group?.name ?? 'Lessons'
@@ -652,7 +684,9 @@ function GroupSection({
           </div>
         )}
       </div>
-      {open && book && <BookHome book={book} lessons={lessons} progress={progress} />}
+      {open && book && (
+        <BookHome book={book} lessons={lessons} progress={progress} hideDone={hideDone} />
+      )}
       {!open ? null : lessons.length === 0 ? (
         <p className="text-sm text-ink-faint">
           {book
@@ -660,17 +694,26 @@ function GroupSection({
             : 'Empty. Drag lessons here or use "Move to".'}
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {lessons.map((l) => (
-            <LessonCard
-              key={l.id}
-              lesson={l}
-              groups={groups}
-              progress={progress[l.id]}
-              onChange={onChange}
-            />
-          ))}
-        </ul>
+        <>
+          {cards.length > 0 && (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {cards.map((l) => (
+                <LessonCard
+                  key={l.id}
+                  lesson={l}
+                  groups={groups}
+                  progress={progress[l.id]}
+                  onChange={onChange}
+                />
+              ))}
+            </ul>
+          )}
+          {hidden > 0 && (
+            <p className="mt-2 text-sm text-ink-soft" data-testid="done-hidden">
+              {hidden} done lesson{hidden === 1 ? '' : 's'} hidden
+            </p>
+          )}
+        </>
       )}
     </section>
   )

@@ -732,7 +732,7 @@ A **lesson region** is one diagram plus the text that belongs to it: the label a
    - **Turn into a lesson**: the full import. Read the board → **position review** (§22.3, the same screen as a photo import, with the region crop next to the editor) → read the text → the lesson is saved in the book's group and opens in **Study**.
    - **Just load the position**: read the board → **position review** → the position opens in **Explore** (with the engine and Play vs computer), not saved unless the user saves it. Position-only regions offer only this.
    - **Adjust the border**: drag the corners when the region is wrong (missed text, two lessons merged). The new box is remembered for this book.
-5. After a lesson is made, **Back to the book** returns to the same page and scroll position.
+5. After a lesson is made, or opened from its border, **Back to the book** returns to the same page and scroll position. Opened any other way, a lesson's back button goes to the library, and "Next lesson in the book" keeps whichever of the two the lesson before it had.
 6. A user can also draw a region by hand (drag a rectangle) where nothing was found.
 
 **Landing page (§23):** the hero gets a second call to action, **Open a PDF book**, next to **Import a book page**; "How it works" step 1 becomes "Photograph a page or open a PDF"; a new **Read a whole book** section (see the §23.2 table) shows the outlining with a `ScriptedBoard`-style animation over a page drawn from the public sample lesson (no real book page, for copyright). The landing page detects nothing itself.
@@ -862,6 +862,7 @@ Added 2026-12-12 at the user's request. Fourteen changes in four areas. The rule
 | Continue | Under the search row, right-aligned, a real button: "Continue: *lesson title*" | `lastLessonId()` |
 | Sort | One **Sort** menu for groups and the lessons inside them: Newest first (default), Oldest first, Name A–Z, Name Z–A. Groups sort by `createdAt` and name; "Not in a group" always comes last. The choice is kept in the account settings (`library:sort`) | `repo().putSettings` |
 | Collapse | Each group heading has a chevron that hides or shows its lessons; one **Collapse all / Expand all** button next to Sort. Collapsed groups are kept in the account settings (`library:collapsed`). A search expands every group while it is active, so matches are never hidden | |
+| Hide done | A **Hide done** checkbox next to Sort leaves finished lessons out of the cards and the book's contents. Group counts, progress bars, PGN files and share links still include them, and each group says how many are hidden. The choice is kept in the account settings (`library:hideDone`). A search shows done lessons too. **Mark as done** / **Mark as not done** under **More** on a card sets it by hand; Guess the move scores are kept | |
 | Group actions | **Open book** (for a book's group), **Rename** and **Delete** become icon buttons at the right end of the group heading, with tooltips and aria-labels. Delete still asks once ("Delete group? Lessons are kept") | `renameGroup`, `deleteGroup` |
 | Lesson actions | **Rename** and **Delete** become small icon buttons right-aligned on the lesson's title row. "More" keeps **Move to** and **Copy PGN** | `renameLesson`, `deleteLesson` |
 

@@ -20,7 +20,8 @@ import {
   type BookRegion,
   type PageScan,
 } from '../../lib/books'
-import { setPendingImport } from '../../lib/importSource'
+import { bookPath, setPendingImport } from '../../lib/importSource'
+import { lessonPath } from '../../lib/lessonPath'
 import {
   cropRegion,
   looksScanned,
@@ -55,6 +56,8 @@ const returnedFrom = () => new URLSearchParams(window.location.search).get('regi
 
 /** "Next lesson" from the end of a lesson: go on to the lesson after this region. */
 const nextAfter = () => new URLSearchParams(window.location.search).get('after')
+/** ... from a lesson opened in the library: the next lesson's back button goes there too. */
+const fromLibrary = () => new URLSearchParams(window.location.search).get('from') === 'library'
 
 export function BookViewer({ initial }: { initial: Book }) {
   const [book, setBook] = useState(initial)
@@ -187,7 +190,7 @@ export function BookViewer({ initial }: { initial: Book }) {
   }
 
   /** Cut the lesson out of the page and hand it to the review page (PRD §24.4). */
-  const importRegion = async (region: BookRegion, positionOnly: boolean) => {
+  const importRegion = async (region: BookRegion, positionOnly: boolean, backToLibrary = false) => {
     setBusy(region.id)
     setMessage(null)
     try {
@@ -215,6 +218,7 @@ export function BookViewer({ initial }: { initial: Book }) {
           regionId: region.id,
         },
         positionOnly,
+        backToLibrary,
         sideHint: sideFromText(layers.get(region.page), region.boardBox),
       })
       navigate('/import/review')
@@ -225,9 +229,17 @@ export function BookViewer({ initial }: { initial: Book }) {
     }
   }
 
+  /** Open a lesson already made, with its page here to come back to. `next`: "Next lesson" only
+   * passes through the book, so it takes the place of this screen in the browser's history. */
+  const openLesson = (id: string, region: BookRegion, next?: { toLibrary: boolean }) => {
+    const back = next?.toLibrary ? null : bookPath(book.id, region.page, region.id)
+    navigate(lessonPath(id, { mode: 'study', back }), !!next)
+  }
+
   // "Next lesson" at the end of a lesson: find the lesson after it (looking at the next pages
   // if needed) and open it, or take it to the board review if it isn't a lesson yet.
   const [after] = useState(nextAfter)
+  const [toLibrary] = useState(fromLibrary)
   const next = useMemo(
     () => (after ? nextRegion(book, after, (p) => !!book.pages[p]) : null),
     [after, book],
@@ -251,15 +263,15 @@ export function BookViewer({ initial }: { initial: Book }) {
     }
     wentOn.current = true
     const lessonId = book.lessons[next.region.id]
-    if (lessonId) navigate(`/lesson/${encodeURIComponent(lessonId)}?mode=study`, true)
+    if (lessonId) openLesson(lessonId, next.region, { toLibrary })
     // After this render: the import shows its progress on this screen.
-    else queueMicrotask(() => void importRegion(next.region, false))
+    else queueMicrotask(() => void importRegion(next.region, false, toLibrary))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [next, finder.status, want])
 
   const onAction = (region: BookRegion, action: RegionAction) => {
     setSelected(null)
-    if (action === 'open') navigate(`/lesson/${book.lessons[region.id]}?mode=study`)
+    if (action === 'open') openLesson(book.lessons[region.id], region)
     // Without the plan and with the free lessons used: the offer, not the board review.
     else if (action === 'lesson') {
       if (!lessonsAllowed()) openPaywall('lesson')

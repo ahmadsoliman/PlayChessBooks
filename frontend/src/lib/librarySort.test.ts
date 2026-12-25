@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import type { Group, Lesson } from '../types/lesson'
-import { sortGroups, sortLessons } from './librarySort'
+import { loadLibraryView, saveHideDone, sortGroups, sortLessons } from './librarySort'
 
 const g = (name: string, createdAt: string, order = 0): Group => ({
   id: name,
@@ -49,5 +49,15 @@ describe('library sorting', () => {
     const copy = [...groups]
     sortGroups(groups, 'az')
     expect(groups).toEqual(copy)
+  })
+})
+
+describe('hiding done lessons', () => {
+  it('is off until turned on, and is remembered', async () => {
+    expect((await loadLibraryView()).hideDone).toBe(false)
+    await saveHideDone(true)
+    expect((await loadLibraryView()).hideDone).toBe(true)
+    await saveHideDone(false)
+    expect((await loadLibraryView()).hideDone).toBe(false)
   })
 })

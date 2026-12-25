@@ -20,8 +20,8 @@ import { annotationShapes } from '../lib/brushes'
 import { resultShapes } from '../lib/resultMarks'
 import { moveNag } from '../lib/nag'
 import { isPositionOnly } from '../lib/positionOnly'
-import { bookPath } from '../lib/importSource'
-import { safeBack } from '../lib/openPosition'
+import { lessonBack } from '../lib/lessonPath'
+import { isMemoryLesson } from '../lib/unsaved'
 import { node } from '../lib/tree'
 import { currentFen, introHidden, useLesson, type Mode } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
@@ -37,6 +37,7 @@ import { ReadingNotes } from './ReadingNotes'
 import { Controls } from './Controls'
 import { ExplorePanel } from './explore/ExplorePanel'
 import { LessonMenu } from './LessonMenu'
+import { LessonTitle } from './LessonTitle'
 import { LiveRegion } from './LiveRegion'
 import { Link } from './TopBar'
 import { StudyPanel } from './study/StudyPanel'
@@ -64,11 +65,9 @@ export function LessonScreen() {
   const tree = s.tree!
   const signedIn = useAuth().status === 'signedIn'
   const positionOnly = isPositionOnly(lesson)
-  // A lesson from a PDF book, or a position opened from one, links back to its page.
-  const book = lesson.source.book
-  const back =
-    safeBack(new URLSearchParams(window.location.search).get('back')) ??
-    (book ? bookPath(book.bookId, book.page, book.regionId) : null)
+  // Opened from a book's page: back to it. A saved lesson opened any other way goes back to
+  // the library, also when it was made from a book.
+  const back = lessonBack()
   const modes = positionOnly ? MODES.filter((m) => m.id !== 'study') : MODES
   const cur = node(tree, s.currentId)
   const game = usePlay((p) => p.game)
@@ -198,7 +197,7 @@ export function LessonScreen() {
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">Book</span>
             </Link>
-          ) : positionOnly ? (
+          ) : positionOnly && isMemoryLesson(lesson.id) ? (
             <Link
               to={`/board?fen=${encodeURIComponent(lesson.startFen)}`}
               aria-label="Back to set up"
@@ -224,9 +223,7 @@ export function LessonScreen() {
             </Link>
           )}
           <div className="flex min-w-0 flex-1 items-baseline gap-2 sm:flex-initial">
-            <h1 className="min-w-0 truncate font-book text-base font-semibold tracking-tight lg:text-lg">
-              {lesson.title}
-            </h1>
+            <LessonTitle key={lesson.id} />
             {lesson.headers.Event && (
               <span className="hidden truncate text-sm text-ink-faint lg:inline">
                 {lesson.headers.Event}

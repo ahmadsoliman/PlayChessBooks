@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sorting and collapsing in the library (PRD §25.2). The choices are kept in the settings.
+// Sorting, collapsing and hiding done lessons in the library (PRD §25.2). The choices are kept in the settings.
 import type { Group, Lesson } from '../types/lesson'
 import { repo } from './repo'
 
@@ -46,20 +46,29 @@ export const sortLessons = (lessons: Lesson[], key: SortKey) =>
 
 const SORT_KEY = 'library:sort'
 const COLLAPSED_KEY = 'library:collapsed'
+const HIDE_DONE_KEY = 'library:hideDone'
 /** Stands for "Not in a group" in the collapsed list. */
 export const UNGROUPED = 'ungrouped'
 
-export async function loadLibraryView(): Promise<{ sort: SortKey; collapsed: string[] }> {
-  const [sort, collapsed] = await Promise.all([
+export async function loadLibraryView(): Promise<{
+  sort: SortKey
+  collapsed: string[]
+  hideDone: boolean
+}> {
+  const [sort, collapsed, hideDone] = await Promise.all([
     repo().getSetting<string>(SORT_KEY),
     repo().getSetting<unknown>(COLLAPSED_KEY),
+    repo().getSetting<unknown>(HIDE_DONE_KEY),
   ])
   return {
     sort: SORTS.some((s) => s.key === sort) ? (sort as SortKey) : 'newest',
     collapsed: Array.isArray(collapsed) ? collapsed.filter((c) => typeof c === 'string') : [],
+    hideDone: hideDone === true,
   }
 }
 
 export const saveSort = (sort: SortKey) => repo().putSettings([{ key: SORT_KEY, value: sort }])
 export const saveCollapsed = (ids: string[]) =>
   repo().putSettings([{ key: COLLAPSED_KEY, value: ids }])
+export const saveHideDone = (hide: boolean) =>
+  repo().putSettings([{ key: HIDE_DONE_KEY, value: hide }])

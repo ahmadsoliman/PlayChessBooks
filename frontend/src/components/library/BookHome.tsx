@@ -2,7 +2,7 @@
 import type { Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
 import { readingOrder } from '../../lib/nextLesson'
-import { countFinished, type ProgressMap } from '../../lib/progress'
+import { countFinished, isDone, type ProgressMap } from '../../lib/progress'
 import type { Lesson } from '../../types/lesson'
 import { BookIcon } from '../icons'
 import { Link } from '../TopBar'
@@ -34,12 +34,16 @@ export function BookHome({
   book,
   lessons,
   progress,
+  hideDone,
 }: {
   book: Book
   lessons: Lesson[]
   progress: ProgressMap
+  /** Leave done lessons out of the contents; the counts still include them. */
+  hideDone: boolean
 }) {
   const ordered = readingOrder(lessons)
+  const contents = hideDone ? ordered.filter((l) => !isDone(progress, l.id)) : ordered
   const done = countFinished(
     progress,
     ordered.map((l) => l.id),
@@ -79,7 +83,7 @@ export function BookHome({
           </div>
         </div>
       </div>
-      {ordered.length > 0 && (
+      {contents.length > 0 && (
         <details className="mt-3 border-t border-line-soft pt-2" open={ordered.length <= 8}>
           <summary className="cursor-pointer py-1 text-sm font-semibold text-ink-soft">
             Contents
@@ -88,7 +92,7 @@ export function BookHome({
             className="mt-1 divide-y divide-line-soft text-sm"
             aria-label={`${book.title} contents`}
           >
-            {ordered.map((l) => (
+            {contents.map((l) => (
               <li key={l.id} className="flex items-center gap-3 py-1.5">
                 <span className="w-12 shrink-0 text-xs text-ink-faint tabular-nums">
                   {l.source.book ? `p. ${l.source.book.page}` : ''}

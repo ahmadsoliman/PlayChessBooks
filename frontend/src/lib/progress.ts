@@ -63,6 +63,14 @@ export async function markFinished(
   })
 }
 
+/** "Mark as not done" in the library: back to started, with the scores kept. */
+export async function markNotDone(lessonId: string): Promise<void> {
+  await change((m) => {
+    if (!isDone(m, lessonId)) return false
+    m[lessonId] = { ...m[lessonId], status: 'started', at: new Date().toISOString() }
+  })
+}
+
 export async function forgetProgress(lessonId: string): Promise<void> {
   await change((m) => {
     if (!(lessonId in m)) return false
@@ -72,7 +80,9 @@ export async function forgetProgress(lessonId: string): Promise<void> {
 
 const ratio = (s: { found: number; asked: number }) => (s.asked ? s.found / s.asked : 0)
 
+export const isDone = (map: ProgressMap, id: string) => map[id]?.status === 'finished'
+
 /** Finished lessons out of `ids`, for a group's or book's progress bar. */
 export function countFinished(map: ProgressMap, ids: string[]): number {
-  return ids.filter((id) => map[id]?.status === 'finished').length
+  return ids.filter((id) => isDone(map, id)).length
 }

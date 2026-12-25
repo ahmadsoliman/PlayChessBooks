@@ -142,7 +142,8 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   expect(seen.extract).toContain('Kg5')
   expect(seen.extract).toContain(START_FEN)
 
-  // Back to the book: the lesson has a check mark and opens from its menu.
+  // Back to the book, also after a reload: the lesson has a check mark and opens from its menu.
+  await page.reload()
   await page.getByRole('link', { name: 'Back to the book' }).click()
   await expect(page).toHaveURL(/\/book\/.*page=1/)
   const done = page.getByRole('button', { name: 'Lesson on page 1, already a lesson' }).first()
@@ -173,6 +174,24 @@ test('open a PDF book, turn a lesson into a Study lesson, load a position', asyn
   await expect(home.getByRole('link', { name: /^Start:/ })).toBeVisible()
   await expect(group.getByRole('link', { name: 'Open book' })).toBeVisible()
   expect(seen.regions).toBe(2) // each page was looked at once
+
+  // Opened from the library, the same lesson goes back to the library...
+  await home.getByRole('link', { name: /^Start:/ }).click()
+  await expect(page.getByRole('tab', { name: 'Study' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to the book' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await expect(page).toHaveURL(/\/library$/)
+
+  // ... and opened from the book's page, to the book.
+  await group.getByRole('link', { name: /^Open book/ }).click()
+  await done.click()
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Open the lesson' })
+    .click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*back=%2Fbook%2F/)
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  await expect(page).toHaveURL(/\/book\/.*page=1/)
 })
 
 test('a border can be drawn by hand and removed', async ({ page }) => {
@@ -375,6 +394,39 @@ test('at the end of a book lesson, Next lesson takes the next one on the pages t
   await expect(page).toHaveURL(/\/import\/review$/)
   const review = page.getByRole('region', { name: 'Check the board' })
   await expect(review.getByLabel('FEN')).toHaveValue(EXERCISE_FEN)
+})
+
+test('Next lesson in the book keeps the way back to the library', async ({ page }) => {
+  await mockApi(page, { page2Lesson: true })
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await page.getByRole('button', { name: 'Lesson on page 1' }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Turn into a lesson' })
+    .click()
+  const review = page.getByRole('region', { name: 'Check the board' })
+  await review.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*back=/)
+
+  // Opened from the library this time, and read to the end without guessing.
+  await page.goto('/library')
+  await page.getByRole('link', { name: /^Start:/ }).click()
+  await expect(page.getByTestId('board')).toBeVisible()
+  const summary = page.getByText('Study options')
+  if (await summary.isVisible()) await summary.click()
+  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
+  await page.getByRole('button', { name: 'End of line (End)' }).click()
+  await page
+    .getByTestId('lesson-end')
+    .getByRole('button', { name: 'Next lesson in the book →' })
+    .click()
+
+  await expect(page).toHaveURL(/\/import\/review$/)
+  await review.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?/)
+  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await expect(page).toHaveURL(/\/library$/)
 })
 
 test('without the plan, the buttons that make a lesson show the free lessons left, then a lock', async ({

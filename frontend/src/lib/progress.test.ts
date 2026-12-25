@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { beforeEach, describe, expect, it } from 'vitest'
 import { repo } from './repo'
-import { countFinished, forgetProgress, loadProgress, markFinished, markStarted } from './progress'
+import {
+  countFinished,
+  forgetProgress,
+  loadProgress,
+  markFinished,
+  markNotDone,
+  markStarted,
+} from './progress'
 import { moveSoundKind } from './sound'
 
 beforeEach(async () => {
@@ -28,6 +35,27 @@ describe('lesson progress', () => {
     expect(map.a.best).toBeUndefined()
     expect(countFinished(map, ['a', 'b', 'c'])).toBe(1)
     await forgetProgress('a')
+    expect((await loadProgress()).a).toBeUndefined()
+  })
+})
+
+describe('marking a lesson done by hand', () => {
+  it('keeps the scores, both ways', async () => {
+    await markFinished('a', { found: 3, asked: 5 })
+    await markNotDone('a')
+    expect((await loadProgress()).a).toMatchObject({
+      status: 'started',
+      best: { found: 3, asked: 5 },
+    })
+    await markFinished('a', null)
+    expect((await loadProgress()).a).toMatchObject({
+      status: 'finished',
+      best: { found: 3, asked: 5 },
+    })
+  })
+
+  it('leaves a lesson that is not done alone', async () => {
+    await markNotDone('a')
     expect((await loadProgress()).a).toBeUndefined()
   })
 })

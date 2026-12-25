@@ -20,6 +20,9 @@ export interface ImportSource {
   sideHint?: 'w' | 'b'
   /** "Just load the position": skip the text and open the board in Explore. */
   positionOnly?: boolean
+  /** Reached with "Next lesson" from a lesson opened in the library: the new lesson's back
+   * button goes there too, instead of to the book. */
+  backToLibrary?: boolean
 }
 
 let pending: ImportSource | null = null
@@ -32,7 +35,7 @@ export function setPendingImport(source: ImportSource) {
 
 export const pendingImport = () => pending
 
-/** Where "back" goes from the review and from the lesson it makes. */
+/** Where "back" goes from the review, and from the lesson it makes out of a book's page. */
 export function returnPath(origin: ImportOrigin): string {
   return origin.kind === 'pdf' ? bookPath(origin.bookId, origin.page, origin.regionId) : '/import'
 }

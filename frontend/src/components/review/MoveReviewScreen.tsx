@@ -9,6 +9,7 @@ import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
 import { ApiError, reread } from '../../lib/api'
 import { moveLabel } from '../../lib/display'
+import { lessonBack, lessonPath } from '../../lib/lessonPath'
 import { getLesson, saveLesson } from '../../lib/library'
 import {
   countMoves,
@@ -70,7 +71,7 @@ export function MoveReviewScreen({ id }: { id: string }) {
               : 'This lesson was saved before the move review existed, so its page text is not kept.'}
           </p>
           <Link
-            to={lesson === 'missing' ? '/library' : `/lesson/${id}`}
+            to={lesson === 'missing' ? '/library' : lessonPath(id, { back: lessonBack() })}
             className={`${BTN} mt-4 inline-block`}
           >
             {lesson === 'missing' ? 'Go to the library' : 'Open the lesson'}
@@ -170,7 +171,7 @@ function Review({ initial }: { initial: Lesson }) {
     if (!isMemoryLesson(prev.id)) void saveLesson(prev).catch(() => undefined)
   }
 
-  const start = () => navigate(`/lesson/${lesson.id}?mode=study`)
+  const start = () => navigate(lessonPath(lesson.id, { mode: 'study', back: lessonBack() }))
   const problemIndex =
     sel?.kind === 'problem' ? problems.findIndex((p) => p.index === sel.note) : -1
 
