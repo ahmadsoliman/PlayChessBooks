@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useMenuClose } from '../hooks/useMenuClose'
 import { useAuth } from '../lib/auth'
 import { keepInView } from '../lib/keepInView'
 import { navigate, useRoute } from '../lib/router'
@@ -134,21 +135,7 @@ const LIBRARY_LINK =
 /** The tools, in one dropdown on every screen size. */
 function ToolsMenu() {
   const menu = useRef<HTMLDetailsElement>(null)
-  // A click outside, or Escape, closes it.
-  useEffect(() => {
-    const close = (e: Event) => {
-      const d = menu.current
-      if (!d?.open) return
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !d.contains(e.target as Node))
-        d.open = false
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [])
+  useMenuClose(menu)
   return (
     <details
       ref={menu}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react'
+import { lessonBack, lessonPath } from '../lib/lessonPath'
 import { noteHelp, noteTitle, readingNotes } from '../lib/readingNotes'
 import { useLesson } from '../store/lessonStore'
 import { startFix } from '../store/fixes'
@@ -30,7 +31,7 @@ export function ReadingNotes() {
         <p className="min-w-0 flex-1 font-medium">{summary}</p>
         {lesson.reading && (
           <Link
-            to={`/lesson/${lesson.id}/review`}
+            to={lessonPath(lesson.id, { review: true, back: lessonBack() })}
             className="shrink-0 rounded-full border border-amber-300 bg-surface px-2.5 py-0.5 font-semibold hover:bg-hover"
           >
             Check the moves

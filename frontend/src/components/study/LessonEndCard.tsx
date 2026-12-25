@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react'
 import { listLessons } from '../../lib/library'
+import { lessonBack, lessonPath } from '../../lib/lessonPath'
 import { nextLesson } from '../../lib/nextLesson'
 import { navigate } from '../../lib/router'
 import { analyse, type CoachRequest } from '../../lib/coach'
@@ -120,7 +121,9 @@ export function LessonEndCard() {
               cost.locked
                 ? openPaywall('lesson')
                 : navigate(
-                    `/book/${encodeURIComponent(book.bookId)}?page=${book.page}&after=${encodeURIComponent(book.regionId)}`,
+                    `/book/${encodeURIComponent(book.bookId)}?page=${book.page}&after=${encodeURIComponent(book.regionId)}` +
+                      // The next lesson's back button goes where this one's does.
+                      (lessonBack() ? '' : '&from=library'),
                   )
             }
             className="inline-flex items-center rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
@@ -131,7 +134,7 @@ export function LessonEndCard() {
         )}
         {next && !book && (
           <button
-            onClick={() => navigate(`/lesson/${encodeURIComponent(next.id)}`)}
+            onClick={() => navigate(lessonPath(next.id))}
             className="flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
           >
             <span className="shrink-0">Next lesson:</span>

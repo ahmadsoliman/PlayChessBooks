@@ -12,6 +12,7 @@ import type { EditorPosition } from '../lib/boardEdit'
 import { importReducer, START, type ImportPhase } from '../lib/importFlow'
 import { bookRef, returnPath, type ImportSource } from '../lib/importSource'
 import { recordLesson } from '../lib/books'
+import { lessonPath } from '../lib/lessonPath'
 import { saveLesson } from '../lib/library'
 import { openPosition } from '../lib/openPosition'
 import { lessonSaved } from '../lib/billing'
@@ -85,11 +86,12 @@ export function useImportFlow(source: ImportSource) {
         void lessonSaved(lesson.id)
         const origin = source.origin
         if (origin.kind === 'pdf') await recordLesson(origin.bookId, origin.regionId, lesson.id)
+        const back = origin.kind === 'pdf' && !source.backToLibrary ? returnPath(origin) : null
         // Moves that could not be read are checked against the page before the lesson.
         if (lesson.reading && lesson.readingNotes.length) {
           setReviewImages(lesson.id, [source.image, ...more])
-          navigate(`/lesson/${lesson.id}/review`, true)
-        } else navigate(`/lesson/${lesson.id}?mode=study`, true)
+          navigate(lessonPath(lesson.id, { review: true, back }), true)
+        } else navigate(lessonPath(lesson.id, { mode: 'study', back }), true)
         return
       }
       if (job.error?.code === 'NO_ACCESS') onNoAccess(new ApiError('NO_ACCESS', ''), 'lesson')

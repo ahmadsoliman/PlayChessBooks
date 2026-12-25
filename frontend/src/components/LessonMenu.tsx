@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useMenuClose } from '../hooks/useMenuClose'
 import { saveUserMoves } from '../hooks/useSaveUserMoves'
 import { useAuth } from '../lib/auth'
 import { copyText } from '../lib/clipboard'
@@ -8,6 +9,7 @@ import { saveLesson } from '../lib/library'
 import { lessonToPgn } from '../lib/pgn'
 import { lichessUrl } from '../lib/export'
 import { lessonSaved } from '../lib/billing'
+import { lessonBack, lessonPath } from '../lib/lessonPath'
 import { onNoAccess, openPaywall, useLocks } from '../lib/paywall'
 import { navigate } from '../lib/router'
 import { shareUrl } from '../lib/share'
@@ -17,6 +19,8 @@ import { currentFen, useLesson } from '../store/lessonStore'
 /** Library link, Copy PGN, and "Save to library" for lessons opened from memory. */
 export function LessonMenu() {
   const lesson = useLesson((s) => s.lesson)!
+  const menu = useRef<HTMLDetailsElement>(null)
+  useMenuClose(menu)
   const [copied, setCopied] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
   // Made ahead of the click: Safari only lets a page copy right after the tap.
@@ -33,6 +37,7 @@ export function LessonMenu() {
   const inMemory = isMemoryLesson(lesson.id)
   return (
     <details
+      ref={menu}
       className="relative text-sm"
       onToggle={(e) => {
         const d = e.currentTarget
@@ -103,7 +108,7 @@ export function LessonMenu() {
               void lessonSaved(saved.id)
               // Your Explore moves come along.
               await saveUserMoves(saved.id, useLesson.getState().userMoves).catch(() => undefined)
-              navigate(`/lesson/${saved.id}`, true)
+              navigate(lessonPath(saved.id, { back: lessonBack() }), true)
             }}
           >
             {!signedIn

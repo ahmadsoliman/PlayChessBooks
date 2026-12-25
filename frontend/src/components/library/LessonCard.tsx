@@ -8,7 +8,7 @@ import type { Group, Lesson } from '../../types/lesson'
 import { ICON_BUTTON, PencilIcon, TrashIcon } from '../icons'
 import { MiniBoard } from '../MiniBoard'
 import { Link } from '../TopBar'
-import type { LessonProgress } from '../../lib/progress'
+import { markFinished, markNotDone, type LessonProgress } from '../../lib/progress'
 import { ProgressPill } from './Progress'
 
 export function LessonCard({
@@ -26,6 +26,7 @@ export function LessonCard({
   const [title, setTitle] = useState(lesson.title)
   const [confirm, setConfirm] = useState(false)
   const [copied, setCopied] = useState(false)
+  const done = progress?.status === 'finished'
   const toMove = lesson.startFen.split(' ')[1] === 'w' ? 'White to move' : 'Black to move'
   return (
     <li
@@ -137,6 +138,15 @@ export function LessonCard({
                 ))}
               </select>
             </label>
+            <button
+              className="underline"
+              onClick={async () => {
+                await (done ? markNotDone(lesson.id) : markFinished(lesson.id, null))
+                await onChange()
+              }}
+            >
+              {done ? 'Mark as not done' : 'Mark as done'}
+            </button>
             <button
               className="underline"
               onClick={async () => setCopied(await copyText(lessonToPgn(lesson)))}
