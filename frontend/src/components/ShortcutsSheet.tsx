@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { setMovePreviewOn, useMovePreviewOn } from '../lib/movePreview'
 import { onSoundChange, setSoundOn, soundOn } from '../lib/sound'
 import { useShortcutsSheet } from '../store/shortcutsSheet'
 
@@ -14,11 +15,12 @@ const KEYS: [string, string][] = [
   ['?', 'This list'],
 ]
 
-/** Keyboard shortcuts and the sound switch, opened with "?" or from the lesson menu. */
+/** Keyboard shortcuts, the sound and hover board switches, opened with "?" or from the lesson menu. */
 export function ShortcutsSheet() {
   const open = useShortcutsSheet((s) => s.open)
   const setOpen = useShortcutsSheet((s) => s.setOpen)
   const sound = useSyncExternalStore(onSoundChange, soundOn, () => true)
+  const preview = useMovePreviewOn()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = dialog.current
@@ -73,6 +75,16 @@ export function ShortcutsSheet() {
             className="h-4 w-4 accent-marker"
           />
           Move sounds
+        </label>
+        {/* Touch screens have no hover, so the switch would do nothing there. */}
+        <label className="mt-3 flex items-center gap-2 text-sm font-medium [@media(any-hover:none)]:hidden">
+          <input
+            type="checkbox"
+            checked={preview}
+            onChange={(e) => setMovePreviewOn(e.target.checked)}
+            className="h-4 w-4 accent-marker"
+          />
+          Show a small board when hovering a move
         </label>
       </div>
     </dialog>
