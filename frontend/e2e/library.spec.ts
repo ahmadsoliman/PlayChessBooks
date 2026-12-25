@@ -89,6 +89,7 @@ test('a lesson can be marked done by hand, and done lessons hidden', async ({ pa
   await hide.check()
   await expect(card).toHaveCount(0)
   await expect(page.getByTestId('done-hidden')).toHaveText('1 done lesson hidden')
+  await page.waitForTimeout(500) // let the choice reach the settings before reloading
   await page.reload()
   await expect(hide).toBeChecked()
   await expect(page.getByTestId('done-hidden')).toBeVisible()
