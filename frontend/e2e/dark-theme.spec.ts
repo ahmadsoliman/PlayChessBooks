@@ -63,11 +63,11 @@ const lowContrast = (root: Locator) =>
         // The mode switch draws its pill as a sibling under the chosen tab.
         if (e.matches('[role="tab"][aria-selected="true"]'))
           layers.push(rgba(getComputedStyle(e.parentElement!.firstElementChild!).backgroundColor))
-        // The evaluation bar's white part is a sibling under the score, when it reaches that far.
-        if (e.matches('[data-testid="eval-bar"] > span')) {
-          const white = e.parentElement!.firstElementChild!
+        // The evaluation bar's score lies over White's part, a sibling, when it reaches there.
+        if (e.parentElement?.matches('[data-testid="eval-bar"]')) {
+          const white: Element = e.parentElement.firstElementChild!
           const [w, score] = [white.getBoundingClientRect(), e.getBoundingClientRect()]
-          if (w.top <= score.top && w.bottom >= score.bottom)
+          if (e !== white && w.top <= score.top + 1 && w.bottom >= score.bottom - 1)
             layers.push(rgba(getComputedStyle(white).backgroundColor))
         }
       }
@@ -174,10 +174,8 @@ test('a lesson: its text, the current move, Explore and Play', async ({ page }) 
 
   await page.getByRole('tab', { name: 'Explore' }).click()
   await expect(page.getByTestId('engine-lines')).toBeVisible()
-  // With the engine's score on the evaluation bar.
-  await expect(page.getByTestId('eval-bar').filter({ visible: true })).toHaveText(/\d/, {
-    timeout: 20_000,
-  })
+  // With the engine's score on the bar, not only before it.
+  await expect(page.getByTestId('eval-bar').filter({ visible: true }).first()).toHaveText(/\d/)
   await reads(page, 'Explore')
   await page.getByRole('tab', { name: 'Play vs computer' }).click()
   await expect(page.getByTestId('play-setup')).toBeVisible()

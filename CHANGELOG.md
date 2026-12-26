@@ -2,11 +2,6 @@
 
 ## Unreleased
 
-- **Any number of books in the library:** the limit of 10 now counts only the PDF files saved in
-  the account. Uploading another book deletes the file uploaded longest ago instead of failing;
-  its book and lessons stay in the library, and choosing the PDF again opens it. The upload page,
-  landing, pricing, About, privacy and terms say so. Migration `20261226150000_more_books.sql`
-  raises the safety limit on books per account from 500 to 10,000.
 - **Load a PGN:** **Set up a position** takes a PGN as well as a FEN: paste it, choose a `.pgn`
   file or drop one. The board shows the position after the last move, and **Analyse in Explore**
   opens there with all the game's moves, variations, comments and symbols. **Play vs computer**
@@ -96,6 +91,13 @@
   `sw.js` itself (`lib/serviceWorker.ts`, `injectRegister: false`) and catches a refused
   registration, so `registerSW.js` is gone.
 
+- **New versions show on a normal refresh:** the offline helper (`sw.js`) kept answering with its
+  saved copy of the app until every tab of the site was closed, so only a hard refresh showed a
+  new release. Pages now come from the network first, and the saved copy is used only with no
+  connection or no answer within 4 seconds. A new helper also takes over at once
+  (`skipWaiting`, lost when the app began registering `sw.js` itself). The library still opens
+  offline. `e2e/new-version.spec.ts` checks both.
+
 - **Visit counts:** the Content Security Policy allows Cloudflare Web Analytics
   (`static.cloudflareinsights.com`, `cloudflareinsights.com`), which Cloudflare adds to every
   page but browsers were blocking, so the metrics dashboard sees real visits, pages, referrers
@@ -145,6 +147,11 @@
   account.
 - **Error reports:** the browser no longer reports Googlebot's refusal to register the service
   worker (`wrsParams` in the stack), which set off the browser-errors alert several times a day.
+- **Any number of books in the library:** the limit of 10 now counts only the PDF files saved in
+  the account. Uploading another book deletes the file uploaded longest ago instead of failing;
+  its book and lessons stay in the library, and choosing the PDF again opens it. The upload page,
+  landing, pricing, About, privacy and terms say so. Migration `20261226150000_more_books.sql`
+  raises the safety limit on books per account from 500 to 10,000.
 
 ## 1.0.0 (2026-12-14)
 

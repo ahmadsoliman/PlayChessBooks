@@ -131,7 +131,44 @@ export default defineConfig(({ mode }) => {
             'og-image.png',
             'brand/logo-wordmark.webp',
           ],
+          // A new version takes over as soon as it is downloaded, instead of waiting until every
+          // tab of the site is closed. The plugin sets these two for autoUpdate only when it
+          // also registers the worker (injectRegister).
+          skipWaiting: true,
+          clientsClaim: true,
+          // Pages come from the network first, so a normal refresh shows the version that is
+          // live. The saved copy (index.html) is for no connection, or none that answers in
+          // time. Hence no fallback route and no directory index: both would answer from the
+          // saved copy first. Pages aren't cached here: one from an older version would ask for
+          // script files that are gone.
+          navigateFallback: null,
+          directoryIndex: '',
           runtimeCaching: [
+            {
+              // These functions are copied into sw.js, so they can't use anything from this file.
+              // Left to the browser: the API, files such as sitemap.xml and robots.txt (opened
+              // directly, they must not show the app's landing page), and the short links (/yt,
+              // /tt, /ig, /th, /x), which Cloudflare redirects (public/_redirects).
+              urlPattern: ({ request, url, sameOrigin }) =>
+                sameOrigin &&
+                request.mode === 'navigate' &&
+                !/^\/api\//.test(url.pathname) &&
+                !/^\/(yt|tt|ig|th|x)(\/|$)/.test(url.pathname) &&
+                !/\/[^/]+\.(?!html$)[a-z0-9]+$/i.test(url.pathname),
+              // Workbox's own strategies can't do this: without a cached page, NetworkFirst
+              // keeps waiting for the network after its timeout.
+              handler: async ({ request }) => {
+                const network = fetch(request)
+                // The saved copy's address ends in ?__WB_REVISION__=...
+                const saved = () => caches.match('/index.html', { ignoreSearch: true })
+                const late = new Promise((done) => setTimeout(done, 4000)).then(saved)
+                try {
+                  return (await Promise.race([network, late])) ?? (await network)
+                } catch {
+                  return (await saved()) ?? Response.error()
+                }
+              },
+            },
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/engine/'),
               handler: 'CacheFirst',
@@ -139,14 +176,6 @@ export default defineConfig(({ mode }) => {
             },
           ],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-          // Pages opened in the browser that aren't the app: the API, files such as sitemap.xml
-          // and robots.txt (opened directly, they must not show the app's landing page), and the
-          // short links (/yt, /tt, /ig, /th, /x), which Cloudflare redirects (public/_redirects).
-          navigateFallbackDenylist: [
-            /^\/api\//,
-            /^\/(yt|tt|ig|th|x)(\/|$)/,
-            /\/[^/]+\.(?!html$)[a-z0-9]+$/i,
-          ],
         },
       }),
     ],
