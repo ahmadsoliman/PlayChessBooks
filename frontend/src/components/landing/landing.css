@@ -77,6 +77,8 @@
 [data-theme='dark'] .marked[data-current='true'] {
   --mark: var(--color-marker);
   color: var(--color-on-marker);
+  /* The highlighter comes at once: swept in, it would leave dark letters on the dark page. */
+  transition: none;
 }
 
 /* The study demo's hidden author text. */

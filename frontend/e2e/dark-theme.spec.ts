@@ -240,3 +240,36 @@ test('red buttons', async ({ page }) => {
   await expect(page.getByText('Delete this lesson?')).toBeVisible()
   await reads(page, 'deleting a lesson')
 })
+
+test('the check itself: it reports light text on the highlighter, not dark text', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.id = 'samples'
+    box.style.cssText = 'position: relative; z-index: 99; background: var(--surface)'
+    const mark = 'linear-gradient(var(--marker), var(--marker))'
+    const add = (text: string, css: string) => {
+      const p = document.createElement('p')
+      p.textContent = text
+      p.style.cssText = css
+      box.append(p)
+    }
+    add('light on full', 'color: var(--ink); background: var(--marker)')
+    add('light on gradient', `color: var(--ink); background-image: ${mark}`)
+    add(
+      'light on 60%',
+      'color: var(--ink); background: color-mix(in srgb, var(--marker) 60%, transparent)',
+    )
+    add('dark on full', 'color: var(--on-marker); background: var(--marker)')
+    add('dark on gradient', `color: var(--on-marker); background-image: ${mark}`)
+    document.body.prepend(box)
+  })
+  const bad = await lowContrast(page.locator('#samples'))
+  expect(bad.map((b) => b.split('”')[0].slice(1))).toEqual([
+    'light on full',
+    'light on gradient',
+    'light on 60%',
+  ])
+})
