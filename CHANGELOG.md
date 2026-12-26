@@ -91,6 +91,13 @@
   `sw.js` itself (`lib/serviceWorker.ts`, `injectRegister: false`) and catches a refused
   registration, so `registerSW.js` is gone.
 
+- **New versions show on a normal refresh:** the offline helper (`sw.js`) kept answering with its
+  saved copy of the app until every tab of the site was closed, so only a hard refresh showed a
+  new release. Pages now come from the network first, and the saved copy is used only with no
+  connection or no answer within 4 seconds. A new helper also takes over at once
+  (`skipWaiting`, lost when the app began registering `sw.js` itself). The library still opens
+  offline. `e2e/new-version.spec.ts` checks both.
+
 - **Visit counts:** the Content Security Policy allows Cloudflare Web Analytics
   (`static.cloudflareinsights.com`, `cloudflareinsights.com`), which Cloudflare adds to every
   page but browsers were blocking, so the metrics dashboard sees real visits, pages, referrers
