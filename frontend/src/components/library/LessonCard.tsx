@@ -97,7 +97,7 @@ export function LessonCard({
             <span className="text-red-800">Delete this lesson?</span>
             <button
               autoFocus
-              className="rounded-full bg-red-700 px-2.5 py-0.5 text-xs font-semibold text-white"
+              className="rounded-full bg-red-700 px-2.5 py-0.5 text-xs font-semibold text-surface"
               onClick={async () => {
                 await deleteLesson(lesson.id)
                 await onChange()

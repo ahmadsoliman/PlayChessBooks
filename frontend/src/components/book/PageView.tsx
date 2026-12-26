@@ -170,7 +170,7 @@ export function PageView(p: Props) {
         </svg>
       )}
       {!drawn && (
-        <span className="absolute inset-0 m-auto h-fit w-fit text-sm text-stone-400">
+        <span className="absolute inset-0 m-auto h-fit w-fit text-sm text-stone-400 dark:text-stone-600">
           Page {page}
         </span>
       )}
@@ -246,7 +246,7 @@ export function PageView(p: Props) {
                       key={k}
                       {...corner(k)}
                       aria-hidden="true"
-                      className="absolute h-5 w-5 cursor-move touch-none rounded-full border-2 border-white bg-primary shadow-lift"
+                      className="absolute h-5 w-5 cursor-move touch-none rounded-full border-2 border-white bg-paper-ink shadow-lift"
                       style={{
                         left: k === 0 || k === 3 ? -10 : undefined,
                         right: k === 1 || k === 2 ? -10 : undefined,
@@ -379,7 +379,7 @@ function LessonMark({ state }: { state: 'new' | 'started' | 'finished' }) {
       aria-hidden="true"
       data-testid="lesson-mark"
       data-state={state}
-      className={`${base} ${state === 'started' ? 'border border-primary bg-surface text-primary' : 'bg-primary text-on-primary'}`}
+      className={`${base} ${state === 'started' ? 'border border-primary bg-surface text-primary' : 'bg-paper-ink text-white'}`}
     >
       {state === 'started' ? 'Started' : 'Lesson'}
     </span>

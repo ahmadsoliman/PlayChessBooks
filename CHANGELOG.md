@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Dark theme colours:** the highlighter is a calmer yellow at night, and text on it is dark
+  everywhere, so highlighted moves read on the landing page, in lessons, in play and in the move
+  review, hovered ones included. Moves that can't be played keep their own red, and the yellow
+  and red notices no longer turn the same grey. Also in the dark theme: red buttons get dark text,
+  the lesson borders show on a book's white pages, faint text and the board's coordinates are
+  stronger, and the last move on the board is softer. The light theme is unchanged.
+  `e2e/dark-theme.spec.ts` checks the contrast of every text on the main screens.
 - **Hide done lessons:** a **Hide done** checkbox next to Sort in the library leaves finished
   lessons out, and is remembered in the account. Group counts, progress bars, PGN files and share
   links still include them, each group says how many are hidden, and a search still finds them.

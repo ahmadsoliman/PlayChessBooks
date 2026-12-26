@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Lesson borders on PDF pages (PRD §24.2). */
 .region-border {
-  border: 2.5px solid var(--primary);
+  border: 2.5px solid var(--paper-ink);
   background: color-mix(in oklab, var(--marker) 0%, transparent);
   transition:
     background-color 0.15s,
@@ -13,12 +13,12 @@
 .region-linked,
 .region-selected {
   background: color-mix(in oklab, var(--marker) 22%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--paper-ink) 30%, transparent);
   outline: none;
 }
 .region-position {
   border-width: 1.5px;
-  border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+  border-color: color-mix(in oklab, var(--paper-ink) 70%, transparent);
 }
 .region-low,
 .region-continued {
@@ -30,7 +30,7 @@
 }
 /* A lesson the reader has played to its end. */
 .region-finished {
-  border-color: var(--color-green-700);
+  border-color: var(--paper-done);
 }
 /* The lesson the reader just came back from: a short highlighter pulse. */
 .region-returned {

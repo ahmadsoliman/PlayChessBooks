@@ -54,7 +54,11 @@ export function NavCard() {
             <Btn key={c.id} onClick={() => goTo(c.id)} primary={i === 0} preview={c}>
               {i === 0 ? 'Main: ' : 'Alternative: '}
               {moveLabel(tree, c, true)}
-              {nag && <span className={`font-bold ${nag.text}`}>{nag.glyph}</span>}
+              {nag && (
+                <span className={`font-bold ${nag.text} ${i === 0 ? 'dark:text-on-primary' : ''}`}>
+                  {nag.glyph}
+                </span>
+              )}
               {i === 0 ? ' →' : i === 1 ? ' ↓' : ''}
             </Btn>
           )

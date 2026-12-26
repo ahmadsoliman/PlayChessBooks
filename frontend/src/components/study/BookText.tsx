@@ -48,7 +48,11 @@ export function MoveChip({
         </span>
       )}
       {evals.map((e) => (
-        <span key={e.glyph} className="ml-1 text-xs text-ink-soft" title={e.label}>
+        <span
+          key={e.glyph}
+          className={`ml-1 text-xs text-ink-soft ${current ? 'dark:text-on-marker' : ''}`}
+          title={e.label}
+        >
           {e.glyph}
         </span>
       ))}
