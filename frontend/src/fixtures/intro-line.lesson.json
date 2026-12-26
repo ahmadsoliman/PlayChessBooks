@@ -1,0 +1,387 @@
+{
+ "schemaVersion": 1,
+ "id": "fixture-intro-line",
+ "groupId": null,
+ "title": "Untitled lesson",
+ "createdAt": "2026-12-09T00:00:00+00:00",
+ "source": {
+  "diagramLabel": null,
+  "bookStyle": "figurine-wb",
+  "book": null
+ },
+ "headers": {
+  "Result": "0-1"
+ },
+ "startFen": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 b - - 0 12",
+ "intro": [],
+ "root": {
+  "id": "n0",
+  "ply": 0,
+  "san": "",
+  "uci": "",
+  "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 b - - 0 12",
+  "nags": [],
+  "preComment": [],
+  "comment": [],
+  "annotations": [],
+  "children": [
+   {
+    "id": "n1",
+    "ply": 1,
+    "san": "Bf3",
+    "uci": "g4f3",
+    "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P4P/1PNP1b2/PB2PPBP/R3QRK1 w - - 1 13",
+    "nags": [
+     3
+    ],
+    "preComment": [
+     {
+      "segments": [
+       {
+        "kind": "text",
+        "text": "Black saw further:"
+       }
+      ]
+     }
+    ],
+    "comment": [
+     {
+      "segments": [
+       {
+        "kind": "text",
+        "text": "The bishop shuts the queen's way back and opens the h-file for Black's own queen."
+       }
+      ]
+     }
+    ],
+    "annotations": [],
+    "children": [
+     {
+      "id": "n2",
+      "ply": 2,
+      "san": "Bc1",
+      "uci": "b2c1",
+      "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P4P/1PNP1b2/P3PPBP/R1B1QRK1 b - - 2 13",
+      "nags": [],
+      "preComment": [],
+      "comment": [],
+      "annotations": [],
+      "children": [
+       {
+        "id": "n3",
+        "ply": 3,
+        "san": "Qxh4",
+        "uci": "d8h4",
+        "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p3n/2P4q/1PNP1b2/P3PPBP/R1B1QRK1 w - - 0 14",
+        "nags": [],
+        "preComment": [],
+        "comment": [],
+        "annotations": [],
+        "children": [
+         {
+          "id": "n4",
+          "ply": 4,
+          "san": "h3",
+          "uci": "h2h3",
+          "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p3n/2P4q/1PNP1b1P/P3PPB1/R1B1QRK1 b - - 0 14",
+          "nags": [],
+          "preComment": [],
+          "comment": [],
+          "annotations": [],
+          "children": [
+           {
+            "id": "n5",
+            "ply": 5,
+            "san": "Nf4",
+            "uci": "h5f4",
+            "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p4/2P2n1q/1PNP1b1P/P3PPB1/R1B1QRK1 w - - 1 15",
+            "nags": [],
+            "preComment": [],
+            "comment": [],
+            "annotations": [],
+            "children": [
+             {
+              "id": "n6",
+              "ply": 6,
+              "san": "Bxf3",
+              "uci": "g2f3",
+              "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p4/2P2n1q/1PNP1B1P/P3PP2/R1B1QRK1 b - - 0 15",
+              "nags": [],
+              "preComment": [],
+              "comment": [],
+              "annotations": [],
+              "children": [
+               {
+                "id": "n7",
+                "ply": 7,
+                "san": "Qxh3",
+                "uci": "h4h3",
+                "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p4/2P2n2/1PNP1B1q/P3PP2/R1B1QRK1 w - - 0 16",
+                "nags": [],
+                "preComment": [],
+                "comment": [
+                 {
+                  "segments": [
+                   {
+                    "kind": "text",
+                    "text": "Mate can't be stopped."
+                   }
+                  ]
+                 }
+                ],
+                "annotations": [],
+                "children": [],
+                "isMainLine": true,
+                "beforeMain": false
+               }
+              ],
+              "isMainLine": true,
+              "beforeMain": false
+             }
+            ],
+            "isMainLine": true,
+            "beforeMain": false
+           }
+          ],
+          "isMainLine": true,
+          "beforeMain": false
+         }
+        ],
+        "isMainLine": true,
+        "beforeMain": false
+       }
+      ],
+      "isMainLine": true,
+      "beforeMain": false
+     }
+    ],
+    "isMainLine": true,
+    "beforeMain": false
+   },
+   {
+    "id": "n8",
+    "ply": 1,
+    "san": "Qxh4",
+    "uci": "d8h4",
+    "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p3n/2P3bq/1PNP4/PB2PPBP/R3QRK1 w - - 0 13",
+    "nags": [],
+    "preComment": [
+     {
+      "segments": [
+       {
+        "kind": "text",
+        "text": "White, who had just played 12.Qe1, expected"
+       }
+      ]
+     }
+    ],
+    "comment": [
+     {
+      "segments": [
+       {
+        "kind": "text",
+        "text": "and wanted to meet it with"
+       }
+      ]
+     }
+    ],
+    "annotations": [],
+    "children": [
+     {
+      "id": "n9",
+      "ply": 2,
+      "san": "f4",
+      "uci": "f2f4",
+      "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p3n/2P2Pbq/1PNP4/PB2P1BP/R3QRK1 b - - 0 13",
+      "nags": [],
+      "preComment": [],
+      "comment": [
+       {
+        "segments": [
+         {
+          "kind": "text",
+          "text": "holding everything."
+         }
+        ]
+       }
+      ],
+      "annotations": [],
+      "children": [],
+      "isMainLine": false,
+      "beforeMain": false
+     }
+    ],
+    "isMainLine": false,
+    "beforeMain": true
+   },
+   {
+    "id": "n10",
+    "ply": 1,
+    "san": "Nf4",
+    "uci": "h5f4",
+    "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p4/2P2nbP/1PNP4/PB2PPBP/R3QRK1 w - - 1 13",
+    "nags": [],
+    "preComment": [
+     {
+      "segments": [
+       {
+        "kind": "text",
+        "text": "Taking the knight with"
+       }
+      ]
+     }
+    ],
+    "comment": [
+     {
+      "segments": [
+       {
+        "kind": "text",
+        "text": "was weaker."
+       }
+      ]
+     }
+    ],
+    "annotations": [],
+    "children": [],
+    "isMainLine": false,
+    "beforeMain": false
+   }
+  ],
+  "isMainLine": true,
+  "beforeMain": false
+ },
+ "readingNotes": [],
+ "reading": {
+  "paragraphs": [
+   [
+    {
+     "text": "White, who had just played 12.Qe1, expected 12...Qxh4 and wanted to meet it with 13.f4, holding everything. Black saw further:",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "12...Bf3!!",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "The bishop shuts the queen's way back and opens the h-file for Black's own queen. Taking the knight with 12...Nf4 was weaker.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "13.Bc1 Qxh4 14.h3 Nf4 15.Bxf3 Qxh3 0-1",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "Mate can't be stopped.",
+     "bold": false
+    }
+   ]
+  ],
+  "moves": [
+   {
+    "nodeId": "n1",
+    "span": {
+     "paragraph": 1,
+     "run": 0,
+     "start": 5,
+     "end": 8
+    }
+   },
+   {
+    "nodeId": "n10",
+    "span": {
+     "paragraph": 2,
+     "run": 0,
+     "start": 110,
+     "end": 113
+    }
+   },
+   {
+    "nodeId": "n2",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 3,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n3",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 7,
+     "end": 11
+    }
+   },
+   {
+    "nodeId": "n4",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 15,
+     "end": 17
+    }
+   },
+   {
+    "nodeId": "n5",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 18,
+     "end": 21
+    }
+   },
+   {
+    "nodeId": "n6",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 25,
+     "end": 29
+    }
+   },
+   {
+    "nodeId": "n7",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 30,
+     "end": 34
+    }
+   },
+   {
+    "nodeId": "n8",
+    "span": {
+     "paragraph": 0,
+     "run": 0,
+     "start": 49,
+     "end": 53
+    }
+   },
+   {
+    "nodeId": "n9",
+    "span": {
+     "paragraph": 0,
+     "run": 0,
+     "start": 84,
+     "end": 86
+    }
+   }
+  ]
+ },
+ "lastMove": {
+  "number": 12,
+  "side": "w",
+  "san": "Qe1",
+  "from": null,
+  "to": "e1"
+ }
+}

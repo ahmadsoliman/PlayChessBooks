@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { MoveNode } from '../types/lesson'
+import type { BookMove, MoveNode } from '../types/lesson'
 import { moveNumberOf, turnOf } from './position'
 import { parentOf, type TreeIndex } from './tree'
 
@@ -18,4 +18,9 @@ export function moveLabel(t: TreeIndex, n: MoveNode, forceNumber: boolean): stri
   const num = moveNumberOf(fen)
   if (turnOf(fen) === 'white') return `${num}. ${n.san}`
   return forceNumber ? `${num}... ${n.san}` : n.san
+}
+
+/** The move played before the start position: "12. Qe1" or "12... Qxh4". */
+export function lastMoveLabel(m: BookMove): string {
+  return `${m.number}${m.side === 'w' ? '.' : '...'} ${m.san}`
 }

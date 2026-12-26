@@ -175,6 +175,10 @@ class TreeBuilder:
             known = {id(v) for v in self.game.variations}
             self._read_intro_lines(intro[intro_at:])
             self.before_main = {id(v) for v in self.game.variations} - known
+            # In the order of the page: the main line, then what was printed before it.
+            self.game.variations[1:] = sorted(
+                self.game.variations[1:], key=lambda v: id(v) not in self.before_main
+            )
         return self._result()
 
     def _result(self) -> ParseResult:

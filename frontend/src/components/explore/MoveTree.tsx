@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useLesson } from '../../store/lessonStore'
-import { InlineLine } from '../study/BookText'
+import { introLines } from '../../lib/intro'
+import { InlineLine, LastMoveLine, VariationParagraph } from '../study/BookText'
 
 /** The whole book tree as compact, clickable inline notation (PRD §9). */
 export function MoveTree() {
@@ -9,7 +10,12 @@ export function MoveTree() {
   if (!first.length) return <p className="text-ink-faint">No moves.</p>
   return (
     <div className="leading-loose" data-testid="move-tree">
-      {/* Alternatives to the first move follow it, like every other variation. */}
+      <LastMoveLine />
+      {/* The introduction's side lines are printed before the first move. */}
+      {introLines(tree.root).map((line) => (
+        <VariationParagraph key={line.id} start={line} />
+      ))}
+      {/* Other alternatives to the first move follow it, like every other variation. */}
       <InlineLine start={first[0]} depth={-1} />
     </div>
   )

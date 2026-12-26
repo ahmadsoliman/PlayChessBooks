@@ -3,7 +3,8 @@ import { useMemo } from 'react'
 import { useLesson } from '../../store/lessonStore'
 import type { MoveNode } from '../../types/lesson'
 import { mainBlocks } from '../../lib/blocks'
-import { CommentBlocks, MoveChip, VariationParagraph } from './BookText'
+import { hasIntro, introLines, leadIn } from '../../lib/intro'
+import { CommentBlocks, LastMoveLine, MoveChip, VariationParagraph } from './BookText'
 import { Breadcrumb } from './Breadcrumb'
 import { GuessBar } from './GuessBar'
 import { KeyMoments } from './KeyMoments'
@@ -19,6 +20,8 @@ export function StudyPanel() {
   const introShown = useLesson((s) => s.introShown)
   const showIntro = useLesson((s) => s.showIntro)
   const seen = useLesson((s) => s.seenAlternatives)
+  const lines = introLines(tree.root)
+  const lead = leadIn(tree.root)
   const blocks = useMemo(() => mainBlocks(tree.mainLine, tree.parent), [tree])
 
   const visible = (n: MoveNode) => revealAll || (tree.mainIndex.get(n.id) ?? 0) <= revealedMain
@@ -34,10 +37,19 @@ export function StudyPanel() {
         data-testid="study-text"
       >
         <KeyMoments />
-        {lesson.intro.length > 0 &&
+        <LastMoveLine />
+        {hasIntro(lesson) &&
           (introVisible ? (
-            <section aria-label="Author's introduction" className="italic">
-              <CommentBlocks blocks={lesson.intro} />
+            <section aria-label="Author's introduction">
+              <div className="italic">
+                <CommentBlocks blocks={lesson.intro} />
+              </div>
+              {lines.map((line) => (
+                <VariationParagraph key={line.id} start={line} />
+              ))}
+              <div className="italic">
+                <CommentBlocks blocks={lead} />
+              </div>
             </section>
           ) : (
             <div className="my-3 rounded-2xl border-2 border-dashed border-line p-3 text-center font-sans lg:my-4 lg:p-5">
@@ -52,7 +64,7 @@ export function StudyPanel() {
               </button>
             </div>
           ))}
-        {blocks.map((b) => {
+        {blocks.map((b, at) => {
           const shown = b.moves.filter(visible)
           const complete = shown.length === b.moves.length
           // Side lines opened by a guess show before the main move beside them.
@@ -62,7 +74,8 @@ export function StudyPanel() {
             <section key={b.moves[0].id} className="my-3">
               {shown.length > 0 && (
                 <>
-                  <CommentBlocks blocks={shown[0].preComment} />
+                  {/* The text that leads in from the introduction is shown with it. */}
+                  {(at > 0 || !lead.length) && <CommentBlocks blocks={shown[0].preComment} />}
                   <p className="leading-relaxed">
                     {shown.map((n, i) => (
                       <MoveChip key={n.id} n={n} forceNumber={i === 0} bold />
