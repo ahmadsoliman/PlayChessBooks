@@ -13,10 +13,16 @@ export const lessonBack = () => safeBack(new URLSearchParams(window.location.sea
 
 export function lessonPath(
   id: string,
-  { mode, back, review }: { mode?: string; back?: string | null; review?: boolean } = {},
+  {
+    mode,
+    back,
+    review,
+    node,
+  }: { mode?: string; back?: string | null; review?: boolean; node?: string } = {},
 ): string {
   const q = new URLSearchParams()
   if (mode) q.set('mode', mode)
+  if (node) q.set('node', node)
   const to = safeBack(back)
   if (to) q.set('back', to)
   const query = q.toString()

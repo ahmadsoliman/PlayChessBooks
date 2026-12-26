@@ -58,6 +58,8 @@ export interface BoardEditorProps {
   actions: (fen: string) => ReactNode
   /** Shown first in the side panel, e.g. the board photo drop zone. */
   extra?: ReactNode
+  /** Shown under the FEN field, e.g. the PGN field. */
+  belowFen?: ReactNode
   /** Called when the board is cleared or reset to the starting position. */
   onReset?: () => void
   /** The position read from an image: "Back to the board as read" puts it back. */
@@ -72,6 +74,7 @@ export function BoardEditor({
   unsure = [],
   actions,
   extra,
+  belowFen,
   onReset,
   readPosition,
   onBackToRead,
@@ -366,6 +369,7 @@ export function BoardEditor({
               <span className="text-xs text-ink-soft">Paste a FEN here to load it.</span>
             )}
           </div>
+          {belowFen}
         </div>
       </div>
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-rule bg-page/95 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:col-start-2 lg:row-start-3 lg:mx-0 lg:max-w-md lg:self-start lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">

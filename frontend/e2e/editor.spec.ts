@@ -139,3 +139,52 @@ test('edit the current position of a lesson', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit this position' }).click()
   await expect(fen(page)).toHaveValue('8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1')
 })
+
+const PGN = '[White "Ana"]\n[Black "Ben"]\n\n1. e4 e5 2. Nf3 (2. f4 {the gambit}) 2... Nc6 3. Bb5 *'
+const AFTER_BB5 = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 1'
+
+test('load a PGN and analyse it with its moves', async ({ page }) => {
+  await page.goto('/board')
+  const pgn = page.getByLabel('PGN', { exact: true })
+  await pgn.fill(PGN)
+  await expect(fen(page)).toHaveValue(AFTER_BB5)
+  await expect(page.getByTestId('pgn-status')).toContainText('up to 3. Bb5')
+
+  // Explore opens on the last move, with the game, its variation and its comment.
+  await page.getByRole('button', { name: 'Analyse in Explore' }).click()
+  await expect(page.getByRole('tab', { name: 'Explore' })).toHaveAttribute('aria-selected', 'true')
+  const tree = page.getByTestId('move-tree')
+  await expect(tree.locator('[data-node-id]')).toHaveCount(6)
+  await expect(tree).toContainText('the gambit')
+  await expect(tree.locator('[aria-current="step"]')).toContainText('Bb5')
+  await expect(page.getByRole('heading', { name: 'Game moves' })).toBeVisible()
+  await expect(page.getByText('Ana – Ben')).toBeVisible()
+
+  // Back in the editor the moves are still there; an edited board leaves them out.
+  await page.getByRole('link', { name: 'Back to set up' }).click()
+  await expect(fen(page)).toHaveValue(AFTER_BB5)
+  await expect(page.getByTestId('pgn-status')).toContainText('up to 3. Bb5')
+  await page.getByRole('button', { name: 'Start position' }).click()
+  await expect(page.getByTestId('pgn-status')).toContainText('its moves are left out')
+  await page.getByRole('button', { name: 'Load the PGN again' }).click()
+  await expect(fen(page)).toHaveValue(AFTER_BB5)
+
+  // Play vs computer starts from the loaded position.
+  await page.getByRole('button', { name: 'Play vs computer' }).click()
+  await expect(page.getByTestId('play-setup')).toContainText('Black is to move')
+  await page.getByRole('button', { name: 'Edit position' }).click()
+  await expect(fen(page)).toHaveValue(AFTER_BB5)
+})
+
+test('load a .pgn file, and say what is wrong with a bad PGN', async ({ page }) => {
+  await page.goto('/board')
+  await page
+    .getByLabel('PGN file')
+    .setInputFiles({ name: 'game.pgn', mimeType: '', buffer: Buffer.from(PGN) })
+  await expect(fen(page)).toHaveValue(AFTER_BB5)
+  const pgn = page.getByLabel('PGN', { exact: true })
+  await pgn.fill('1. e4 e5 2. Ke4')
+  await expect(page.getByTestId('pgn-status')).toContainText("Stopped at 2. Ke4, which can't be")
+  await pgn.fill('hello')
+  await expect(pgn).toHaveAttribute('aria-invalid', 'true')
+})

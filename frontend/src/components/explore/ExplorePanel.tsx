@@ -4,7 +4,7 @@ import { useGameEnd } from '../../hooks/useGameEnd'
 import { copyText } from '../../lib/clipboard'
 import { isUserNode } from '../../lib/exploreTree'
 import { lessonToPgn } from '../../lib/pgn'
-import { isPositionOnly } from '../../lib/positionOnly'
+import { isLoadedPgn, isPositionOnly } from '../../lib/positionOnly'
 import { endOfLine, node, pathTo } from '../../lib/tree'
 import { currentFen, useLesson } from '../../store/lessonStore'
 import type { MoveNode } from '../../types/lesson'
@@ -23,6 +23,7 @@ export function ExplorePanel() {
   const hasMoves = useLesson((s) => s.userMoves.length > 0)
   const { goTo, deleteLine, clearUserMoves } = useLesson.getState()
   const positionOnly = isPositionOnly(lesson)
+  const loaded = isLoadedPgn(lesson)
   const result = useGameEnd()
   const fen = useLesson(currentFen)
   const [copied, setCopied] = useState(false)
@@ -64,7 +65,9 @@ export function ExplorePanel() {
             >
               {positionOnly && splitId === tree.root.id
                 ? 'Back to the start'
-                : 'Back to book moves'}
+                : loaded
+                  ? 'Back to the game'
+                  : 'Back to book moves'}
             </button>
             <button onClick={() => deleteLine(line[0].id)} className={SMALL}>
               Delete this line
@@ -75,7 +78,9 @@ export function ExplorePanel() {
       {tree.root.children.length > 0 ? (
         <>
           <h2 className="mb-1 font-book text-base font-semibold text-ink">
-            {positionOnly ? 'Your moves' : hasMoves ? 'Book moves and yours' : 'Book moves'}
+            {positionOnly
+              ? 'Your moves'
+              : `${loaded ? 'Game' : 'Book'} moves${hasMoves ? ' and yours' : ''}`}
           </h2>
           <MoveTree />
         </>

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Load a PGN:** **Set up a position** takes a PGN as well as a FEN: paste it, choose a `.pgn`
+  file or drop one. The board shows the position after the last move, and **Analyse in Explore**
+  opens there with all the game's moves, variations, comments and symbols. **Play vs computer**
+  starts from that position. A move that can't be played ends its line and the moves before it are
+  kept; from a file with several games the first is loaded.
 - **Dark theme colours:** the highlighter is a calmer yellow at night, and text on it is dark
   everywhere, so highlighted moves read on the landing page, in lessons, in play and in the move
   review, hovered ones included. Moves that can't be played keep their own red, and the yellow
