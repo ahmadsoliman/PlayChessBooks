@@ -2,10 +2,14 @@
 // /board: set up a position, then open it in Explore or Play vs computer (PRD §5.4).
 import { useEffect, useState } from 'react'
 import { buildFen, parseFen, START_PLACEMENT, type EditorPosition } from '../../lib/boardEdit'
-import { openPosition } from '../../lib/openPosition'
+import { openPgn, openPosition } from '../../lib/openPosition'
+import { lessonToPgn } from '../../lib/pgn'
+import { loadedPgn, pgnAt, type LoadedPgn } from '../../lib/pgnRead'
+import { memoryLesson, UNSAVED_ID } from '../../lib/unsaved'
 import { TopBar } from '../TopBar'
 import { BoardEditor } from './BoardEditor'
 import { BoardImageDrop } from './BoardImageDrop'
+import { PgnField } from './PgnField'
 
 const START: EditorPosition = {
   placement: START_PLACEMENT,
@@ -18,6 +22,13 @@ const PRIMARY =
 const SECONDARY =
   'flex-1 rounded-full border border-line-strong bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
 
+/** Back from analysing a loaded PGN: its moves again, if the board is still at their end. */
+function lastPgn(position: EditorPosition): LoadedPgn | null {
+  const lesson = memoryLesson(UNSAVED_ID)
+  if (!lesson?.root.children.length) return null
+  return pgnAt(loadedPgn(lesson), buildFen(position))
+}
+
 export function BoardScreen() {
   const [position, setPosition] = useState<EditorPosition>(() => {
     const fen = new URLSearchParams(window.location.search).get('fen')
@@ -26,6 +37,14 @@ export function BoardScreen() {
   const [unsure, setUnsure] = useState<string[]>([])
   // The last board read from an image, to go back to after editing it.
   const [read, setRead] = useState<{ position: EditorPosition; unsure: string[] } | null>(null)
+
+  const [pgn, setPgn] = useState(() => lastPgn(position))
+  const [pgnText, setPgnText] = useState(() => (pgn ? lessonToPgn(pgn.lesson) : ''))
+  const open = (fen: string, mode: 'explore' | 'play') => {
+    const withMoves = pgnAt(pgn, fen)
+    if (withMoves) openPgn(withMoves, mode)
+    else openPosition(fen, mode)
+  }
 
   // Keep ?fen= in the URL so the position can be bookmarked or shared.
   useEffect(() => {
@@ -41,7 +60,8 @@ export function BoardScreen() {
         <header className="mb-5">
           <h1 className="font-book text-3xl font-semibold tracking-tight">Set up a position</h1>
           <p className="mt-1 max-w-prose text-ink-soft">
-            Place the pieces by hand, paste a FEN, or start from a photo or screenshot of a board.
+            Place the pieces by hand, paste a FEN or a PGN, or start from a photo or screenshot of a
+            board.
           </p>
         </header>
         <BoardEditor
@@ -63,12 +83,27 @@ export function BoardScreen() {
               }}
             />
           }
+          belowFen={
+            <PgnField
+              text={pgnText}
+              onText={setPgnText}
+              pgn={pgn}
+              inUse={!!pgnAt(pgn, buildFen(position))}
+              onLoad={(loaded) => {
+                setPgn(loaded)
+                const end = loaded && parseFen(loaded.end.fenAfter)
+                if (!end) return
+                setPosition(end)
+                setUnsure([])
+              }}
+            />
+          }
           actions={(fen) => (
             <>
-              <button className={PRIMARY} onClick={() => openPosition(fen, 'explore')}>
+              <button className={PRIMARY} onClick={() => open(fen, 'explore')}>
                 Analyse in Explore
               </button>
-              <button className={SECONDARY} onClick={() => openPosition(fen, 'play')}>
+              <button className={SECONDARY} onClick={() => open(fen, 'play')}>
                 Play vs computer
               </button>
             </>

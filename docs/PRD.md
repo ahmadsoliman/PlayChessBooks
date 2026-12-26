@@ -106,7 +106,7 @@ Library → open lesson → switch between Study, Play vs computer and Explore w
 A **Copy PGN** button in the lesson menu copies the full PGN (headers, FEN, variations, comments, NAGs) to the clipboard.
 
 ### 5.4 Set up a position
-From the library, **Set up a position** opens the board editor (§22) on its own: type or paste a FEN, start from an empty board or the starting position, or upload a photo of a board. When the position is legal, open it in **Explore** (with the engine) or **Play vs computer**.
+From the library, **Set up a position** opens the board editor (§22) on its own: type or paste a FEN, load a PGN with its moves (§22.5), start from an empty board or the starting position, or upload a photo of a board. When the position is legal, open it in **Explore** (with the engine) or **Play vs computer**.
 
 ### 5.5 Import from a PDF book
 From the library or the landing page, **Open a PDF book** shows the whole book in a viewer with every lesson outlined. Clicking one turns it into a lesson (through the position review, then Study) or just loads its position (through the position review, then Explore). See §24.
@@ -672,6 +672,13 @@ The "Continue" actions (Explore, Play, Confirm) are disabled until the position 
 
 ### 22.4 Not in v1
 Editing en passant and move counters, a position search ("find this position in my library"), and reviewing the text (moves) before the tree is built.
+
+### 22.5 Load a PGN
+Added 2026-12-26, on `/board` only (not in the import review). A PGN field under the FEN field takes a pasted PGN, a chosen `.pgn` file or a dropped one.
+- The board goes to the **last position** of the main line. **Analyse in Explore** opens there with the whole game: moves, variations, comments and symbols. **Play vs computer** starts from that position.
+- Editing the board afterwards leaves the moves out, since they no longer lead to it. The field says so and offers **Load the PGN again**.
+- Reading is lenient (`lib/pgnRead.ts`): a move that can't be played ends its line, the moves before it are kept, and the field says where it stopped. Of several games, the first is loaded.
+- The game opens as an unsaved lesson, so **Save to library** keeps it, and Study with Guess the move works on it.
 
 ## 23. Landing page (M10)
 

@@ -7,6 +7,11 @@
   its book and lessons stay in the library, and choosing the PDF again opens it. The upload page,
   landing, pricing, About, privacy and terms say so. Migration `20261226150000_more_books.sql`
   raises the safety limit on books per account from 500 to 10,000.
+- **Load a PGN:** **Set up a position** takes a PGN as well as a FEN: paste it, choose a `.pgn`
+  file or drop one. The board shows the position after the last move, and **Analyse in Explore**
+  opens there with all the game's moves, variations, comments and symbols. **Play vs computer**
+  starts from that position. A move that can't be played ends its line and the moves before it are
+  kept; from a file with several games the first is loaded.
 - **The introduction before the first move:** side lines printed between the diagram and the
   first move show there, with their text, in Study and Explore, instead of under the first
   move. Lessons already in the library show it too when their page text was kept.

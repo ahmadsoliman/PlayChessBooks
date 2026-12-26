@@ -11,6 +11,7 @@ import { INITIAL_FEN } from '../lib/position'
 import { loadUserMoves } from '../hooks/useSaveUserMoves'
 import { useLesson, type Mode } from '../store/lessonStore'
 import { usePlay } from '../store/playStore'
+import { node } from '../lib/tree'
 import { LessonScreen } from './LessonScreen'
 import { Link } from './TopBar'
 
@@ -61,7 +62,10 @@ export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }
       const nodeId = params.get('node') ?? resume?.nodeId
       if (nodeId) useLesson.getState().goTo(nodeId)
       if (mode === 'play') {
-        usePlay.getState().openSetup(lesson.startFen, lesson.root.id)
+        // From the move in the URL (a loaded PGN opens at its last one), else from the start.
+        const { currentId, tree } = useLesson.getState()
+        const from = params.has('node') ? node(tree!, currentId) : lesson.root
+        usePlay.getState().openSetup(from.fenAfter, from.id)
         useLesson.getState().setMode('play')
       }
       setState('ready')

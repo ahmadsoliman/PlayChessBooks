@@ -6,7 +6,7 @@ import { isUserNode } from '../../lib/exploreTree'
 import { gamePgn } from '../../lib/game'
 import { INITIAL_FEN, turnOf } from '../../lib/position'
 import { navigate } from '../../lib/router'
-import { isPositionOnly } from '../../lib/positionOnly'
+import { isLoadedPgn, isPositionOnly } from '../../lib/positionOnly'
 import { useEngine } from '../../store/engineStore'
 import { useLesson } from '../../store/lessonStore'
 import { gameFen, shownFen, usePlay, type Game } from '../../store/playStore'
@@ -188,6 +188,7 @@ function GameView() {
   const { takeBack, resign, playAgain, switchSides, close, viewAt } = usePlay.getState()
   const tree = useLesson((s) => s.tree)
   const lesson = useLesson((s) => s.lesson)
+  const noBook = !!lesson && (isPositionOnly(lesson) || isLoadedPgn(lesson))
   const engineOn = useEngine((s) => s.enabled)
   const finalEval = useEngine((s) => (s.fen === gameFen(game) ? s.lines[0] : undefined))
   const [copied, setCopied] = useState(false)
@@ -377,11 +378,12 @@ function GameView() {
             <button
               onClick={() => {
                 close()
-                useLesson.getState().setMode('study') // Explore for a position without a book
+                // Explore for a position or a game without a book.
+                useLesson.getState().setMode(noBook ? 'explore' : 'study')
               }}
               className="rounded-full border border-line hover:bg-hover px-3 py-1 text-sm"
             >
-              {lesson && isPositionOnly(lesson) ? 'Back to analysis' : 'Back to lesson'}
+              {noBook ? 'Back to analysis' : 'Back to lesson'}
             </button>
             {boardButtons}
           </div>
