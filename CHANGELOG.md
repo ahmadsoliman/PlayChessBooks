@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **New versions show on a normal refresh:** the offline helper (`sw.js`) kept answering with its
+  saved copy of the app until every tab of the site was closed, so only a hard refresh showed a
+  new release. Pages now come from the network first, and the saved copy is used only with no
+  connection or no answer within 4 seconds. A new helper also takes over at once
+  (`skipWaiting`, lost when the app began registering `sw.js` itself). The library still opens
+  offline. `e2e/new-version.spec.ts` checks both.
 - **Dark theme colours:** the highlighter is a calmer yellow at night, and text on it is dark
   everywhere, so highlighted moves read on the landing page, in lessons, in play and in the move
   review, hovered ones included. Moves that can't be played keep their own red, and the yellow
