@@ -25,7 +25,8 @@ from typing import Literal
 import chess
 import chess.pgn
 
-from app.notation.tokens import Token, tokenize
+from app.notation.last_move import LastMove, find_last_move
+from app.notation.tokens import Token, is_gap, tokenize
 from app.pipeline.errors import PipelineError
 from app.text.normalized import NormalizedText
 
@@ -97,6 +98,9 @@ class ParseResult:
     threats: list[Threat] = field(default_factory=list)
     # id(node) -> where its move is printed (Token.span), for the moves read from the text
     spans: dict[int, tuple[int, int, int, int]] = field(default_factory=dict)
+    # id(node) of the side lines from the diagram printed before the main line's first move
+    before_main: set[int] = field(default_factory=set)
+    last_move: LastMove | None = None  # played just before the diagram, when the text says
 
 
 class TreeBuilder:
@@ -118,6 +122,8 @@ class TreeBuilder:
         self.label: str | None = None
         self.first_number = self.board0.fullmove_number
         self.kings_as_bishops = False
+        self.before_main: set[int] = set()
+        self.last_move: LastMove | None = None
 
     # --- move numbers ---------------------------------------------------------------
 
@@ -145,7 +151,7 @@ class TreeBuilder:
             self.game.setup(self.board0)
             self._read_caption(self.tokens)
             self.notes.append(ReadingNote("noMainLine", self.game, error.message))
-            return ParseResult(self.game, self.label, self.notes, self.threats, self.spans)
+            return self._result()
         first = bold_moves[0]
         if first > 0 and self.tokens[first - 1].kind == "NUMBER":
             num = self.tokens[first - 1]
@@ -153,16 +159,48 @@ class TreeBuilder:
             first -= 1
         self.board0.fullmove_number = self.first_number
         self.game.setup(self.board0)
-        intro_at = self._intro_line_start(self.tokens[:first])
-        self._read_caption(self.tokens[:intro_at])
+        last = find_last_move(self.board0, self.tokens[:first], self.doc.last_move)
+        intro = self.tokens[:first]
+        if last is not None:
+            self.last_move, at = last
+            intro = self._line_after_last_move(intro, at)
+        intro_at = self._intro_line_start(intro)
+        self._read_caption(intro[:intro_at])
         self._unbold_side_lines(self.tokens[first:])
         self._resolve_main_line(self.tokens[first:])
         main = Line([self.game], is_main=True)
         self.lines.append(main)
         self._walk(self.tokens[first:], main)
-        if intro_at < first:
-            self._read_intro_lines(self.tokens[intro_at:first])
-        return ParseResult(self.game, self.label, self.notes, self.threats, self.spans)
+        if intro_at < len(intro):
+            known = {id(v) for v in self.game.variations}
+            self._read_intro_lines(intro[intro_at:])
+            self.before_main = {id(v) for v in self.game.variations} - known
+        return self._result()
+
+    def _result(self) -> ParseResult:
+        return ParseResult(
+            self.game,
+            self.label,
+            self.notes,
+            self.threats,
+            self.spans,
+            self.before_main,
+            self.last_move,
+        )
+
+    def _line_after_last_move(self, tokens: list[Token], at: int) -> list[Token]:
+        """ "After 12.Qe1 Qxh4 13.f4": the reply to the move before the diagram (its SAN is at
+        `at`) starts a line from the diagram, so it gets the move number it was printed
+        without."""
+        i = at + 1
+        while i < len(tokens) and (tokens[i].kind == "NAG" or is_gap(tokens, i)):
+            i += 1
+        if i >= len(tokens) or tokens[i].kind != "SAN":
+            return tokens
+        if not resolve_lookalikes(self.board0.copy(), [tokens[i].text]):
+            return tokens
+        number, black = self._label_of(0)
+        return [*tokens[:i], Token("NUMBER", "", number=number, black=black), *tokens[i:]]
 
     # --- lines before the main line -------------------------------------------------
 
@@ -192,6 +230,13 @@ class TreeBuilder:
         once the main line is built (so it stays the first line): its numbered runs become
         side lines from the start, and its sentences the lesson intro."""
         start = Line([self.game])
+        while tokens and (tokens[-1].kind == "PARA" or not tokens[-1].text.strip()):
+            tokens = tokens[:-1]  # the end of the text is handled below, not as a paragraph
+        main_first = self.game.variations[0] if self.game.variations else None
+        # Text printed after a side line that belongs to no line itself: it leads into the
+        # next side line, or into the main line.
+        after_lines: list[str] = []
+        read_line = False
         past_main, self.past_main = self.past_main, False
         stack = [Context(discussed=start)]
         i = 0
@@ -199,6 +244,9 @@ class TreeBuilder:
             ctx = stack[-1]
             t = tokens[i]
             if t.kind == "PARA":
+                if read_line and len(stack) == 1 and ctx.run is None:
+                    after_lines.append(_clean("".join(ctx.text)))
+                    ctx.text = []
                 self._flush_text(ctx)
                 ctx.first_in_paragraph = True
                 ctx.run = None
@@ -220,7 +268,12 @@ class TreeBuilder:
                     ctx.text.append(t.text)
                 i += 1
             elif t.kind == "NUMBER" and i + 1 < len(tokens) and tokens[i + 1].kind == "SAN":
+                known = len(self.game.variations)
                 i = self._read_numbered(tokens, i, ctx)
+                read_line = read_line or ctx.run is not None
+                if after_lines and len(self.game.variations) > known:
+                    self.game.variations[-1].starting_comments[:0] = after_lines
+                    after_lines = []
             elif (
                 t.kind in ("SAN", "NAG")
                 and ctx.run
@@ -237,15 +290,19 @@ class TreeBuilder:
                 i += 1
         # The unfinished sentence at the end leads into the main line ("The game went"):
         # it goes before the main line's first move, not at the end of the side line.
-        main_first = self.game.variations[0] if self.game.variations else None
+        # So does a sentence that ends in a colon ("But Fischer now played:").
         ctx = stack[-1]
-        if len(stack) == 1 and ctx.run is not None and main_first is not None:
+        if len(stack) == 1 and read_line and main_first is not None:
             text = "".join(ctx.text)
-            ends = list(_SENTENCE_END.finditer(text))
-            cut = ends[-1].end() if ends else 0
+            cut = 0  # a paragraph of its own goes there whole
+            if ctx.run is not None:
+                whole = text.rstrip()
+                ends = list(_SENTENCE_END.finditer(whole.removesuffix(":")))
+                cut = ends[-1].end() if ends else 0
             if _MEANINGFUL.search(text[cut:]):
                 ctx.text = [text[:cut]]
-                main_first.starting_comments.insert(0, _clean(text[cut:]))
+                after_lines.append(_clean(text[cut:]))
+            main_first.starting_comments[:0] = [c for c in after_lines if c]
         self._close_all(stack)
         self.past_main = past_main
 
@@ -478,9 +535,7 @@ class TreeBuilder:
     @staticmethod
     def _directly_after_move(tokens: list[Token], i: int) -> bool:
         j = i - 1
-        while j >= 0 and (
-            tokens[j].kind == "NAG" or (tokens[j].kind == "TEXT" and not tokens[j].text.strip())
-        ):
+        while j >= 0 and (tokens[j].kind == "NAG" or is_gap(tokens, j)):
             j -= 1
         return j >= 0 and tokens[j].kind == "SAN"
 
@@ -509,6 +564,11 @@ class TreeBuilder:
         san = tokens[i + 1]
         assert num.number is not None
         depth = self._depth_for(num.number, num.black)
+        if depth < 0:
+            # Played before the diagram ("who had just played 12.Qe1"): not a move of this
+            # tree, and not a reading problem.
+            ctx.text.extend([num.text, san.text])
+            return i + 2
         # Continuation of the run being read ("4...Be2? is too slow: 5 h6 ...").
         if ctx.run and not ctx.broken and depth == len(ctx.run.nodes) - 1:
             self._place_between(ctx)
@@ -611,6 +671,15 @@ class TreeBuilder:
 
     def _continue_run(self, tokens: list[Token], i: int, ctx: Context) -> int:
         assert ctx.run is not None
+        if (
+            i > 0
+            and tokens[i - 1].text.strip() == ","
+            and not resolve_lookalikes(ctx.run.last.board(), [tokens[i].text])
+        ):
+            # "1.e4, Nb5": the comma was a comma in a sentence, not one between moves.
+            ctx.text.append(tokens[i].text)
+            ctx.broken = True
+            return i + 1
         try:
             node = self._play(ctx.run, tokens[i], sentence=self._sentence(tokens, i))
         except PipelineError as e:
@@ -635,7 +704,7 @@ class TreeBuilder:
             t = tokens[j]
             if t.bold or t.kind not in ("NAG", "SAN", "NUMBER", "TEXT"):
                 break
-            if t.kind == "TEXT" and t.text.strip():
+            if t.kind == "TEXT" and not is_gap(tokens, j):
                 break
             if t.kind == "NUMBER":
                 assert t.number is not None

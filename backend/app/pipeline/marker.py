@@ -5,7 +5,10 @@ The marker beside a diagram is printed as its own line ("25c" over "B"). The two
 differ in shape in every font: a B has two closed holes, a W has none and is wide. Counting
 holes on the one-letter line is quick and needs no model, so the board check (/board) doesn't
 wait behind page reads for the OCR server. Anything less clear returns None, and the caller
-falls back to the text reader."""
+falls back to the text reader.
+
+Other books print a small square beside the diagram, level with any of its ranks: filled when
+Black is to move, an outline when White is (`read_square_beside`)."""
 
 from __future__ import annotations
 
@@ -68,6 +71,22 @@ def _holes(mask: NDArray[np.uint8]) -> int:
     return sum(1 for i in range(2, n) if stats[i][cv2.CC_STAT_AREA] >= min_area)
 
 
+def _square(mask: NDArray[np.uint8]) -> Side | None:
+    """A printed square: filled when Black is to move, an outline when White is."""
+    h, w = mask.shape
+    if not 0.85 <= w / h <= 1.18 or min(h, w) < 8:
+        return None
+    # Straight edges on all four sides (a letter O or D has round corners).
+    e = max(1, min(h, w) // 12)
+    edges = (mask[:e], mask[-e:], mask[:, :e], mask[:, -e:])
+    if min(float(x.mean()) for x in edges) < 0.85:
+        return None
+    if mask.mean() > 0.93:
+        return "b"
+    inside = mask[h // 4 : h - h // 4, w // 4 : w - w // 4]
+    return "w" if inside.mean() < 0.05 and _holes(mask) == 1 else None
+
+
 def _classify(g: _Glyph) -> Side | None:
     h, w = g.mask.shape
     holes = _holes(g.mask)
@@ -89,4 +108,25 @@ def read_marker_glyph(crop: Image.Image) -> Side | None:
         for line in _lines(_glyphs(ink.astype(np.uint8)))
         if len(line) == 1 and (side := _classify(line[0])) is not None
     }
+    return found.pop() if len(found) == 1 else None
+
+
+def read_square_beside(image: Image.Image, board_box: tuple[int, int, int, int]) -> Side | None:
+    """The side to move from a square printed left or right of the diagram, or None when
+    there is no square, or more than one kind."""
+    x0, y0, x1, y1 = board_box
+    size = y1 - y0
+    gray = np.asarray(image.convert("L"), dtype=np.uint8)
+    pad = size // 20
+    top, bottom = max(0, y0 - pad), min(gray.shape[0], y1 + pad)
+    reach = size // 3  # a marker further away belongs to something else
+    found: set[Side] = set()
+    for a, b in ((max(0, x0 - reach), x0), (x1, min(gray.shape[1], x1 + reach))):
+        strip = gray[top:bottom, a:b]
+        if strip.size == 0 or strip.shape[1] < 8:
+            continue
+        for g in _glyphs((strip < 128).astype(np.uint8)):
+            # About as big as a letter: at most the size of a square of the board.
+            if 0.025 * size <= g.y1 - g.y0 <= 0.14 * size and (side := _square(g.mask)):
+                found.add(side)
     return found.pop() if len(found) == 1 else None

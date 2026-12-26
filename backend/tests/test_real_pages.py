@@ -23,6 +23,7 @@ import chess.pgn
 import pytest
 from PIL import Image
 
+from app.notation.bold import score_bold, settle_main_line
 from app.notation.tree import parse_notation
 from app.pipeline.board import BoardModelReader
 from app.pipeline.layout import split_page
@@ -62,10 +63,47 @@ def test_transcription_gives_the_expected_tree(name: str) -> None:  # pragma: no
     doc = STYLE.normalize(parse_markdown((PAGES / f"{name}.md").read_text()))
     result = parse_notation(start_fen(name), doc)
     expected = golden(name)
-    assert tree(result.game) == tree(expected)
-    assert result.game.comments == expected.comments
+    # As PGN and back: it keeps the text before the first move as the game's comment.
+    got = chess.pgn.read_game(io.StringIO(str(result.game)))
+    assert got is not None
+    assert tree(got) == tree(expected)
+    assert got.comments == expected.comments
     for key in ("White", "Black", "Event", "Date", "Result"):
         assert result.game.headers[key] == expected.headers[key]
+
+
+# The bold a reader missed or added on one move of a page.
+BOLD_MISTAKES = [
+    ("fischer-benko", "**19.♖f6!!**", "19.♖f6!!"),
+    ("fischer-benko", "19.e5,", "**19.e5**,"),
+    ("fischer-benko", "19...f5,", "**19...f5**,"),
+    ("gomez-otero", "**12...♗f3!!**", "12...♗f3!!"),
+    ("gomez-otero", "12.♕e1", "**12.♕e1**"),
+    ("gomez-otero", "12...♕xh4,", "**12...♕xh4**,"),
+]
+
+
+@needs_fixtures
+@pytest.mark.parametrize(("name", "printed", "misread"), BOLD_MISTAKES)
+def test_a_bold_mistake_gives_the_same_tree(
+    name: str, printed: str, misread: str
+) -> None:  # pragma: no cover
+    md = (PAGES / f"{name}.md").read_text()
+    assert printed in md
+    fen = start_fen(name)
+    doc = settle_main_line(
+        parse_markdown(md.replace(printed, misread)), STYLE.normalize, lambda d: score_bold(fen, d)
+    )
+    got = chess.pgn.read_game(io.StringIO(str(parse_notation(fen, doc).game)))
+    assert got is not None and tree(got) == tree(golden(name))
+
+
+@needs_fixtures
+def test_the_move_played_before_the_diagram() -> None:  # pragma: no cover
+    doc = STYLE.normalize(parse_markdown((PAGES / "gomez-otero.md").read_text()))
+    result = parse_notation(start_fen("gomez-otero"), doc)
+    assert result.last_move is not None and result.last_move.san == "Qe1"
+    assert "Qe1" not in [v.san() for v in result.game.variations]
 
 
 @needs_fixtures
@@ -106,7 +144,11 @@ def test_saved_reading_gives_the_main_line(reading: str) -> None:  # pragma: no 
     The whole tree must still match the book; only a lone piece in a sentence ("the ending
     of Q vs R") can't be told from such a reading."""
     name = reading.split("/")[1]
-    doc = STYLE.normalize(parse_markdown((PAGES / f"{reading}.md").read_text()))
+    doc = settle_main_line(
+        parse_markdown((PAGES / f"{reading}.md").read_text()),
+        STYLE.normalize,
+        lambda d: score_bold(start_fen(name), d),
+    )
     got = parse_notation(start_fen(name), doc).game
     expected = golden(name)
     assert [m.uci() for m in got.mainline_moves()] == [m.uci() for m in expected.mainline_moves()]
@@ -172,8 +214,13 @@ def test_whole_page_is_read(name: str) -> None:  # pragma: no cover - needs a te
 @needs_fixtures
 @cases
 def test_side_marker_read_from_its_shape(name: str) -> None:
-    from app.pipeline.marker import read_marker_glyph
+    from app.pipeline.marker import read_marker_glyph, read_square_beside
 
-    layout = split_page(Image.open(PAGES / f"{name}.png").convert("RGB"))
+    img = Image.open(PAGES / f"{name}.png").convert("RGB")
+    layout = split_page(img)
+    square = read_square_beside(img, layout.board_box)
+    if square is not None:
+        assert square == ANSWERS[f"{name}.png"].split()[1]
+        return
     assert layout.side_marker is not None
     assert read_marker_glyph(layout.side_marker) == ANSWERS[f"{name}.png"].split()[1]
