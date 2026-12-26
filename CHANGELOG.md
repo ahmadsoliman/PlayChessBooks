@@ -147,6 +147,11 @@
   account.
 - **Error reports:** the browser no longer reports Googlebot's refusal to register the service
   worker (`wrsParams` in the stack), which set off the browser-errors alert several times a day.
+- **Any number of books in the library:** the limit of 10 now counts only the PDF files saved in
+  the account. Uploading another book deletes the file uploaded longest ago instead of failing;
+  its book and lessons stay in the library, and choosing the PDF again opens it. The upload page,
+  landing, pricing, About, privacy and terms say so. Migration `20261226150000_more_books.sql`
+  raises the safety limit on books per account from 500 to 10,000.
 
 ## 1.0.0 (2026-12-14)
 

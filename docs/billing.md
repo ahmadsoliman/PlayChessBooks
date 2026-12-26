@@ -41,7 +41,7 @@ What a signed-up account gets without the plan, enforced where it says:
 
 | Feature | Free account | Enforced |
 | --- | --- | --- |
-| Open PDF books, keep them (up to `book_files_per_user`), bookmarks, groups | Yes | Database (no access trigger on books and groups) |
+| Open PDF books, any number of them, with the latest `book_files_per_user` PDF files saved, bookmarks, groups | Yes | Database (no access trigger on books and groups) |
 | Analyze / Explore, Play vs computer, Set up a position, open any board | Yes | Runs in the browser |
 | Make a lesson (read a page into a lesson, save a sample or shared lesson) | 3 free lessons | Database: `lessons_access` trigger answers `FREE_LESSONS_USED: ...` |
 | Pages read by the AI | Only toward a free lesson (`free_page_reads_per_account`, 15) | `take_page_read` answers -2, backend says `NO_ACCESS` |
@@ -74,7 +74,7 @@ All in `private.limits`, changed with one `update`:
 | `paid_reads_per_user_per_month` | 300 pages |
 | `paid_reads_per_user_per_day` | 40 reads |
 | `coach_per_user_per_day` | 40 questions |
-| `book_files_per_user` | 10 PDFs |
+| `book_files_per_user` | 10 PDFs (the latest uploaded; the app deletes the oldest file to make room, books and lessons stay) |
 | `lessons_per_user` | 5,000 |
 
 | `free_lessons_per_account` | 3 lessons |

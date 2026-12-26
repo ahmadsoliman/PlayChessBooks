@@ -75,7 +75,7 @@ export function homeData(site: string, billing: boolean): Json[] {
             price: '0',
             priceCurrency: 'USD',
             description:
-              'Free account: open PDF books, analyze and play any position, set up positions, and make 3 lessons.',
+              'Free account: open any number of PDF books, analyze and play any position, set up positions, and make 3 lessons.',
             url: `${site}${SITE_PAGES.pricing.path}`,
           },
           {

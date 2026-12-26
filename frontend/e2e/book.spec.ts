@@ -220,7 +220,7 @@ test('a border can be drawn by hand and removed', async ({ page }) => {
   // Reopening the book (same PDF) keeps what was found: no new requests for page 1.
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Endgame Studies (sample)' })).toBeVisible()
-  await expect(page.getByText("It wasn't kept in your account.")).toBeVisible()
+  await expect(page.getByText("It isn't saved in your account")).toBeVisible()
   await page.getByLabel('PDF book').setInputFiles(PDF)
   await expect(p1.getByTestId('region')).toHaveCount(1)
 })

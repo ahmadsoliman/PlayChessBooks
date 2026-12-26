@@ -4,11 +4,11 @@
 // what Paddle's domain review asks for (docs/billing.md). Running your own copy with other
 // services? Change the text to match before you invite anyone.
 import type { ReactNode } from 'react'
-import { FREE_LESSONS, REFUND_DAYS } from '../lib/billing'
+import { FREE_LESSONS, REFUND_DAYS, SAVED_PDFS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '23 December 2026'
+const UPDATED = '26 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -92,8 +92,9 @@ export function PrivacyScreen() {
           </li>
           <li>
             Your library: lessons, groups, books (pages scanned, borders, bookmarks), reading
-            positions, and the PDFs you choose to keep. Stored in Supabase (Ireland, EU). Only you
-            can open them. Why: it is the service you signed up for (contract).
+            positions, and the PDFs you choose to keep (the latest {SAVED_PDFS}). Stored in Supabase
+            (Ireland, EU). Only you can open them. Why: it is the service you signed up for
+            (contract).
           </li>
           <li>
             How many pages your account had read and move explanations it asked for, so the limits
@@ -187,11 +188,13 @@ export function PrivacyScreen() {
       </Section>
       <Section title="How long we keep it">
         <p>
-          Your account and library stay until you delete them. Deleting your account deletes them at
-          once; backups expire within days. Payment and tax records are kept by Paddle for as long
-          as tax law requires. Server logs are kept for about 30 days. The hash of your email
-          address and its count of free lessons used stay after you delete your account, so the free
-          lessons can't be used again with a new account.
+          Your account and library stay until you delete them. Of the PDFs you keep, the latest{' '}
+          {SAVED_PDFS} are saved: when you upload another, the one uploaded longest ago is deleted
+          automatically. Its book and lessons stay. Deleting your account deletes them at once;
+          backups expire within days. Payment and tax records are kept by Paddle for as long as tax
+          law requires. Server logs are kept for about 30 days. The hash of your email address and
+          its count of free lessons used stay after you delete your account, so the free lessons
+          can't be used again with a new account.
         </p>
       </Section>
       <Section title="Your rights">
@@ -265,6 +268,11 @@ export function TermsScreen() {
             A free account opens PDF books, analyzes and plays any position against the engine, sets
             up positions, and makes {FREE_LESSONS} lessons. Making more lessons, Guess the move on
             them and the AI coach come with the plan.
+          </li>
+          <li>
+            Your library keeps every book you open and its lessons. Your account saves the PDF files
+            of your latest {SAVED_PDFS} books: a new upload replaces the oldest file. Keep your own
+            copy of your PDFs, so you can open an older book again.
           </li>
           <li>
             There is one plan, paid monthly or yearly. Prices on the{' '}

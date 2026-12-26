@@ -13,6 +13,7 @@ import {
   saveDeviceCopy,
   type Book,
 } from '../../lib/books'
+import { SAVED_PDFS } from '../../lib/billing'
 import { MAX_BOOK_FILE } from '../../lib/cloudRepo'
 import { openPdf, PasswordNeeded } from '../../lib/pdf'
 import { navigate } from '../../lib/router'
@@ -191,6 +192,11 @@ function PdfPicker({
           any device without choosing it again
         </span>
       </label>
+      <p data-testid="saved-pdfs-hint" className="mt-2 text-sm text-ink-soft">
+        Your account saves the PDFs of your latest {SAVED_PDFS} books. Every book and all its
+        lessons stay in your library, and you can open an older book any time by choosing its PDF
+        again.
+      </p>
       {locked && (
         <form
           className="mt-4 flex flex-wrap items-end gap-2"
@@ -354,7 +360,7 @@ export function BookScreen({ id }: { id: string | null }) {
           hint={
             keptMissing
               ? "The PDF kept in your account couldn't be loaded. Choose this book's PDF again to keep reading."
-              : "Choose this book's PDF again to keep reading. It wasn't kept in your account."
+              : "Choose this book's PDF again to keep reading. It isn't saved in your account, but its lessons are all in your library."
           }
           expect={book}
           keepAgain={keptMissing}
