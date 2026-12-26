@@ -12,6 +12,7 @@ import {
   type CoachRequest,
 } from './coach'
 import { moveNumberOf, playSan, turnOf } from './position'
+import { introText } from './intro'
 import { node, parentOf } from './tree'
 import { currentFen, useLesson, type LessonState } from '../store/lessonStore'
 
@@ -65,7 +66,7 @@ export function seenBookText(s: State): string[] {
   const parent = parentOf(s.tree, at.id)
   if (parent) out.push(blocksToText([...parent.preComment, ...parent.comment]))
   const introSeen = s.mode !== 'study' || s.revealAll || s.introShown || s.revealedMain > 0
-  if (introSeen) out.push(blocksToText(s.lesson.intro))
+  if (introSeen) out.push(blocksToText(introText(s.lesson)))
   return out.filter(Boolean)
 }
 

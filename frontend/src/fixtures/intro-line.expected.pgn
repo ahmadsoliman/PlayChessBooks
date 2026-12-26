@@ -1,0 +1,16 @@
+[Event "?"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "0-1"]
+[FEN "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 b - - 0 12"]
+[SetUp "1"]
+
+{ Black saw further: } 12... Bf3 $3
+{ The bishop shuts the queen's way back and opens the h-file for Black's own queen. }
+( { White, who had just played 12.Qe1, expected } 12... Qxh4
+{ and wanted to meet it with } 13. f4 { holding everything. } ) (
+{ Taking the knight with } 12... Nf4 { was weaker. } ) 13. Bc1 Qxh4 14. h3 Nf4
+15. Bxf3 Qxh3 { Mate can't be stopped. } 0-1

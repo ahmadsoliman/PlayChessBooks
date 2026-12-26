@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw, ImageFont
 
 from app.pipeline.layout import split_page
-from app.pipeline.marker import read_marker_glyph
+from app.pipeline.marker import read_marker_glyph, read_square_beside
 from app.pipeline.synth import render_page
 
 SAMPLE = "8/3k4/8/3b1P1K/7P/6P1/8/8"
@@ -33,3 +33,20 @@ def test_unclear_markers_are_left_to_the_text_reader() -> None:
     assert read_marker_glyph(Image.new("RGB", (80, 120), "white")) is None
     assert read_marker_glyph(_crop("25c")) is None
     assert read_marker_glyph(_crop("White to move", size=16)) is None
+
+
+def test_squares_beside_the_diagram() -> None:
+    """Some books print a square: filled when Black is to move, an outline when White is."""
+    board = (200, 20, 600, 420)
+    for fill, side in (("black", "b"), ("white", "w")):
+        for x in (150, 620):
+            img = Image.new("RGB", (800, 600), "white")
+            d = ImageDraw.Draw(img)
+            d.rectangle(board, outline="black", width=2)
+            d.rectangle((x, 380, x + 30, 410), fill=fill, outline="black", width=3)
+            assert read_square_beside(img, board) == side
+    for letter in ("O", "D", "Q", "0", "B", "W", "H"):
+        img = Image.new("RGB", (800, 600), "white")
+        font = ImageFont.load_default(size=40)
+        ImageDraw.Draw(img).text((150, 380), letter, font=font, fill="black")
+        assert read_square_beside(img, board) is None
