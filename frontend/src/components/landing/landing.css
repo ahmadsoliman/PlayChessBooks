@@ -68,6 +68,16 @@
 .marked[data-current='true'] {
   background-size: 100% 100%;
 }
+/* The page's text is light at night: played moves get a tint it reads on, and the current move
+   the full highlighter with dark text. */
+[data-theme='dark'] .marked {
+  --mark: color-mix(in srgb, var(--color-marker) 30%, transparent);
+  background-image: linear-gradient(var(--mark), var(--mark));
+}
+[data-theme='dark'] .marked[data-current='true'] {
+  --mark: var(--color-marker);
+  color: var(--color-on-marker);
+}
 
 /* The study demo's hidden author text. */
 .hidden-text {
@@ -98,7 +108,7 @@
     background-color 0.4s;
 }
 .book-demo-lesson.is-outlined {
-  outline-color: var(--primary);
+  outline-color: var(--paper-ink);
 }
 .book-demo-lesson.is-picked {
   background: color-mix(in oklab, var(--marker) 25%, transparent);

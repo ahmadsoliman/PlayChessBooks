@@ -295,7 +295,7 @@ function ProblemRail({
             <button
               onClick={() => onPick(i)}
               aria-current={i === current ? 'step' : undefined}
-              className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${i === current ? 'bg-red-600 text-white ring-red-600' : 'bg-red-50 text-red-800 ring-red-200 hover:bg-red-100'}`}
+              className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${i === current ? 'bg-red-600 text-surface ring-red-600' : 'bg-red-50 text-red-800 ring-red-200 hover:bg-red-100'}`}
             >
               {i + 1}. {note.move ?? where(tree, note.nodeId)}
             </button>
@@ -514,7 +514,7 @@ function FixCard({
                   disabled={busy}
                   onClick={() => fix(s)}
                   data-testid="review-suggestion"
-                  className="rounded-md bg-marker/30 px-2 py-0.5 font-semibold hover:bg-marker/60"
+                  className="rounded-md bg-marker/30 px-2 py-0.5 font-semibold hover:bg-marker/60 dark:hover:bg-marker/40"
                 >
                   {s}
                 </button>

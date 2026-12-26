@@ -74,14 +74,14 @@ export function GuessBar() {
           <button
             onClick={showHint}
             title="Mark the piece to move (H)"
-            className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover"
+            className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover dark:border-ink-soft/40"
           >
             Hint
           </button>
         )}
         <button
           onClick={skipGuess}
-          className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover"
+          className="rounded-full border border-line px-2.5 py-1 text-sm hover:bg-hover dark:border-ink-soft/40"
         >
           Show the move
         </button>

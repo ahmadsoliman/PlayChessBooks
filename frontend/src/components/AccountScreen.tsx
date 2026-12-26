@@ -39,7 +39,7 @@ const BUTTON =
 const PRIMARY =
   'rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60'
 const DANGER =
-  'rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60'
+  'rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-surface hover:bg-red-800 disabled:opacity-60'
 const INPUT =
   'w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-ink-faint'
 const CONFIRM = 'delete'

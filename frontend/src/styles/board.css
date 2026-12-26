@@ -32,6 +32,17 @@ cg-board square.last-move {
 cg-board square.selected {
   background-color: rgb(255 207 58 / 0.75);
 }
+/* At night the highlighter is calmer on the board too. */
+[data-theme='dark'] cg-board square.last-move {
+  background-color: color-mix(in srgb, var(--marker) 55%, transparent);
+}
+[data-theme='dark'] cg-board square.move-dest:hover,
+[data-theme='dark'] cg-board square.move-dest.hover {
+  background: color-mix(in srgb, var(--marker) 55%, transparent);
+}
+[data-theme='dark'] cg-board square.selected {
+  background-color: color-mix(in srgb, var(--marker) 80%, transparent);
+}
 cg-board square.check {
   background: radial-gradient(
     ellipse at center,
@@ -53,6 +64,10 @@ cg-board square.current-premove {
 }
 .cg-wrap coords coord {
   color: rgb(23 33 59 / 0.6) !important;
+}
+/* The night board's dark squares are darker: the labels need full ink to read on them. */
+[data-theme='dark'] .cg-wrap coords coord {
+  color: #0b1120 !important;
 }
 
 /* Keep the labels inside the board: rank numbers in the top-left of the a-file squares,
