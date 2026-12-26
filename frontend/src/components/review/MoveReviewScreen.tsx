@@ -3,11 +3,13 @@
 // The page images on one side; on the other a small board, the problem being fixed, and the
 // text as read with every move marked. A fix changes the move in the text, or the user's own
 // edit replaces a whole paragraph; the changed text is saved and the server checks every move
-// in it again (POST /reread, lib/moveReview.ts). The page image is not read again.
+// in it again (POST /reread, lib/moveReview.ts). Whose move it is can be switched the same way.
+// The page image is not read again, except once per lesson with "Read the text again".
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DrawShape } from '@lichess-org/chessground/draw'
 import type { Key } from '@lichess-org/chessground/types'
-import { ApiError, reread } from '../../lib/api'
+import { ApiError, downscale, extractAndWait, reread, startExtract } from '../../lib/api'
+import type { Side } from '../../lib/boardEdit'
 import { moveLabel } from '../../lib/display'
 import { lessonBack, lessonPath } from '../../lib/lessonPath'
 import { getLesson, saveLesson } from '../../lib/library'
@@ -21,11 +23,14 @@ import {
   problemNotes,
   replaceSpan,
   withEditedParagraph,
+  withTurn,
+  worseReading,
   type Piece,
 } from '../../lib/moveReview'
 import { playUci, turnOf } from '../../lib/position'
 import { noteTitle } from '../../lib/readingNotes'
-import { reviewImages } from '../../lib/reviewImages'
+import { onNoAccess } from '../../lib/paywall'
+import { rereadImages, reviewImages, setReread } from '../../lib/reviewImages'
 import { navigate } from '../../lib/router'
 import { indexTree, parentOf, pathTo, type TreeIndex } from '../../lib/tree'
 import { isMemoryLesson, memoryLesson } from '../../lib/unsaved'
@@ -87,6 +92,7 @@ function Review({ initial }: { initial: Lesson }) {
   const [history, setHistory] = useState<Lesson[]>([])
   const [sel, setSel] = useState<Selection>(() => firstProblem(initial))
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(false)
   const [news, setNews] = useState<{ text: string; good: boolean } | null>(null)
   const tree = useMemo(() => indexTree(lesson), [lesson])
   const parts = useMemo(() => pieces(lesson), [lesson])
@@ -100,12 +106,16 @@ function Review({ initial }: { initial: Lesson }) {
   }
 
   /** Check every move of the changed text again; the lesson as it now reads replaces this
-   *  one and is saved. `edited` = the user's own text for a paragraph, already saved. */
-  const apply = async (paragraphs: TextRun[][], edited?: Lesson) => {
+   *  one and is saved. `edited` = the user's own text for a paragraph, already saved.
+   *  `startFen` = the position with the other side to move. */
+  const apply = async (
+    paragraphs: TextRun[][],
+    { edited, startFen = lesson.startFen }: { edited?: Lesson; startFen?: string } = {},
+  ) => {
     setBusy(true)
     setNews(null)
     try {
-      const next = mergeReread(lesson, await reread(lesson.startFen, paragraphs))
+      const next = mergeReread(lesson, await reread(startFen, paragraphs))
       const gained = countMoves(next) - countMoves(lesson)
       const remaining = problemNotes(next).length
       // An edited paragraph went into the history when it was saved.
@@ -116,6 +126,7 @@ function Review({ initial }: { initial: Lesson }) {
         good: remaining < problems.length || gained > 0,
         text:
           (edited ? 'Your paragraph is saved. ' : '') +
+          (startFen !== lesson.startFen ? `${sideName(sideOf(startFen))} to move. ` : '') +
           (gained > 0
             ? `${gained} more move${gained === 1 ? '' : 's'} read. `
             : gained < 0
@@ -124,7 +135,9 @@ function Review({ initial }: { initial: Lesson }) {
           (remaining === 0 && !next.readingNotes.length
             ? 'Every move on the page is read now.'
             : remaining > problems.length
-              ? 'That made another move unreadable: check it, or undo.'
+              ? startFen !== lesson.startFen
+                ? 'The book’s moves fit less well this way: check the side, or undo.'
+                : 'That made another move unreadable: check it, or undo.'
               : remaining === problems.length && gained === 0
                 ? 'The same moves are read as before.'
                 : `${remaining} left to check.`),
@@ -158,7 +171,63 @@ function Review({ initial }: { initial: Lesson }) {
     }
     setHistory((h) => [...h, lesson])
     setLesson(edited)
-    await apply(edited.reading!.paragraphs, edited)
+    await apply(edited.reading!.paragraphs, { edited })
+  }
+
+  const setTurn = (side: Side) => {
+    const startFen = withTurn(lesson.startFen, side)
+    if (startFen) void apply(lesson.reading!.paragraphs, { startFen })
+  }
+
+  /** Read the page's images once more; the new reading replaces this one unless it is worse. */
+  const readAgain = async () => {
+    const images = rereadImages(lesson.id)
+    if (!images.length) return
+    setBusy(true)
+    setReading(true)
+    setNews(null)
+    try {
+      const [page, ...more] = await Promise.all(images.map(downscale))
+      const job = await extractAndWait(
+        () => startExtract(page, 'figurine-wb', lesson.startFen, undefined, more, lesson.id),
+        () => undefined,
+        undefined,
+        { resend: false },
+      )
+      if (job.status !== 'done' || !job.lesson)
+        throw new ApiError(job.error?.code ?? 'UNKNOWN', job.error?.message ?? 'Reading failed.')
+      setReread(lesson.id)
+      const next = mergeReread(lesson, job.lesson)
+      if (worseReading(next, lesson)) {
+        setNews({
+          good: false,
+          text: 'The new reading was no better, so the text stays as it was. Fix the moves here.',
+        })
+        return
+      }
+      const remaining = problemNotes(next).length
+      setHistory((h) => [...h, lesson])
+      setLesson(next)
+      setSel(firstProblem(next))
+      setNews({
+        good: !next.readingNotes.length || remaining < problems.length,
+        text: next.readingNotes.length
+          ? `The page was read again: ${remaining} left to check. Undo brings the first reading back.`
+          : 'The page was read again, and every move on it is read now.',
+      })
+      await keep(next)
+    } catch (e) {
+      const err = e instanceof ApiError ? e : null
+      if (err?.code === 'REREAD_USED') setReread(lesson.id)
+      if (err?.code === 'NO_ACCESS') onNoAccess(err, 'lesson')
+      setNews({
+        good: false,
+        text: err?.message ?? 'The page couldn’t be read again. Try again in a moment.',
+      })
+    } finally {
+      setBusy(false)
+      setReading(false)
+    }
   }
 
   const undo = () => {
@@ -208,6 +277,21 @@ function Review({ initial }: { initial: Lesson }) {
           </section>
 
           <section aria-label="Moves" className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <TurnSwitch startFen={lesson.startFen} busy={busy} onChange={setTurn} />
+              {(reading || rereadImages(lesson.id).length > 0) && (
+                <button
+                  className={BTN}
+                  onClick={() => void readAgain()}
+                  disabled={busy}
+                  title="The AI reads the page once more. It works once, and counts as a page."
+                  data-testid="review-reread"
+                >
+                  {reading ? 'Reading the page… up to a minute' : '⟳ Read the text again (once)'}
+                </button>
+              )}
+            </div>
+            <TurnNote lesson={lesson} busy={busy} onSwitch={setTurn} />
             {problems.length > 0 && (
               <ProblemRail
                 tree={tree}
@@ -241,6 +325,100 @@ function Review({ initial }: { initial: Lesson }) {
         </div>
       </main>
     </div>
+  )
+}
+
+const sideOf = (fen: string): Side => (turnOf(fen) === 'black' ? 'b' : 'w')
+const sideName = (side: Side) => (side === 'w' ? 'White' : 'Black')
+
+/** Whose move it is on the diagram. Switching it checks every move again. */
+function TurnSwitch({
+  startFen,
+  busy,
+  onChange,
+}: {
+  startFen: string
+  busy: boolean
+  onChange: (side: Side) => void
+}) {
+  const now = sideOf(startFen)
+  return (
+    <div className="flex items-center gap-2.5 text-sm">
+      <span className="font-semibold">To move</span>
+      <div
+        className="inline-flex rounded-full border border-line bg-surface p-0.5"
+        role="radiogroup"
+        aria-label="Who is to move"
+      >
+        {(['w', 'b'] as const).map((side) => {
+          const on = side === now
+          const legal = on || withTurn(startFen, side) !== null
+          return (
+            <label
+              key={side}
+              title={
+                legal
+                  ? undefined
+                  : `${sideName(now)} is in check, so it can’t be ${sideName(side)}’s move`
+              }
+              className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink ${on ? 'bg-primary text-on-primary' : 'text-ink-soft'} ${legal ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
+            >
+              <input
+                type="radio"
+                name="review-turn"
+                className="absolute inset-0 cursor-[inherit] appearance-none rounded-full opacity-0"
+                checked={on}
+                disabled={!legal || busy}
+                onChange={() => onChange(side)}
+              />
+              <span
+                aria-hidden="true"
+                className={`h-3 w-3 rounded-full ring-1 ring-ink/40 ${side === 'w' ? 'bg-white' : 'bg-[#1b2236]'}`}
+              />
+              {sideName(side)}
+            </label>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** What the book's own moves say about whose move it is. */
+function TurnNote({
+  lesson,
+  busy,
+  onSwitch,
+}: {
+  lesson: Lesson
+  busy: boolean
+  onSwitch: (side: Side) => void
+}) {
+  const turn = lesson.reading?.turn
+  const first = turn?.firstMove
+  if (turn?.suggested) {
+    const side = turn.suggested
+    return (
+      <div
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        data-testid="turn-suggestion"
+      >
+        <p className="min-w-[min(100%,14rem)] flex-1">
+          The book’s moves fit better with <b>{sideName(side)}</b> to move
+          {first ? `: they start with ${first}` : ''}.
+        </p>
+        <button className={BTN} disabled={busy} onClick={() => onSwitch(side)}>
+          Switch to {sideName(side)}
+        </button>
+      </div>
+    )
+  }
+  if (!turn?.switched) return null
+  return (
+    <p className="-mt-1 text-sm text-ink-soft" data-testid="turn-switched">
+      Set to {sideName(sideOf(lesson.startFen))} from the book’s moves
+      {first ? `, which start with ${first}` : ''}.
+    </p>
   )
 }
 

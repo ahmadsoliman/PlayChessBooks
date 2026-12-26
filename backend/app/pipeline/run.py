@@ -11,7 +11,7 @@ from typing import Literal, Protocol
 
 import chess
 import chess.pgn
-from PIL import Image
+from PIL import Image, ImageOps
 
 from app.annotate.resolver import add_threat_arrows, annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
@@ -23,9 +23,9 @@ from app.models.lesson import (
     ReadingNote,
     TextRun,
     TextSpan,
+    TurnCheck,
 )
 from app.notation.merge import merge_readings
-from app.notation.tokens import tokenize
 from app.notation.tree import LOOKALIKES_ON, parse_notation
 from app.pipeline.board import (
     BoardReader,
@@ -38,7 +38,8 @@ from app.pipeline.errors import PipelineError
 from app.pipeline.image import load_image
 from app.pipeline.layout import Layout
 from app.pipeline.marker import read_marker_glyph
-from app.pipeline.side import side_from_marker
+from app.pipeline.side import Side, side_from_marker
+from app.pipeline.turn import check_turn, first_bold_move
 from app.providers.prompts import READ_MARKER
 from app.providers.text_readers import PAID_READERS, TextReader
 from app.styles import BookStyle
@@ -84,16 +85,6 @@ class Analysis:
 def rotate_placement(placement: str) -> str:
     board = chess.Board(f"{placement} w - - 0 1")
     return board.transform(chess.flip_vertical).transform(chess.flip_horizontal).board_fen()
-
-
-def first_bold_move(doc: NormalizedText) -> tuple[str | None, str | None]:
-    """The first bold move as printed ("1...Ke7") and its SAN ("Ke7")."""
-    tokens = tokenize(doc)
-    for i, t in enumerate(tokens):
-        if t.kind == "SAN" and t.bold:
-            prefix = tokens[i - 1].text if i and tokens[i - 1].kind == "NUMBER" else ""
-            return prefix + t.text, t.text
-    return None, None
 
 
 MARKER_TIMEOUT_S = 20
@@ -166,6 +157,8 @@ class LessonSource:
     # Where the lesson's text goes on: crops of the next column or page, or more photos,
     # holding text only (docs/split-lessons.md). Each is read on its own, at full size.
     continuations: list[bytes] = field(default_factory=list)
+    # A second reading of the same page ("Read the text again"): see `second_look`.
+    again: bool = False
 
 
 class TextSource(Protocol):
@@ -214,6 +207,18 @@ def text_images(layout: Layout, continuations: list[Image.Image]) -> list[Image.
     return ([layout.text] if layout.text is not None else []) + continuations
 
 
+MAX_SECOND_LOOK = 3000  # px on the long side
+
+
+def second_look(img: Image.Image) -> Image.Image:
+    """The image larger and with full contrast. The readers answer the same image the same
+    way (temperature 0), so a second reading needs a somewhat different, clearer one."""
+    scale = max(1.0, min(1.4, MAX_SECOND_LOOK / max(img.size)))
+    size = (round(img.width * scale), round(img.height * scale))
+    grey = ImageOps.autocontrast(img.convert("L"), cutoff=1)
+    return grey.resize(size, Image.Resampling.LANCZOS).convert("RGB")
+
+
 def text_sources(
     source: LessonSource, readers: Readers, texts: list[Image.Image]
 ) -> list[TextSource]:
@@ -235,13 +240,16 @@ async def analyze(
     progress: Callable[[Step], None] = lambda _step: None,
 ) -> Analysis:
     """The whole reading. With `source.start_fen` (confirmed in the review step) the board is
-    not read again and the position, side to move included, is trusted."""
+    not read again and the position is trusted; the side to move is checked against the
+    book's moves (pipeline/turn.py)."""
     confirmed = checked_start_fen(source.start_fen) if source.start_fen else None
     progress("layout")
     img = await asyncio.to_thread(load_image, source.image)
     layout = await asyncio.to_thread(style.locate_regions, img)
     more = [await asyncio.to_thread(load_image, data) for data in source.continuations]
     texts = text_images(layout, more)
+    if source.again:
+        texts = [await asyncio.to_thread(second_look, t) for t in texts]
 
     if confirmed:
         placement = confirmed.split()[0]
@@ -256,6 +264,9 @@ async def analyze(
 
         def fen_of(doc: NormalizedText) -> str:
             if confirmed:
+                turn = check_turn(confirmed, doc)
+                if turn.verdict == "switch" and turn.other_fen:
+                    return turn.other_fen
                 return confirmed
             first_move, first_san = first_bold_move(doc)
             side = style.side_to_move(placement, marker, first_move, first_san)
@@ -279,6 +290,7 @@ async def analyze(
             nonlocal partial_fen
             partial_fen = fen
             lesson = build_lesson(fen, doc)
+            add_turn_check(lesson, doc, switched=confirmed is not None and fen != confirmed)
             return lesson, lesson_to_pgn(lesson)
 
         # Each source in turn until one reads cleanly; the best reading is kept. When none
@@ -296,10 +308,10 @@ async def analyze(
                     doc = await asyncio.to_thread(name_icons, raw.icon_markdown)
             except PipelineError as e:
                 # A reader that fails (down, timed out, out of credits) hands over to the next.
-                # No access (free lessons used) or signed out: every other reader answers
-                # the same, and the lesson couldn't be saved, so say so straight away.
+                # No access (free lessons used), signed out or already read again: every
+                # other reader answers the same, so say so straight away.
                 last = n == len(sources) - 1
-                if e.code in ("NO_ACCESS", "AUTH_REQUIRED"):
+                if e.code in ("NO_ACCESS", "AUTH_REQUIRED", "REREAD_USED"):
                     raise
                 if best is None and isinstance(src, ReaderSource) and last:
                     raise
@@ -393,6 +405,18 @@ def build_lesson(fen: str, doc: NormalizedText) -> Lesson:
             ],
         )
     return lesson
+
+
+def add_turn_check(lesson: Lesson, doc: NormalizedText, switched: bool = False) -> None:
+    """Note on the lesson whether the book's moves fit the side to move it was read with."""
+    if lesson.reading is None:
+        return
+    suggested: Side | None = None
+    if not switched and check_turn(lesson.start_fen, doc).verdict != "keep":
+        suggested = "w" if lesson.start_fen.split()[1] == "b" else "b"
+    lesson.reading.turn = TurnCheck(
+        first_move=first_bold_move(doc)[0], switched=switched, suggested=suggested
+    )
 
 
 def _count_moves(game: chess.pgn.GameNode) -> int:

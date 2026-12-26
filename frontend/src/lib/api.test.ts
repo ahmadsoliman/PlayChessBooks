@@ -61,6 +61,15 @@ describe('extractAndWait', () => {
     expect(start).toHaveBeenCalledTimes(2)
   })
 
+  it('does not send a re-read again: it works only once', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
+    const start = vi.fn().mockResolvedValue('j')
+    await expect(
+      extractAndWait(start, () => {}, undefined, { intervalMs: 1, resend: false }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
   it('waits while the account is busy, then starts', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok({ status: 'done' })))
     const start = vi
