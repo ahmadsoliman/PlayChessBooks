@@ -4,7 +4,7 @@
 // in the private book-files bucket; the user_id filters below are for the indexes, not safety.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Book } from './books'
-import { FREE_LESSONS } from './billing'
+import { FREE_LESSONS, SAVED_PDFS } from './billing'
 import type { Repo } from './repo'
 import { canTrack, downloadWithProgress, uploadWithProgress } from './storageTransfer'
 import type { Group, Lesson } from '../types/lesson'
@@ -106,6 +106,31 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
     data: b,
   })
   const filePath = (bookId: string) => `${userId}/${encodeURIComponent(bookId)}.pdf`
+
+  /** Before a PDF is uploaded: delete the ones uploaded longest ago, so that with the new one
+   * the account has at most SAVED_PDFS. Their books and lessons stay in the library, and
+   * opening such a book on another device asks for its PDF again. */
+  async function makeRoomFor(bookId: string) {
+    const bucket = sb.storage.from(BOOK_BUCKET)
+    const files = check(await bucket.list(userId, { limit: PAGE })) ?? []
+    const uploadedAt = (f: (typeof files)[number]) => f.updated_at ?? f.created_at ?? ''
+    const others = files
+      .filter((f) => f.name.endsWith('.pdf') && `${userId}/${f.name}` !== filePath(bookId))
+      .sort((a, b) => uploadedAt(a).localeCompare(uploadedAt(b)))
+    const old = others.slice(0, Math.max(0, others.length - (SAVED_PDFS - 1)))
+    if (!old.length) return
+    check(await bucket.remove(old.map((f) => `${userId}/${f.name}`)))
+    check(
+      await sb
+        .from('books')
+        .update({ has_file: false })
+        .eq('user_id', userId)
+        .in(
+          'id',
+          old.map((f) => decodeURIComponent(f.name.slice(0, -'.pdf'.length))),
+        ),
+    )
+  }
 
   async function all<T>(
     table: string,
@@ -249,6 +274,7 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
         if (file.size > MAX_BOOK_FILE) {
           throw new Error('This PDF is larger than 50 MB, so it can’t be kept with the book.')
         }
+        await makeRoomFor(id)
         const pdf =
           file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
         const res =
@@ -260,10 +286,10 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
             : await sb.storage
                 .from(BOOK_BUCKET)
                 .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' })
-        // The bucket's policy allows a few kept PDFs per account (private.limits).
+        // The bucket's policy counts the account's PDFs too (private.limits).
         if (res.error && /row-level security|unauthorized/i.test(res.error.message)) {
           throw new Error(
-            'Your account already keeps the most PDFs it can (10). Remove the PDF from another book first.',
+            'The PDF could not be saved in your account. The book and its lessons are in your library.',
           )
         }
         check(res)

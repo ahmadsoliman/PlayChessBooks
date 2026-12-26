@@ -7,6 +7,7 @@ import {
   CARD_NOTE,
   FREE_LESSONS,
   price,
+  SAVED_PDFS,
   TRIAL_DAYS,
   useAccess,
   useLocalPrices,
@@ -69,7 +70,7 @@ function FreeWeekButton({ offer, className }: { offer: Exclude<Offer, null>; cla
 }
 
 const FREE_LIST = [
-  'Open your PDF chess books',
+  'Open as many PDF chess books as you like',
   'Analyze any position with Stockfish',
   'Play any position against the computer',
   'Set up a position, or read one from a photo',
@@ -236,6 +237,11 @@ export function LandingScreen() {
             free. Either way you check the board first. The PDF stays on your device unless you
             choose to keep it in your account, and books with their own text skip the slow reading
             step.
+          </p>
+          <p>
+            Open as many books as you like: each one stays in your library with all its lessons. The
+            PDF files of your latest {SAVED_PDFS} are saved in your account, and an older book opens
+            again when you choose its PDF.
           </p>
           <p>
             <Link to="/book" className={QUIET}>

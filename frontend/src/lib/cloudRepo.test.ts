@@ -19,6 +19,8 @@ const KEYS: Record<string, string[]> = {
 function fakeSupabase(me: string) {
   const tables: Record<string, Row[]> = { lessons: [], groups: [], books: [], user_settings: [] }
   const files = new Map<string, Blob>()
+  const uploaded = new Map<string, string>()
+  let clock = 0
   const calls: { table: string; op: string; rows?: Row[] }[] = []
 
   function query(table: string) {
@@ -29,7 +31,11 @@ function fakeSupabase(me: string) {
     let order: { col: string; asc: boolean } | null = null
     let range: [number, number] | null = null
     let single = false
-    const mine = (r: Row) => r.user_id === me && filters.every(([k, v]) => r[k] === v)
+    let among: [string, unknown[]] | null = null
+    const mine = (r: Row) =>
+      r.user_id === me &&
+      filters.every(([k, v]) => r[k] === v) &&
+      (!among || among[1].includes(r[among[0]]))
     const run = () => {
       const t = tables[table]
       calls.push({ table, op, rows: payload })
@@ -71,6 +77,7 @@ function fakeSupabase(me: string) {
     const q = {
       select: () => q,
       eq: (k: string, v: unknown) => (filters.push([k, v]), q),
+      in: (k: string, v: unknown[]) => ((among = [k, v]), q),
       order: (col: string, o?: { ascending: boolean }) => {
         order ??= { col, asc: o?.ascending ?? true }
         return q
@@ -90,13 +97,24 @@ function fakeSupabase(me: string) {
     from: () => ({
       upload: async (path: string, blob: Blob) => {
         if (!path.startsWith(`${me}/`)) return { data: null, error: { message: 'RLS' } }
+        // The bucket's policy: at most 10 PDFs, counting the new one.
+        if (!files.has(path) && files.size >= 10)
+          return { data: null, error: { message: 'new row violates row-level security policy' } }
         files.set(path, blob)
+        uploaded.set(path, new Date(Date.UTC(2026, 0, 1, 0, 0, clock++)).toISOString())
         return { data: { path }, error: null }
       },
       download: async (path: string) =>
         files.has(path)
           ? { data: files.get(path)!, error: null }
           : { data: null, error: { message: 'not found' } },
+      list: async (folder: string) => ({
+        data: [...files.keys()]
+          .filter((p) => p.startsWith(`${folder}/`))
+          .sort()
+          .map((p) => ({ name: p.slice(folder.length + 1), updated_at: uploaded.get(p) })),
+        error: null,
+      }),
       remove: async (paths: string[]) => {
         paths.forEach((p) => files.delete(p))
         return { data: [], error: null }
@@ -113,6 +131,22 @@ const lesson = (id: string, createdAt: string, groupId: string | null = null): L
   createdAt,
   groupId,
 })
+
+const book = {
+  id: 'b1',
+  fingerprint: 'fp',
+  title: 'Manual',
+  pageCount: 3,
+  groupId: '',
+  createdAt: '2026-01-01',
+  lastPage: 1,
+  fileSize: 4,
+  keepFile: false,
+  pages: {},
+  edits: {},
+  drawn: {},
+  lessons: {},
+} satisfies Book
 
 describe('cloud library', () => {
   let fake: ReturnType<typeof fakeSupabase>
@@ -159,21 +193,6 @@ describe('cloud library', () => {
   })
 
   it('keeps a book’s PDF in the user’s own folder and drops it with the book', async () => {
-    const book = {
-      id: 'b1',
-      fingerprint: 'fp',
-      title: 'Manual',
-      pageCount: 3,
-      groupId: '',
-      createdAt: '2026-01-01',
-      lastPage: 1,
-      fileSize: 4,
-      keepFile: false,
-      pages: {},
-      edits: {},
-      drawn: {},
-      lessons: {},
-    } satisfies Book
     await repo.putBook(book)
     expect((await repo.bookByFingerprint('fp'))?.id).toBe('b1')
     await repo.setBookFile('b1', new Blob(['%PDF'], { type: 'application/pdf' }))
@@ -188,6 +207,37 @@ describe('cloud library', () => {
     await repo.deleteBook('b1')
     expect(fake.files.size).toBe(0)
     expect(await repo.getBook('b1')).toBeUndefined()
+  })
+
+  it('saves the latest 10 PDFs, and keeps every book', async () => {
+    const pdf = new Blob(['%PDF'], { type: 'application/pdf' })
+    const names = () => [...fake.files.keys()].map((p) => p.replace('user-1/', '')).sort()
+    const add = async (id: string) => {
+      await repo.putBook({ ...book, id, fingerprint: id })
+      await repo.setBookFile(id, pdf)
+    }
+    // Ids that sort against the upload order, one with a character the file name escapes.
+    const ids = ['z y', ...'xwvutsrqp']
+    for (const id of ids) await add(id)
+    expect(fake.files.size).toBe(10)
+
+    // Uploading a saved book again deletes nothing, and makes it the newest.
+    await repo.setBookFile('z y', pdf)
+    expect(fake.files.size).toBe(10)
+
+    await add('a')
+    expect(names()).toHaveLength(10)
+    expect(names()).not.toContain('x.pdf')
+    expect(names()).toContain('z%20y.pdf')
+    expect((await repo.getBook('x'))?.keepFile).toBe(false)
+    expect((await repo.getBook('z y'))?.keepFile).toBe(true)
+    expect(await repo.listBooks()).toHaveLength(11)
+
+    // Choosing the older book's PDF again saves it again; the next oldest makes room.
+    await repo.setBookFile('x', pdf)
+    expect((await repo.getBook('x'))?.keepFile).toBe(true)
+    expect((await repo.getBook('w'))?.keepFile).toBe(false)
+    expect(names()).toHaveLength(10)
   })
 
   it('refuses PDFs over the bucket limit before uploading', async () => {

@@ -3,6 +3,7 @@
 // through the same review and reading as a photo (§24.4).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PageBox } from '../../lib/api'
+import { SAVED_PDFS } from '../../lib/billing'
 import {
   deleteBook,
   keepFile,
@@ -428,7 +429,7 @@ export function BookViewer({ initial }: { initial: Book }) {
                   />
                   <span>
                     Keep this PDF in your account ({sizeMb} MB), so it opens on any device without
-                    choosing it again
+                    choosing it again. The PDFs of your latest {SAVED_PDFS} books are saved.
                   </span>
                 </label>
                 {keepError && (

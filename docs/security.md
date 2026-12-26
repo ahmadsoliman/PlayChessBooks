@@ -9,7 +9,7 @@ finding (S1 to S14).
 | What | Where |
 | --- | --- |
 | Every table and the `book-files` bucket: a user reaches only their own rows and files (RLS). `authenticated` has only select, insert, update and delete (S10). | `supabase/migrations/` |
-| Per-account quotas: 5000 lessons, 500 books, 1000 groups, 10000 settings, 100 MB of library data, 10 kept PDFs, 16 KB per setting (S7). | `private.limits`, triggers in `20261213104535_limits_and_account_deletion.sql` |
+| Per-account quotas: 5000 lessons, 10000 books, 1000 groups, 10000 settings, 100 MB of library data, 10 kept PDFs, 16 KB per setting (S7). | `private.limits`, triggers in `20261213104535_limits_and_account_deletion.sql`, books raised in `20261226150000_more_books.sql` |
 | Paid reads (LlamaParse, Gemini) counted in the database per account and per reader per UTC day, so restarts and deploys don't reset them (S2). Fails closed: if the count can't be checked, no paid read runs. | `public.take_paid_read`, `backend/app/providers/budget.py` |
 | AI coach questions counted in the database per account and for the whole app per UTC day (`coach_per_user_per_day`, `coach_per_day`), plus 6 a minute per account; fails closed. Every move in an answer is checked with python-chess (docs/ai-coach.md). | `public.take_coach_call`, `backend/app/coach/` |
 | The W/B marker is never sent to a paid reader (S5). | `backend/app/pipeline/run.py` `_read_marker` |

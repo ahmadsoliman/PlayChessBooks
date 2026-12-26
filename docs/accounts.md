@@ -12,7 +12,7 @@ place, and opens once the user is in.
 | Groups | `public.groups` | its owner |
 | PDF books: pages scanned, borders, bookmarks, last page | `public.books` | its owner |
 | Reading positions ("continue where you left off") | `public.user_settings` | its owner |
-| PDFs the user chose to keep | Storage bucket `book-files` (private), `<user id>/<book id>.pdf`, PDF only, 50 MB max | its owner |
+| PDFs the user chose to keep, the latest 10 uploaded | Storage bucket `book-files` (private), `<user id>/<book id>.pdf`, PDF only, 50 MB max | its owner |
 | Photos and pages sent to be read | backend memory / tmpfs, deleted after reading | nobody |
 | Theme choice | browser `localStorage` | - |
 
@@ -82,6 +82,13 @@ In the project's dashboard (Authentication):
 5. **Attack Protection:** a CAPTCHA (Cloudflare Turnstile; the app sends its token when
    `VITE_TURNSTILE_SITE_KEY` is set) and *Leaked password protection* (paid plans). Steps in
    [security.md](security.md).
+
+The library keeps every book and its lessons; only the PDF files are limited. Before an upload
+the app deletes the account's PDFs uploaded longest ago, so at most 10 (`SAVED_PDFS` in
+`frontend/src/lib/billing.ts`) are saved, and sets their books' `has_file` to false. Such a book
+still opens on a device that has its own copy; elsewhere it asks for the PDF again.
+`book_files_per_user` enforces the same number in the database: raise it before raising
+`SAVED_PDFS`.
 
 Limits per account, the paid-read counts and account deletion are in
 [security.md](security.md).

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { SAVED_PDFS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
@@ -27,6 +28,11 @@ export function AboutScreen() {
             <li>
               You need an account to use the app. Your lessons, books, bookmarks and the PDFs you
               choose to keep are saved in your account, and only you can open them.
+            </li>
+            <li>
+              Every book you open stays in your library with its lessons. The PDF files of your
+              latest {SAVED_PDFS} books are saved: when you add another, the file uploaded longest
+              ago is deleted from your account. Choose the PDF again to open that book.
             </li>
             <li>
               Photos and pages are sent to the server to be read and are deleted right after,

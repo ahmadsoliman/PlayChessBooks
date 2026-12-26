@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Any number of books in the library:** the limit of 10 now counts only the PDF files saved in
+  the account. Uploading another book deletes the file uploaded longest ago instead of failing;
+  its book and lessons stay in the library, and choosing the PDF again opens it. The upload page,
+  landing, pricing, About, privacy and terms say so. Migration `20261226150000_more_books.sql`
+  raises the safety limit on books per account from 500 to 10,000.
 - **Whose move it is, from the book's moves:** after the text is read, the side to move is checked
   against the book's main line, read from both sides ("12...Bf3" is Black's move). When the book
   is clear the side is set from it, whatever was chosen on the board screen. **Check the moves**

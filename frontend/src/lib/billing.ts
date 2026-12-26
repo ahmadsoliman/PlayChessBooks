@@ -23,6 +23,10 @@ export const TRIAL_DAYS = 7
 /** Lessons a new account can make without the plan. Keep in step with
  * private.limits('free_lessons_per_account') (supabase/migrations). */
 export const FREE_LESSONS = 3
+/** PDFs saved in an account: those of its latest books. Older ones make room by themselves
+ * (lib/cloudRepo.ts); their books and lessons stay. Not above
+ * private.limits('book_files_per_user') (supabase/migrations). */
+export const SAVED_PDFS = 10
 /** Under every "Start your free week" button, so the card form is no surprise. */
 export const CARD_NOTE = `Card required. Cancel before day ${TRIAL_DAYS} and pay nothing.`
 /** Days to ask for a full refund after a payment (/refunds; Paddle allows 14 to 90). */
@@ -30,7 +34,8 @@ export const REFUND_DAYS = 14
 
 /** Free with an account, no card. Keep in step with private.limits (supabase/migrations). */
 export const FREE_FEATURES: string[] = [
-  'Open your PDF chess books and keep up to 10 in your account',
+  'Open as many PDF chess books as you like: your library keeps every book and its lessons',
+  `The PDF files of your latest ${SAVED_PDFS} books saved in your account, to open on any device`,
   'Analyze any position with the engine, or play it out against the computer',
   'Set up any position on a board',
   `Turn ${FREE_LESSONS} book pages into lessons, with Study mode, to see how it works`,
