@@ -19,10 +19,10 @@ import { useAuth } from '../lib/auth'
 import { annotationShapes } from '../lib/brushes'
 import { resultShapes } from '../lib/resultMarks'
 import { moveNag } from '../lib/nag'
-import { isPositionOnly } from '../lib/positionOnly'
+import { isLoadedPgn, isPositionOnly } from '../lib/positionOnly'
 import { lessonBack } from '../lib/lessonPath'
 import { isMemoryLesson } from '../lib/unsaved'
-import { node } from '../lib/tree'
+import { endOfLine, node } from '../lib/tree'
 import { currentFen, introHidden, useLesson, type Mode } from '../store/lessonStore'
 import { useEngine } from '../store/engineStore'
 import { useEngineDefault } from '../hooks/useEngineDefault'
@@ -200,9 +200,10 @@ export function LessonScreen() {
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">Book</span>
             </Link>
-          ) : positionOnly && isMemoryLesson(lesson.id) ? (
+          ) : (positionOnly && isMemoryLesson(lesson.id)) || isLoadedPgn(lesson) ? (
             <Link
-              to={`/board?fen=${encodeURIComponent(lesson.startFen)}`}
+              // A loaded PGN goes back to its last position, where the editor finds its moves.
+              to={`/board?fen=${encodeURIComponent(endOfLine(s.bookTree!, lesson.root.id).fenAfter)}`}
               aria-label="Back to set up"
               className={BACK}
             >

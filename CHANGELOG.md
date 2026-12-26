@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Load a PGN:** **Set up a position** takes a PGN as well as a FEN: paste it, choose a `.pgn`
+  file or drop one. The board shows the position after the last move, and **Analyse in Explore**
+  opens there with all the game's moves, variations, comments and symbols. **Play vs computer**
+  starts from that position. A move that can't be played ends its line and the moves before it are
+  kept; from a file with several games the first is loaded.
 - **The introduction before the first move:** side lines printed between the diagram and the
   first move show there, with their text, in Study and Explore, instead of under the first
   move. Lessons already in the library show it too when their page text was kept.
