@@ -4,7 +4,7 @@ import type { MoveNode } from '../types/lesson'
 /** A run of main-line moves printed on one bold line, then its commentary. */
 export interface MainBlock {
   moves: MoveNode[]
-  /** Alternatives to the last move of the block (its siblings). */
+  /** Alternatives to the last move of the block (its siblings), without the introduction's side lines. */
   alternatives: MoveNode[]
 }
 
@@ -21,7 +21,10 @@ export function mainBlocks(
       moves = []
     }
     moves.push(n)
-    const alternatives = parents.get(n.id)!.children.slice(1)
+    const alternatives = parents
+      .get(n.id)!
+      .children.slice(1)
+      .filter((a) => !a.beforeMain)
     if (n.comment.length || alternatives.length) {
       blocks.push({ moves, alternatives })
       moves = []

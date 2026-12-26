@@ -33,6 +33,7 @@ from app.providers.text_readers import (
     LlamaParseReader,
     LocalOcrReader,
     TextReader,
+    read_page,
 )
 from app.settings import get_settings
 from app.text.normalized import NormalizedText, normalize_text, parse_markdown
@@ -92,7 +93,11 @@ def make_reader(kind: str) -> TextReader:
             raise SystemExit("GEMINI_API_KEY is not set")
         level = None if s.gemini_thinking_level == "none" else s.gemini_thinking_level
         return GeminiReader(
-            s.gemini_api_key.get_secret_value(), s.gemini_model, DailyCap(10_000), level
+            s.gemini_api_key.get_secret_value(),
+            s.gemini_model,
+            DailyCap(10_000),
+            level,
+            structured=s.gemini_structured,
         )
     if kind == "llamaparse":
         if s.llama_cloud_api_key is None:
@@ -138,7 +143,7 @@ async def run(directory: Path, kind: str, save: Path | None = None) -> None:
     for png in sorted(directory.glob("*.png")):
         truth = png.with_suffix(".md").read_text(encoding="utf-8")
         start = time.perf_counter()
-        got = await reader.read_markdown(text_crop(Image.open(png)))
+        got = (await read_page(reader, text_crop(Image.open(png)))).markdown
         seconds = time.perf_counter() - start
         if save is not None:
             (save / png.with_suffix(".md").name).write_text(got, encoding="utf-8")

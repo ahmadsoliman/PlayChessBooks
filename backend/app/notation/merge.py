@@ -54,12 +54,15 @@ class Score:
         return self.notes < other.notes or (self.notes == other.notes and self.moves > other.moves)
 
 
+UNREADABLE = Score(True, 0, 1_000, 0, 0)
+
+
 def score(fen: str, doc: NormalizedText) -> Score:
     try:
         result = parse_notation(fen, doc, strict=False)
     except Exception:  # noqa: BLE001 - a candidate that crashes the parser is just worse
         log.debug("merge candidate failed to parse", exc_info=True)
-        return Score(True, 0, 1_000, 0, 0)
+        return UNREADABLE
     no_main = any(n.kind == "noMainLine" for n in result.notes)
     first = min((n.at if n.at is not None else 0 for n in result.notes), default=math.inf)
     main = sum(1 for _ in result.game.mainline_moves())

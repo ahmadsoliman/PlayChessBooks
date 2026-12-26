@@ -2,6 +2,7 @@
 // Pure helpers for navigating a lesson's move tree. No React, fully unit-tested.
 import type { Lesson, MoveNode } from '../types/lesson'
 import { isUserNode } from './exploreTree'
+import { introLines } from './intro'
 
 export interface TreeIndex {
   root: MoveNode
@@ -108,19 +109,26 @@ export function anchorIndex(t: TreeIndex, id: string): number {
   if (own !== undefined) return own
   const outer = variationStarts(t, id)[0]
   const split = parentOf(t, outer.id)!
+  // A side line of the introduction comes before the first move, so it doesn't reveal it.
+  if (outer.beforeMain) return t.mainIndex.get(split.id)!
   return t.mainIndex.get(split.children[0].id)!
 }
 
-/** Every node in book order: a move, then the alternatives to it, then the next move. */
+/** Every node in book order: the introduction's side lines, then a move, then the alternatives to it, then the next move. */
 export function bookOrder(t: TreeIndex): MoveNode[] {
   const out: MoveNode[] = []
   const visitLine = (start: MoveNode) => {
     for (let n: MoveNode | undefined = start; n; n = n.children[0]) {
       out.push(n)
       const p: MoveNode = parentOf(t, n.id)!
-      if (p.children[0] === n) p.children.slice(1).forEach(visitLine)
+      if (p.children[0] === n)
+        p.children
+          .slice(1)
+          .filter((alt) => !alt.beforeMain)
+          .forEach(visitLine)
     }
   }
+  introLines(t.root).forEach(visitLine)
   if (t.root.children[0]) visitLine(t.root.children[0])
   return out
 }

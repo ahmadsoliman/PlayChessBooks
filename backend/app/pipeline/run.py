@@ -17,6 +17,7 @@ from app.annotate.resolver import add_threat_arrows, annotate_lesson
 from app.lesson.pgn import game_to_lesson, lesson_to_pgn
 from app.metrics import METRICS
 from app.models.lesson import (
+    BookMove,
     Lesson,
     MoveSpan,
     PageReading,
@@ -25,7 +26,9 @@ from app.models.lesson import (
     TextSpan,
     TurnCheck,
 )
-from app.notation.merge import merge_readings
+from app.notation.bold import score_bold, settle_main_line
+from app.notation.last_move import claimed_san
+from app.notation.merge import UNREADABLE, Score, merge_readings
 from app.notation.tree import LOOKALIKES_ON, parse_notation
 from app.pipeline.board import (
     BoardReader,
@@ -37,11 +40,11 @@ from app.pipeline.board import (
 from app.pipeline.errors import PipelineError
 from app.pipeline.image import load_image
 from app.pipeline.layout import Layout
-from app.pipeline.marker import read_marker_glyph
+from app.pipeline.marker import read_marker_glyph, read_square_beside
 from app.pipeline.side import Side, side_from_marker
 from app.pipeline.turn import check_turn, first_bold_move
 from app.providers.prompts import READ_MARKER
-from app.providers.text_readers import PAID_READERS, TextReader
+from app.providers.text_readers import PAID_READERS, TextReader, read_page
 from app.styles import BookStyle
 from app.text.figurines import has_groups, resolve_icons, without_groups
 from app.text.normalized import NormalizedText, parse_markdown
@@ -90,7 +93,11 @@ def rotate_placement(placement: str) -> str:
 MARKER_TIMEOUT_S = 20
 
 
-async def _read_marker(readers: Readers, layout: Layout) -> str | None:
+async def _read_marker(readers: Readers, layout: Layout, img: Image.Image) -> str | None:
+    square = await asyncio.to_thread(read_square_beside, img, layout.board_box)
+    if square is not None:
+        METRICS.count("pcb_marker_total", via="shape")
+        return "W" if square == "w" else "B"
     if layout.side_marker is None:
         return None
     # A lone W or B is read from its shape, so this rarely waits for the OCR server.
@@ -132,7 +139,7 @@ async def read_board(data: bytes, readers: Readers, style: BookStyle) -> BoardRe
     img = await asyncio.to_thread(load_image, data)
     layout = await asyncio.to_thread(style.locate_regions, img)
     placement, low, flipped = await _read_placement(readers, layout)
-    marker = await _read_marker(readers, layout)
+    marker = await _read_marker(readers, layout, img)
     side = side_from_marker(marker)
     w, h = img.size
     x0, y0, x1, y1 = layout.board_box
@@ -184,10 +191,13 @@ class ReaderSource:
             return NormalizedText()
         # One after the other: a local reader takes one page at a time anyway, and a part
         # that fails stops the reading before the next costs a paid call.
-        parts = [await self.reader.read_markdown(t) for t in texts]
-        md = join_parts(parts)
+        parts = [await read_page(self.reader, t) for t in texts]
+        md = join_parts([p.markdown for p in parts])
         if not has_groups(md):
-            return parse_markdown(md)
+            doc = parse_markdown(md)
+            doc.main_line = [move for p in parts for move in p.main_line]
+            doc.last_move = claimed_san(parts[0].last_move_played)
+            return doc
         doc = parse_markdown(without_groups(md))
         doc.icon_markdown = md
         return doc
@@ -260,7 +270,7 @@ async def analyze(
     partial_fen = confirmed or f"{placement} w - - 0 1"
     try:
         progress("text")
-        marker = None if confirmed else await _read_marker(readers, layout)
+        marker = None if confirmed else await _read_marker(readers, layout, img)
 
         def fen_of(doc: NormalizedText) -> str:
             if confirmed:
@@ -285,8 +295,22 @@ async def analyze(
 
             return resolve_icons(md, lambda m: style.normalize(parse_markdown(m)), score)
 
+        def settle(raw: NormalizedText) -> NormalizedText:
+            """The page with its main line in bold, whatever the reader made of the bold."""
+
+            def score(doc: NormalizedText) -> Score:
+                try:
+                    return score_bold(fen_of(doc), doc)
+                except PipelineError:  # whose move it is can't be told from this bold
+                    return UNREADABLE
+
+            return settle_main_line(raw, style.normalize, score)
+
+        last_move: str | None = None  # claimed by a reader; checked in the tree builder
+
         def build(doc: NormalizedText) -> tuple[Lesson, str]:
             fen = fen_of(doc)
+            doc.last_move = last_move
             nonlocal partial_fen
             partial_fen = fen
             lesson = build_lesson(fen, doc)
@@ -303,7 +327,8 @@ async def analyze(
             progress("text")
             try:
                 raw = await src.read(texts)
-                doc = style.normalize(raw)
+                last_move = raw.last_move or last_move
+                doc = await asyncio.to_thread(settle, raw)
                 if raw.icon_markdown:
                     doc = await asyncio.to_thread(name_icons, raw.icon_markdown)
             except PipelineError as e:
@@ -393,6 +418,18 @@ def build_lesson(fen: str, doc: NormalizedText) -> Lesson:
                 message="No text was found next to the diagram.",
             )
         ]
+    if parsed.last_move is not None:
+        last = parsed.last_move
+        lesson.last_move = BookMove(
+            number=last.number,
+            side="b" if last.black else "w",
+            san=last.san,
+            from_=None if last.from_square is None else chess.square_name(last.from_square),
+            to=chess.square_name(last.to_square),
+        )
+    before_main = {node_ids[key] for key in parsed.before_main}
+    for child in lesson.root.children:
+        child.before_main = child.id in before_main
     lesson = annotate_lesson(lesson)
     add_threat_arrows(lesson, [(node_ids[id(t.node)], t.move) for t in parsed.threats])
     if doc.paragraphs:

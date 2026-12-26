@@ -2,9 +2,10 @@
 import { previewProps } from '../../lib/movePreview'
 import { useMemo } from 'react'
 import { moveNag } from '../../lib/nag'
-import { anchorIndex, keyMoments } from '../../lib/tree'
+import { anchorIndex, keyMoments, variationStarts } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import { moveLabel } from '../../lib/display'
+import type { MoveNode } from '../../types/lesson'
 
 /** Jump list of !!, !, ?, ?? moves the user has already reached (PRD §10.3). */
 export function KeyMoments() {
@@ -13,7 +14,12 @@ export function KeyMoments() {
   const revealAll = useLesson((s) => s.revealAll)
   const goTo = useLesson((s) => s.goTo)
   const all = useMemo(() => keyMoments(tree), [tree])
-  const shown = all.filter((n) => revealAll || anchorIndex(tree, n.id) <= revealedMain)
+  const introShown = useLesson((s) => s.introShown)
+  // The introduction's side lines wait, like its text, until it is read.
+  const reached = (n: MoveNode) =>
+    anchorIndex(tree, n.id) <= revealedMain &&
+    (introShown || revealedMain > 0 || !variationStarts(tree, n.id)[0]?.beforeMain)
+  const shown = all.filter((n) => revealAll || reached(n))
   if (!shown.length) return null
   return (
     <div className="sticky top-0 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-surface shadow-[0_6px_8px_-8px_rgb(0_0_0/0.3)] px-4 py-2 text-xs">

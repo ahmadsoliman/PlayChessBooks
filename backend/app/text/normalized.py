@@ -26,6 +26,12 @@ class NormalizedText:
     # The reader's markdown with a placeholder per group of piece icons it dropped
     # (text/figurines.py); `paragraphs` has X for each. None when there are none.
     icon_markdown: str | None = None
+    # What an AI reader says about the text besides copying it (providers/prompts.py): the
+    # game's moves ("19.Rf6"), and the move played just before the diagram. Claims, not facts:
+    # they only count where the page prints them and the board agrees (notation/bold.py,
+    # notation/last_move.py).
+    main_line: list[str] = field(default_factory=list)
+    last_move: str | None = None
 
     def plain(self) -> str:
         return "\n\n".join("".join(r.text for r in p) for p in self.paragraphs)

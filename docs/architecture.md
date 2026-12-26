@@ -371,6 +371,8 @@ When reading the board (`/board`), the side comes from the marker only:
    blobs, ignores specks and anything touching the edge (like the diagram frame), and
    counts holes: a **B** has two enclosed holes, a **W** has none and is wide. This is fast
    and doesn't wait for the OCR server.
+   Before that, `read_square_beside` looks for the small square some books print next to
+   the diagram, level with any rank: an outline means White to move, a filled one Black.
 2. If the shape is unclear, the text reader transcribes the marker (`READ_MARKER` prompt,
    20 s timeout). `side_from_marker` accepts "W", "B", "White to move", "Black to play" and
    similar.
@@ -418,7 +420,12 @@ to be corrected.
   queues pages and times them out (`OCR_TIMEOUT_S`, default 150 s).
 - `LlamaParseReader`: uploads the image to LlamaParse's v2 API with our prompt as the
   agentic instruction, then polls with backoff up to 5 s between polls.
-- `GeminiReader`: Gemini Flash-Lite through the google-genai SDK.
+- `GeminiReader`: Gemini through the google-genai SDK. For a page it answers in JSON with a
+  schema (`PageReadout`, prompt `READ_PAGE`): the transcription, the game's moves with their
+  numbers (`main_line`), and the move played just before the diagram (`last_move_played`).
+  Those two are claims, never used on trust: a claimed move must be printed on the page, can
+  only change what is bold, and must play on the board (§9, §10.2). Broken JSON falls back to
+  the plain transcription. `GEMINI_STRUCTURED=false` asks for the transcription only.
 - `DailyCap` / `CappedReader`: daily limits on paid calls, for the whole instance and per
   account.
 
@@ -480,6 +487,15 @@ calls `infer_main_line` in [notation/main_line.py](../backend/app/notation/main_
    number after it continues the run: in "1 Kg6 Kh8 2 h6 (or 2 Bd5) 2...Kg8", the moves 1
    Kg6, 1...Kh8, 2 h6 and 2...Kg8 are bold.
 
+**When some of the bold is wrong.** A missed bold on the first move, or bold on a move in the
+introduction, breaks the whole game. `settle_main_line` in
+[notation/bold.py](../backend/app/notation/bold.py) checks the bold as read. When its moves
+don't all play, it also tries the main line Gemini named and the one the paragraphs give, and
+keeps the version that plays best. It only moves bold between printed moves; it adds no text.
+
+**Commas** between moves ("1.e4,d5 2.Nf3") count as spaces (`is_gap` in
+[notation/tokens.py](../backend/app/notation/tokens.py)); a comma in a sentence stays text.
+
 ## 10. From text to a move tree
 
 ### 10.1 Tokens
@@ -521,6 +537,13 @@ game. The rules are listed at the top of the file:
    later (§13).
 7. **NAGs after a SAN belong to that move.**
 8. **Every move is checked with python-chess.**
+9. **A side line printed before the main line belongs to the introduction**
+   (`_read_intro_lines`): it starts at the diagram and is marked `beforeMain`, so the app shows
+   it before the first move. Text after it, or a sentence ending in a colon, leads into the
+   first move.
+10. **The move played before the diagram** ("White, who had just played 12.Qe1") is not in the
+    tree. `find_last_move` in [notation/last_move.py](../backend/app/notation/last_move.py)
+    makes it `Lesson.lastMove` when that piece stands on that square and could have got there.
 
 ### 10.3 Anchoring a variation: `_anchor`
 
