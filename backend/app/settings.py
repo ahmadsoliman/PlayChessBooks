@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.1-flash-lite"
     # Thinking tokens are billed as output. "none" leaves it to the model's default.
     gemini_thinking_level: Literal["minimal", "low", "medium", "high", "none"] = "minimal"
+    # Ask Gemini for JSON: the page text plus the game's moves and the move before the diagram
+    # (prompts.READ_PAGE), used only where they check out. false: the page text alone.
+    gemini_structured: bool = True
     # LlamaParse (LlamaIndex Cloud) as the text reader: TEXT_READER=llamaparse. The key goes in
     # LLAMA_CLOUD_API_KEY (a secret, never committed). EU accounts use
     # https://api.cloud.eu.llamaindex.ai. Tiers cost 1 (fast), 3 (cost_effective), 10 (agentic)

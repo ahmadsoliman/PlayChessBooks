@@ -51,6 +51,27 @@ class Token:
     span: tuple[int, int, int, int] | None = None
 
 
+def is_gap(tokens: list[Token], j: int) -> bool:
+    """Whether the TEXT token at `j` only separates moves: spaces, or a comma between two
+    moves ("1.e4,d5 2.Nf3"), which some books and readers print instead of a space."""
+    t = tokens[j]
+    if t.kind != "TEXT":
+        return False
+    text = t.text.strip()
+    if text != ",":
+        return not text
+    if j == 0 or j + 1 >= len(tokens) or tokens[j - 1].kind not in ("SAN", "NAG"):
+        return False
+    if tokens[j + 1].kind == "NUMBER":
+        return True
+    if tokens[j + 1].kind != "SAN":
+        return False
+    # "after 1.e4, e5 is weak": a square in a sentence, not Black's reply.
+    after = tokens[j + 2] if j + 2 < len(tokens) else None
+    prose = after is not None and after.kind == "TEXT" and re.match(r"\s+[a-z]", after.text)
+    return t.text == "," or not (prose and re.fullmatch(r"[a-h][1-8]", tokens[j + 1].text))
+
+
 def _merge_text(tokens: list[Token], text: str, bold: bool) -> None:
     if not text:
         return

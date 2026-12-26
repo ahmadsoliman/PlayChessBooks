@@ -50,7 +50,7 @@ from app.pipeline.board import BoardModelReader, BoardResult
 from app.pipeline.errors import PipelineError
 from app.pipeline.run import LessonSource, Readers, analyze
 from app.providers.prompts import TRANSCRIBE_PAGE
-from app.providers.text_readers import TextReader
+from app.providers.text_readers import PageReadout, TextReader, read_page
 from app.settings import get_settings
 from app.styles import STYLES
 
@@ -108,6 +108,16 @@ class SavingReader:
             md = await self.inner.read_markdown(image, prompt)
         (self.folder / f"{stem}.md").write_text(md, encoding="utf-8")
         return md
+
+    async def read_page(self, image: Image.Image) -> PageReadout:
+        if getattr(self.inner, "read_page", None) is None:
+            return PageReadout(markdown=await self.read_markdown(image))
+        self.count += 1
+        stem = f"{self.page}.{self.name}.{self.count}"
+        readout = await read_page(self.inner, image)
+        (self.folder / f"{stem}.json").write_text(readout.model_dump_json(indent=1), "utf-8")
+        (self.folder / f"{stem}.md").write_text(readout.markdown, encoding="utf-8")
+        return readout
 
 
 class JsonReader:

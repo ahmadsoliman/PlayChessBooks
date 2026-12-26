@@ -15,10 +15,11 @@ from typing import TYPE_CHECKING, Protocol
 
 import httpx
 from PIL import Image
+from pydantic import BaseModel, ValidationError
 
 from app.pipeline.errors import PipelineError
 from app.providers.budget import PaidBudget
-from app.providers.prompts import TRANSCRIBE_PAGE
+from app.providers.prompts import READ_PAGE, TRANSCRIBE_PAGE
 from app.settings import Settings
 from app.text.normalized import NormalizedText, parse_markdown
 
@@ -32,6 +33,25 @@ class TextReader(Protocol):
     name: str
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str: ...
+
+
+class PageReadout(BaseModel):
+    """A page as an AI reader answers it: the text, and what it understood of it. This is
+    Gemini's response schema, so the order matters: the text first, then the claims about
+    it. The claims are checked before use (see `NormalizedText.main_line`)."""
+
+    markdown: str
+    main_line: list[str] = []
+    last_move_played: str | None = None
+
+
+async def read_page(reader: TextReader, image: Image.Image) -> PageReadout:
+    """The page with the reader's claims about it, from a reader that makes any."""
+    read = getattr(reader, "read_page", None)
+    if read is None:
+        return PageReadout(markdown=await reader.read_markdown(image))
+    readout: PageReadout = await read(image)
+    return readout
 
 
 async def read_text(reader: TextReader, image: Image.Image) -> NormalizedText:
@@ -176,12 +196,19 @@ class CappedReader:
         self.new_page = new_page
         self.name = inner.name
 
-    async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
+    async def _take(self) -> None:
         if not await self.budget.take(self.name, new_page=self.new_page):
             raise limit_reached(
                 self.name, "budget", "You've reached your limit for reading pages for now."
             )
+
+    async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
+        await self._take()
         return await self.inner.read_markdown(image, prompt)
+
+    async def read_page(self, image: Image.Image) -> PageReadout:
+        await self._take()
+        return await read_page(self.inner, image)
 
 
 class GeminiReader:
@@ -190,7 +217,12 @@ class GeminiReader:
     name = "gemini"
 
     def __init__(
-        self, api_key: str, model: str, cap: DailyCap, thinking_level: str | None = "minimal"
+        self,
+        api_key: str,
+        model: str,
+        cap: DailyCap,
+        thinking_level: str | None = "minimal",
+        structured: bool = True,
     ) -> None:
         from google import genai
 
@@ -199,6 +231,7 @@ class GeminiReader:
         self.cap = cap
         # Copying text needs little reasoning, and thinking tokens are billed as output.
         self.thinking_level = thinking_level
+        self.structured = structured  # ask for JSON with the main line (READ_PAGE)
 
     def _thinking(self) -> "types.ThinkingConfig | None":
         from google.genai import types
@@ -215,6 +248,25 @@ class GeminiReader:
         return types.ThinkingConfig(thinking_level=types.ThinkingLevel(self.thinking_level.upper()))
 
     async def read_markdown(self, image: Image.Image, prompt: str = TRANSCRIBE_PAGE) -> str:
+        return await self._ask(image, prompt)
+
+    async def read_page(self, image: Image.Image) -> PageReadout:
+        if not self.structured:
+            return PageReadout(markdown=await self._ask(image, TRANSCRIBE_PAGE))
+        answer = await self._ask(image, READ_PAGE, PageReadout)
+        try:
+            readout = PageReadout.model_validate_json(answer)
+        except ValidationError:
+            # Cut off or not JSON. The plain transcription is what matters: ask for that.
+            log.warning("Gemini's page JSON could not be parsed (%d characters)", len(answer))
+            return PageReadout(markdown=await self._ask(image, TRANSCRIBE_PAGE))
+        if not readout.markdown.strip():
+            raise PipelineError("TEXT_UNREADABLE", "Gemini returned no text.")
+        return readout
+
+    async def _ask(
+        self, image: Image.Image, prompt: str, schema: type[BaseModel] | None = None
+    ) -> str:
         from google.genai import types
 
         if not self.cap.take():
@@ -232,6 +284,8 @@ class GeminiReader:
                 config=types.GenerateContentConfig(
                     temperature=0,
                     thinking_config=self._thinking(),
+                    response_mime_type="application/json" if schema else None,
+                    response_schema=schema,
                 ),
             )
         except Exception as e:  # noqa: BLE001 - the SDK raises many error types
@@ -411,6 +465,7 @@ def build_readers(settings: Settings) -> tuple[TextReader, TextReader | None]:
             settings.gemini_model,
             _cap,
             None if settings.gemini_thinking_level == "none" else settings.gemini_thinking_level,
+            structured=settings.gemini_structured,
         )
         gemini = _gemini
     if settings.text_reader == "llamaparse":

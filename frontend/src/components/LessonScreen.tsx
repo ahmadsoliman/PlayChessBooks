@@ -86,6 +86,9 @@ export function LessonScreen() {
     : s.temp?.moves.length
       ? s.temp.moves[s.temp.moves.length - 1].uci
       : cur.uci || undefined
+  // At the start, the board marks the move that led to the diagram, when the book names it.
+  const before = !playing && !s.temp && cur.id === tree.root.id ? lesson.lastMove : null
+  const boardLastMove = before ? (before.from ?? before.to) + before.to : lastMove
   const movableColor = playing
     ? game && !game.result && !thinking && viewPly === null && turnOf(fen) === game.userColor
       ? game.userColor
@@ -328,7 +331,7 @@ export function LessonScreen() {
                 <Board
                   fen={fen}
                   orientation={s.orientation}
-                  lastMove={lastMove}
+                  lastMove={boardLastMove}
                   movableColor={movableColor}
                   shapes={shapes}
                   onMove={

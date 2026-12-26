@@ -3,7 +3,7 @@ import { previewProps } from '../../lib/movePreview'
 // Renders the author's text and moves in book order (PRD §10.1).
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { playSan } from '../../lib/position'
-import { DEPTH_BORDER, DEPTH_TEXT, moveLabel } from '../../lib/display'
+import { DEPTH_BORDER, DEPTH_TEXT, lastMoveLabel, moveLabel } from '../../lib/display'
 import { evalNags, moveNag } from '../../lib/nag'
 import { isUserNode } from '../../lib/exploreTree'
 import { noteNodeIds } from '../../lib/readingNotes'
@@ -154,6 +154,17 @@ function refPlayed(fen: string, san: string, side: 'w' | 'b') {
   return playSan(parts.join(' '), san)
 }
 
+/** The move played just before the start position, when the book names it. */
+export function LastMoveLine() {
+  const last = useLesson((s) => s.lesson?.lastMove)
+  if (!last) return null
+  return (
+    <p className="my-2 font-sans text-sm text-ink-soft" data-testid="last-move">
+      Last move played: <strong>{lastMoveLabel(last)}</strong>
+    </p>
+  )
+}
+
 /**
  * A variation as inline text: pre-comment, moves with their comments, and nested
  * alternatives in parentheses, like a book paragraph.
@@ -203,16 +214,17 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
       needNumber = true
     }
     const parent = parentOf(tree, cur.id)
+    const alternatives = parent?.children.slice(1).filter((a) => !a.beforeMain) ?? []
     // The whole tree (depth -1) shows the alternatives to its first move right after it.
     if (
       (cur !== start || depth === -1) &&
       parent &&
       parent.children[0] === cur &&
-      parent.children.length > 1
+      alternatives.length > 0
     ) {
       flush(cur.id)
       const d = (depth + 1) % DEPTH_TEXT.length
-      for (const alt of parent.children.slice(1)) {
+      for (const alt of alternatives) {
         rows.push(
           <div
             key={`${alt.id}-alt`}

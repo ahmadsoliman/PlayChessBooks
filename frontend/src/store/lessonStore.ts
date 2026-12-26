@@ -19,6 +19,7 @@ import {
   newUserMoveId,
   type UserMove,
 } from '../lib/exploreTree'
+import { hasIntro, markIntroLines } from '../lib/intro'
 import { isPositionOnly } from '../lib/positionOnly'
 import type { Lesson, MoveNode } from '../types/lesson'
 
@@ -280,7 +281,8 @@ export const useLesson = create<LessonState>()((set, get) => {
     // Guess the move: a side line opened before its main move was reached keeps that main
     // move hidden. The text shows the side line alone, and the main move can still be guessed.
     const guessing = guess.enabled && mode === 'study' && !revealAll
-    const outer = guessing ? variationStarts(tree, bookNodeOf(tree, id))[0] : undefined
+    const outerLine = variationStarts(tree, bookNodeOf(tree, id))[0]
+    const outer = guessing ? outerLine : undefined
     const mainSibling = outer ? parentOf(tree, outer.id)!.children[0] : null
     const mainIdx = mainSibling ? tree.mainIndex.get(mainSibling.id) : undefined
     const early = !!outer && mainIdx !== undefined && mainIdx > revealedMain
@@ -290,6 +292,8 @@ export const useLesson = create<LessonState>()((set, get) => {
       hint: null,
       temp: null,
       refHighlight: null,
+      // A guess can open a side line of the introduction: its text shows with the rest of it.
+      introShown: get().introShown || !!outerLine?.beforeMain,
       revealedMain: early
         ? Math.max(revealedMain, mainIdx - 1)
         : Math.max(revealedMain, anchorIndex(tree, id)),
@@ -303,7 +307,8 @@ export const useLesson = create<LessonState>()((set, get) => {
   return {
     ...initial,
 
-    load: (lesson, nodeId) => {
+    load: (loaded, nodeId) => {
+      const lesson = markIntroLines(loaded)
       const tree = indexTree(lesson)
       set({
         ...initial,
@@ -608,7 +613,8 @@ export const useLesson = create<LessonState>()((set, get) => {
     },
     cancelEdit: () => set({ edit: null }),
 
-    replaceLesson: (lesson, nodeId) => {
+    replaceLesson: (replaced, nodeId) => {
+      const lesson = markIntroLines(replaced)
       const s = get()
       const bookTree = indexTree(lesson)
       const tree = treeFor(s.mode, lesson, bookTree, s.userMoves)
@@ -762,7 +768,8 @@ export function introHidden(
 ): boolean {
   return (
     !!s.tree &&
-    !!s.lesson?.intro.length &&
+    !!s.lesson &&
+    hasIntro(s.lesson) &&
     s.currentId === s.tree.root.id &&
     !s.introShown &&
     !s.revealAll &&

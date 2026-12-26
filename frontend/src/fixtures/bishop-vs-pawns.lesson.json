@@ -456,76 +456,100 @@
                                                                   "comment": [],
                                                                   "annotations": [],
                                                                   "children": [],
-                                                                  "isMainLine": true
+                                                                  "isMainLine": true,
+                                                                  "beforeMain": false
                                                                  }
                                                                 ],
-                                                                "isMainLine": true
+                                                                "isMainLine": true,
+                                                                "beforeMain": false
                                                                }
                                                               ],
-                                                              "isMainLine": true
+                                                              "isMainLine": true,
+                                                              "beforeMain": false
                                                              }
                                                             ],
-                                                            "isMainLine": true
+                                                            "isMainLine": true,
+                                                            "beforeMain": false
                                                            }
                                                           ],
-                                                          "isMainLine": true
+                                                          "isMainLine": true,
+                                                          "beforeMain": false
                                                          }
                                                         ],
-                                                        "isMainLine": true
+                                                        "isMainLine": true,
+                                                        "beforeMain": false
                                                        }
                                                       ],
-                                                      "isMainLine": true
+                                                      "isMainLine": true,
+                                                      "beforeMain": false
                                                      }
                                                     ],
-                                                    "isMainLine": true
+                                                    "isMainLine": true,
+                                                    "beforeMain": false
                                                    }
                                                   ],
-                                                  "isMainLine": true
+                                                  "isMainLine": true,
+                                                  "beforeMain": false
                                                  }
                                                 ],
-                                                "isMainLine": true
+                                                "isMainLine": true,
+                                                "beforeMain": false
                                                }
                                               ],
-                                              "isMainLine": true
+                                              "isMainLine": true,
+                                              "beforeMain": false
                                              }
                                             ],
-                                            "isMainLine": true
+                                            "isMainLine": true,
+                                            "beforeMain": false
                                            }
                                           ],
-                                          "isMainLine": true
+                                          "isMainLine": true,
+                                          "beforeMain": false
                                          }
                                         ],
-                                        "isMainLine": true
+                                        "isMainLine": true,
+                                        "beforeMain": false
                                        }
                                       ],
-                                      "isMainLine": true
+                                      "isMainLine": true,
+                                      "beforeMain": false
                                      }
                                     ],
-                                    "isMainLine": true
+                                    "isMainLine": true,
+                                    "beforeMain": false
                                    }
                                   ],
-                                  "isMainLine": true
+                                  "isMainLine": true,
+                                  "beforeMain": false
                                  }
                                 ],
-                                "isMainLine": true
+                                "isMainLine": true,
+                                "beforeMain": false
                                }
                               ],
-                              "isMainLine": true
+                              "isMainLine": true,
+                              "beforeMain": false
                              }
                             ],
-                            "isMainLine": true
+                            "isMainLine": true,
+                            "beforeMain": false
                            }
                           ],
-                          "isMainLine": true
+                          "isMainLine": true,
+                          "beforeMain": false
                          }
                         ],
-                        "isMainLine": true
+                        "isMainLine": true,
+                        "beforeMain": false
                        }
                       ],
-                      "isMainLine": true
+                      "isMainLine": true,
+                      "beforeMain": false
                      }
                     ],
-                    "isMainLine": true
+                    "isMainLine": true,
+                    "beforeMain": false
                    },
                    {
                     "id": "n33",
@@ -572,10 +596,12 @@
                      }
                     ],
                     "children": [],
-                    "isMainLine": false
+                    "isMainLine": false,
+                    "beforeMain": false
                    }
                   ],
-                  "isMainLine": true
+                  "isMainLine": true,
+                  "beforeMain": false
                  },
                  {
                   "id": "n34",
@@ -608,10 +634,12 @@
                     ],
                     "annotations": [],
                     "children": [],
-                    "isMainLine": false
+                    "isMainLine": false,
+                    "beforeMain": false
                    }
                   ],
-                  "isMainLine": false
+                  "isMainLine": false,
+                  "beforeMain": false
                  },
                  {
                   "id": "n36",
@@ -644,13 +672,16 @@
                     ],
                     "annotations": [],
                     "children": [],
-                    "isMainLine": false
+                    "isMainLine": false,
+                    "beforeMain": false
                    }
                   ],
-                  "isMainLine": false
+                  "isMainLine": false,
+                  "beforeMain": false
                  }
                 ],
-                "isMainLine": true
+                "isMainLine": true,
+                "beforeMain": false
                },
                {
                 "id": "n38",
@@ -773,49 +804,64 @@
                                   "comment": [],
                                   "annotations": [],
                                   "children": [],
-                                  "isMainLine": false
+                                  "isMainLine": false,
+                                  "beforeMain": false
                                  }
                                 ],
-                                "isMainLine": false
+                                "isMainLine": false,
+                                "beforeMain": false
                                }
                               ],
-                              "isMainLine": false
+                              "isMainLine": false,
+                              "beforeMain": false
                              }
                             ],
-                            "isMainLine": false
+                            "isMainLine": false,
+                            "beforeMain": false
                            }
                           ],
-                          "isMainLine": false
+                          "isMainLine": false,
+                          "beforeMain": false
                          }
                         ],
-                        "isMainLine": false
+                        "isMainLine": false,
+                        "beforeMain": false
                        }
                       ],
-                      "isMainLine": false
+                      "isMainLine": false,
+                      "beforeMain": false
                      }
                     ],
-                    "isMainLine": false
+                    "isMainLine": false,
+                    "beforeMain": false
                    }
                   ],
-                  "isMainLine": false
+                  "isMainLine": false,
+                  "beforeMain": false
                  }
                 ],
-                "isMainLine": false
+                "isMainLine": false,
+                "beforeMain": false
                }
               ],
-              "isMainLine": true
+              "isMainLine": true,
+              "beforeMain": false
              }
             ],
-            "isMainLine": true
+            "isMainLine": true,
+            "beforeMain": false
            }
           ],
-          "isMainLine": true
+          "isMainLine": true,
+          "beforeMain": false
          }
         ],
-        "isMainLine": true
+        "isMainLine": true,
+        "beforeMain": false
        }
       ],
-      "isMainLine": true
+      "isMainLine": true,
+      "beforeMain": false
      },
      {
       "id": "n48",
@@ -1037,52 +1083,68 @@
                                        }
                                       ],
                                       "children": [],
-                                      "isMainLine": false
+                                      "isMainLine": false,
+                                      "beforeMain": false
                                      }
                                     ],
-                                    "isMainLine": false
+                                    "isMainLine": false,
+                                    "beforeMain": false
                                    }
                                   ],
-                                  "isMainLine": false
+                                  "isMainLine": false,
+                                  "beforeMain": false
                                  }
                                 ],
-                                "isMainLine": false
+                                "isMainLine": false,
+                                "beforeMain": false
                                }
                               ],
-                              "isMainLine": false
+                              "isMainLine": false,
+                              "beforeMain": false
                              }
                             ],
-                            "isMainLine": false
+                            "isMainLine": false,
+                            "beforeMain": false
                            }
                           ],
-                          "isMainLine": false
+                          "isMainLine": false,
+                          "beforeMain": false
                          }
                         ],
-                        "isMainLine": false
+                        "isMainLine": false,
+                        "beforeMain": false
                        }
                       ],
-                      "isMainLine": false
+                      "isMainLine": false,
+                      "beforeMain": false
                      }
                     ],
-                    "isMainLine": false
+                    "isMainLine": false,
+                    "beforeMain": false
                    }
                   ],
-                  "isMainLine": false
+                  "isMainLine": false,
+                  "beforeMain": false
                  }
                 ],
-                "isMainLine": false
+                "isMainLine": false,
+                "beforeMain": false
                }
               ],
-              "isMainLine": false
+              "isMainLine": false,
+              "beforeMain": false
              }
             ],
-            "isMainLine": false
+            "isMainLine": false,
+            "beforeMain": false
            }
           ],
-          "isMainLine": false
+          "isMainLine": false,
+          "beforeMain": false
          }
         ],
-        "isMainLine": false
+        "isMainLine": false,
+        "beforeMain": false
        },
        {
         "id": "n65",
@@ -1137,16 +1199,20 @@
               ],
               "annotations": [],
               "children": [],
-              "isMainLine": false
+              "isMainLine": false,
+              "beforeMain": false
              }
             ],
-            "isMainLine": false
+            "isMainLine": false,
+            "beforeMain": false
            }
           ],
-          "isMainLine": false
+          "isMainLine": false,
+          "beforeMain": false
          }
         ],
-        "isMainLine": false
+        "isMainLine": false,
+        "beforeMain": false
        },
        {
         "id": "n69",
@@ -1201,26 +1267,34 @@
               ],
               "annotations": [],
               "children": [],
-              "isMainLine": false
+              "isMainLine": false,
+              "beforeMain": false
              }
             ],
-            "isMainLine": false
+            "isMainLine": false,
+            "beforeMain": false
            }
           ],
-          "isMainLine": false
+          "isMainLine": false,
+          "beforeMain": false
          }
         ],
-        "isMainLine": false
+        "isMainLine": false,
+        "beforeMain": false
        }
       ],
-      "isMainLine": false
+      "isMainLine": false,
+      "beforeMain": false
      }
     ],
-    "isMainLine": true
+    "isMainLine": true,
+    "beforeMain": false
    }
   ],
-  "isMainLine": true
+  "isMainLine": true,
+  "beforeMain": false
  },
  "readingNotes": [],
- "reading": null
+ "reading": null,
+ "lastMove": null
 }

@@ -511,7 +511,7 @@ def test_unclear_marker_goes_only_to_a_free_reader(reader: str, asked: int) -> N
     blank = Image.new("RGB", (80, 120), "white")  # its shape says nothing
     quad = np.zeros((4, 2), dtype=np.float32)
     layout = Layout(quad, blank, blank, None, (0, 0, 1, 1))  # type: ignore[arg-type]
-    asyncio.run(_read_marker(Readers(StubBoard(), Text(reader, "")), layout))
+    asyncio.run(_read_marker(Readers(StubBoard(), Text(reader, "")), layout, blank))
     assert marker_calls == asked
 
 

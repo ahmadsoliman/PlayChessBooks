@@ -13,7 +13,7 @@ run of moves on the page is the main line, across bracketed alternatives when th
 after them continues it.
 """
 
-from app.notation.tokens import Token, tokenize
+from app.notation.tokens import Token, is_gap, tokenize
 from app.text.normalized import NormalizedText, Run
 
 
@@ -45,7 +45,7 @@ def infer_main_line(doc: NormalizedText) -> NormalizedText:
                 break
             if t.kind == "SAN":
                 ply += 1
-            elif t.kind not in ("NUMBER", "NAG", "RESULT") and t.text.strip():
+            elif t.kind not in ("NUMBER", "NAG", "RESULT") and not is_gap(toks, k):
                 break
             k += 1
         expected = ply
@@ -115,7 +115,7 @@ def _inline_moves(toks: list[Token], start: int) -> set[int]:
                 break
             k = n
             continue
-        elif t.kind not in ("NAG", "RESULT") and t.text.strip():
+        elif t.kind not in ("NAG", "RESULT") and not is_gap(toks, k):
             break
         bold.add(k)
         k += 1

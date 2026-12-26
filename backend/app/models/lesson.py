@@ -5,7 +5,7 @@ The frontend's TypeScript types are generated from the JSON Schema of these mode
 (`make schema`), so change the shape here, never in TypeScript.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -81,6 +81,8 @@ BoardAnnotation = Annotated[ArrowAnnotation | SquareAnnotation, Field(discrimina
 
 
 class MoveNode(CamelModel):
+    model_config = ConfigDict(json_schema_extra=lambda s: s["required"].remove("beforeMain"))
+
     id: str
     ply: int = Field(description="Half-moves from the start position; the root is 0")
     san: str = Field(description="Empty for the root")
@@ -94,6 +96,11 @@ class MoveNode(CamelModel):
         default=[], description="children[0] is the main continuation, the rest are variations"
     )
     is_main_line: bool = Field(description="Printed in bold in the book (the game's main line)")
+    before_main: bool = Field(
+        default=False,
+        description="A side line from the start position printed before the main line's first "
+        "move, in the author's introduction",
+    )
 
 
 class BookRef(CamelModel):
@@ -175,8 +182,24 @@ class PageReading(CamelModel):
     )
 
 
+class BookMove(CamelModel):
+    """A move the text names that is not in the lesson's tree."""
+
+    number: int
+    side: Literal["w", "b"]
+    san: str
+    from_: str | None = Field(
+        alias="from", description="Null when it could have come from more than one square"
+    )
+    to: str
+
+
+def _lesson_schema(s: dict[str, Any]) -> None:
+    s["required"] = [k for k in s["required"] if k not in ("reading", "lastMove")]
+
+
 class Lesson(CamelModel):
-    model_config = ConfigDict(json_schema_extra=lambda s: s["required"].remove("reading"))
+    model_config = ConfigDict(json_schema_extra=_lesson_schema)
 
     schema_version: Literal[1] = SCHEMA_VERSION
     id: str
@@ -193,6 +216,10 @@ class Lesson(CamelModel):
     )
     reading: PageReading | None = Field(
         default=None, description="The page text as read; absent in lessons saved before it"
+    )
+    last_move: BookMove | None = Field(
+        default=None,
+        description="The move played just before the start position, when the text names it",
     )
 
 

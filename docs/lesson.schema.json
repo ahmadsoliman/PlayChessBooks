@@ -56,6 +56,48 @@
       "title": "ArrowAnnotation",
       "type": "object"
     },
+    "BookMove": {
+      "additionalProperties": false,
+      "description": "A move the text names that is not in the lesson's tree.",
+      "properties": {
+        "number": {
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "w",
+            "b"
+          ],
+          "type": "string"
+        },
+        "san": {
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when it could have come from more than one square"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "side",
+        "san",
+        "from",
+        "to"
+      ],
+      "title": "BookMove",
+      "type": "object"
+    },
     "BookRef": {
       "additionalProperties": false,
       "description": "Where in a PDF book the lesson came from (PRD §24.6). The book itself stays in the\nbrowser; this only lets the lesson link back to its page.",
@@ -182,6 +224,18 @@
           ],
           "default": null,
           "description": "The page text as read; absent in lessons saved before it"
+        },
+        "lastMove": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BookMove"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The move played just before the start position, when the text names it"
         }
       },
       "required": [
@@ -312,6 +366,11 @@
         },
         "isMainLine": {
           "description": "Printed in bold in the book (the game's main line)",
+          "type": "boolean"
+        },
+        "beforeMain": {
+          "default": false,
+          "description": "A side line from the start position printed before the main line's first move, in the author's introduction",
           "type": "boolean"
         }
       },
