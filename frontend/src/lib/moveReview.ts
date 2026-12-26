@@ -5,6 +5,7 @@
 // (POST /reread), so every move is checked again. Pure helpers, no React.
 import { Chess, type Square } from 'chess.js'
 import type { Lesson, PageReading, ReadingNote, TextRun, TextSpan } from '../types/lesson'
+import { buildFen, isLegal, parseFen, type Side } from './boardEdit'
 import { playSan, playUci } from './position'
 
 export type Piece =
@@ -221,4 +222,22 @@ export function mergeReread(before: Lesson, reread: Lesson): Lesson {
     createdAt: before.createdAt,
     source: { ...reread.source, book: before.source.book },
   }
+}
+
+/** The start position with `side` to move, or null when that isn't legal (the other king
+ * would be in check). */
+export function withTurn(fen: string, side: Side): string | null {
+  const position = parseFen(fen)
+  if (!position) return null
+  const next = { ...position, turn: side }
+  return isLegal(next) ? buildFen(next) : null
+}
+
+/** Whether a new reading of the page is worse than the lesson as it is now: it found no main
+ * line, or it leaves more to check, or as much with fewer moves. */
+export function worseReading(next: Lesson, now: Lesson): boolean {
+  const lost = (l: Lesson) => (l.readingNotes ?? []).some((n) => n.kind === 'noMainLine')
+  if (lost(next) !== lost(now)) return lost(next)
+  const left = problemNotes(next).length - problemNotes(now).length
+  return left > 0 || (left === 0 && countMoves(next) < countMoves(now))
 }

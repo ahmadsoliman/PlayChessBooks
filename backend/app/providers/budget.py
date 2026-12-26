@@ -12,6 +12,7 @@ their own budget. Without accounts (local development), counts are kept in memor
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
@@ -42,6 +43,35 @@ class MemoryBudget:
 
     async def take(self, reader: str, new_page: bool = True) -> bool:
         return self.counter.take(self.key)
+
+
+class RereadLedger:
+    """Which reading (`run`) took each lesson's one re-read, in this process."""
+
+    def __init__(self) -> None:
+        self.runs: dict[tuple[str, str], str] = {}
+
+    def take(self, key: str, lesson_id: str, run: str) -> bool:
+        return self.runs.setdefault((key, lesson_id), run) == run
+
+
+REREAD_USED_MESSAGE = "This page was already read again. Fix the moves by hand here."
+
+
+class MemoryRereadBudget:
+    """MemoryBudget for reading a lesson's page again: once per lesson."""
+
+    def __init__(self, inner: PaidBudget, ledger: RereadLedger, key: str, lesson_id: str) -> None:
+        self.inner = inner
+        self.ledger = ledger
+        self.key = key
+        self.lesson_id = lesson_id
+        self.run = uuid.uuid4().hex
+
+    async def take(self, reader: str, new_page: bool = True) -> bool:
+        if not self.ledger.take(self.key, self.lesson_id, self.run):
+            raise PipelineError("REREAD_USED", REREAD_USED_MESSAGE)
+        return await self.inner.take(reader, new_page)
 
 
 Post = Callable[[str, dict[str, str], dict[str, Any]], Awaitable[tuple[int, Any]]]
@@ -80,11 +110,7 @@ class SupabaseBudget:
         self.post = post or _http_post
 
     async def take(self, reader: str, new_page: bool = True) -> bool:
-        headers = {
-            "apikey": self.key,
-            "Authorization": f"Bearer {self.token}",
-            "Content-Type": "application/json",
-        }
+        headers = self._headers()
         args = {"p_reader": reader, "p_new_page": new_page}
         status, body = await self._call(self.endpoint, headers, args)
         if status == 404:  # take_page_read isn't in this database yet
@@ -102,6 +128,13 @@ class SupabaseBudget:
         log.warning("paid-read budget check answered %s: %.200r", status, body)
         raise PipelineError("PROVIDER_ERROR", "AI reading can't be checked right now.")
 
+    def _headers(self) -> dict[str, str]:
+        return {
+            "apikey": self.key,
+            "Authorization": f"Bearer {self.token}",
+            "Content-Type": "application/json",
+        }
+
     async def _call(
         self, url: str, headers: dict[str, str], body: dict[str, Any]
     ) -> tuple[int, Any]:
@@ -110,3 +143,46 @@ class SupabaseBudget:
         except httpx.HTTPError as e:
             log.warning("could not check the paid-read budget: %r", e)
             return 0, None
+
+
+class SupabaseRereadBudget(SupabaseBudget):
+    """Reading a lesson's page again, once per lesson: `take_page_reread` counts like
+    `take_page_read`, and also answers -4 (this lesson was already read again) or -5 (no such
+    lesson in the account). One reading may count several pages, all under the same `run`,
+    which never leaves the server."""
+
+    def __init__(
+        self,
+        url: str,
+        publishable_key: str,
+        access_token: str,
+        lesson_id: str,
+        post: Post | None = None,
+    ) -> None:
+        super().__init__(url, publishable_key, access_token, post)
+        self.reread_endpoint = f"{url.rstrip('/')}/rest/v1/rpc/take_page_reread"
+        self.lesson_id = lesson_id
+        self.run = str(uuid.uuid4())
+
+    async def take(self, reader: str, new_page: bool = True) -> bool:
+        args = {
+            "p_reader": reader,
+            "p_lesson_id": self.lesson_id,
+            "p_run": self.run,
+            "p_new_page": new_page,
+        }
+        status, body = await self._call(self.reread_endpoint, self._headers(), args)
+        if status == 200 and isinstance(body, int) and not isinstance(body, bool):
+            if body == -4:
+                raise PipelineError("REREAD_USED", REREAD_USED_MESSAGE)
+            if body == -5:
+                raise PipelineError("REREAD_USED", "Only a lesson in your library can be re-read.")
+            if body == -2:
+                log.warning("READ_NO_ACCESS reader=%s", reader)
+                raise PipelineError("NO_ACCESS", NO_ACCESS_MESSAGE)
+            if body == -3:
+                raise PipelineError("AUTH_REQUIRED", "Please sign in again to read pages.")
+            return body >= 0
+        # Also a database without the function yet (404): no count, no read.
+        log.warning("re-read budget check answered %s: %.200r", status, body)
+        raise PipelineError("PROVIDER_ERROR", "Pages can't be read again right now.")

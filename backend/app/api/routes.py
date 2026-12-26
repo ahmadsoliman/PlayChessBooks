@@ -28,7 +28,7 @@ from app.pipeline.board import fen_problems
 from app.pipeline.errors import PipelineError
 from app.pipeline.image import load_image
 from app.pipeline.regions import Box, TextItem
-from app.pipeline.run import LessonSource, Step, analyze, build_lesson, read_board
+from app.pipeline.run import LessonSource, Step, add_turn_check, analyze, build_lesson, read_board
 from app.styles import STYLES
 from app.text.normalized import NormalizedText, Run, normalize_text
 from app.text.text_layer import LayerItem
@@ -316,7 +316,10 @@ async def extract(
     start_fen: Annotated[str | None, Form(alias="startFen")] = None,
     text_layer: Annotated[str | None, Form(alias="textLayer")] = None,
     continuations: Annotated[list[UploadFile] | None, File()] = None,
+    reread_of: Annotated[str | None, Form(alias="rereadOf", min_length=1, max_length=100)] = None,
 ) -> JobCreated | JSONResponse:
+    """Read a page into a lesson. With `rereadOf` (a saved lesson's id) its page is read a
+    second time, which works once per lesson: the budget keeps count (providers/budget.py)."""
     # One read at a time per account: the server reads only a couple of pages at once, so
     # one account mustn't keep everyone else waiting. Checked before the rate limit token.
     if user is not LOCAL_USER and services.jobs.active(user.id) >= MAX_ACTIVE_JOBS:
@@ -350,16 +353,25 @@ async def extract(
         problems = fen_problems(start_fen)
         if problems:
             return _error(400, "BOARD_INVALID", " ".join(problems))
+    if reread_of and not start_fen:
+        return _error(400, "BAD_REQUEST", "Reading a page again needs its position.")
     try:
         readers = services.readers_for(
-            _client_key(request, user, services.settings.trust_proxy_headers), user
+            _client_key(request, user, services.settings.trust_proxy_headers), user, reread_of
         )
     except PipelineError as e:
         return _error(503, e.code, e.message)
     book_style = STYLES[style]
 
     async def runner(payload: bytes, progress: Any) -> Any:
-        source = LessonSource(payload, start_fen=start_fen, text_layer=items, continuations=more)
+        source = LessonSource(
+            payload,
+            start_fen=start_fen,
+            # The PDF's own text gave the first reading: the page itself is read this time.
+            text_layer=None if reread_of else items,
+            continuations=more,
+            again=bool(reread_of),
+        )
         return await analyze(source, readers, book_style, progress)
 
     job = services.jobs.submit(data, runner, owner=user.id)
@@ -402,6 +414,8 @@ async def reread(
     doc = STYLES["figurine-wb"].normalize(NormalizedText(paragraphs=[p for p in runs if p]))
     try:
         lesson = await asyncio.to_thread(build_lesson, body.start_fen, doc)
+        # The side to move is the user's here: a better fit is only suggested.
+        await asyncio.to_thread(add_turn_check, lesson, doc)
     except PipelineError as e:
         return _error(422, e.code, e.message)
     return RereadView(lesson=lesson)
