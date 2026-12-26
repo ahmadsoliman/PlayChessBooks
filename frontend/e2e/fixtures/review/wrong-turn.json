@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "id": "turn1",
+  "groupId": null,
+  "title": "Whose move",
+  "createdAt": "2026-12-26T00:00:00Z",
+  "source": {
+    "diagramLabel": null,
+    "bookStyle": "figurine-wb",
+    "book": null
+  },
+  "headers": {
+    "Result": "0-1"
+  },
+  "startFen": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 w q - 0 12",
+  "intro": [
+    {
+      "segments": [
+        {
+          "kind": "text",
+          "text": "A quiet square decides the game."
+        }
+      ]
+    }
+  ],
+  "root": {
+    "id": "n0",
+    "ply": 0,
+    "san": "",
+    "uci": "",
+    "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 w q - 0 12",
+    "nags": [],
+    "preComment": [],
+    "comment": [],
+    "annotations": [],
+    "children": [
+      {
+        "id": "n1",
+        "ply": 1,
+        "san": "Bf3",
+        "uci": "g2f3",
+        "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP1B2/PB2PP1P/R3QRK1 b q - 1 12",
+        "nags": [3],
+        "preComment": [],
+        "comment": [
+          {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "White tries to hold on."
+              }
+            ]
+          },
+          {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "13.Bc1 "
+              },
+              {
+                "kind": "moveRef",
+                "text": "Qxh4",
+                "san": "Qxh4",
+                "fromNodeId": "n1",
+                "side": "b",
+                "legal": true
+              },
+              {
+                "kind": "text",
+                "text": " 14.h3 "
+              },
+              {
+                "kind": "moveRef",
+                "text": "Nf4",
+                "san": "Nf4",
+                "fromNodeId": "n1",
+                "side": "b",
+                "legal": true
+              },
+              {
+                "kind": "text",
+                "text": " 15.Bxf3 "
+              },
+              {
+                "kind": "moveRef",
+                "text": "Qxh3",
+                "san": "Qxh3",
+                "fromNodeId": "n1",
+                "side": "w",
+                "legal": false
+              }
+            ]
+          }
+        ],
+        "annotations": [
+          {
+            "kind": "arrow",
+            "from": "b2",
+            "to": "c1",
+            "style": "threat",
+            "source": {
+              "segmentIndex": -1,
+              "rule": "skipped-turn"
+            }
+          }
+        ],
+        "children": [],
+        "isMainLine": true
+      }
+    ],
+    "isMainLine": true
+  },
+  "readingNotes": [
+    {
+      "kind": "unanchoredLine",
+      "nodeId": "n1",
+      "message": "Could not tell which move 14. h3 is an alternative to.",
+      "move": "14. h3",
+      "sentence": "13.Bc1 Qxh4 14.h3 Nf4 15.Bxf3 Qxh3 0-1",
+      "span": {
+        "paragraph": 3,
+        "run": 0,
+        "start": 15,
+        "end": 17
+      }
+    },
+    {
+      "kind": "unanchoredLine",
+      "nodeId": "n1",
+      "message": "Could not tell which move 15. Bxf3 is an alternative to.",
+      "move": "15. Bxf3",
+      "sentence": "13.Bc1 Qxh4 14.h3 Nf4 15.Bxf3 Qxh3 0-1",
+      "span": {
+        "paragraph": 3,
+        "run": 0,
+        "start": 25,
+        "end": 29
+      }
+    }
+  ],
+  "reading": {
+    "paragraphs": [
+      [
+        {
+          "text": "A quiet square decides the game.",
+          "bold": false
+        }
+      ],
+      [
+        {
+          "text": "12...Bf3!!",
+          "bold": true
+        }
+      ],
+      [
+        {
+          "text": "White tries to hold on.",
+          "bold": false
+        }
+      ],
+      [
+        {
+          "text": "13.Bc1 Qxh4 14.h3 Nf4 15.Bxf3 Qxh3 0-1",
+          "bold": true
+        }
+      ]
+    ],
+    "moves": [
+      {
+        "nodeId": "n1",
+        "span": {
+          "paragraph": 1,
+          "run": 0,
+          "start": 5,
+          "end": 8
+        }
+      }
+    ],
+    "turn": {
+      "firstMove": "12...Bf3",
+      "switched": false,
+      "suggested": "b"
+    }
+  }
+}

@@ -8,6 +8,15 @@
   connection or no answer within 4 seconds. A new helper also takes over at once
   (`skipWaiting`, lost when the app began registering `sw.js` itself). The library still opens
   offline. `e2e/new-version.spec.ts` checks both.
+- **Whose move it is, from the book's moves:** after the text is read, the side to move is checked
+  against the book's main line, read from both sides ("12...Bf3" is Black's move). When the book
+  is clear the side is set from it, whatever was chosen on the board screen. **Check the moves**
+  has a **To move** switch that checks every move again, and suggests the other side when the
+  moves fit it better.
+- **Read the text again:** a button on **Check the moves** has the AI read the page a second time,
+  from a larger, higher-contrast image. It works once per lesson, enforced in the database
+  (migration `20261226120000_page_reread.sql`), and counts as a page. A new reading that is worse
+  is not used, and Undo brings the first one back.
 - **Dark theme colours:** the highlighter is a calmer yellow at night, and text on it is dark
   everywhere, so highlighted moves read on the landing page, in lessons, in play and in the move
   review, hovered ones included. Moves that can't be played keep their own red, and the yellow

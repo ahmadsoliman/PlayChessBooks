@@ -101,6 +101,8 @@ export async function startExtract(
   startFen?: string,
   textLayer?: TextRun[],
   continuations: Blob[] = [],
+  /** Read this saved lesson's page a second time: works once per lesson (REREAD_USED). */
+  rereadOf?: string,
 ): Promise<string> {
   // A position confirmed in the review step: the server skips reading the board.
   // Continuations hold where the text goes on (next column, next page, more photos).
@@ -110,6 +112,7 @@ export async function startExtract(
     startFen,
     textLayer: textLayer?.length ? JSON.stringify(textLayer) : undefined,
     continuations: continuations.length ? continuations : undefined,
+    rereadOf,
   })
   return body.jobId
 }
@@ -172,14 +175,15 @@ export const BUSY_WAIT_MS = 5000
  *
  * The server keeps running readings in memory, so a deploy or a scale-down loses them and the
  * poll answers 404. The page is then sent again, once, before giving up. When the account's
- * other reading is still running (BUSY), it waits a little and tries again. */
+ * other reading is still running (BUSY), it waits a little and tries again. `resend` false: a
+ * lost reading is not sent again (a page is re-read only once). */
 export async function extractAndWait(
   start: () => Promise<string>,
   onUpdate: (job: JobView) => void,
   signal?: AbortSignal,
-  opts: { busyRetries?: number; busyWaitMs?: number; intervalMs?: number } = {},
+  opts: { busyRetries?: number; busyWaitMs?: number; intervalMs?: number; resend?: boolean } = {},
 ): Promise<JobView> {
-  const { busyRetries = BUSY_RETRIES, busyWaitMs = BUSY_WAIT_MS, intervalMs } = opts
+  const { busyRetries = BUSY_RETRIES, busyWaitMs = BUSY_WAIT_MS, intervalMs, resend = true } = opts
   const startOnce = async (): Promise<string> => {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -197,7 +201,7 @@ export async function extractAndWait(
       return await waitForJob(id, onUpdate, signal, intervalMs)
     } catch (e) {
       const lost = e instanceof ApiError && e.code === 'NOT_FOUND'
-      if (!lost || sent >= 2 || signal?.aborted) throw e
+      if (!lost || !resend || sent >= 2 || signal?.aborted) throw e
     }
   }
 }
@@ -252,6 +256,7 @@ export const ERROR_HELP: Record<string, string> = {
   BUSY: 'A page from your account is still being read. Please wait a minute and try again.',
   TIMEOUT: 'Reading the page took too long. Please try again.',
   MODEL_MISSING: 'The server is not set up yet (the board model is missing).',
+  REREAD_USED: 'A page can be read again only once.',
   AUTH_REQUIRED: 'Please sign in again to read pages.',
   AUTH_INVALID: 'Please sign in again to read pages.',
   AUTH_EXPIRED: 'Your session expired. Please sign in again.',

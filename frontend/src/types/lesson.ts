@@ -154,6 +154,10 @@ export interface TextSpan {
 export interface PageReading {
   paragraphs: TextRun[][]
   moves: MoveSpan[]
+  /**
+   * Absent in lessons saved before the check existed
+   */
+  turn?: TurnCheck | null
 }
 export interface TextRun {
   text: string
@@ -162,6 +166,23 @@ export interface TextRun {
 export interface MoveSpan {
   nodeId: string
   span: TextSpan
+}
+/**
+ * Whether the book's moves fit the side to move (pipeline/turn.py).
+ */
+export interface TurnCheck {
+  /**
+   * The first main move as printed: "12...Bf3"
+   */
+  firstMove: string | null
+  /**
+   * The side the user confirmed was changed to fit the moves
+   */
+  switched: boolean
+  /**
+   * The other side, when the book's moves fit it better
+   */
+  suggested: ('w' | 'b') | null
 }
 export interface Group {
   id: string
