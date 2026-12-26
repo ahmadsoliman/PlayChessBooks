@@ -3,6 +3,7 @@
 // then the main line in SAN with move numbers and the author's comments in place.
 import { blocksToText, COACH_LIMITS } from './coach'
 import { moveLabel } from './display'
+import { introLines } from './intro'
 import type { TreeIndex } from './tree'
 import type { GuessResult } from '../store/lessonStore'
 import type { Lesson, MoveNode } from '../types/lesson'
@@ -27,6 +28,11 @@ function pieces(lesson: Lesson, tree: TreeIndex, variations: boolean): Piece[] {
   const out: Piece[] = []
   const intro = blocksToText(lesson.intro)
   if (intro) out.push({ text: intro, comment: true })
+  if (variations)
+    for (const line of introLines(tree.root)) {
+      const pre = blocksToText(line.preComment)
+      out.push({ text: `${pre ? `${pre} ` : ''}${variationText(tree, line)}`, comment: true })
+    }
   tree.mainLine.slice(1).forEach((n, i) => {
     const pre = blocksToText(n.preComment)
     if (pre) out.push({ text: pre, comment: true })
@@ -35,7 +41,7 @@ function pieces(lesson: Lesson, tree: TreeIndex, variations: boolean): Piece[] {
     if (after) out.push({ text: after, comment: true })
     if (variations) {
       for (const alt of tree.parent.get(n.id)?.children.slice(1) ?? [])
-        out.push({ text: variationText(tree, alt), comment: true })
+        if (!alt.beforeMain) out.push({ text: variationText(tree, alt), comment: true })
     }
   })
   return out

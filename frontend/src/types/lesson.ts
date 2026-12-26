@@ -29,6 +29,10 @@ export interface Lesson {
    * The page text as read; absent in lessons saved before it
    */
   reading?: PageReading | null
+  /**
+   * The move played just before the start position, when the text names it
+   */
+  lastMove?: BookMove | null
 }
 export interface LessonSource {
   diagramLabel: string | null
@@ -104,6 +108,10 @@ export interface MoveNode {
    * Printed in bold in the book (the game's main line)
    */
   isMainLine: boolean
+  /**
+   * A side line from the start position printed before the main line's first move, in the author's introduction
+   */
+  beforeMain?: boolean
 }
 export interface ArrowAnnotation {
   kind: 'arrow'
@@ -183,6 +191,19 @@ export interface TurnCheck {
    * The other side, when the book's moves fit it better
    */
   suggested: ('w' | 'b') | null
+}
+/**
+ * A move the text names that is not in the lesson's tree.
+ */
+export interface BookMove {
+  number: number
+  side: 'w' | 'b'
+  san: string
+  /**
+   * Null when it could have come from more than one square
+   */
+  from: string | null
+  to: string
 }
 export interface Group {
   id: string
