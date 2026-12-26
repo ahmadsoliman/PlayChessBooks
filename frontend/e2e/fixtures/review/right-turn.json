@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "id": "turn1",
+  "groupId": null,
+  "title": "Whose move",
+  "createdAt": "2026-12-26T00:00:00Z",
+  "source": {
+    "diagramLabel": null,
+    "bookStyle": "figurine-wb",
+    "book": null
+  },
+  "headers": {
+    "Result": "0-1"
+  },
+  "startFen": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 b q - 0 12",
+  "intro": [
+    {
+      "segments": [
+        {
+          "kind": "text",
+          "text": "A quiet square decides the game."
+        }
+      ]
+    }
+  ],
+  "root": {
+    "id": "n0",
+    "ply": 0,
+    "san": "",
+    "uci": "",
+    "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P3bP/1PNP4/PB2PPBP/R3QRK1 b q - 0 12",
+    "nags": [],
+    "preComment": [],
+    "comment": [],
+    "annotations": [],
+    "children": [
+      {
+        "id": "n1",
+        "ply": 1,
+        "san": "Bf3",
+        "uci": "g4f3",
+        "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P4P/1PNP1b2/PB2PPBP/R3QRK1 w q - 1 13",
+        "nags": [3],
+        "preComment": [],
+        "comment": [
+          {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "White tries to hold on."
+              }
+            ]
+          }
+        ],
+        "annotations": [],
+        "children": [
+          {
+            "id": "n2",
+            "ply": 2,
+            "san": "Bc1",
+            "uci": "b2c1",
+            "fenAfter": "r2qk3/pp1n1pp1/2pbp3/3p3n/2P4P/1PNP1b2/P3PPBP/R1B1QRK1 b q - 2 13",
+            "nags": [],
+            "preComment": [],
+            "comment": [],
+            "annotations": [],
+            "children": [
+              {
+                "id": "n3",
+                "ply": 3,
+                "san": "Qxh4",
+                "uci": "d8h4",
+                "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p3n/2P4q/1PNP1b2/P3PPBP/R1B1QRK1 w q - 0 14",
+                "nags": [],
+                "preComment": [],
+                "comment": [],
+                "annotations": [],
+                "children": [
+                  {
+                    "id": "n4",
+                    "ply": 4,
+                    "san": "h3",
+                    "uci": "h2h3",
+                    "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p3n/2P4q/1PNP1b1P/P3PPB1/R1B1QRK1 b q - 0 14",
+                    "nags": [],
+                    "preComment": [],
+                    "comment": [],
+                    "annotations": [],
+                    "children": [
+                      {
+                        "id": "n5",
+                        "ply": 5,
+                        "san": "Nf4",
+                        "uci": "h5f4",
+                        "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p4/2P2n1q/1PNP1b1P/P3PPB1/R1B1QRK1 w q - 1 15",
+                        "nags": [],
+                        "preComment": [],
+                        "comment": [],
+                        "annotations": [],
+                        "children": [
+                          {
+                            "id": "n6",
+                            "ply": 6,
+                            "san": "Bxf3",
+                            "uci": "g2f3",
+                            "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p4/2P2n1q/1PNP1B1P/P3PP2/R1B1QRK1 b q - 0 15",
+                            "nags": [],
+                            "preComment": [],
+                            "comment": [],
+                            "annotations": [],
+                            "children": [
+                              {
+                                "id": "n7",
+                                "ply": 7,
+                                "san": "Qxh3",
+                                "uci": "h4h3",
+                                "fenAfter": "r3k3/pp1n1pp1/2pbp3/3p4/2P2n2/1PNP1B1q/P3PP2/R1B1QRK1 w q - 0 16",
+                                "nags": [],
+                                "preComment": [],
+                                "comment": [],
+                                "annotations": [],
+                                "children": [],
+                                "isMainLine": true
+                              }
+                            ],
+                            "isMainLine": true
+                          }
+                        ],
+                        "isMainLine": true
+                      }
+                    ],
+                    "isMainLine": true
+                  }
+                ],
+                "isMainLine": true
+              }
+            ],
+            "isMainLine": true
+          }
+        ],
+        "isMainLine": true
+      }
+    ],
+    "isMainLine": true
+  },
+  "readingNotes": [],
+  "reading": {
+    "paragraphs": [
+      [
+        {
+          "text": "A quiet square decides the game.",
+          "bold": false
+        }
+      ],
+      [
+        {
+          "text": "12...Bf3!!",
+          "bold": true
+        }
+      ],
+      [
+        {
+          "text": "White tries to hold on.",
+          "bold": false
+        }
+      ],
+      [
+        {
+          "text": "13.Bc1 Qxh4 14.h3 Nf4 15.Bxf3 Qxh3 0-1",
+          "bold": true
+        }
+      ]
+    ],
+    "moves": [
+      {
+        "nodeId": "n1",
+        "span": {
+          "paragraph": 1,
+          "run": 0,
+          "start": 5,
+          "end": 8
+        }
+      },
+      {
+        "nodeId": "n2",
+        "span": {
+          "paragraph": 3,
+          "run": 0,
+          "start": 3,
+          "end": 6
+        }
+      },
+      {
+        "nodeId": "n3",
+        "span": {
+          "paragraph": 3,
+          "run": 0,
+          "start": 7,
+          "end": 11
+        }
+      },
+      {
+        "nodeId": "n4",
+        "span": {
+          "paragraph": 3,
+          "run": 0,
+          "start": 15,
+          "end": 17
+        }
+      },
+      {
+        "nodeId": "n5",
+        "span": {
+          "paragraph": 3,
+          "run": 0,
+          "start": 18,
+          "end": 21
+        }
+      },
+      {
+        "nodeId": "n6",
+        "span": {
+          "paragraph": 3,
+          "run": 0,
+          "start": 25,
+          "end": 29
+        }
+      },
+      {
+        "nodeId": "n7",
+        "span": {
+          "paragraph": 3,
+          "run": 0,
+          "start": 30,
+          "end": 34
+        }
+      }
+    ],
+    "turn": {
+      "firstMove": "12...Bf3",
+      "switched": false,
+      "suggested": null
+    }
+  }
+}

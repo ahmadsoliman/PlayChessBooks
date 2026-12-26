@@ -50,7 +50,9 @@ export function ReviewStep({
       <p className="mb-3 text-ink-soft">
         Compare it with the {positionOnly ? 'page' : 'photo'} and fix anything that was misread
         {phase.sideKnown ? '' : ', including who is to move'}.
-        {positionOnly ? '' : ' The moves in the text are read from this position.'}
+        {positionOnly
+          ? ''
+          : ' The moves in the text are read from this position. If they show it’s the other side’s move, we switch it.'}
       </p>
       {locks.freeLeft !== null && (
         <p className="mb-3 text-sm text-ink-soft" data-testid="free-lessons-left">

@@ -495,3 +495,31 @@ def test_gemini_thinking_config_per_model() -> None:
     cfg = old._thinking()
     assert cfg is not None and cfg.thinking_budget == 0 and cfg.thinking_level is None
     assert GeminiReader("key", "gemini-3.5-flash-lite", DailyCap(1), None)._thinking() is None
+
+
+def test_reread_budget_counts_one_reading_per_lesson() -> None:
+    from app.providers.budget import SupabaseRereadBudget
+
+    seen: list[tuple[str, dict[str, Any]]] = []
+    answers: list[tuple[int, Any]] = [
+        (200, 9), (200, 8), (200, -1), (200, -4), (200, -5), (200, -2), (404, None),
+    ]  # fmt: skip
+
+    async def post(url: str, headers: dict[str, str], body: dict[str, Any]) -> tuple[int, Any]:
+        seen.append((url, body))
+        return answers.pop(0)
+
+    budget = SupabaseRereadBudget("https://ref.supabase.co", "k", "tok", "l1", post=post)
+    assert asyncio.run(budget.take("gemini")) is True
+    assert asyncio.run(budget.take("llamaparse", new_page=False)) is True
+    assert seen[0][0] == "https://ref.supabase.co/rest/v1/rpc/take_page_reread"
+    assert seen[0][1]["p_lesson_id"] == "l1"
+    # The pages of one reading share its run, and another reading has its own.
+    assert seen[0][1]["p_run"] == seen[1][1]["p_run"]
+    assert SupabaseRereadBudget("u", "k", "t", "l1").run != budget.run
+    assert asyncio.run(budget.take("gemini")) is False
+    # The last one: the migration isn't applied. Nothing is read uncounted.
+    for code in ("REREAD_USED", "REREAD_USED", "NO_ACCESS", "PROVIDER_ERROR"):
+        with pytest.raises(PipelineError) as e:
+            asyncio.run(budget.take("gemini"))
+        assert e.value.code == code

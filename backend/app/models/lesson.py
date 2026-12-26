@@ -147,13 +147,32 @@ class MoveSpan(CamelModel):
     span: TextSpan
 
 
+class TurnCheck(CamelModel):
+    """Whether the book's moves fit the side to move (pipeline/turn.py)."""
+
+    first_move: str | None = Field(
+        default=None, description='The first main move as printed: "12...Bf3"'
+    )
+    switched: bool = Field(
+        default=False, description="The side the user confirmed was changed to fit the moves"
+    )
+    suggested: Literal["w", "b"] | None = Field(
+        default=None, description="The other side, when the book's moves fit it better"
+    )
+
+
 class PageReading(CamelModel):
     """The page text as it was read, in paragraphs of runs, and where each move of the
     lesson is printed in it. Lets the user fix a misread move in the text and read the page
     again (POST /reread) without reading the image again."""
 
+    model_config = ConfigDict(json_schema_extra=lambda s: s["required"].remove("turn"))
+
     paragraphs: list[list[TextRun]]
     moves: list[MoveSpan] = []
+    turn: TurnCheck | None = Field(
+        default=None, description="Absent in lessons saved before the check existed"
+    )
 
 
 class Lesson(CamelModel):

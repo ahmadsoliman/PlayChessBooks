@@ -15,6 +15,8 @@ import {
   replaceParagraph,
   replaceSpan,
   withEditedParagraph,
+  withTurn,
+  worseReading,
 } from './moveReview'
 
 const bad = misread as Lesson
@@ -107,5 +109,18 @@ describe('withEditedParagraph', () => {
     const l = withEditedParagraph(lesson, 1, '')
     expect(l.reading!.paragraphs).toHaveLength(2)
     expect(l.readingNotes[1].span?.paragraph).toBe(1)
+  })
+
+  it('switches the side to move, unless that leaves a king in check', () => {
+    expect(withTurn('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', 'b')).toBe(
+      '4k3/8/8/3pP3/8/8/8/4K3 b - - 0 1',
+    )
+    expect(withTurn('4k3/8/8/8/8/8/4R3/4K3 b - - 0 1', 'w')).toBeNull()
+  })
+
+  it('a new reading is worse with more to check or fewer moves', () => {
+    expect(worseReading(good, bad)).toBe(false)
+    expect(worseReading(bad, good)).toBe(true)
+    expect(worseReading(bad, bad)).toBe(false)
   })
 })
