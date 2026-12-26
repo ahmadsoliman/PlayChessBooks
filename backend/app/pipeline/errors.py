@@ -17,6 +17,7 @@ ErrorCode = Literal[
     "TIMEOUT",
     "NOT_FOUND",
     "NO_ACCESS",
+    "REREAD_USED",
     "AUTH_REQUIRED",
 ]
 

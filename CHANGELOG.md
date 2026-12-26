@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **The introduction before the first move:** side lines printed between the diagram and the
+  first move show there, with their text, in Study and Explore, instead of under the first
+  move. Lessons already in the library show it too when their page text was kept.
+- **The move before the diagram:** "White, who had just played 12.Qe1" is shown as the last move
+  played and marked on the board. It is no longer reported as a move that can't be read.
+- **Fewer unreadable pages:** a move whose bold was missed, or a move of the introduction read as
+  bold, no longer breaks the game. A comma between moves ("1.e4,d5 2.Nf3") counts as a space. The
+  small square some books print beside the diagram gives the side to move.
+- **More from Gemini:** it answers with the page's text, the game's moves and the move before the
+  diagram as JSON. The app only uses what is printed on the page and plays on the board
+  (`GEMINI_STRUCTURED=false` turns it off).
+- **Whose move it is, from the book's moves:** after the text is read, the side to move is checked
+  against the book's main line, read from both sides ("12...Bf3" is Black's move). When the book
+  is clear the side is set from it, whatever was chosen on the board screen. **Check the moves**
+  has a **To move** switch that checks every move again, and suggests the other side when the
+  moves fit it better.
+- **Read the text again:** a button on **Check the moves** has the AI read the page a second time,
+  from a larger, higher-contrast image. It works once per lesson, enforced in the database
+  (migration `20261226120000_page_reread.sql`), and counts as a page. A new reading that is worse
+  is not used, and Undo brings the first one back.
 - **Dark theme colours:** the highlighter is a calmer yellow at night, and text on it is dark
   everywhere, so highlighted moves read on the landing page, in lessons, in play and in the move
   review, hovered ones included. Moves that can't be played keep their own red, and the yellow

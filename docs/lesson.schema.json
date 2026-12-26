@@ -468,6 +468,18 @@
             "$ref": "#/$defs/MoveSpan"
           },
           "type": "array"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Absent in lessons saved before the check existed"
         }
       },
       "required": [
@@ -694,6 +706,52 @@
         "end"
       ],
       "title": "TextSpan",
+      "type": "object"
+    },
+    "TurnCheck": {
+      "additionalProperties": false,
+      "description": "Whether the book's moves fit the side to move (pipeline/turn.py).",
+      "properties": {
+        "firstMove": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The first main move as printed: \"12...Bf3\""
+        },
+        "switched": {
+          "default": false,
+          "description": "The side the user confirmed was changed to fit the moves",
+          "type": "boolean"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "enum": [
+                "w",
+                "b"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The other side, when the book's moves fit it better"
+        }
+      },
+      "required": [
+        "firstMove",
+        "switched",
+        "suggested"
+      ],
+      "title": "TurnCheck",
       "type": "object"
     }
   },

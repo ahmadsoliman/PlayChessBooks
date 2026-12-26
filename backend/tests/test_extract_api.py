@@ -568,3 +568,49 @@ def png_of_text() -> bytes:
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return buf.getvalue()
+
+
+def test_the_books_moves_correct_the_confirmed_side(tmp_path: Path) -> None:
+    """The user left the side to move as guessed (White); the page starts "1...Ke7"."""
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("local_ocr", SAMPLE_MD)))
+    wrong = SAMPLE_FEN.replace(" b ", " w ")
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            files={"image": ("page.png", page_png(), "image/png")},
+            data={"startFen": wrong},
+        )
+        lesson = wait(client, r.json()["jobId"])["lesson"]
+    assert lesson["startFen"].split()[1] == "b"
+    assert lesson["readingNotes"] == []
+    assert lesson["reading"]["turn"]["switched"] is True
+
+
+def reread(client: TestClient, lesson_id: str | None, fen: str | None = SAMPLE_FEN) -> Any:
+    data = {k: v for k, v in {"rereadOf": lesson_id, "startFen": fen}.items() if v}
+    r = client.post(
+        "/api/v1/extract", files={"image": ("page.png", page_png(), "image/png")}, data=data
+    )
+    return wait(client, r.json()["jobId"]) if r.status_code == 202 else r
+
+
+def test_a_page_is_read_again_once_per_lesson(tmp_path: Path) -> None:
+    text = StubText("gemini", SAMPLE_MD)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), text))
+    with client:
+        assert reread(client, "l1")["status"] == "done"
+        assert text.calls == 1
+        again = reread(client, "l1")
+        assert again["error"]["code"] == "REREAD_USED"
+        assert text.calls == 1  # refused before the reader is called
+        assert reread(client, "l2")["status"] == "done"  # another lesson has its own
+        assert reread(client, None)["status"] == "done"  # and new pages are not affected
+        assert reread(client, "l3", fen=None).status_code == 400
+
+
+def test_a_reread_with_a_failing_reader_still_uses_the_fallback(tmp_path: Path) -> None:
+    good = StubText("llamaparse", SAMPLE_MD)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), FailingText("gemini", ""), good))
+    with client:
+        assert reread(client, "l1")["status"] == "done"
+        assert good.calls == 1

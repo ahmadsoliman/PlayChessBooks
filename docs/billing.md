@@ -88,6 +88,13 @@ that is older than the migration. Either counts a page against the month only wh
 true. The backend passes false for the fallback or cross-check reader, which reads a page the
 main reader has already counted.
 
+Reading a lesson's page again (*Read the text again*, `POST /extract` with `rereadOf`) goes
+through `take_page_reread(reader, lesson, run, p_new_page)` instead. It works once per lesson, for
+good: `private.page_rereads` keeps the first reading's `run`, and any other is answered -4 (-5: no
+such lesson in the account). It counts as a page like any other, but needs no unused free lesson,
+so the third free lesson can be read again too. Before its migration is applied only that button
+fails.
+
 ## Paddle
 
 How a subscription reaches the app:
