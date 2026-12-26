@@ -24,13 +24,13 @@ const TYPES: Record<string, string> = {
 let release = 'one'
 /** Page requests get no answer, as on a connection that hangs. */
 let hang = false
-let server: Server
+let server: Server | undefined
 let site: string
 
 test.beforeEach(async () => {
   release = 'one'
   hang = false
-  server = createServer((req, res) => {
+  const started = createServer((req, res) => {
     const path = normalize(new URL(req.url ?? '/', 'http://localhost').pathname)
     if (hang && req.headers['sec-fetch-mode'] === 'navigate') return
     let file = join(DIST, path)
@@ -48,15 +48,18 @@ test.beforeEach(async () => {
     })
     res.end(body)
   })
-  await new Promise<void>((done) => server.listen(0, 'localhost', done))
-  site = `http://localhost:${(server.address() as AddressInfo).port}`
+  server = started
+  await new Promise<void>((done) => started.listen(0, 'localhost', done))
+  site = `http://localhost:${(started.address() as AddressInfo).port}`
 })
 
 test.afterEach(() => stopServer())
 
 function stopServer(): void {
-  server.closeAllConnections()
-  server.close()
+  // Skipped tests run afterEach too, without a server.
+  server?.closeAllConnections()
+  server?.close()
+  server = undefined
 }
 
 const shown = (page: Page) => page.locator('meta[name="release"]').getAttribute('content')
