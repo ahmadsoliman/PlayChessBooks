@@ -100,9 +100,6 @@ translator or editor; Egypt, 50 years after the author's death (Law 82 of 2002, 
 - **Shortlist, in the order I'd publish:** Chess Fundamentals, Common Sense in Chess, Staunton's
   Handbook, then Dufresne and Zukertort. Tartakower can join in January. The first two have the
   best boards and only need the English notation.
-- **Egypt charges for commercial use of free works.** Its rules ask for a licence from the Culture
-  Ministry, with a fee of up to EGP 1,000 for each work (Prime Minister's decree 497 of 2005 and
-  its 2006 fee table, for article 183 of the law). Ask a lawyer whether that covers this site.
 - **Use scans that weren't made by Google** for books on the site: Google asks that its scans not
   be used commercially. That is a request, not copyright, and the scans used here for the
   first three books on the shortlist aren't Google's.
