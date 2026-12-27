@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A lesson's menu opens where you click:** on a PDF page, clicking or tapping a lesson's border
+  opens its menu right there, on any page of the lesson. It used to open at the start of the
+  lesson and scroll the book back to it, sometimes pages away. The menu stays on screen near the
+  edges, and scrolls and zooms with the page. **Adjust the border** changes the part of the lesson
+  the menu was opened on, and after **Add where it goes on** the menu opens at the new part.
+
 - **A border without a board:** when the part of a PDF page inside a border has no diagram (or
   one that can't be read), the app says so and lets the reader go on: read the text from the
   starting position, or set up the board by hand first. Before, this was an error with only **Try

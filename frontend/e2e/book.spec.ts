@@ -2,7 +2,7 @@
 // Whole-book PDF import (PRD §24) with a mocked API: open a PDF, lessons get borders, one
 // becomes a Study lesson through the position review, another opens in Explore.
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const PDF = new URL('./fixtures/book.pdf', import.meta.url).pathname
 // The same two pages, then ten pages of plain notes ("Notes, page 3" ... "Notes, page 12").
@@ -60,17 +60,27 @@ const PAGE_9 = {
 }
 const NOTHING = { regions: [], columns: [[0.1, 0.9]], lead: null }
 
-async function mockApi(page: Page, { page2Lesson = false } = {}) {
+// In the long book, the lesson of page 1 can fill page 2 and end on page 3.
+const LONG_LESSON = {
+  page2: { regions: [], columns: [[0.1, 0.9]], lead: [0.1, 0.08, 0.9, 0.92], leadContinues: true },
+  page3: { regions: [], columns: [[0.1, 0.9]], lead: [0.1, 0.08, 0.9, 0.92] },
+}
+
+async function mockApi(page: Page, { page2Lesson = false, longLesson = false } = {}) {
   const seen = { regions: 0, extract: '' }
-  const page2 = page2Lesson
-    ? { ...PAGE_2, regions: PAGE_2.regions.map((r) => ({ ...r, kind: 'lesson' })) }
-    : PAGE_2
+  const page2 = longLesson
+    ? LONG_LESSON.page2
+    : page2Lesson
+      ? { ...PAGE_2, regions: PAGE_2.regions.map((r) => ({ ...r, kind: 'lesson' })) }
+      : PAGE_2
   await page.route('**/api/v1/regions', (route) => {
     seen.regions++
     // The page's own text goes along, so the server can tell lessons from positions.
     const body = route.request().postData() ?? ''
     if (body.includes('Chapter 2')) return route.fulfill({ json: PAGE_1 })
     if (body.includes('White to play and win')) return route.fulfill({ json: page2 })
+    if (longLesson && body.includes('Notes, page 3'))
+      return route.fulfill({ json: LONG_LESSON.page3 })
     if (body.includes('Notes, page 9')) return route.fulfill({ json: PAGE_9 })
     if (body.includes('Notes, page')) return route.fulfill({ json: NOTHING })
     return route.fulfill({ status: 500, json: {} })
@@ -248,6 +258,9 @@ test('where a lesson goes on can be added by hand and taken away', async ({ page
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.8, { steps: 5 })
   await page.mouse.up()
   await expect(onP2).toHaveCount(2)
+  // The lesson's menu is open again, at the part just drawn and not back on page 1.
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await expect(p2.getByRole('dialog', { name: 'Lesson' })).toBeInViewport({ ratio: 0.99 })
 
   // Pointing at one part lights up every part, on every page.
   // (Its left edge, halfway down: clear of the open menu and the sticky header.)
@@ -258,10 +271,147 @@ test('where a lesson goes on can be added by hand and taken away', async ({ page
   await expect(onP2.first()).toHaveAttribute('data-linked', 'true')
   await expect(onP2.last()).toHaveAttribute('data-linked', 'true')
 
-  // The lesson's menu (on page 1) is open again and can take the part away.
-  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  // The menu can take the part away.
   await menu.getByRole('button', { name: 'Remove its last part' }).click()
   await expect(onP2).toHaveCount(1)
+})
+
+/** Opens the long book at page 3, where the lesson that starts on page 1 ends. */
+async function openAtLastPart(page: Page) {
+  await mockApi(page, { longLesson: true })
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(LONG_PDF)
+  const p3 = page.getByTestId('page-3')
+  await p3.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('3')
+  const border = p3.getByRole('button', { name: 'Lesson on page 1' })
+  await expect(border).toBeVisible()
+  await expect(page.getByTestId('finding-status')).toHaveCount(0)
+  return { p3, border, menu: page.getByRole('dialog', { name: 'Lesson' }) }
+}
+
+/** The part of a border that can be clicked now: on screen and below the header. */
+async function clickable(page: Page, border: Locator) {
+  const b = (await border.boundingBox())!
+  const head = (await page.getByRole('banner').boundingBox())!
+  const { width, height } = page.viewportSize()!
+  return {
+    left: Math.max(b.x, 0),
+    top: Math.max(b.y, head.y + head.height),
+    right: Math.min(b.x + b.width, width),
+    bottom: Math.min(b.y + b.height, height),
+  }
+}
+
+/** The menu is right beside the point, fully on screen and not under the header. */
+async function expectMenuAt(page: Page, menu: Locator, at: { x: number; y: number }) {
+  await expect(menu).toBeVisible()
+  const m = (await menu.boundingBox())!
+  const head = (await page.getByRole('banner').boundingBox())!
+  const { width, height } = page.viewportSize()!
+  expect(Math.max(m.x - at.x, at.x - m.x - m.width)).toBeLessThanOrEqual(6)
+  expect(Math.max(m.y - at.y, at.y - m.y - m.height)).toBeLessThanOrEqual(6)
+  expect(m.x).toBeGreaterThanOrEqual(0)
+  expect(m.x + m.width).toBeLessThanOrEqual(width)
+  expect(m.y).toBeGreaterThanOrEqual(head.y + head.height)
+  expect(m.y + m.height).toBeLessThanOrEqual(height)
+}
+
+test('the menu of a lesson over several pages opens where its border is clicked', async ({
+  page,
+}) => {
+  const { p3, border, menu } = await openAtLastPart(page)
+  const scrollY = () => page.evaluate<number>('scrollY')
+  const before = await scrollY()
+
+  // In the middle and in each corner of what is on screen. A second click closes it.
+  const a = await clickable(page, border)
+  const middle = { x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2 }
+  for (const at of [
+    middle,
+    { x: a.left + 10, y: a.top + 10 },
+    { x: a.right - 10, y: a.top + 10 },
+    { x: a.left + 10, y: a.bottom - 10 },
+    { x: a.right - 10, y: a.bottom - 10 },
+  ]) {
+    await page.mouse.click(at.x, at.y)
+    await expectMenuAt(page, menu, at)
+    await page.mouse.click(at.x, at.y)
+    await expect(menu).toBeHidden()
+  }
+
+  // A right-click moves an open menu to the new point.
+  await page.mouse.click(a.left + 10, a.top + 10)
+  await page.mouse.click(a.right - 10, a.bottom - 10, { button: 'right' })
+  await expectMenuAt(page, menu, { x: a.right - 10, y: a.bottom - 10 })
+  await page.mouse.click(a.right - 10, a.bottom - 10)
+  await expect(menu).toBeHidden()
+
+  // None of this moved the book (it used to scroll back to page 1).
+  await page.waitForTimeout(400)
+  expect(Math.abs((await scrollY()) - before)).toBeLessThanOrEqual(1)
+
+  // The open menu scrolls with the page, and stays at its spot when the page is zoomed.
+  await page.mouse.click(middle.x, middle.y)
+  await expectMenuAt(page, menu, middle)
+  const opened = (await menu.boundingBox())!
+  await page.evaluate('scrollBy({ top: 40, behavior: "instant" })')
+  await expect
+    .poll(async () => Math.abs((await menu.boundingBox())!.y - (opened.y - 40)))
+    .toBeLessThanOrEqual(2)
+  const small = (await p3.boundingBox())!
+  const spot = {
+    x: (middle.x - small.x) / small.width,
+    y: (middle.y - 40 - small.y) / small.height,
+  }
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect.poll(async () => (await p3.boundingBox())!.width).toBeGreaterThan(small.width + 20)
+  await expect(async () => {
+    const big = (await p3.boundingBox())!
+    await expectMenuAt(page, menu, {
+      x: big.x + spot.x * big.width,
+      y: big.y + spot.y * big.height,
+    })
+  }).toPass({ timeout: 5000 })
+
+  // Its buttons are about the whole lesson, whichever page it was opened on.
+  await menu.getByRole('button', { name: 'Turn into a lesson' }).click()
+  await expect(page).toHaveURL(/\/import\/review$/)
+})
+
+test('the menu of a lesson opens at its border from the keyboard', async ({ page }) => {
+  const { border, menu } = await openAtLastPart(page)
+  await border.focus()
+  await page.keyboard.press('Enter')
+  const a = await clickable(page, border)
+  await expectMenuAt(page, menu, { x: a.left + 8, y: a.top + 8 })
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+})
+
+test('Adjust the border changes the part of the lesson its menu was opened on', async ({
+  page,
+}) => {
+  const { p3, border, menu } = await openAtLastPart(page)
+  const first = page.getByTestId('page-1').getByRole('button', { name: 'Lesson on page 1' })
+  const firstBefore = (await first.boundingBox())!
+  const before = (await border.boundingBox())!
+  await border.click()
+  await menu.getByRole('button', { name: 'Adjust the border' }).click()
+  await expect(page.locator('.cursor-move')).toHaveCount(4)
+
+  const corner = p3.locator('.cursor-move').first()
+  await corner.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const c = (await corner.boundingBox())!
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(c.x + c.width / 2 + 40, c.y + c.height / 2 + 30, { steps: 4 })
+  await page.mouse.up()
+  await menu.getByRole('button', { name: 'Save the border' }).click()
+  await expect(page.locator('.cursor-move')).toHaveCount(0)
+
+  await expect.poll(async () => (await border.boundingBox())!.width).toBeLessThan(before.width - 30)
+  expect((await first.boundingBox())!.width).toBeCloseTo(firstBefore.width, 0)
 })
 
 /** Draw a border over text without a diagram and turn it into a lesson; the server finds no

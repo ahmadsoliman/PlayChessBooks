@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One page of a PDF book with a border around each lesson on it (PRD §24.2).
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import type { PageBox } from '../../lib/api'
-import { keepInView } from '../../lib/keepInView'
 import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
+import { openingPoint, type Area } from '../../lib/placeMenu'
 import type { ProgressMap } from '../../lib/progress'
+import { RegionMenu, type MenuSpot } from './RegionMenu'
 import type { PageStatus } from './useLessonFinder'
 import { useLessonCost } from '../../hooks/useLessonCost'
 import { LessonCostMark } from '../billing/LessonCost'
 
-/** Stable ref callback: keeps the region menu on screen and brings it into view once. */
-function revealMenu(el: HTMLDivElement | null) {
-  keepInView(el)
-  el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-}
 export const MENU_BUTTON =
   'w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink'
 
@@ -40,16 +43,20 @@ interface Props {
   lessons: Record<string, string>
   /** How far the reader got in each lesson, by lesson id. */
   progress: ProgressMap
-  selected: string | null
+  /** The border whose menu is open, and where on which page it was opened. */
+  selected: MenuSpot | null
+  /** The part of the screen a border's menu may use. */
+  menuArea: () => Area
   /** The lesson under the pointer: all its parts light up, on every page. */
   hovered: string | null
   drawing: boolean
   onVisible: (page: number, ratio: number) => void
-  onSelect: (id: string | null) => void
+  onSelect: (spot: MenuSpot | null) => void
   onHover: (id: string | null) => void
   onAction: (region: BookRegion, action: RegionAction) => void
-  onDraw: (page: number, box: PageBox) => void
-  onAdjust: (region: BookRegion, box: PageBox) => void
+  /** `end` is where the pointer let go: the new border's menu opens there. */
+  onDraw: (page: number, box: PageBox, end: { x: number; y: number }) => void
+  onAdjust: (region: BookRegion, part: number, box: PageBox) => void
   onRetry: (page: number) => void
 }
 
@@ -68,7 +75,7 @@ export function PageView(p: Props) {
   const [near, setNear] = useState(false)
   const [drawn, setDrawn] = useState(false)
   const [sketch, setSketch] = useState<PageBox | null>(null)
-  const [editing, setEditing] = useState<{ id: string; box: PageBox } | null>(null)
+  const [editing, setEditing] = useState<{ id: string; part: number; box: PageBox } | null>(null)
   // Without the plan: the free lessons left on the buttons that make one, or a lock.
   const cost = useLessonCost()
   const { page, onVisible } = p
@@ -127,7 +134,21 @@ export function PageView(p: Props) {
     if (!sketch) return
     const b = norm(sketch)
     setSketch(null)
-    if (b[2] - b[0] > 0.05 && b[3] - b[1] > 0.05) p.onDraw(page, b)
+    if (b[2] - b[0] > 0.05 && b[3] - b[1] > 0.05) p.onDraw(page, b, { x: sketch[2], y: sketch[3] })
+  }
+
+  // Opening a border's menu, where the reader clicked or tapped it.
+  const spotOf = (
+    e: ReactMouseEvent<HTMLButtonElement>,
+    id: string,
+    part: number,
+    keyboard: boolean,
+  ): MenuSpot => {
+    const { clientX, clientY } = e
+    const border = e.currentTarget.getBoundingClientRect()
+    const { x, y } = openingPoint({ clientX, clientY, keyboard }, border, p.menuArea())
+    const r = box.current!.getBoundingClientRect()
+    return { id, page, part, x: (x - r.left) / r.width, y: (y - r.top) / r.height }
   }
 
   // Moving a corner of a border.
@@ -186,7 +207,7 @@ export function PageView(p: Props) {
         onPointerUp={drawEnd}
       >
         {p.regions.map((r) => {
-          const parts = r.parts.filter((part) => part.page === page)
+          const parts = r.parts.flatMap((part, n) => (part.page === page ? [{ ...part, n }] : []))
           const mine = r.page === page
           const done = Boolean(p.lessons[r.id])
           const state = done ? (p.progress[p.lessons[r.id]]?.status ?? 'new') : null
@@ -200,74 +221,81 @@ export function PageView(p: Props) {
                   : ''
           }`
           return parts.map((part, i) => {
-            const isEditing = editing?.id === r.id && mine && i === 0
+            const isEditing = editing?.id === r.id && editing.part === part.n
+            const isOpen =
+              p.selected?.id === r.id && p.selected.page === page && p.selected.part === part.n
             const [x0, y0, x1, y1] = isEditing ? norm(editing.box) : part.box
             const low = r.score < LOW_SCORE && r.origin === 'found'
             return (
-              <div
-                key={`${r.id}-${i}`}
-                data-region={mine && i === 0 ? r.id : undefined}
-                className="absolute"
-                style={{ left: pct(x0), top: pct(y0), width: pct(x1 - x0), height: pct(y1 - y0) }}
-              >
-                <button
-                  type="button"
-                  aria-label={label}
-                  aria-expanded={p.selected === r.id}
-                  data-testid="region"
-                  data-kind={r.kind}
-                  disabled={p.drawing}
-                  data-linked={p.hovered === r.id ? 'true' : undefined}
-                  onClick={() => p.onSelect(p.selected === r.id ? null : r.id)}
-                  onContextMenu={(e) => {
-                    // A right-click opens the same menu as a click (and not the browser's).
-                    if (p.drawing) return
-                    e.preventDefault()
-                    p.onSelect(r.id)
-                  }}
-                  onPointerEnter={() => p.onHover(r.id)}
-                  onPointerLeave={() => p.onHover(null)}
-                  onFocus={() => p.onHover(r.id)}
-                  onBlur={() => p.onHover(null)}
-                  className={`region-border absolute inset-0 rounded-md ${
-                    r.kind === 'lesson' ? 'region-lesson' : 'region-position'
-                  } ${low ? 'region-low' : ''} ${p.selected === r.id ? 'region-selected' : ''} ${
-                    p.hovered === r.id ? 'region-linked' : ''
-                  } ${
-                    mine ? '' : 'region-continued'
-                  } ${p.returned === r.id ? 'region-returned' : ''} ${
-                    state === 'finished' ? 'region-finished' : ''
-                  }`}
-                />
-                {state && mine && i === 0 && <LessonMark state={state} />}
-                {isEditing &&
-                  ([0, 1, 2, 3] as const).map((k) => (
-                    <span
-                      key={k}
-                      {...corner(k)}
-                      aria-hidden="true"
-                      className="absolute h-5 w-5 cursor-move touch-none rounded-full border-2 border-white bg-paper-ink shadow-lift"
-                      style={{
-                        left: k === 0 || k === 3 ? -10 : undefined,
-                        right: k === 1 || k === 2 ? -10 : undefined,
-                        top: k < 2 ? -10 : undefined,
-                        bottom: k >= 2 ? -10 : undefined,
-                      }}
-                    />
-                  ))}
-                {p.selected === r.id && mine && i === 0 && (
-                  <div
-                    role="dialog"
-                    ref={revealMenu}
-                    aria-label={r.kind === 'lesson' ? 'Lesson' : 'Position'}
-                    className="absolute top-2 right-2 z-20 w-64 scroll-mt-24 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
+              <Fragment key={`${r.id}-${i}`}>
+                <div
+                  data-region={mine && i === 0 ? r.id : undefined}
+                  className="absolute"
+                  style={{ left: pct(x0), top: pct(y0), width: pct(x1 - x0), height: pct(y1 - y0) }}
+                >
+                  <button
+                    type="button"
+                    aria-label={label}
+                    aria-expanded={isOpen}
+                    data-testid="region"
+                    data-kind={r.kind}
+                    disabled={p.drawing}
+                    data-linked={p.hovered === r.id ? 'true' : undefined}
+                    // A key press on the button is a click too, one that counts no presses.
+                    onClick={(e) =>
+                      p.onSelect(isOpen ? null : spotOf(e, r.id, part.n, e.detail === 0))
+                    }
+                    onContextMenu={(e) => {
+                      // A right-click opens the same menu as a click (and not the browser's).
+                      if (p.drawing) return
+                      e.preventDefault()
+                      p.onSelect(spotOf(e, r.id, part.n, false))
+                    }}
+                    onPointerEnter={() => p.onHover(r.id)}
+                    onPointerLeave={() => p.onHover(null)}
+                    onFocus={() => p.onHover(r.id)}
+                    onBlur={() => p.onHover(null)}
+                    className={`region-border absolute inset-0 rounded-md ${
+                      r.kind === 'lesson' ? 'region-lesson' : 'region-position'
+                    } ${low ? 'region-low' : ''} ${p.selected?.id === r.id ? 'region-selected' : ''} ${
+                      p.hovered === r.id ? 'region-linked' : ''
+                    } ${
+                      mine ? '' : 'region-continued'
+                    } ${p.returned === r.id ? 'region-returned' : ''} ${
+                      state === 'finished' ? 'region-finished' : ''
+                    }`}
+                  />
+                  {state && mine && i === 0 && <LessonMark state={state} />}
+                  {isEditing &&
+                    ([0, 1, 2, 3] as const).map((k) => (
+                      <span
+                        key={k}
+                        {...corner(k)}
+                        aria-hidden="true"
+                        className="absolute z-[25] h-5 w-5 cursor-move touch-none rounded-full border-2 border-white bg-paper-ink shadow-lift"
+                        style={{
+                          left: k === 0 || k === 3 ? -10 : undefined,
+                          right: k === 1 || k === 2 ? -10 : undefined,
+                          top: k < 2 ? -10 : undefined,
+                          bottom: k >= 2 ? -10 : undefined,
+                        }}
+                      />
+                    ))}
+                </div>
+                {isOpen && p.selected && (
+                  <RegionMenu
+                    spot={p.selected}
+                    label={r.kind === 'lesson' ? 'Lesson' : 'Position'}
+                    width={p.width}
+                    area={p.menuArea}
+                    adjusting={isEditing}
                   >
                     {isEditing ? (
                       <>
                         <button
                           className={MENU_BUTTON}
                           onClick={() => {
-                            p.onAdjust(r, norm(editing.box))
+                            p.onAdjust(r, part.n, norm(editing.box))
                             setEditing(null)
                           }}
                         >
@@ -301,7 +329,7 @@ export function PageView(p: Props) {
                         )}
                         <button
                           className={MENU_BUTTON}
-                          onClick={() => setEditing({ id: r.id, box: r.parts[0].box })}
+                          onClick={() => setEditing({ id: r.id, part: part.n, box: part.box })}
                         >
                           Adjust the border
                         </button>
@@ -325,9 +353,9 @@ export function PageView(p: Props) {
                         )}
                       </>
                     )}
-                  </div>
+                  </RegionMenu>
                 )}
-              </div>
+              </Fragment>
             )
           })
         })}

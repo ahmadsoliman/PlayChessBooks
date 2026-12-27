@@ -38,9 +38,11 @@ import { ThemeToggle } from '../ThemeToggle'
 import './book.css'
 import { BookmarkList, BookmarkToggle, BookmarksMenu } from './Bookmarks'
 import { PageView, type RegionAction } from './PageView'
+import type { MenuSpot } from './RegionMenu'
 import { useLessonFinder } from './useLessonFinder'
 import { usePageScroll } from './usePageScroll'
 import { keepInView } from '../../lib/keepInView'
+import { onScreen } from '../../lib/placeMenu'
 
 const NONE: BookRegion[] = []
 const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2]
@@ -66,7 +68,7 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [aspect, setAspect] = useState<number | null>(null)
   const [zoom, setZoom] = useState(2)
   const [avail, setAvail] = useState(() => Math.min(window.innerWidth - 24, 900))
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<MenuSpot | null>(null)
   const [drawing, setDrawing] = useState(false)
   /** The lesson whose next part the reader is drawing ("Add where it goes on"). */
   const [extending, setExtending] = useState<BookRegion | null>(null)
@@ -77,6 +79,13 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [returned, setReturned] = useState<string | null>(null)
   const column = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
+
+  /** Where a border's menu may be: over the pages, below the header, on screen. */
+  const menuArea = useCallback(() => {
+    const { left, top, right, bottom } = column.current!.getBoundingClientRect()
+    const below = header.current?.getBoundingClientRect().bottom ?? 0
+    return onScreen({ left, top: Math.max(top, below), right, bottom })
+  }, [])
 
   const onScan = useCallback((page: number, scan: PageScan) => {
     setBook((b) => ({ ...b, pages: { ...b.pages, [page]: scan } }))
@@ -285,11 +294,11 @@ export function BookViewer({ initial }: { initial: Book }) {
     } else if (action === 'shorten') void updateRegion(withoutLastPart(region))
   }
 
-  const onDraw = (page: number, box: PageBox) => {
+  const onDraw = (page: number, box: PageBox, end: { x: number; y: number }) => {
     if (extending) {
       void updateRegion(withPart(extending, { page, box }))
       setExtending(null)
-      setSelected(extending.id)
+      setSelected({ id: extending.id, page, part: extending.parts.length, ...end })
       return
     }
     const region: BookRegion = {
@@ -303,11 +312,14 @@ export function BookViewer({ initial }: { initial: Book }) {
     }
     void updateRegion(region)
     setDrawing(false)
-    setSelected(region.id)
+    setSelected({ id: region.id, page, part: 0, ...end })
   }
 
-  const onAdjust = (region: BookRegion, box: PageBox) =>
-    void updateRegion({ ...region, parts: [{ ...region.parts[0], box }, ...region.parts.slice(1)] })
+  const onAdjust = (region: BookRegion, part: number, box: PageBox) =>
+    void updateRegion({
+      ...region,
+      parts: region.parts.map((q, n) => (n === part ? { ...q, box } : q)),
+    })
 
   const [keepError, setKeepError] = useState<string | null>(null)
   const onKeep = async (keep: boolean) => {
@@ -552,6 +564,7 @@ export function BookViewer({ initial }: { initial: Book }) {
                 lessons={book.lessons}
                 progress={progress}
                 selected={selected}
+                menuArea={menuArea}
                 hovered={drawing || extending ? null : hovered}
                 drawing={drawing || extending !== null}
                 onVisible={onVisible}
