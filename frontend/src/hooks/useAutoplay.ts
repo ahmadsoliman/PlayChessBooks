@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect } from 'react'
+import { shownChildren } from '../lib/sideLines'
 import { node } from '../lib/tree'
 import { awaitingGuess, replyDue, useLesson } from '../store/lessonStore'
 
@@ -17,7 +18,7 @@ export function useAutoplay() {
       const next = node(s.tree, s.currentId).children[0]
       if (!next) return s.setAutoplay({ running: false })
       s.next()
-      if (next.comment.length || next.children.length > 1 || !next.children.length) {
+      if (next.comment.length || shownChildren(s, next).length > 1 || !next.children.length) {
         s.setAutoplay({ running: false })
       }
     }, delay)

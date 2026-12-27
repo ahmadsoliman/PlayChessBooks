@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useGameEnd } from '../../hooks/useGameEnd'
 import { copyText } from '../../lib/clipboard'
 import { isUserNode } from '../../lib/exploreTree'
@@ -10,6 +10,7 @@ import { currentFen, useLesson } from '../../store/lessonStore'
 import type { MoveNode } from '../../types/lesson'
 import { MoveChip } from '../study/BookText'
 import { GameEndNotice } from '../GameEndNotice'
+import { HideSideLines } from '../StudyToolbar'
 import { MoveTree } from './MoveTree'
 
 const SMALL =
@@ -22,6 +23,11 @@ export function ExplorePanel() {
   const currentId = useLesson((s) => s.currentId)
   const hasMoves = useLesson((s) => s.userMoves.length > 0)
   const { goTo, deleteLine, clearUserMoves } = useLesson.getState()
+  const bookTree = useLesson((s) => s.bookTree)!
+  const hasSideLines = useMemo(
+    () => [...bookTree.byId.values()].some((n) => n.children.length > 1),
+    [bookTree],
+  )
   const positionOnly = isPositionOnly(lesson)
   const loaded = isLoadedPgn(lesson)
   const result = useGameEnd()
@@ -77,11 +83,14 @@ export function ExplorePanel() {
       )}
       {tree.root.children.length > 0 ? (
         <>
-          <h2 className="mb-1 font-book text-base font-semibold text-ink">
-            {positionOnly
-              ? 'Your moves'
-              : `${loaded ? 'Game' : 'Book'} moves${hasMoves ? ' and yours' : ''}`}
-          </h2>
+          <div className="mb-1 flex flex-wrap items-baseline gap-x-4">
+            <h2 className="font-book text-base font-semibold text-ink">
+              {positionOnly
+                ? 'Your moves'
+                : `${loaded ? 'Game' : 'Book'} moves${hasMoves ? ' and yours' : ''}`}
+            </h2>
+            {hasSideLines && <HideSideLines className="ml-auto text-sm text-ink-soft" />}
+          </div>
           <MoveTree />
         </>
       ) : (

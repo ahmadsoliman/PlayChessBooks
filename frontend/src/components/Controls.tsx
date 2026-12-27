@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useRef } from 'react'
+import { shownChildren } from '../lib/sideLines'
 import { node } from '../lib/tree'
 import { turnOf } from '../lib/position'
 import { awaitingGuess, currentFen, useLesson } from '../store/lessonStore'
@@ -192,7 +193,7 @@ function BookNav({ engineButton }: { engineButton: React.ReactNode }) {
       <NavButton
         label="Enter variation (↓)"
         onClick={s.enterVariation}
-        disabled={cur.children.length < 2 || !!s.temp}
+        disabled={shownChildren(s, cur).length < 2 || !!s.temp}
       >
         ↳
       </NavButton>

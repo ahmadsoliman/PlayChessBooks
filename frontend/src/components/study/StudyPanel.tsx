@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLesson } from '../../store/lessonStore'
 import type { MoveNode } from '../../types/lesson'
 import { mainBlocks } from '../../lib/blocks'
-import { hasIntro, introLines, leadIn } from '../../lib/intro'
+import { introLines, leadIn } from '../../lib/intro'
+import { sideLineShown } from '../../lib/sideLines'
 import { CommentBlocks, LastMoveLine, MoveChip, VariationParagraph } from './BookText'
 import { Breadcrumb } from './Breadcrumb'
 import { GuessBar } from './GuessBar'
@@ -20,9 +21,17 @@ export function StudyPanel() {
   const introShown = useLesson((s) => s.introShown)
   const showIntro = useLesson((s) => s.showIntro)
   const seen = useLesson((s) => s.seenAlternatives)
-  const lines = introLines(tree.root)
+  const hideSideLines = useLesson((s) => s.hideSideLines)
+  // Where the board is only matters while side lines are hidden: its own line still shows.
+  const currentId = useLesson((s) => (s.hideSideLines ? s.currentId : ''))
+  const isShown = useCallback(
+    (alt: MoveNode) => sideLineShown({ tree, hideSideLines, currentId }, alt),
+    [tree, hideSideLines, currentId],
+  )
+  const lines = introLines(tree.root).filter(isShown)
   const lead = leadIn(tree.root)
-  const blocks = useMemo(() => mainBlocks(tree.mainLine, tree.parent), [tree])
+  const hasIntro = lesson.intro.length > 0 || lines.length > 0 || lead.length > 0
+  const blocks = useMemo(() => mainBlocks(tree.mainLine, tree.parent, isShown), [tree, isShown])
 
   const visible = (n: MoveNode) => revealAll || (tree.mainIndex.get(n.id) ?? 0) <= revealedMain
   const introVisible = revealAll || introShown || revealedMain > 0
@@ -38,7 +47,7 @@ export function StudyPanel() {
       >
         <KeyMoments />
         <LastMoveLine />
-        {hasIntro(lesson) &&
+        {hasIntro &&
           (introVisible ? (
             <section aria-label="Author's introduction">
               <div className="italic">

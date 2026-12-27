@@ -578,6 +578,13 @@ test('the page counter follows the scroll; bookmarks; back from a lesson to its 
   await expect(counter).toHaveValue('9')
   await expect(position).toBeInViewport()
   await expect(position).toHaveClass(/region-returned/)
+
+  // It stays there when the pages change size right after (a scroll bar that appears).
+  const { width, height } = page.viewportSize()!
+  await page.setViewportSize({ width: Math.min(width - 40, 820), height })
+  await page.waitForTimeout(300)
+  await expect(position).toBeInViewport()
+  await expect(counter).toHaveValue('9')
 })
 
 test('opening a book says what is happening', async ({ page }) => {

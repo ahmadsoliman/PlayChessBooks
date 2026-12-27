@@ -2,6 +2,7 @@
 import { previewProps } from '../../lib/movePreview'
 import type { MoveNode } from '../../types/lesson'
 import { moveNag } from '../../lib/nag'
+import { shownChildren, sideLineShown } from '../../lib/sideLines'
 import { nextAlternative, node, variationStarts } from '../../lib/tree'
 import { awaitingGuess, useLesson } from '../../store/lessonStore'
 import { moveLabel } from '../../lib/display'
@@ -13,6 +14,7 @@ import { moveLabel } from '../../lib/display'
 export function NavCard() {
   const tree = useLesson((s) => s.tree)!
   const currentId = useLesson((s) => s.currentId)
+  const hideSideLines = useLesson((s) => s.hideSideLines)
   const temp = useLesson((s) => s.temp)
   const revealedMain = useLesson((s) => s.revealedMain)
   const revealAll = useLesson((s) => s.revealAll)
@@ -32,9 +34,11 @@ export function NavCard() {
   if (waiting || retrying) return null
 
   const cur = node(tree, currentId)
-  if (cur.children.length > 1) {
+  const view = { tree, hideSideLines, currentId }
+  const choices = shownChildren(view, cur)
+  if (choices.length > 1) {
     // Don't spoil main-line moves the reader hasn't reached.
-    const main = cur.children[0]
+    const main = choices[0]
     const mainIdx = tree.mainIndex.get(main.id)
     const hidden = !revealAll && mainIdx !== undefined && mainIdx > revealedMain
     if (hidden) {
@@ -48,7 +52,7 @@ export function NavCard() {
     return (
       <Card tone="sky" testId="fork-card">
         <span className="w-full text-xs font-semibold text-ink-soft">Choose a line</span>
-        {cur.children.map((c, i) => {
+        {choices.map((c, i) => {
           const nag = moveNag(c.nags)
           return (
             <Btn key={c.id} onClick={() => goTo(c.id)} primary={i === 0} preview={c}>
@@ -69,7 +73,8 @@ export function NavCard() {
 
   const inVariation = variationStarts(tree, currentId).length > 0
   if (!cur.children.length && inVariation) {
-    const alt = nextAlternative(tree, currentId)
+    const next = nextAlternative(tree, currentId)
+    const alt = next && sideLineShown(view, next) ? next : null
     return (
       <Card tone="stone" testId="end-card">
         <span className="flex-1">End of this line.</span>

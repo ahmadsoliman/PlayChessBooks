@@ -1,0 +1,2692 @@
+{
+ "schemaVersion": 1,
+ "id": "fixture-repeated-move",
+ "groupId": null,
+ "title": "Tal – Larsen",
+ "createdAt": "2026-12-09T00:00:00+00:00",
+ "source": {
+  "diagramLabel": null,
+  "bookStyle": "figurine-wb",
+  "book": null
+ },
+ "headers": {
+  "Event": "Candidates Semi-Final, Bled",
+  "Date": "1965.??.??",
+  "White": "Tal",
+  "Black": "Larsen"
+ },
+ "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+ "intro": [
+  {
+   "segments": [
+    {
+     "kind": "text",
+     "text": "Alekhine's Defence"
+    }
+   ]
+  }
+ ],
+ "root": {
+  "id": "n0",
+  "ply": 0,
+  "san": "",
+  "uci": "",
+  "fenAfter": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "nags": [],
+  "preComment": [],
+  "comment": [],
+  "annotations": [],
+  "children": [
+   {
+    "id": "n1",
+    "ply": 1,
+    "san": "e4",
+    "uci": "e2e4",
+    "fenAfter": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+    "nags": [],
+    "preComment": [],
+    "comment": [],
+    "annotations": [],
+    "children": [
+     {
+      "id": "n2",
+      "ply": 2,
+      "san": "Nf6",
+      "uci": "g8f6",
+      "fenAfter": "rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2",
+      "nags": [],
+      "preComment": [],
+      "comment": [],
+      "annotations": [],
+      "children": [
+       {
+        "id": "n3",
+        "ply": 3,
+        "san": "e5",
+        "uci": "e4e5",
+        "fenAfter": "rnbqkb1r/pppppppp/5n2/4P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2",
+        "nags": [],
+        "preComment": [],
+        "comment": [],
+        "annotations": [],
+        "children": [
+         {
+          "id": "n4",
+          "ply": 4,
+          "san": "Nd5",
+          "uci": "f6d5",
+          "fenAfter": "rnbqkb1r/pppppppp/8/3nP3/8/8/PPPP1PPP/RNBQKBNR w KQkq - 1 3",
+          "nags": [],
+          "preComment": [],
+          "comment": [],
+          "annotations": [],
+          "children": [
+           {
+            "id": "n5",
+            "ply": 5,
+            "san": "d4",
+            "uci": "d2d4",
+            "fenAfter": "rnbqkb1r/pppppppp/8/3nP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+            "nags": [],
+            "preComment": [],
+            "comment": [],
+            "annotations": [],
+            "children": [
+             {
+              "id": "n6",
+              "ply": 6,
+              "san": "d6",
+              "uci": "d7d6",
+              "fenAfter": "rnbqkb1r/ppp1pppp/3p4/3nP3/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 0 4",
+              "nags": [],
+              "preComment": [],
+              "comment": [],
+              "annotations": [],
+              "children": [
+               {
+                "id": "n7",
+                "ply": 7,
+                "san": "Nf3",
+                "uci": "g1f3",
+                "fenAfter": "rnbqkb1r/ppp1pppp/3p4/3nP3/3P4/5N2/PPP2PPP/RNBQKB1R b KQkq - 1 4",
+                "nags": [],
+                "preComment": [],
+                "comment": [],
+                "annotations": [],
+                "children": [
+                 {
+                  "id": "n8",
+                  "ply": 8,
+                  "san": "dxe5",
+                  "uci": "d6e5",
+                  "fenAfter": "rnbqkb1r/ppp1pppp/8/3np3/3P4/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
+                  "nags": [],
+                  "preComment": [],
+                  "comment": [],
+                  "annotations": [],
+                  "children": [
+                   {
+                    "id": "n9",
+                    "ply": 9,
+                    "san": "Nxe5",
+                    "uci": "f3e5",
+                    "fenAfter": "rnbqkb1r/ppp1pppp/8/3nN3/3P4/8/PPP2PPP/RNBQKB1R b KQkq - 0 5",
+                    "nags": [],
+                    "preComment": [],
+                    "comment": [],
+                    "annotations": [],
+                    "children": [
+                     {
+                      "id": "n10",
+                      "ply": 10,
+                      "san": "e6",
+                      "uci": "e7e6",
+                      "fenAfter": "rnbqkb1r/ppp2ppp/4p3/3nN3/3P4/8/PPP2PPP/RNBQKB1R w KQkq - 0 6",
+                      "nags": [],
+                      "preComment": [],
+                      "comment": [
+                       {
+                        "segments": [
+                         {
+                          "kind": "text",
+                          "text": "Black plays the solid line."
+                         }
+                        ]
+                       }
+                      ],
+                      "annotations": [],
+                      "children": [
+                       {
+                        "id": "n11",
+                        "ply": 11,
+                        "san": "Qf3",
+                        "uci": "d1f3",
+                        "fenAfter": "rnbqkb1r/ppp2ppp/4p3/3nN3/3P4/5Q2/PPP2PPP/RNB1KB1R b KQkq - 1 6",
+                        "nags": [],
+                        "preComment": [],
+                        "comment": [],
+                        "annotations": [],
+                        "children": [
+                         {
+                          "id": "n12",
+                          "ply": 12,
+                          "san": "Qf6",
+                          "uci": "d8f6",
+                          "fenAfter": "rnb1kb1r/ppp2ppp/4pq2/3nN3/3P4/5Q2/PPP2PPP/RNB1KB1R w KQkq - 2 7",
+                          "nags": [],
+                          "preComment": [],
+                          "comment": [],
+                          "annotations": [],
+                          "children": [
+                           {
+                            "id": "n13",
+                            "ply": 13,
+                            "san": "Qg3",
+                            "uci": "f3g3",
+                            "fenAfter": "rnb1kb1r/ppp2ppp/4pq2/3nN3/3P4/6Q1/PPP2PPP/RNB1KB1R b KQkq - 3 7",
+                            "nags": [],
+                            "preComment": [],
+                            "comment": [],
+                            "annotations": [],
+                            "children": [
+                             {
+                              "id": "n14",
+                              "ply": 14,
+                              "san": "h6",
+                              "uci": "h7h6",
+                              "fenAfter": "rnb1kb1r/ppp2pp1/4pq1p/3nN3/3P4/6Q1/PPP2PPP/RNB1KB1R w KQkq - 0 8",
+                              "nags": [],
+                              "preComment": [],
+                              "comment": [],
+                              "annotations": [],
+                              "children": [
+                               {
+                                "id": "n15",
+                                "ply": 15,
+                                "san": "Nc3",
+                                "uci": "b1c3",
+                                "fenAfter": "rnb1kb1r/ppp2pp1/4pq1p/3nN3/3P4/2N3Q1/PPP2PPP/R1B1KB1R b KQkq - 1 8",
+                                "nags": [],
+                                "preComment": [],
+                                "comment": [
+                                 {
+                                  "segments": [
+                                   {
+                                    "kind": "text",
+                                    "text": "A developing move that asks the knight on "
+                                   },
+                                   {
+                                    "kind": "squareRef",
+                                    "text": "d5",
+                                    "square": "d5"
+                                   },
+                                   {
+                                    "kind": "text",
+                                    "text": " what it wants."
+                                   }
+                                  ]
+                                 }
+                                ],
+                                "annotations": [
+                                 {
+                                  "kind": "square",
+                                  "square": "d5",
+                                  "style": "target",
+                                  "source": {
+                                   "segmentIndex": 1,
+                                   "rule": "square-word"
+                                  }
+                                 }
+                                ],
+                                "children": [
+                                 {
+                                  "id": "n16",
+                                  "ply": 16,
+                                  "san": "Nb4",
+                                  "uci": "d5b4",
+                                  "fenAfter": "rnb1kb1r/ppp2pp1/4pq1p/4N3/1n1P4/2N3Q1/PPP2PPP/R1B1KB1R w KQkq - 2 9",
+                                  "nags": [],
+                                  "preComment": [],
+                                  "comment": [],
+                                  "annotations": [],
+                                  "children": [
+                                   {
+                                    "id": "n17",
+                                    "ply": 17,
+                                    "san": "Bb5+",
+                                    "uci": "f1b5",
+                                    "fenAfter": "rnb1kb1r/ppp2pp1/4pq1p/1B2N3/1n1P4/2N3Q1/PPP2PPP/R1B1K2R b KQkq - 3 9",
+                                    "nags": [],
+                                    "preComment": [],
+                                    "comment": [],
+                                    "annotations": [],
+                                    "children": [
+                                     {
+                                      "id": "n18",
+                                      "ply": 18,
+                                      "san": "c6",
+                                      "uci": "c7c6",
+                                      "fenAfter": "rnb1kb1r/pp3pp1/2p1pq1p/1B2N3/1n1P4/2N3Q1/PPP2PPP/R1B1K2R w KQkq - 0 10",
+                                      "nags": [],
+                                      "preComment": [],
+                                      "comment": [],
+                                      "annotations": [],
+                                      "children": [
+                                       {
+                                        "id": "n19",
+                                        "ply": 19,
+                                        "san": "Ba4",
+                                        "uci": "b5a4",
+                                        "fenAfter": "rnb1kb1r/pp3pp1/2p1pq1p/4N3/Bn1P4/2N3Q1/PPP2PPP/R1B1K2R b KQkq - 1 10",
+                                        "nags": [],
+                                        "preComment": [],
+                                        "comment": [],
+                                        "annotations": [],
+                                        "children": [
+                                         {
+                                          "id": "n20",
+                                          "ply": 20,
+                                          "san": "Nd7",
+                                          "uci": "b8d7",
+                                          "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/4N3/Bn1P4/2N3Q1/PPP2PPP/R1B1K2R w KQkq - 2 11",
+                                          "nags": [],
+                                          "preComment": [],
+                                          "comment": [
+                                           {
+                                            "segments": [
+                                             {
+                                              "kind": "text",
+                                              "text": "The bishop looks idle on "
+                                             },
+                                             {
+                                              "kind": "squareRef",
+                                              "text": "a4",
+                                              "square": "a4"
+                                             },
+                                             {
+                                              "kind": "text",
+                                              "text": ", but "
+                                             },
+                                             {
+                                              "kind": "moveRef",
+                                              "text": "Ne4",
+                                              "san": "Ne4",
+                                              "fromNodeId": "n20",
+                                              "side": "w",
+                                              "legal": true
+                                             },
+                                             {
+                                              "kind": "text",
+                                              "text": " and "
+                                             },
+                                             {
+                                              "kind": "squareRef",
+                                              "text": "c2",
+                                              "square": "c2"
+                                             },
+                                             {
+                                              "kind": "text",
+                                              "text": "-"
+                                             },
+                                             {
+                                              "kind": "squareRef",
+                                              "text": "c3",
+                                              "square": "c3"
+                                             },
+                                             {
+                                              "kind": "text",
+                                              "text": " would bring it back."
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "segments": [
+                                             {
+                                              "kind": "text",
+                                              "text": "White has a choice here."
+                                             }
+                                            ]
+                                           }
+                                          ],
+                                          "annotations": [],
+                                          "children": [
+                                           {
+                                            "id": "n21",
+                                            "ply": 21,
+                                            "san": "O-O",
+                                            "uci": "e1g1",
+                                            "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/4N3/Bn1P4/2N3Q1/PPP2PPP/R1B2RK1 b kq - 3 11",
+                                            "nags": [],
+                                            "preComment": [],
+                                            "comment": [],
+                                            "annotations": [],
+                                            "children": [
+                                             {
+                                              "id": "n22",
+                                              "ply": 22,
+                                              "san": "Nxe5",
+                                              "uci": "d7e5",
+                                              "fenAfter": "r1b1kb1r/pp3pp1/2p1pq1p/4n3/Bn1P4/2N3Q1/PPP2PPP/R1B2RK1 w kq - 0 12",
+                                              "nags": [],
+                                              "preComment": [],
+                                              "comment": [
+                                               {
+                                                "segments": [
+                                                 {
+                                                  "kind": "text",
+                                                  "text": "The knight had to go."
+                                                 }
+                                                ]
+                                               }
+                                              ],
+                                              "annotations": [],
+                                              "children": [
+                                               {
+                                                "id": "n23",
+                                                "ply": 23,
+                                                "san": "dxe5",
+                                                "uci": "d4e5",
+                                                "fenAfter": "r1b1kb1r/pp3pp1/2p1pq1p/4P3/Bn6/2N3Q1/PPP2PPP/R1B2RK1 b kq - 0 12",
+                                                "nags": [],
+                                                "preComment": [],
+                                                "comment": [],
+                                                "annotations": [],
+                                                "children": [
+                                                 {
+                                                  "id": "n24",
+                                                  "ply": 24,
+                                                  "san": "Qg6",
+                                                  "uci": "f6g6",
+                                                  "fenAfter": "r1b1kb1r/pp3pp1/2p1p1qp/4P3/Bn6/2N3Q1/PPP2PPP/R1B2RK1 w kq - 1 13",
+                                                  "nags": [],
+                                                  "preComment": [],
+                                                  "comment": [],
+                                                  "annotations": [],
+                                                  "children": [
+                                                   {
+                                                    "id": "n25",
+                                                    "ply": 25,
+                                                    "san": "Qf3",
+                                                    "uci": "g3f3",
+                                                    "fenAfter": "r1b1kb1r/pp3pp1/2p1p1qp/4P3/Bn6/2N2Q2/PPP2PPP/R1B2RK1 b kq - 2 13",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [
+                                                     {
+                                                      "segments": [
+                                                       {
+                                                        "kind": "text",
+                                                        "text": "A queen trade would give White a small plus."
+                                                       }
+                                                      ]
+                                                     }
+                                                    ],
+                                                    "annotations": [],
+                                                    "children": [
+                                                     {
+                                                      "id": "n26",
+                                                      "ply": 26,
+                                                      "san": "Qf5",
+                                                      "uci": "g6f5",
+                                                      "fenAfter": "r1b1kb1r/pp3pp1/2p1p2p/4Pq2/Bn6/2N2Q2/PPP2PPP/R1B2RK1 w kq - 3 14",
+                                                      "nags": [],
+                                                      "preComment": [],
+                                                      "comment": [
+                                                       {
+                                                        "segments": [
+                                                         {
+                                                          "kind": "text",
+                                                          "text": "Not the best. Black helps the queen to a better square."
+                                                         }
+                                                        ]
+                                                       }
+                                                      ],
+                                                      "annotations": [],
+                                                      "children": [
+                                                       {
+                                                        "id": "n27",
+                                                        "ply": 27,
+                                                        "san": "Qe2",
+                                                        "uci": "f3e2",
+                                                        "fenAfter": "r1b1kb1r/pp3pp1/2p1p2p/4Pq2/Bn6/2N5/PPP1QPPP/R1B2RK1 b kq - 4 14",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                         {
+                                                          "id": "n28",
+                                                          "ply": 28,
+                                                          "san": "Be7",
+                                                          "uci": "f8e7",
+                                                          "fenAfter": "r1b1k2r/pp2bpp1/2p1p2p/4Pq2/Bn6/2N5/PPP1QPPP/R1B2RK1 w kq - 5 15",
+                                                          "nags": [],
+                                                          "preComment": [],
+                                                          "comment": [
+                                                           {
+                                                            "segments": [
+                                                             {
+                                                              "kind": "text",
+                                                              "text": "Black misses the idea."
+                                                             }
+                                                            ]
+                                                           }
+                                                          ],
+                                                          "annotations": [],
+                                                          "children": [
+                                                           {
+                                                            "id": "n29",
+                                                            "ply": 29,
+                                                            "san": "a3",
+                                                            "uci": "a2a3",
+                                                            "fenAfter": "r1b1k2r/pp2bpp1/2p1p2p/4Pq2/Bn6/P1N5/1PP1QPPP/R1B2RK1 b kq - 0 15",
+                                                            "nags": [],
+                                                            "preComment": [],
+                                                            "comment": [
+                                                             {
+                                                              "segments": [
+                                                               {
+                                                                "kind": "text",
+                                                                "text": "Without Black's next move this would lose time."
+                                                               }
+                                                              ]
+                                                             }
+                                                            ],
+                                                            "annotations": [],
+                                                            "children": [
+                                                             {
+                                                              "id": "n30",
+                                                              "ply": 30,
+                                                              "san": "Nd5",
+                                                              "uci": "b4d5",
+                                                              "fenAfter": "r1b1k2r/pp2bpp1/2p1p2p/3nPq2/B7/P1N5/1PP1QPPP/R1B2RK1 w kq - 1 16",
+                                                              "nags": [],
+                                                              "preComment": [],
+                                                              "comment": [],
+                                                              "annotations": [],
+                                                              "children": [],
+                                                              "isMainLine": true,
+                                                              "beforeMain": false
+                                                             }
+                                                            ],
+                                                            "isMainLine": true,
+                                                            "beforeMain": false
+                                                           },
+                                                           {
+                                                            "id": "n31",
+                                                            "ply": 29,
+                                                            "san": "f4",
+                                                            "uci": "f2f4",
+                                                            "fenAfter": "r1b1k2r/pp2bpp1/2p1p2p/4Pq2/Bn3P2/2N5/PPP1Q1PP/R1B2RK1 b kq - 0 15",
+                                                            "nags": [],
+                                                            "preComment": [
+                                                             {
+                                                              "segments": [
+                                                               {
+                                                                "kind": "text",
+                                                                "text": "This time"
+                                                               }
+                                                              ]
+                                                             }
+                                                            ],
+                                                            "comment": [
+                                                             {
+                                                              "segments": [
+                                                               {
+                                                                "kind": "text",
+                                                                "text": "runs into"
+                                                               }
+                                                              ]
+                                                             }
+                                                            ],
+                                                            "annotations": [],
+                                                            "children": [
+                                                             {
+                                                              "id": "n32",
+                                                              "ply": 30,
+                                                              "san": "O-O",
+                                                              "uci": "e8g8",
+                                                              "fenAfter": "r1b2rk1/pp2bpp1/2p1p2p/4Pq2/Bn3P2/2N5/PPP1Q1PP/R1B2RK1 w - - 1 16",
+                                                              "nags": [],
+                                                              "preComment": [],
+                                                              "comment": [],
+                                                              "annotations": [],
+                                                              "children": [
+                                                               {
+                                                                "id": "n33",
+                                                                "ply": 31,
+                                                                "san": "Ne4",
+                                                                "uci": "c3e4",
+                                                                "fenAfter": "r1b2rk1/pp2bpp1/2p1p2p/4Pq2/Bn2NP2/8/PPP1Q1PP/R1B2RK1 b - - 2 16",
+                                                                "nags": [],
+                                                                "preComment": [],
+                                                                "comment": [],
+                                                                "annotations": [],
+                                                                "children": [
+                                                                 {
+                                                                  "id": "n34",
+                                                                  "ply": 32,
+                                                                  "san": "b5",
+                                                                  "uci": "b7b5",
+                                                                  "fenAfter": "r1b2rk1/p3bpp1/2p1p2p/1p2Pq2/Bn2NP2/8/PPP1Q1PP/R1B2RK1 w - - 0 17",
+                                                                  "nags": [
+                                                                   1
+                                                                  ],
+                                                                  "preComment": [],
+                                                                  "comment": [],
+                                                                  "annotations": [],
+                                                                  "children": [
+                                                                   {
+                                                                    "id": "n35",
+                                                                    "ply": 33,
+                                                                    "san": "Bb3",
+                                                                    "uci": "a4b3",
+                                                                    "fenAfter": "r1b2rk1/p3bpp1/2p1p2p/1p2Pq2/1n2NP2/1B6/PPP1Q1PP/R1B2RK1 b - - 1 17",
+                                                                    "nags": [],
+                                                                    "preComment": [],
+                                                                    "comment": [],
+                                                                    "annotations": [],
+                                                                    "children": [
+                                                                     {
+                                                                      "id": "n36",
+                                                                      "ply": 34,
+                                                                      "san": "c5",
+                                                                      "uci": "c6c5",
+                                                                      "fenAfter": "r1b2rk1/p3bpp1/4p2p/1pp1Pq2/1n2NP2/1B6/PPP1Q1PP/R1B2RK1 w - - 0 18",
+                                                                      "nags": [
+                                                                       1
+                                                                      ],
+                                                                      "preComment": [],
+                                                                      "comment": [
+                                                                       {
+                                                                        "segments": [
+                                                                         {
+                                                                          "kind": "text",
+                                                                          "text": "and after"
+                                                                         }
+                                                                        ]
+                                                                       }
+                                                                      ],
+                                                                      "annotations": [],
+                                                                      "children": [
+                                                                       {
+                                                                        "id": "n37",
+                                                                        "ply": 35,
+                                                                        "san": "c3",
+                                                                        "uci": "c2c3",
+                                                                        "fenAfter": "r1b2rk1/p3bpp1/4p2p/1pp1Pq2/1n2NP2/1BP5/PP2Q1PP/R1B2RK1 b - - 0 18",
+                                                                        "nags": [],
+                                                                        "preComment": [],
+                                                                        "comment": [],
+                                                                        "annotations": [],
+                                                                        "children": [
+                                                                         {
+                                                                          "id": "n38",
+                                                                          "ply": 36,
+                                                                          "san": "c4",
+                                                                          "uci": "c5c4",
+                                                                          "fenAfter": "r1b2rk1/p3bpp1/4p2p/1p2Pq2/1np1NP2/1BP5/PP2Q1PP/R1B2RK1 w - - 0 19",
+                                                                          "nags": [],
+                                                                          "preComment": [],
+                                                                          "comment": [
+                                                                           {
+                                                                            "segments": [
+                                                                             {
+                                                                              "kind": "text",
+                                                                              "text": "the bishop is shut in."
+                                                                             }
+                                                                            ]
+                                                                           }
+                                                                          ],
+                                                                          "annotations": [],
+                                                                          "children": [],
+                                                                          "isMainLine": false,
+                                                                          "beforeMain": false
+                                                                         }
+                                                                        ],
+                                                                        "isMainLine": false,
+                                                                        "beforeMain": false
+                                                                       }
+                                                                      ],
+                                                                      "isMainLine": false,
+                                                                      "beforeMain": false
+                                                                     }
+                                                                    ],
+                                                                    "isMainLine": false,
+                                                                    "beforeMain": false
+                                                                   }
+                                                                  ],
+                                                                  "isMainLine": false,
+                                                                  "beforeMain": false
+                                                                 }
+                                                                ],
+                                                                "isMainLine": false,
+                                                                "beforeMain": false
+                                                               }
+                                                              ],
+                                                              "isMainLine": false,
+                                                              "beforeMain": false
+                                                             }
+                                                            ],
+                                                            "isMainLine": false,
+                                                            "beforeMain": false
+                                                           }
+                                                          ],
+                                                          "isMainLine": true,
+                                                          "beforeMain": false
+                                                         },
+                                                         {
+                                                          "id": "n39",
+                                                          "ply": 28,
+                                                          "san": "Nd5",
+                                                          "uci": "b4d5",
+                                                          "fenAfter": "r1b1kb1r/pp3pp1/2p1p2p/3nPq2/B7/2N5/PPP1QPPP/R1B2RK1 w kq - 5 15",
+                                                          "nags": [],
+                                                          "preComment": [
+                                                           {
+                                                            "segments": [
+                                                             {
+                                                              "kind": "text",
+                                                              "text": "The point is that"
+                                                             }
+                                                            ]
+                                                           }
+                                                          ],
+                                                          "comment": [],
+                                                          "annotations": [],
+                                                          "children": [
+                                                           {
+                                                            "id": "n40",
+                                                            "ply": 29,
+                                                            "san": "Nb5",
+                                                            "uci": "c3b5",
+                                                            "fenAfter": "r1b1kb1r/pp3pp1/2p1p2p/1N1nPq2/B7/8/PPP1QPPP/R1B2RK1 b kq - 6 15",
+                                                            "nags": [
+                                                             1
+                                                            ],
+                                                            "preComment": [],
+                                                            "comment": [
+                                                             {
+                                                              "segments": [
+                                                               {
+                                                                "kind": "text",
+                                                                "text": "is strong."
+                                                               }
+                                                              ]
+                                                             }
+                                                            ],
+                                                            "annotations": [],
+                                                            "children": [],
+                                                            "isMainLine": false,
+                                                            "beforeMain": false
+                                                           }
+                                                          ],
+                                                          "isMainLine": false,
+                                                          "beforeMain": false
+                                                         },
+                                                         {
+                                                          "id": "n41",
+                                                          "ply": 28,
+                                                          "san": "Bd7",
+                                                          "uci": "c8d7",
+                                                          "fenAfter": "r3kb1r/pp1b1pp1/2p1p2p/4Pq2/Bn6/2N5/PPP1QPPP/R1B2RK1 w kq - 5 15",
+                                                          "nags": [],
+                                                          "preComment": [
+                                                           {
+                                                            "segments": [
+                                                             {
+                                                              "kind": "text",
+                                                              "text": "And with"
+                                                             }
+                                                            ]
+                                                           }
+                                                          ],
+                                                          "comment": [
+                                                           {
+                                                            "segments": [
+                                                             {
+                                                              "kind": "text",
+                                                              "text": "(a move that stops the sacrifice) White has time for "
+                                                             },
+                                                             {
+                                                              "kind": "moveRef",
+                                                              "text": "Ne4",
+                                                              "san": "Ne4",
+                                                              "fromNodeId": "n41",
+                                                              "side": "w",
+                                                              "legal": true
+                                                             },
+                                                             {
+                                                              "kind": "text",
+                                                              "text": " and "
+                                                             },
+                                                             {
+                                                              "kind": "squareRef",
+                                                              "text": "c2",
+                                                              "square": "c2"
+                                                             },
+                                                             {
+                                                              "kind": "text",
+                                                              "text": "-"
+                                                             },
+                                                             {
+                                                              "kind": "squareRef",
+                                                              "text": "c3",
+                                                              "square": "c3"
+                                                             },
+                                                             {
+                                                              "kind": "text",
+                                                              "text": "."
+                                                             }
+                                                            ]
+                                                           }
+                                                          ],
+                                                          "annotations": [],
+                                                          "children": [],
+                                                          "isMainLine": false,
+                                                          "beforeMain": false
+                                                         }
+                                                        ],
+                                                        "isMainLine": true,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": true,
+                                                      "beforeMain": false
+                                                     },
+                                                     {
+                                                      "id": "n42",
+                                                      "ply": 26,
+                                                      "san": "Bd7",
+                                                      "uci": "c8d7",
+                                                      "fenAfter": "r3kb1r/pp1b1pp1/2p1p1qp/4P3/Bn6/2N2Q2/PPP2PPP/R1B2RK1 w kq - 3 14",
+                                                      "nags": [],
+                                                      "preComment": [
+                                                       {
+                                                        "segments": [
+                                                         {
+                                                          "kind": "text",
+                                                          "text": "Better was"
+                                                         }
+                                                        ]
+                                                       }
+                                                      ],
+                                                      "comment": [
+                                                       {
+                                                        "segments": [
+                                                         {
+                                                          "kind": "text",
+                                                          "text": "covering "
+                                                         },
+                                                         {
+                                                          "kind": "squareRef",
+                                                          "text": "c6",
+                                                          "square": "c6"
+                                                         },
+                                                         {
+                                                          "kind": "text",
+                                                          "text": ", when"
+                                                         }
+                                                        ]
+                                                       }
+                                                      ],
+                                                      "annotations": [
+                                                       {
+                                                        "kind": "square",
+                                                        "square": "c6",
+                                                        "style": "target",
+                                                        "source": {
+                                                         "segmentIndex": 1,
+                                                         "rule": "target-word"
+                                                        }
+                                                       }
+                                                      ],
+                                                      "children": [
+                                                       {
+                                                        "id": "n43",
+                                                        "ply": 27,
+                                                        "san": "Qe2",
+                                                        "uci": "f3e2",
+                                                        "fenAfter": "r3kb1r/pp1b1pp1/2p1p1qp/4P3/Bn6/2N5/PPP1QPPP/R1B2RK1 b kq - 4 14",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [
+                                                         {
+                                                          "segments": [
+                                                           {
+                                                            "kind": "text",
+                                                            "text": "keeps the tension."
+                                                           }
+                                                          ]
+                                                         }
+                                                        ],
+                                                        "annotations": [],
+                                                        "children": [],
+                                                        "isMainLine": false,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": false,
+                                                      "beforeMain": false
+                                                     },
+                                                     {
+                                                      "id": "n44",
+                                                      "ply": 26,
+                                                      "san": "Nxc2",
+                                                      "uci": "b4c2",
+                                                      "fenAfter": "r1b1kb1r/pp3pp1/2p1p1qp/4P3/B7/2N2Q2/PPn2PPP/R1B2RK1 w kq - 0 14",
+                                                      "nags": [],
+                                                      "preComment": [
+                                                       {
+                                                        "segments": [
+                                                         {
+                                                          "kind": "text",
+                                                          "text": "And"
+                                                         }
+                                                        ]
+                                                       }
+                                                      ],
+                                                      "comment": [],
+                                                      "annotations": [],
+                                                      "children": [
+                                                       {
+                                                        "id": "n45",
+                                                        "ply": 27,
+                                                        "san": "Bxc6+",
+                                                        "uci": "a4c6",
+                                                        "fenAfter": "r1b1kb1r/pp3pp1/2B1p1qp/4P3/8/2N2Q2/PPn2PPP/R1B2RK1 b kq - 0 14",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [
+                                                         {
+                                                          "segments": [
+                                                           {
+                                                            "kind": "text",
+                                                            "text": "loses at once."
+                                                           }
+                                                          ]
+                                                         }
+                                                        ],
+                                                        "annotations": [],
+                                                        "children": [],
+                                                        "isMainLine": false,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": false,
+                                                      "beforeMain": false
+                                                     }
+                                                    ],
+                                                    "isMainLine": true,
+                                                    "beforeMain": false
+                                                   }
+                                                  ],
+                                                  "isMainLine": true,
+                                                  "beforeMain": false
+                                                 }
+                                                ],
+                                                "isMainLine": true,
+                                                "beforeMain": false
+                                               }
+                                              ],
+                                              "isMainLine": true,
+                                              "beforeMain": false
+                                             }
+                                            ],
+                                            "isMainLine": true,
+                                            "beforeMain": false
+                                           },
+                                           {
+                                            "id": "n46",
+                                            "ply": 21,
+                                            "san": "a3",
+                                            "uci": "a2a3",
+                                            "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/4N3/Bn1P4/P1N3Q1/1PP2PPP/R1B1K2R b KQkq - 0 11",
+                                            "nags": [],
+                                            "preComment": [
+                                             {
+                                              "segments": [
+                                               {
+                                                "kind": "text",
+                                                "text": "The forcing try is"
+                                               }
+                                              ]
+                                             }
+                                            ],
+                                            "comment": [],
+                                            "annotations": [],
+                                            "children": [
+                                             {
+                                              "id": "n47",
+                                              "ply": 22,
+                                              "san": "Nd5",
+                                              "uci": "b4d5",
+                                              "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/3nN3/B2P4/P1N3Q1/1PP2PPP/R1B1K2R w KQkq - 1 12",
+                                              "nags": [],
+                                              "preComment": [],
+                                              "comment": [],
+                                              "annotations": [],
+                                              "children": [
+                                               {
+                                                "id": "n48",
+                                                "ply": 23,
+                                                "san": "Nxc6",
+                                                "uci": "e5c6",
+                                                "fenAfter": "r1b1kb1r/pp1n1pp1/2N1pq1p/3n4/B2P4/P1N3Q1/1PP2PPP/R1B1K2R b KQkq - 0 12",
+                                                "nags": [],
+                                                "preComment": [],
+                                                "comment": [
+                                                 {
+                                                  "segments": [
+                                                   {
+                                                    "kind": "text",
+                                                    "text": ". Then"
+                                                   }
+                                                  ]
+                                                 }
+                                                ],
+                                                "annotations": [],
+                                                "children": [
+                                                 {
+                                                  "id": "n49",
+                                                  "ply": 24,
+                                                  "san": "bxc6",
+                                                  "uci": "b7c6",
+                                                  "fenAfter": "r1b1kb1r/p2n1pp1/2p1pq1p/3n4/B2P4/P1N3Q1/1PP2PPP/R1B1K2R w KQkq - 0 13",
+                                                  "nags": [],
+                                                  "preComment": [],
+                                                  "comment": [
+                                                   {
+                                                    "segments": [
+                                                     {
+                                                      "kind": "text",
+                                                      "text": "fails to"
+                                                     }
+                                                    ]
+                                                   }
+                                                  ],
+                                                  "annotations": [],
+                                                  "children": [
+                                                   {
+                                                    "id": "n50",
+                                                    "ply": 25,
+                                                    "san": "Bxc6",
+                                                    "uci": "a4c6",
+                                                    "fenAfter": "r1b1kb1r/p2n1pp1/2B1pq1p/3n4/3P4/P1N3Q1/1PP2PPP/R1B1K2R b KQkq - 0 13",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                     {
+                                                      "id": "n51",
+                                                      "ply": 26,
+                                                      "san": "Nb6",
+                                                      "uci": "d5b6",
+                                                      "fenAfter": "r1b1kb1r/p2n1pp1/1nB1pq1p/8/3P4/P1N3Q1/1PP2PPP/R1B1K2R w KQkq - 1 14",
+                                                      "nags": [],
+                                                      "preComment": [],
+                                                      "comment": [],
+                                                      "annotations": [],
+                                                      "children": [
+                                                       {
+                                                        "id": "n52",
+                                                        "ply": 27,
+                                                        "san": "Nb5",
+                                                        "uci": "c3b5",
+                                                        "fenAfter": "r1b1kb1r/p2n1pp1/1nB1pq1p/1N6/3P4/P5Q1/1PP2PPP/R1B1K2R b KQkq - 2 14",
+                                                        "nags": [
+                                                         1
+                                                        ],
+                                                        "preComment": [],
+                                                        "comment": [
+                                                         {
+                                                          "segments": [
+                                                           {
+                                                            "kind": "text",
+                                                            "text": "But Black is fine after"
+                                                           }
+                                                          ]
+                                                         }
+                                                        ],
+                                                        "annotations": [],
+                                                        "children": [],
+                                                        "isMainLine": false,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": false,
+                                                      "beforeMain": false
+                                                     }
+                                                    ],
+                                                    "isMainLine": false,
+                                                    "beforeMain": false
+                                                   }
+                                                  ],
+                                                  "isMainLine": false,
+                                                  "beforeMain": false
+                                                 },
+                                                 {
+                                                  "id": "n53",
+                                                  "ply": 24,
+                                                  "san": "Nxc3",
+                                                  "uci": "d5c3",
+                                                  "fenAfter": "r1b1kb1r/pp1n1pp1/2N1pq1p/8/B2P4/P1n3Q1/1PP2PPP/R1B1K2R w KQkq - 0 13",
+                                                  "nags": [],
+                                                  "preComment": [],
+                                                  "comment": [],
+                                                  "annotations": [],
+                                                  "children": [
+                                                   {
+                                                    "id": "n54",
+                                                    "ply": 25,
+                                                    "san": "bxc3",
+                                                    "uci": "b2c3",
+                                                    "fenAfter": "r1b1kb1r/pp1n1pp1/2N1pq1p/8/B2P4/P1P3Q1/2P2PPP/R1B1K2R b KQkq - 0 13",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                     {
+                                                      "id": "n55",
+                                                      "ply": 26,
+                                                      "san": "Nb6",
+                                                      "uci": "d7b6",
+                                                      "fenAfter": "r1b1kb1r/pp3pp1/1nN1pq1p/8/B2P4/P1P3Q1/2P2PPP/R1B1K2R w KQkq - 1 14",
+                                                      "nags": [],
+                                                      "preComment": [],
+                                                      "comment": [],
+                                                      "annotations": [],
+                                                      "children": [
+                                                       {
+                                                        "id": "n56",
+                                                        "ply": 27,
+                                                        "san": "Bb5",
+                                                        "uci": "a4b5",
+                                                        "fenAfter": "r1b1kb1r/pp3pp1/1nN1pq1p/1B6/3P4/P1P3Q1/2P2PPP/R1B1K2R b KQkq - 2 14",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                         {
+                                                          "id": "n57",
+                                                          "ply": 28,
+                                                          "san": "Bd7",
+                                                          "uci": "c8d7",
+                                                          "fenAfter": "r3kb1r/pp1b1pp1/1nN1pq1p/1B6/3P4/P1P3Q1/2P2PPP/R1B1K2R w KQkq - 3 15",
+                                                          "nags": [],
+                                                          "preComment": [],
+                                                          "comment": [],
+                                                          "annotations": [],
+                                                          "children": [
+                                                           {
+                                                            "id": "n58",
+                                                            "ply": 29,
+                                                            "san": "Nxa7",
+                                                            "uci": "c6a7",
+                                                            "fenAfter": "r3kb1r/Np1b1pp1/1n2pq1p/1B6/3P4/P1P3Q1/2P2PPP/R1B1K2R b KQkq - 0 15",
+                                                            "nags": [],
+                                                            "preComment": [],
+                                                            "comment": [],
+                                                            "annotations": [],
+                                                            "children": [
+                                                             {
+                                                              "id": "n59",
+                                                              "ply": 30,
+                                                              "san": "Qd8",
+                                                              "uci": "f6d8",
+                                                              "fenAfter": "r2qkb1r/Np1b1pp1/1n2p2p/1B6/3P4/P1P3Q1/2P2PPP/R1B1K2R w KQkq - 1 16",
+                                                              "nags": [],
+                                                              "preComment": [],
+                                                              "comment": [],
+                                                              "annotations": [],
+                                                              "children": [],
+                                                              "isMainLine": false,
+                                                              "beforeMain": false
+                                                             }
+                                                            ],
+                                                            "isMainLine": false,
+                                                            "beforeMain": false
+                                                           }
+                                                          ],
+                                                          "isMainLine": false,
+                                                          "beforeMain": false
+                                                         }
+                                                        ],
+                                                        "isMainLine": false,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": false,
+                                                      "beforeMain": false
+                                                     }
+                                                    ],
+                                                    "isMainLine": false,
+                                                    "beforeMain": false
+                                                   },
+                                                   {
+                                                    "id": "n60",
+                                                    "ply": 25,
+                                                    "san": "Qxc3",
+                                                    "uci": "g3c3",
+                                                    "fenAfter": "r1b1kb1r/pp1n1pp1/2N1pq1p/8/B2P4/P1Q5/1PP2PPP/R1B1K2R b KQkq - 0 13",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                     {
+                                                      "id": "n61",
+                                                      "ply": 26,
+                                                      "san": "Nb6",
+                                                      "uci": "d7b6",
+                                                      "fenAfter": "r1b1kb1r/pp3pp1/1nN1pq1p/8/B2P4/P1Q5/1PP2PPP/R1B1K2R w KQkq - 1 14",
+                                                      "nags": [],
+                                                      "preComment": [],
+                                                      "comment": [],
+                                                      "annotations": [],
+                                                      "children": [
+                                                       {
+                                                        "id": "n62",
+                                                        "ply": 27,
+                                                        "san": "Nb8+",
+                                                        "uci": "c6b8",
+                                                        "fenAfter": "rNb1kb1r/pp3pp1/1n2pq1p/8/B2P4/P1Q5/1PP2PPP/R1B1K2R b KQkq - 2 14",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                         {
+                                                          "id": "n63",
+                                                          "ply": 28,
+                                                          "san": "Kd8",
+                                                          "uci": "e8d8",
+                                                          "fenAfter": "rNbk1b1r/pp3pp1/1n2pq1p/8/B2P4/P1Q5/1PP2PPP/R1B1K2R w KQ - 3 15",
+                                                          "nags": [],
+                                                          "preComment": [],
+                                                          "comment": [],
+                                                          "annotations": [],
+                                                          "children": [],
+                                                          "isMainLine": false,
+                                                          "beforeMain": false
+                                                         }
+                                                        ],
+                                                        "isMainLine": false,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": false,
+                                                      "beforeMain": false
+                                                     }
+                                                    ],
+                                                    "isMainLine": false,
+                                                    "beforeMain": false
+                                                   }
+                                                  ],
+                                                  "isMainLine": false,
+                                                  "beforeMain": false
+                                                 }
+                                                ],
+                                                "isMainLine": false,
+                                                "beforeMain": false
+                                               }
+                                              ],
+                                              "isMainLine": false,
+                                              "beforeMain": false
+                                             }
+                                            ],
+                                            "isMainLine": false,
+                                            "beforeMain": false
+                                           },
+                                           {
+                                            "id": "n64",
+                                            "ply": 21,
+                                            "san": "Bf4",
+                                            "uci": "c1f4",
+                                            "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/4N3/Bn1P1B2/2N3Q1/PPP2PPP/R3K2R b KQkq - 3 11",
+                                            "nags": [],
+                                            "preComment": [
+                                             {
+                                              "segments": [
+                                               {
+                                                "kind": "text",
+                                                "text": "The quiet"
+                                               }
+                                              ]
+                                             }
+                                            ],
+                                            "comment": [
+                                             {
+                                              "segments": [
+                                               {
+                                                "kind": "text",
+                                                "text": "is met by"
+                                               }
+                                              ]
+                                             }
+                                            ],
+                                            "annotations": [],
+                                            "children": [
+                                             {
+                                              "id": "n65",
+                                              "ply": 22,
+                                              "san": "Nd5",
+                                              "uci": "b4d5",
+                                              "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/3nN3/B2P1B2/2N3Q1/PPP2PPP/R3K2R w KQkq - 4 12",
+                                              "nags": [],
+                                              "preComment": [],
+                                              "comment": [],
+                                              "annotations": [],
+                                              "children": [],
+                                              "isMainLine": false,
+                                              "beforeMain": false
+                                             }
+                                            ],
+                                            "isMainLine": false,
+                                            "beforeMain": false
+                                           },
+                                           {
+                                            "id": "n66",
+                                            "ply": 21,
+                                            "san": "Ne4",
+                                            "uci": "c3e4",
+                                            "fenAfter": "r1b1kb1r/pp1n1pp1/2p1pq1p/4N3/Bn1PN3/6Q1/PPP2PPP/R1B1K2R b KQkq - 3 11",
+                                            "nags": [],
+                                            "preComment": [
+                                             {
+                                              "segments": [
+                                               {
+                                                "kind": "text",
+                                                "text": "White is also better after"
+                                               }
+                                              ]
+                                             }
+                                            ],
+                                            "comment": [],
+                                            "annotations": [],
+                                            "children": [
+                                             {
+                                              "id": "n67",
+                                              "ply": 22,
+                                              "san": "Qf5",
+                                              "uci": "f6f5",
+                                              "fenAfter": "r1b1kb1r/pp1n1pp1/2p1p2p/4Nq2/Bn1PN3/6Q1/PPP2PPP/R1B1K2R w KQkq - 4 12",
+                                              "nags": [],
+                                              "preComment": [],
+                                              "comment": [],
+                                              "annotations": [],
+                                              "children": [
+                                               {
+                                                "id": "n68",
+                                                "ply": 23,
+                                                "san": "f3",
+                                                "uci": "f2f3",
+                                                "fenAfter": "r1b1kb1r/pp1n1pp1/2p1p2p/4Nq2/Bn1PN3/5PQ1/PPP3PP/R1B1K2R b KQkq - 0 12",
+                                                "nags": [],
+                                                "preComment": [],
+                                                "comment": [
+                                                 {
+                                                  "segments": [
+                                                   {
+                                                    "kind": "text",
+                                                    "text": "but following"
+                                                   }
+                                                  ]
+                                                 }
+                                                ],
+                                                "annotations": [],
+                                                "children": [
+                                                 {
+                                                  "id": "n69",
+                                                  "ply": 24,
+                                                  "san": "Nxe5",
+                                                  "uci": "d7e5",
+                                                  "fenAfter": "r1b1kb1r/pp3pp1/2p1p2p/4nq2/Bn1PN3/5PQ1/PPP3PP/R1B1K2R w KQkq - 0 13",
+                                                  "nags": [],
+                                                  "preComment": [],
+                                                  "comment": [],
+                                                  "annotations": [],
+                                                  "children": [
+                                                   {
+                                                    "id": "n70",
+                                                    "ply": 25,
+                                                    "san": "dxe5",
+                                                    "uci": "d4e5",
+                                                    "fenAfter": "r1b1kb1r/pp3pp1/2p1p2p/4Pq2/Bn2N3/5PQ1/PPP3PP/R1B1K2R b KQkq - 0 13",
+                                                    "nags": [],
+                                                    "preComment": [],
+                                                    "comment": [],
+                                                    "annotations": [],
+                                                    "children": [
+                                                     {
+                                                      "id": "n71",
+                                                      "ply": 26,
+                                                      "san": "Bd7",
+                                                      "uci": "c8d7",
+                                                      "fenAfter": "r3kb1r/pp1b1pp1/2p1p2p/4Pq2/Bn2N3/5PQ1/PPP3PP/R1B1K2R w KQkq - 1 14",
+                                                      "nags": [],
+                                                      "preComment": [],
+                                                      "comment": [],
+                                                      "annotations": [],
+                                                      "children": [
+                                                       {
+                                                        "id": "n72",
+                                                        "ply": 27,
+                                                        "san": "a3",
+                                                        "uci": "a2a3",
+                                                        "fenAfter": "r3kb1r/pp1b1pp1/2p1p2p/4Pq2/Bn2N3/P4PQ1/1PP3PP/R1B1K2R b KQkq - 0 14",
+                                                        "nags": [],
+                                                        "preComment": [],
+                                                        "comment": [],
+                                                        "annotations": [],
+                                                        "children": [
+                                                         {
+                                                          "id": "n73",
+                                                          "ply": 28,
+                                                          "san": "Nd5",
+                                                          "uci": "b4d5",
+                                                          "fenAfter": "r3kb1r/pp1b1pp1/2p1p2p/3nPq2/B3N3/P4PQ1/1PP3PP/R1B1K2R w KQkq - 1 15",
+                                                          "nags": [],
+                                                          "preComment": [],
+                                                          "comment": [],
+                                                          "annotations": [],
+                                                          "children": [
+                                                           {
+                                                            "id": "n74",
+                                                            "ply": 29,
+                                                            "san": "c4",
+                                                            "uci": "c2c4",
+                                                            "fenAfter": "r3kb1r/pp1b1pp1/2p1p2p/3nPq2/B1P1N3/P4PQ1/1P4PP/R1B1K2R b KQkq - 0 15",
+                                                            "nags": [],
+                                                            "preComment": [],
+                                                            "comment": [],
+                                                            "annotations": [],
+                                                            "children": [
+                                                             {
+                                                              "id": "n75",
+                                                              "ply": 30,
+                                                              "san": "Nb6",
+                                                              "uci": "d5b6",
+                                                              "fenAfter": "r3kb1r/pp1b1pp1/1np1p2p/4Pq2/B1P1N3/P4PQ1/1P4PP/R1B1K2R w KQkq - 1 16",
+                                                              "nags": [],
+                                                              "preComment": [],
+                                                              "comment": [],
+                                                              "annotations": [],
+                                                              "children": [
+                                                               {
+                                                                "id": "n76",
+                                                                "ply": 31,
+                                                                "san": "Bc2",
+                                                                "uci": "a4c2",
+                                                                "fenAfter": "r3kb1r/pp1b1pp1/1np1p2p/4Pq2/2P1N3/P4PQ1/1PB3PP/R1B1K2R b KQkq - 2 16",
+                                                                "nags": [],
+                                                                "preComment": [],
+                                                                "comment": [],
+                                                                "annotations": [],
+                                                                "children": [
+                                                                 {
+                                                                  "id": "n77",
+                                                                  "ply": 32,
+                                                                  "san": "Qh5",
+                                                                  "uci": "f5h5",
+                                                                  "fenAfter": "r3kb1r/pp1b1pp1/1np1p2p/4P2q/2P1N3/P4PQ1/1PB3PP/R1B1K2R w KQkq - 3 17",
+                                                                  "nags": [],
+                                                                  "preComment": [],
+                                                                  "comment": [
+                                                                   {
+                                                                    "segments": [
+                                                                     {
+                                                                      "kind": "text",
+                                                                      "text": "there is no clear way on."
+                                                                     }
+                                                                    ]
+                                                                   }
+                                                                  ],
+                                                                  "annotations": [],
+                                                                  "children": [],
+                                                                  "isMainLine": false,
+                                                                  "beforeMain": false
+                                                                 }
+                                                                ],
+                                                                "isMainLine": false,
+                                                                "beforeMain": false
+                                                               }
+                                                              ],
+                                                              "isMainLine": false,
+                                                              "beforeMain": false
+                                                             }
+                                                            ],
+                                                            "isMainLine": false,
+                                                            "beforeMain": false
+                                                           }
+                                                          ],
+                                                          "isMainLine": false,
+                                                          "beforeMain": false
+                                                         }
+                                                        ],
+                                                        "isMainLine": false,
+                                                        "beforeMain": false
+                                                       }
+                                                      ],
+                                                      "isMainLine": false,
+                                                      "beforeMain": false
+                                                     }
+                                                    ],
+                                                    "isMainLine": false,
+                                                    "beforeMain": false
+                                                   }
+                                                  ],
+                                                  "isMainLine": false,
+                                                  "beforeMain": false
+                                                 }
+                                                ],
+                                                "isMainLine": false,
+                                                "beforeMain": false
+                                               }
+                                              ],
+                                              "isMainLine": false,
+                                              "beforeMain": false
+                                             }
+                                            ],
+                                            "isMainLine": false,
+                                            "beforeMain": false
+                                           }
+                                          ],
+                                          "isMainLine": true,
+                                          "beforeMain": false
+                                         }
+                                        ],
+                                        "isMainLine": true,
+                                        "beforeMain": false
+                                       }
+                                      ],
+                                      "isMainLine": true,
+                                      "beforeMain": false
+                                     }
+                                    ],
+                                    "isMainLine": true,
+                                    "beforeMain": false
+                                   }
+                                  ],
+                                  "isMainLine": true,
+                                  "beforeMain": false
+                                 }
+                                ],
+                                "isMainLine": true,
+                                "beforeMain": false
+                               },
+                               {
+                                "id": "n78",
+                                "ply": 15,
+                                "san": "Bg5",
+                                "uci": "c1g5",
+                                "fenAfter": "rnb1kb1r/ppp2pp1/4pq1p/3nN1B1/3P4/6Q1/PPP2PPP/RN2KB1R b KQkq - 1 8",
+                                "nags": [],
+                                "preComment": [],
+                                "comment": [
+                                 {
+                                  "segments": [
+                                   {
+                                    "kind": "text",
+                                    "text": "was coming."
+                                   }
+                                  ]
+                                 }
+                                ],
+                                "annotations": [],
+                                "children": [],
+                                "isMainLine": false,
+                                "beforeMain": false
+                               }
+                              ],
+                              "isMainLine": true,
+                              "beforeMain": false
+                             }
+                            ],
+                            "isMainLine": true,
+                            "beforeMain": false
+                           }
+                          ],
+                          "isMainLine": true,
+                          "beforeMain": false
+                         },
+                         {
+                          "id": "n79",
+                          "ply": 12,
+                          "san": "Nf6",
+                          "uci": "d5f6",
+                          "fenAfter": "rnbqkb1r/ppp2ppp/4pn2/4N3/3P4/5Q2/PPP2PPP/RNB1KB1R w KQkq - 2 7",
+                          "nags": [],
+                          "preComment": [],
+                          "comment": [
+                           {
+                            "segments": [
+                             {
+                              "kind": "text",
+                              "text": "is the safer square. White answers"
+                             }
+                            ]
+                           }
+                          ],
+                          "annotations": [],
+                          "children": [
+                           {
+                            "id": "n80",
+                            "ply": 13,
+                            "san": "Be3",
+                            "uci": "c1e3",
+                            "fenAfter": "rnbqkb1r/ppp2ppp/4pn2/4N3/3P4/4BQ2/PPP2PPP/RN2KB1R b KQkq - 3 7",
+                            "nags": [],
+                            "preComment": [],
+                            "comment": [
+                             {
+                              "segments": [
+                               {
+                                "kind": "text",
+                                "text": "and castles long. In the game the queen on "
+                               },
+                               {
+                                "kind": "squareRef",
+                                "text": "f6",
+                                "square": "f6"
+                               },
+                               {
+                                "kind": "text",
+                                "text": " gets in the way."
+                               }
+                              ]
+                             }
+                            ],
+                            "annotations": [],
+                            "children": [],
+                            "isMainLine": false,
+                            "beforeMain": false
+                           }
+                          ],
+                          "isMainLine": false,
+                          "beforeMain": false
+                         }
+                        ],
+                        "isMainLine": true,
+                        "beforeMain": false
+                       },
+                       {
+                        "id": "n81",
+                        "ply": 11,
+                        "san": "Qh5",
+                        "uci": "d1h5",
+                        "fenAfter": "rnbqkb1r/ppp2ppp/4p3/3nN2Q/3P4/8/PPP2PPP/RNB1KB1R b KQkq - 1 6",
+                        "nags": [],
+                        "preComment": [
+                         {
+                          "segments": [
+                           {
+                            "kind": "text",
+                            "text": "White has three ways to go on, and the first to look at is"
+                           }
+                          ]
+                         }
+                        ],
+                        "comment": [
+                         {
+                          "segments": [
+                           {
+                            "kind": "text",
+                            "text": ". Two more were tried:"
+                           }
+                          ]
+                         }
+                        ],
+                        "annotations": [],
+                        "children": [],
+                        "isMainLine": false,
+                        "beforeMain": false
+                       },
+                       {
+                        "id": "n82",
+                        "ply": 11,
+                        "san": "Nd2",
+                        "uci": "b1d2",
+                        "fenAfter": "rnbqkb1r/ppp2ppp/4p3/3nN3/3P4/8/PPPN1PPP/R1BQKB1R b KQkq - 1 6",
+                        "nags": [],
+                        "preComment": [],
+                        "comment": [
+                         {
+                          "segments": [
+                           {
+                            "kind": "text",
+                            "text": "is calm, and 6.Qf3, though it shows its hand, is the sharpest. Our game takes that road."
+                           }
+                          ]
+                         }
+                        ],
+                        "annotations": [],
+                        "children": [],
+                        "isMainLine": false,
+                        "beforeMain": false
+                       }
+                      ],
+                      "isMainLine": true,
+                      "beforeMain": false
+                     }
+                    ],
+                    "isMainLine": true,
+                    "beforeMain": false
+                   }
+                  ],
+                  "isMainLine": true,
+                  "beforeMain": false
+                 }
+                ],
+                "isMainLine": true,
+                "beforeMain": false
+               }
+              ],
+              "isMainLine": true,
+              "beforeMain": false
+             }
+            ],
+            "isMainLine": true,
+            "beforeMain": false
+           }
+          ],
+          "isMainLine": true,
+          "beforeMain": false
+         }
+        ],
+        "isMainLine": true,
+        "beforeMain": false
+       }
+      ],
+      "isMainLine": true,
+      "beforeMain": false
+     }
+    ],
+    "isMainLine": true,
+    "beforeMain": false
+   }
+  ],
+  "isMainLine": true,
+  "beforeMain": false
+ },
+ "readingNotes": [],
+ "reading": {
+  "paragraphs": [
+   [
+    {
+     "text": "Tal-Larsen",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "Candidates Semi-Final, Bled 1965",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "Alekhine's Defence",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "1 e4 Nf6",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "2 e5 Nd5",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "3 d4 d6",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "4 Nf3 dxe5",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "5 Nxe5 e6",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "Black plays the solid line. White has three ways to go on, and the first to look at is 6 Qh5. Two more were tried: 6 Nd2 is calm, and 6 Qf3, though it shows its hand, is the sharpest. Our game takes that road.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "6 Qf3 Qf6",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "6...Nf6 is the safer square. White answers 7 Be3 and castles long. In the game the queen on f6 gets in the way.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "7 Qg3 h6",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "8 Bg5 was coming.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "8 Nc3",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "A developing move that asks the knight on d5 what it wants.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "8...Nb4",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "9 Bb5+ c6",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "10 Ba4 Nd7",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "The bishop looks idle on a4, but Ne4 and c2-c3 would bring it back.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "White has a choice here. The forcing try is 11 a3 Nd5 12 Nxc6. Then 12...bxc6 fails to 13 Bxc6 N5b6 14 Nb5! But Black is fine after 12...Nxc3 13 bxc3 (13 Qxc3 Nb6 14 Nb8+ Kd8) 13...Nb6 14 Bb5 Bd7 15 Nxa7 Qd8.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "The quiet 11 Bf4 is met by 11...Nd5.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "White is also better after 11 Ne4 Qf5 12 f3, but following 12...Nxe5 13 dxe5 Bd7 14 a3 Nd5 15 c4 Nb6 16 Bc2 Qh5 there is no clear way on.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "11 O-O Nxe5",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "The knight had to go.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "12 dxe5 Qg6",
+     "bold": true
+    },
+    {
+     "text": " ",
+     "bold": false
+    },
+    {
+     "text": "13 Qf3",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "A queen trade would give White a small plus.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "13...Qf5",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "Not the best. Black helps the queen to a better square. Better was 13...Bd7, covering c6, when 14 Qe2 keeps the tension.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "And 13...Nxc2 14 Bxc6+ loses at once.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "14 Qe2 Be7",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "Black misses the idea. The point is that 14...Nd5 15 Nb5! is strong. And with 14...Bd7 (a move that stops the sacrifice) White has time for Ne4 and c2-c3.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "This time 15 f4 runs into 15...O-O 16 Ne4 b5! 17 Bb3 c5! and after 18 c3 c4 the bishop is shut in.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "15 a3",
+     "bold": true
+    }
+   ],
+   [
+    {
+     "text": "Without Black's next move this would lose time.",
+     "bold": false
+    }
+   ],
+   [
+    {
+     "text": "15...Nd5",
+     "bold": true
+    }
+   ]
+  ],
+  "moves": [
+   {
+    "nodeId": "n1",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 2,
+     "end": 4
+    }
+   },
+   {
+    "nodeId": "n2",
+    "span": {
+     "paragraph": 3,
+     "run": 0,
+     "start": 5,
+     "end": 8
+    }
+   },
+   {
+    "nodeId": "n3",
+    "span": {
+     "paragraph": 3,
+     "run": 2,
+     "start": 2,
+     "end": 4
+    }
+   },
+   {
+    "nodeId": "n4",
+    "span": {
+     "paragraph": 3,
+     "run": 2,
+     "start": 5,
+     "end": 8
+    }
+   },
+   {
+    "nodeId": "n5",
+    "span": {
+     "paragraph": 3,
+     "run": 4,
+     "start": 2,
+     "end": 4
+    }
+   },
+   {
+    "nodeId": "n6",
+    "span": {
+     "paragraph": 3,
+     "run": 4,
+     "start": 5,
+     "end": 7
+    }
+   },
+   {
+    "nodeId": "n7",
+    "span": {
+     "paragraph": 3,
+     "run": 6,
+     "start": 2,
+     "end": 5
+    }
+   },
+   {
+    "nodeId": "n8",
+    "span": {
+     "paragraph": 3,
+     "run": 6,
+     "start": 6,
+     "end": 10
+    }
+   },
+   {
+    "nodeId": "n9",
+    "span": {
+     "paragraph": 3,
+     "run": 8,
+     "start": 2,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n10",
+    "span": {
+     "paragraph": 3,
+     "run": 8,
+     "start": 7,
+     "end": 9
+    }
+   },
+   {
+    "nodeId": "n81",
+    "span": {
+     "paragraph": 4,
+     "run": 0,
+     "start": 89,
+     "end": 92
+    }
+   },
+   {
+    "nodeId": "n82",
+    "span": {
+     "paragraph": 4,
+     "run": 0,
+     "start": 117,
+     "end": 120
+    }
+   },
+   {
+    "nodeId": "n11",
+    "span": {
+     "paragraph": 5,
+     "run": 0,
+     "start": 2,
+     "end": 5
+    }
+   },
+   {
+    "nodeId": "n12",
+    "span": {
+     "paragraph": 5,
+     "run": 0,
+     "start": 6,
+     "end": 9
+    }
+   },
+   {
+    "nodeId": "n79",
+    "span": {
+     "paragraph": 6,
+     "run": 0,
+     "start": 4,
+     "end": 7
+    }
+   },
+   {
+    "nodeId": "n80",
+    "span": {
+     "paragraph": 6,
+     "run": 0,
+     "start": 45,
+     "end": 48
+    }
+   },
+   {
+    "nodeId": "n13",
+    "span": {
+     "paragraph": 7,
+     "run": 0,
+     "start": 2,
+     "end": 5
+    }
+   },
+   {
+    "nodeId": "n14",
+    "span": {
+     "paragraph": 7,
+     "run": 0,
+     "start": 6,
+     "end": 8
+    }
+   },
+   {
+    "nodeId": "n78",
+    "span": {
+     "paragraph": 8,
+     "run": 0,
+     "start": 2,
+     "end": 5
+    }
+   },
+   {
+    "nodeId": "n15",
+    "span": {
+     "paragraph": 9,
+     "run": 0,
+     "start": 2,
+     "end": 5
+    }
+   },
+   {
+    "nodeId": "n16",
+    "span": {
+     "paragraph": 11,
+     "run": 0,
+     "start": 4,
+     "end": 7
+    }
+   },
+   {
+    "nodeId": "n17",
+    "span": {
+     "paragraph": 11,
+     "run": 2,
+     "start": 2,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n18",
+    "span": {
+     "paragraph": 11,
+     "run": 2,
+     "start": 7,
+     "end": 9
+    }
+   },
+   {
+    "nodeId": "n19",
+    "span": {
+     "paragraph": 11,
+     "run": 4,
+     "start": 3,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n20",
+    "span": {
+     "paragraph": 11,
+     "run": 4,
+     "start": 7,
+     "end": 10
+    }
+   },
+   {
+    "nodeId": "n46",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 47,
+     "end": 49
+    }
+   },
+   {
+    "nodeId": "n47",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 50,
+     "end": 53
+    }
+   },
+   {
+    "nodeId": "n48",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 57,
+     "end": 61
+    }
+   },
+   {
+    "nodeId": "n49",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 73,
+     "end": 77
+    }
+   },
+   {
+    "nodeId": "n50",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 90,
+     "end": 94
+    }
+   },
+   {
+    "nodeId": "n51",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 95,
+     "end": 99
+    }
+   },
+   {
+    "nodeId": "n52",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 103,
+     "end": 106
+    }
+   },
+   {
+    "nodeId": "n53",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 137,
+     "end": 141
+    }
+   },
+   {
+    "nodeId": "n54",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 145,
+     "end": 149
+    }
+   },
+   {
+    "nodeId": "n60",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 154,
+     "end": 158
+    }
+   },
+   {
+    "nodeId": "n61",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 159,
+     "end": 162
+    }
+   },
+   {
+    "nodeId": "n62",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 166,
+     "end": 170
+    }
+   },
+   {
+    "nodeId": "n63",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 171,
+     "end": 174
+    }
+   },
+   {
+    "nodeId": "n55",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 181,
+     "end": 184
+    }
+   },
+   {
+    "nodeId": "n56",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 188,
+     "end": 191
+    }
+   },
+   {
+    "nodeId": "n57",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 192,
+     "end": 195
+    }
+   },
+   {
+    "nodeId": "n58",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 199,
+     "end": 203
+    }
+   },
+   {
+    "nodeId": "n59",
+    "span": {
+     "paragraph": 13,
+     "run": 0,
+     "start": 204,
+     "end": 207
+    }
+   },
+   {
+    "nodeId": "n64",
+    "span": {
+     "paragraph": 14,
+     "run": 0,
+     "start": 13,
+     "end": 16
+    }
+   },
+   {
+    "nodeId": "n65",
+    "span": {
+     "paragraph": 14,
+     "run": 0,
+     "start": 32,
+     "end": 35
+    }
+   },
+   {
+    "nodeId": "n66",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 30,
+     "end": 33
+    }
+   },
+   {
+    "nodeId": "n67",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 34,
+     "end": 37
+    }
+   },
+   {
+    "nodeId": "n68",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 41,
+     "end": 43
+    }
+   },
+   {
+    "nodeId": "n69",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 64,
+     "end": 68
+    }
+   },
+   {
+    "nodeId": "n70",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 72,
+     "end": 76
+    }
+   },
+   {
+    "nodeId": "n71",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 77,
+     "end": 80
+    }
+   },
+   {
+    "nodeId": "n72",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 84,
+     "end": 86
+    }
+   },
+   {
+    "nodeId": "n73",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 87,
+     "end": 90
+    }
+   },
+   {
+    "nodeId": "n74",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 94,
+     "end": 96
+    }
+   },
+   {
+    "nodeId": "n75",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 97,
+     "end": 100
+    }
+   },
+   {
+    "nodeId": "n76",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 104,
+     "end": 107
+    }
+   },
+   {
+    "nodeId": "n77",
+    "span": {
+     "paragraph": 15,
+     "run": 0,
+     "start": 108,
+     "end": 111
+    }
+   },
+   {
+    "nodeId": "n21",
+    "span": {
+     "paragraph": 16,
+     "run": 0,
+     "start": 3,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n22",
+    "span": {
+     "paragraph": 16,
+     "run": 0,
+     "start": 7,
+     "end": 11
+    }
+   },
+   {
+    "nodeId": "n23",
+    "span": {
+     "paragraph": 18,
+     "run": 0,
+     "start": 3,
+     "end": 7
+    }
+   },
+   {
+    "nodeId": "n24",
+    "span": {
+     "paragraph": 18,
+     "run": 0,
+     "start": 8,
+     "end": 11
+    }
+   },
+   {
+    "nodeId": "n25",
+    "span": {
+     "paragraph": 18,
+     "run": 2,
+     "start": 3,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n26",
+    "span": {
+     "paragraph": 20,
+     "run": 0,
+     "start": 5,
+     "end": 8
+    }
+   },
+   {
+    "nodeId": "n42",
+    "span": {
+     "paragraph": 21,
+     "run": 0,
+     "start": 72,
+     "end": 75
+    }
+   },
+   {
+    "nodeId": "n43",
+    "span": {
+     "paragraph": 21,
+     "run": 0,
+     "start": 98,
+     "end": 101
+    }
+   },
+   {
+    "nodeId": "n44",
+    "span": {
+     "paragraph": 22,
+     "run": 0,
+     "start": 9,
+     "end": 13
+    }
+   },
+   {
+    "nodeId": "n45",
+    "span": {
+     "paragraph": 22,
+     "run": 0,
+     "start": 17,
+     "end": 22
+    }
+   },
+   {
+    "nodeId": "n27",
+    "span": {
+     "paragraph": 23,
+     "run": 0,
+     "start": 3,
+     "end": 6
+    }
+   },
+   {
+    "nodeId": "n28",
+    "span": {
+     "paragraph": 23,
+     "run": 0,
+     "start": 7,
+     "end": 10
+    }
+   },
+   {
+    "nodeId": "n39",
+    "span": {
+     "paragraph": 24,
+     "run": 0,
+     "start": 46,
+     "end": 49
+    }
+   },
+   {
+    "nodeId": "n40",
+    "span": {
+     "paragraph": 24,
+     "run": 0,
+     "start": 53,
+     "end": 56
+    }
+   },
+   {
+    "nodeId": "n41",
+    "span": {
+     "paragraph": 24,
+     "run": 0,
+     "start": 83,
+     "end": 86
+    }
+   },
+   {
+    "nodeId": "n31",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 13,
+     "end": 15
+    }
+   },
+   {
+    "nodeId": "n32",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 31,
+     "end": 34
+    }
+   },
+   {
+    "nodeId": "n33",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 38,
+     "end": 41
+    }
+   },
+   {
+    "nodeId": "n34",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 42,
+     "end": 44
+    }
+   },
+   {
+    "nodeId": "n35",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 49,
+     "end": 52
+    }
+   },
+   {
+    "nodeId": "n36",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 53,
+     "end": 55
+    }
+   },
+   {
+    "nodeId": "n37",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 70,
+     "end": 72
+    }
+   },
+   {
+    "nodeId": "n38",
+    "span": {
+     "paragraph": 25,
+     "run": 0,
+     "start": 73,
+     "end": 75
+    }
+   },
+   {
+    "nodeId": "n29",
+    "span": {
+     "paragraph": 26,
+     "run": 0,
+     "start": 3,
+     "end": 5
+    }
+   },
+   {
+    "nodeId": "n30",
+    "span": {
+     "paragraph": 28,
+     "run": 0,
+     "start": 5,
+     "end": 8
+    }
+   }
+  ],
+  "turn": null
+ },
+ "lastMove": null
+}

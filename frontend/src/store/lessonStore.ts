@@ -21,6 +21,12 @@ import {
 } from '../lib/exploreTree'
 import { hasIntro, markIntroLines } from '../lib/intro'
 import { isPositionOnly } from '../lib/positionOnly'
+import {
+  saveSideLinesHidden,
+  shownChildren,
+  sideLinesHidden,
+  sideLineShown,
+} from '../lib/sideLines'
 import type { Lesson, MoveNode } from '../types/lesson'
 
 export type Mode = 'study' | 'play' | 'explore'
@@ -115,6 +121,8 @@ export interface LessonState {
   refHighlight: RefHighlight | null
   /** Draw the author's ideas (arrows and squares from the comments) on the board. */
   showIdeas: boolean
+  /** Leave the author's side lines out (lib/sideLines.ts); kept across lessons and visits. */
+  hideSideLines: boolean
   /** Fixing a move: the board shows the position before it and takes the right move. */
   edit: MoveEdit | null
   retry: RetryState | null
@@ -146,6 +154,8 @@ export interface LessonState {
   playReply: () => void
   setRefHighlight: (h: RefHighlight | null) => void
   setShowIdeas: (v: boolean) => void
+  /** Hiding them takes the board from a side line back to the main move beside it. */
+  setHideSideLines: (v: boolean) => void
   startEdit: (edit: MoveEdit) => void
   cancelEdit: () => void
   /** The lesson with fixed moves: rebuild the board's tree and go to `nodeId`. */
@@ -187,6 +197,7 @@ const initial = {
   replyAfter: null as string | null,
   refHighlight: null,
   showIdeas: true,
+  hideSideLines: false,
   edit: null as MoveEdit | null,
   retry: null as RetryState | null,
 }
@@ -306,6 +317,7 @@ export const useLesson = create<LessonState>()((set, get) => {
 
   return {
     ...initial,
+    hideSideLines: sideLinesHidden(),
 
     load: (loaded, nodeId) => {
       const lesson = markIntroLines(loaded)
@@ -322,6 +334,7 @@ export const useLesson = create<LessonState>()((set, get) => {
         guess: { enabled: get().guess.enabled, side: turnOf(lesson.startFen) },
         // The reply toggle is a preference: keep it across lessons.
         autoplay: { ...initial.autoplay, reply: get().autoplay.reply },
+        hideSideLines: get().hideSideLines,
       })
       if (nodeId) goTo(nodeId)
     },
@@ -382,7 +395,7 @@ export const useLesson = create<LessonState>()((set, get) => {
     enterVariation: () => {
       const s = get()
       if (!s.tree || s.temp) return
-      const alt = node(s.tree, s.currentId).children[1]
+      const alt = shownChildren(s, node(s.tree, s.currentId))[1]
       if (alt) goTo(alt.id)
     },
 
@@ -390,7 +403,7 @@ export const useLesson = create<LessonState>()((set, get) => {
       const s = get()
       if (!s.tree) return
       const alt = nextAlternative(s.tree, s.currentId)
-      if (alt) goTo(alt.id)
+      if (alt && sideLineShown(s, alt)) goTo(alt.id)
     },
 
     home: () => {
@@ -511,11 +524,18 @@ export const useLesson = create<LessonState>()((set, get) => {
           })
           return
         }
-        if (!book) {
-          // In no line of the book: say so and let the user guess again.
+        if (!book || (book !== main && !sideLineShown(s, book))) {
+          // In no line of the book, or in a side line while those are hidden: say so and let
+          // the user guess again.
           logGuess(main.id, 'missed')
           set({
-            guessFeedback: { kind: 'miss', played: played.san, book: main.san, nodeId: cur.id },
+            guessFeedback: {
+              kind: 'miss',
+              played: played.san,
+              book: main.san,
+              nodeId: cur.id,
+              sideLine: !!book,
+            },
             guessMisses: s.guessMisses + 1,
           })
           return
@@ -602,6 +622,18 @@ export const useLesson = create<LessonState>()((set, get) => {
 
     setRefHighlight: (refHighlight) => set({ refHighlight }),
     setShowIdeas: (showIdeas) => set({ showIdeas }),
+    setHideSideLines: (hideSideLines) => {
+      saveSideLinesHidden(hideSideLines)
+      set({ hideSideLines })
+      const s = get()
+      if (!hideSideLines || !s.tree || s.mode === 'play') return
+      // The board leaves a side line that would now be hidden, for the main move beside it.
+      const outer = variationStarts(s.tree, s.currentId)[0]
+      if (outer && !sideLineShown({ ...s, currentId: s.tree.root.id }, outer)) {
+        set({ guessFeedback: null })
+        get().backToMainLine()
+      }
+    },
 
     startEdit: (edit) => {
       const s = get()

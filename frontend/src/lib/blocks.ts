@@ -12,6 +12,8 @@ export interface MainBlock {
 export function mainBlocks(
   mainLine: MoveNode[],
   parents: Map<string, MoveNode | null>,
+  /** Which side lines are shown (Hide side lines). */
+  shown: (alternative: MoveNode) => boolean = () => true,
 ): MainBlock[] {
   const blocks: MainBlock[] = []
   let moves: MoveNode[] = []
@@ -24,7 +26,7 @@ export function mainBlocks(
     const alternatives = parents
       .get(n.id)!
       .children.slice(1)
-      .filter((a) => !a.beforeMain)
+      .filter((a) => !a.beforeMain && shown(a))
     if (n.comment.length || alternatives.length) {
       blocks.push({ moves, alternatives })
       moves = []

@@ -1,0 +1,37 @@
+[Event "Candidates Semi-Final, Bled"]
+[Site "?"]
+[Date "1965.??.??"]
+[Round "?"]
+[White "Tal"]
+[Black "Larsen"]
+[Result "*"]
+
+{ Alekhine's Defence } 1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. Nf3 dxe5 5. Nxe5 e6
+{ Black plays the solid line. } 6. Qf3 (
+{ White has three ways to go on, and the first to look at is } 6. Qh5
+{ . Two more were tried: } ) ( 6. Nd2
+{ is calm, and 6.Qf3, though it shows its hand, is the sharpest. Our game takes that road. }
+) 6... Qf6 ( 6... Nf6 { is the safer square. White answers } 7. Be3
+{ and castles long. In the game the queen on f6 gets in the way. } ) 7. Qg3 h6
+8. Nc3 { A developing move that asks the knight on d5 what it wants. } ( 8. Bg5
+{ was coming. } ) 8... Nb4 9. Bb5+ c6 10. Ba4 Nd7
+{ The bishop looks idle on a4, but Ne4 and c2-c3 would bring it back.
+
+White has a choice here. }
+11. O-O ( { The forcing try is } 11. a3 Nd5 12. Nxc6 { . Then } 12... bxc6
+{ fails to } ( 12... Nxc3 13. bxc3 ( 13. Qxc3 Nb6 14. Nb8+ Kd8 ) 13... Nb6 14.
+Bb5 Bd7 15. Nxa7 Qd8 ) 13. Bxc6 Nb6 14. Nb5 $1 { But Black is fine after } ) (
+{ The quiet } 11. Bf4 { is met by } 11... Nd5 ) (
+{ White is also better after } 11. Ne4 Qf5 12. f3 { but following } 12... Nxe5
+13. dxe5 Bd7 14. a3 Nd5 15. c4 Nb6 16. Bc2 Qh5 { there is no clear way on. } )
+11... Nxe5 { The knight had to go. } 12. dxe5 Qg6 13. Qf3
+{ A queen trade would give White a small plus. } 13... Qf5
+{ Not the best. Black helps the queen to a better square. } ( { Better was }
+13... Bd7 { covering c6, when } 14. Qe2 { keeps the tension. } ) ( { And }
+13... Nxc2 14. Bxc6+ { loses at once. } ) 14. Qe2 Be7
+{ Black misses the idea. } ( { The point is that } 14... Nd5 15. Nb5 $1
+{ is strong. } ) ( { And with } 14... Bd7
+{ (a move that stops the sacrifice) White has time for Ne4 and c2-c3. } ) 15.
+a3 { Without Black's next move this would lose time. } ( { This time } 15. f4
+{ runs into } 15... O-O 16. Ne4 b5 $1 17. Bb3 c5 $1 { and after } 18. c3 c4
+{ the bishop is shut in. } ) 15... Nd5 *
