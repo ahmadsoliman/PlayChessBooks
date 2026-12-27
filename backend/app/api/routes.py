@@ -580,6 +580,12 @@ class BillingCancelled(BaseModel):
     ends_at: str | None
 
 
+class BillingKept(BaseModel):
+    """When the next payment is taken, after a cancel is taken back."""
+
+    renews_at: str | None
+
+
 class BillingPortal(BaseModel):
     url: str
 
@@ -599,6 +605,30 @@ async def billing_cancel(
     except BillingError as e:
         return _error(e.status, e.code, e.message)
     return BillingCancelled(ends_at=ends)
+
+
+@router.post("/billing/keep", response_model=BillingKept)
+async def billing_keep(
+    services: Annotated[Services, Depends(get_services)], user: CurrentUser
+) -> BillingKept | JSONResponse:
+    """Takes back a cancel before the period (or the free week) ends (docs/billing.md)."""
+    try:
+        renews = await _billing(services).keep(user.token)
+    except BillingError as e:
+        return _error(e.status, e.code, e.message)
+    return BillingKept(renews_at=renews)
+
+
+@router.post("/billing/repeat-trial/cancel", response_model=BillingCancelled)
+async def billing_cancel_repeat_trial(
+    services: Annotated[Services, Depends(get_services)], user: CurrentUser
+) -> BillingCancelled | JSONResponse:
+    """Ends the account's second free week at once, before anything is charged."""
+    try:
+        await _billing(services).cancel_repeat_trials(user.token)
+    except BillingError as e:
+        return _error(e.status, e.code, e.message)
+    return BillingCancelled(ends_at=None)
 
 
 @router.post("/billing/portal", response_model=BillingPortal)

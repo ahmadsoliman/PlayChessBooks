@@ -8,7 +8,7 @@ import { FREE_LESSONS, REFUND_DAYS, SAVED_PDFS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '26 December 2026'
+const UPDATED = '27 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -101,10 +101,11 @@ export function PrivacyScreen() {
             work (contract, and our legitimate interest in keeping costs fair).
           </li>
           <li>
-            How many free lessons and free page readings were used, counted against your account and
-            against a one-way hash of your email address (so a new account with the same address
-            doesn't get new free lessons). The hash is all we keep, and we keep it after you delete
-            your account, only for this (our legitimate interest in keeping the free lessons fair).
+            How many free lessons and free page readings were used, and which subscription your free
+            week was, kept against your account and against a one-way hash of your email address (so
+            a new account with the same address doesn't get new free lessons or a second free week).
+            We keep these after you delete your account, only for this (our legitimate interest in
+            keeping the free lessons and the free week fair).
           </li>
           <li>
             In your browser: your sign-in session, your theme choice, and a copy of your library so
@@ -192,9 +193,9 @@ export function PrivacyScreen() {
           {SAVED_PDFS} are saved: when you upload another, the one uploaded longest ago is deleted
           automatically. Its book and lessons stay. Deleting your account deletes them at once;
           backups expire within days. Payment and tax records are kept by Paddle for as long as tax
-          law requires. Server logs are kept for about 30 days. The hash of your email address and
-          its count of free lessons used stay after you delete your account, so the free lessons
-          can't be used again with a new account.
+          law requires. Server logs are kept for about 30 days. The hash of your email address, its
+          count of free lessons used and the number of the subscription that was your free week stay
+          after you delete your account, so neither can be used again with a new account.
         </p>
       </Section>
       <Section title="Your rights">
@@ -281,7 +282,8 @@ export function TermsScreen() {
           <li>
             You can start the plan with a free week after you enter a card. Cancel before day 7 and
             you pay nothing. Otherwise the plan starts and renews automatically every month or year
-            until you cancel. We email you two days before your free week ends.
+            until you cancel. We email you two days before your free week ends. There is one free
+            week per person: if you come back later, the plan is paid from the day you start it.
           </li>
           <li>
             Cancel any time on your <Link to="/account">Account</Link> page. You keep access until

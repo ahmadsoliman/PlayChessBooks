@@ -50,6 +50,7 @@ import { SiteFooter } from '../SiteFooter'
 import { Link, TopBar } from '../TopBar'
 import { BookHome } from './BookHome'
 import { PlanBanner } from '../billing/PlanBanner'
+import { RepeatTrialNotice } from '../billing/RepeatTrialNotice'
 import { LessonCard } from './LessonCard'
 import { ProgressBar } from './Progress'
 import { FirstRunTour } from './FirstRunTour'
@@ -221,6 +222,7 @@ export function LibraryScreen() {
         )}
       </TopBar>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-10 sm:px-5">
+        <RepeatTrialNotice className="mb-4" />
         <PlanBanner />
         {local && (
           <div

@@ -4,15 +4,17 @@
 import { useState } from 'react'
 import {
   BILLING_ENABLED,
-  CARD_NOTE,
   INTERVALS,
   PLAN_FEATURES,
   TRIAL_DAYS,
   per,
   price,
   startCheckout,
+  startLabel,
+  startNote,
   useLocalPrices,
   yearlySaving,
+  type Access,
   type Interval,
 } from '../../lib/billing'
 import { useAuth } from '../../lib/auth'
@@ -21,14 +23,10 @@ import { navigate } from '../../lib/router'
 const PRIMARY =
   'w-full rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-lift hover:bg-primary-hover disabled:opacity-60'
 
-export function PlanCard({
-  startLabel = 'Start your free week',
-  trial = true,
-}: {
-  startLabel?: string
-  /** False for a returning reader: the free week is for new accounts. */
-  trial?: boolean
-}) {
+/** `access`: the signed-in reader's, once known. A reader who has had the free week is offered
+ * the plan without it. */
+export function PlanCard({ access = null }: { access?: Access | null }) {
+  const trial = !access?.free_week_used
   const signedIn = useAuth().status === 'signedIn'
   const local = useLocalPrices()
   const [interval, setInterval] = useState<Interval>('year')
@@ -105,7 +103,7 @@ export function PlanCard({
       <div className="mt-8">
         {BILLING_ENABLED ? (
           <button type="button" className={PRIMARY} disabled={busy} onClick={start}>
-            {busy ? 'Opening checkout…' : startLabel}
+            {busy ? 'Opening checkout…' : startLabel(access)}
           </button>
         ) : (
           <button type="button" className={PRIMARY} disabled>
@@ -119,8 +117,8 @@ export function PlanCard({
         )}
         <p className="mt-3 text-center text-sm text-ink-soft" data-testid="plan-card-note">
           {trial
-            ? `${TRIAL_DAYS} days free, then ${price(interval, local)} a ${per(interval)}. ${CARD_NOTE}`
-            : 'Cancel any time; you keep access until the end of the period you paid for.'}
+            ? startNote(access, interval, local)
+            : `${startNote(access, interval, local)} You keep access until the end of the period you paid for.`}
         </p>
       </div>
     </div>

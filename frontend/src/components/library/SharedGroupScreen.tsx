@@ -3,7 +3,7 @@
 // a shared lesson; "Save all" copies them into a new group in the library.
 import { useEffect, useState } from 'react'
 import { createGroup, saveLesson } from '../../lib/library'
-import { lessonSaved } from '../../lib/billing'
+import { currentAccess, lessonSaved, startWords } from '../../lib/billing'
 import { currentLocks, onNoAccess } from '../../lib/paywall'
 import { navigate } from '../../lib/router'
 import { decodeCollection, encodeShare, SHARED_ID, type Collection } from '../../lib/share'
@@ -33,8 +33,8 @@ export function SharedGroupScreen() {
     if (left !== null && left < c.lessons.length)
       return setError(
         left > 0
-          ? `Saving these uses a free lesson each, and you have ${left} left. Open each one here to study it, or start your free week to save them all.`
-          : 'You’ve used your free lessons. Open each one here to study it, or start your free week to save them all.',
+          ? `Saving these uses a free lesson each, and you have ${left} left. Open each one here to study it, or ${startWords(currentAccess())} to save them all.`
+          : `You’ve used your free lessons. Open each one here to study it, or ${startWords(currentAccess())} to save them all.`,
       )
     setSaving(true)
     setError(null)

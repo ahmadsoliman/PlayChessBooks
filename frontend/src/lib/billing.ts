@@ -29,6 +29,8 @@ export const FREE_LESSONS = 3
 export const SAVED_PDFS = 10
 /** Under every "Start your free week" button, so the card form is no surprise. */
 export const CARD_NOTE = `Card required. Cancel before day ${TRIAL_DAYS} and pay nothing.`
+/** The same place for a reader who has had the free week. */
+export const RETURNING_NOTE = 'No free week this time: you pay today. Cancel any time.'
 /** Days to ask for a full refund after a payment (/refunds; Paddle allows 14 to 90). */
 export const REFUND_DAYS = 14
 
@@ -108,6 +110,13 @@ export interface Access {
   free_lessons_left: number
   /** The lessons made with the free ones: their Study mode stays open without the plan. */
   free_lesson_ids: string[]
+  /** This person has had their free week, here or on an earlier account with the same mailbox:
+   * checkout uses the price without one, and charges on the day. */
+  free_week_used: boolean
+  /** A second free week was started all the same (an old page, two tabs). It doesn't open the
+   * plan, but Paddle will charge for it on this date unless it is cancelled. */
+  repeat_trial_ends_at: string | null
+  repeat_trial_interval: Interval | null
 }
 
 export type AccessState = { status: 'loading' } | { status: 'ready'; access: Access }
@@ -121,12 +130,16 @@ const OPEN: Access = {
   interval: null,
   free_lessons_left: 0,
   free_lesson_ids: [],
+  free_week_used: false,
+  repeat_trial_ends_at: null,
+  repeat_trial_interval: null,
 }
 
 const NONE: Access = { ...OPEN, has_access: false, status: 'none' }
 
-/** A row from the database, filled in where an older `my_access()` (before the free lessons)
- * leaves the new columns out. */
+/** A row from the database, filled in where an older `my_access()` (before the free lessons, or
+ * before the free week was remembered) leaves the new columns out. Without the free week's
+ * column, an account that has had any plan has had its free week. */
 export function toAccess(row: Partial<Access> | undefined | null): Access {
   if (!row) return NONE
   return {
@@ -134,6 +147,7 @@ export function toAccess(row: Partial<Access> | undefined | null): Access {
     ...row,
     free_lessons_left: Math.max(0, row.free_lessons_left ?? 0),
     free_lesson_ids: row.free_lesson_ids ?? [],
+    free_week_used: row.free_week_used ?? !['none', 'granted'].includes(row.status ?? NONE.status),
   }
 }
 
@@ -246,19 +260,22 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** After checkout: the webhook writes the subscription a moment later, so ask again until it
  * shows (about half a minute), then open the library. */
-async function waitForAccess(): Promise<boolean> {
+async function waitForAccess(): Promise<'ready' | 'repeat' | 'late'> {
   for (let i = 0; i < 20; i++) {
     await refreshAccess()
+    if (state.status === 'ready' && state.access.repeat_trial_ends_at) return 'repeat'
     if (state.status === 'ready' && state.access.status !== 'none' && state.access.has_access)
-      return true
+      return 'ready'
     await sleep(1500)
   }
-  return false
+  return 'late'
 }
 
 /** The welcome after checkout: `waiting` while the webhook catches up, then `ready`
- * (`confirmed` false when the plan hasn't shown up yet, so the dialog doesn't promise dates). */
-export type Welcome = null | { status: 'waiting' } | { status: 'ready'; confirmed: boolean }
+ * (`confirmed` false when the plan hasn't shown up yet, so the dialog doesn't promise dates;
+ * `repeat` when the checkout started a second free week, which doesn't open the plan). */
+export type Welcome =
+  null | { status: 'waiting' } | { status: 'ready'; confirmed: boolean; repeat?: boolean }
 let welcome: Welcome = null
 const welcomeListeners = new Set<() => void>()
 function setWelcome(next: Welcome) {
@@ -280,10 +297,10 @@ export const closeWelcome = () => setWelcome(null)
 /** A finished checkout: wait for the plan, then open the library with the welcome on top. */
 async function welcomeAfterCheckout(closeCheckout: () => void = () => undefined) {
   setWelcome({ status: 'waiting' })
-  const confirmed = await waitForAccess()
+  const result = await waitForAccess()
   closeCheckout()
   navigate('/library')
-  setWelcome({ status: 'ready', confirmed })
+  setWelcome({ status: 'ready', confirmed: result === 'ready', repeat: result === 'repeat' })
 }
 
 let listening = false
@@ -300,22 +317,63 @@ async function paddleReady() {
   return paddle
 }
 
-/** Starts the free week: Paddle checkout, where the reader enters a card. Resolves once the
- * checkout is open; when it completes, the app waits for the webhook and opens the library. */
+/** Why checkout doesn't open for this account, or null when it may. `offered` is what the page
+ * said when the button was pressed. */
+export function checkoutBlocked(a: Access, offered: Access | null): string | null {
+  if (a.repeat_trial_ends_at)
+    return 'A second free week is still open on your account. Cancel it on your account page first, so you don’t pay twice.'
+  if (isSubscribed(a))
+    return a.cancel_at_period_end
+      ? 'Your plan is still running. To go on with it, press “Keep my plan” on your account page.'
+      : 'You already have the plan. It’s on your account page.'
+  // The page offered a free week, but it was used in the meantime (another tab, an earlier
+  // account): say so before asking for money. The page now shows the right terms.
+  if (a.free_week_used && offered && !offered.free_week_used)
+    return 'You’ve already had your free week, so the plan starts with a payment today. Press the button again to go on.'
+  return null
+}
+
+/** Starts the plan: Paddle checkout, where the reader enters a card. The first time it opens
+ * with a free week; after that it is paid on the day (the database refuses a second free week,
+ * see docs/billing.md). Resolves once the checkout is open; when it completes, the app waits
+ * for the webhook and opens the library. */
 export async function startCheckout(interval: Interval): Promise<void> {
+  if (authMode !== 'fake' && getAuth().status !== 'signedIn')
+    throw new Error('Please sign in first.')
+  const offered = currentAccess()
+  // Read again: this decides whether the reader pays today.
+  const access = await fetchAccess().catch(() => {
+    throw new Error('We couldn’t check your account just now. Please try again in a moment.')
+  })
+  const blocked = checkoutBlocked(access, offered)
+  if (blocked) {
+    set({ status: 'ready', access })
+    throw new Error(blocked)
+  }
   if (authMode === 'fake') {
-    const ends = new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString()
+    const days = access.free_week_used ? (interval === 'year' ? 365 : 30) : TRIAL_DAYS
+    const ends = new Date(Date.now() + days * 86_400_000).toISOString()
     localStorage.setItem(
       FAKE_ACCESS_KEY,
-      JSON.stringify({ has_access: true, status: 'trialing', trial_ends_at: ends, interval }),
+      JSON.stringify(
+        access.free_week_used
+          ? { has_access: true, status: 'active', current_period_end: ends, interval }
+          : { has_access: true, status: 'trialing', trial_ends_at: ends, interval },
+      ),
     )
     return welcomeAfterCheckout()
   }
   const auth = getAuth()
   if (auth.status !== 'signedIn') throw new Error('Please sign in first.')
-  const { PADDLE_PRICES } = await import('./paddle')
-  const priceId = PADDLE_PRICES[interval]
-  if (!priceId) throw new Error('Checkout isn’t open yet. Please try again soon.')
+  const { PADDLE_PRICES, PADDLE_PRICES_NO_TRIAL } = await import('./paddle')
+  // Never the free-week price instead when the other one isn't set.
+  const priceId = (access.free_week_used ? PADDLE_PRICES_NO_TRIAL : PADDLE_PRICES)[interval]
+  if (!priceId)
+    throw new Error(
+      access.free_week_used
+        ? 'Starting again isn’t open just now. Please try again soon.'
+        : 'Checkout isn’t open yet. Please try again soon.',
+    )
   const paddle = await paddleReady()
   paddle.Checkout.open({
     items: [{ priceId, quantity: 1 }],
@@ -369,6 +427,32 @@ export async function cancelSubscription(): Promise<string | null> {
   return ends_at
 }
 
+/** Takes back a cancel that hasn't happened yet: the plan goes on, and is paid on its date. */
+export async function keepPlan(): Promise<void> {
+  if (authMode === 'fake') {
+    const saved = JSON.parse(localStorage.getItem(FAKE_ACCESS_KEY) ?? '{}') as Partial<Access>
+    localStorage.setItem(FAKE_ACCESS_KEY, JSON.stringify({ ...saved, cancel_at_period_end: false }))
+    return refreshAccess()
+  }
+  await billingApi('keep')
+  if (state.status === 'ready')
+    set({ status: 'ready', access: { ...state.access, cancel_at_period_end: false } })
+  setTimeout(() => void refreshAccess(), 4000)
+}
+
+/** Ends a second free week at once, before Paddle charges for it. */
+export async function cancelRepeatTrial(): Promise<void> {
+  const gone = { repeat_trial_ends_at: null, repeat_trial_interval: null }
+  if (authMode === 'fake') {
+    const saved = JSON.parse(localStorage.getItem(FAKE_ACCESS_KEY) ?? '{}') as Partial<Access>
+    localStorage.setItem(FAKE_ACCESS_KEY, JSON.stringify({ ...saved, ...gone }))
+    return refreshAccess()
+  }
+  await billingApi('repeat-trial/cancel')
+  if (state.status === 'ready') set({ status: 'ready', access: { ...state.access, ...gone } })
+  setTimeout(() => void refreshAccess(), 4000)
+}
+
 /** "14 December 2026". */
 export const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -415,5 +499,26 @@ export const studyLocked = (a: Access, lessonId: string) =>
   !a.has_access && !a.free_lesson_ids.includes(lessonId)
 /** The coach comes with the plan (the free week included). */
 export const coachLocked = (a: Access) => !a.has_access
-/** Had a plan that ended (or a payment that failed): "Start again", no second free week. */
+/** Had a plan that ended (or a payment that failed): "Start again". */
 export const isLapsed = (a: Access) => a.status === 'canceled' || a.status === 'past_due'
+/** What the button that opens checkout says. Never "free week" to someone who has had it. */
+export const startLabel = (a: Access | null) =>
+  !a?.free_week_used ? 'Start your free week' : isLapsed(a) ? 'Start again' : 'Start the plan'
+/** The same in the middle of a sentence. */
+export const startWords = (a: Access | null) =>
+  !a?.free_week_used ? 'start your free week' : isLapsed(a) ? 'start again' : 'start the plan'
+/** Under that button: what is paid, and when. */
+export const startNote = (a: Access | null, interval: Interval, local?: LocalPrices | null) =>
+  a?.free_week_used
+    ? `${price(interval, local)} a ${per(interval)}. ${RETURNING_NOTE}`
+    : `${TRIAL_DAYS} days free, then ${price(interval, local)} a ${per(interval)}. ${CARD_NOTE}`
+
+/** What happens to a second free week that is left alone. */
+export function repeatTrialText(a: Access, local?: LocalPrices | null): string {
+  const cost = a.repeat_trial_interval
+    ? `${price(a.repeat_trial_interval, local)} for the first ${per(a.repeat_trial_interval)}`
+    : 'the plan’s price'
+  const at = a.repeat_trial_ends_at
+  const when = at && Date.parse(at) > Date.now() ? `on ${longDate(at)}` : 'soon'
+  return `Nothing has been charged for it. If you leave it, Paddle charges ${cost} ${when}, and the plan opens then. To have the plan today, cancel it and start again.`
+}

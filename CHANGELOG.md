@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **One free week per person:** *Start again* after a free week or a plan has ended now opens
+  checkout on a price without a free week: the same amount, paid on the day, and every button and
+  note says so. A second free week that starts another way gives no access; the app says when
+  Paddle would charge for it and cancels it with one press. New prices in `deploy/paddle`
+  (`VITE_PADDLE_PRICE_MONTH_NO_TRIAL`, `VITE_PADDLE_PRICE_YEAR_NO_TRIAL`) and a migration; the
+  order to go live is in docs/billing.md.
+- **Keep my plan:** a cancelled plan can be kept on the account page for as long as it still runs.
+  The free week goes on as it was, and the page says what is charged and when before it does.
+
+- **Changed borders are saved before they show:** starting, joining or undoing a lesson on a book
+  page used to show first and save after, so a reload right then could lose it, and without a
+  connection nothing said that it wasn't saved. Changes to one book now also wait for each other in
+  the account: a border changed while pages were being looked at could be overwritten. A click on a
+  page that is still being looked at says so.
 - **Lessons without a diagram:** in a PDF with text, a game now gets its own border from its title
   ("Game 12", "Smith - Jones" over move 1), also when no diagram is near it. Before, a border could
   only start at a diagram, so the lesson above ran on over such a game, and a book without
@@ -15,6 +29,7 @@
   drawn stay, and so do their lessons. **Book → Look for lessons again** uses the new rules on each
   page as it is opened. `POST /regions` may answer `boardBox: null`, and has two new fields,
   `gameLead` and `rest`.
+
 - **The game stays the main line when the comments name a move first:** a book often looks at
   other moves, or at the same move, before it prints the game's own move in bold ("6 Qh5 ... 6 Qf3
   ... **6 Qf3 Qf6**", or "8 Bg5 was coming. **8 Nc3**"). The first move named became the main

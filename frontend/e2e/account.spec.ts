@@ -117,6 +117,15 @@ test('a free account opens every tool, with its free lessons, and starts the fre
   await page.getByRole('button', { name: 'Yes, cancel' }).click()
   await expect(page.getByTestId('plan-status')).toContainText('You won’t be charged.')
   await expect(page.getByRole('button', { name: 'Cancel subscription' })).toBeHidden()
+
+  // Changed their mind before it ends: the same free week goes on, after a word on the charge.
+  await page.getByRole('button', { name: 'Keep my plan' }).click()
+  await expect(page.getByRole('group', { name: 'Keep your plan' })).toContainText(
+    'Paddle charges US$39.99 to your card, then every year until you cancel.',
+  )
+  await page.getByRole('button', { name: 'Yes, keep my plan' }).click()
+  await expect(page.getByTestId('plan-status')).toContainText('Then US$39.99 a year.')
+  await expect(page.getByRole('button', { name: 'Cancel subscription' })).toBeVisible()
 })
 
 test('with the free lessons used, the library offers the free week', async ({ page }) => {
@@ -156,10 +165,62 @@ test('after the plan ends, the account keeps its library and every free tool', a
   await expect(banner).toContainText('Your plan has ended.')
   await banner.getByRole('button', { name: 'Start again' }).click()
   await expect(page.getByTestId('paywall-start')).toHaveText('Start again')
+  await expect(page.getByTestId('paywall-card-note')).toHaveText(
+    'US$39.99 a year. No free week this time: you pay today. Cancel any time.',
+  )
   await page.getByTestId('paywall').getByRole('button', { name: 'Close' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export backup' }).click()
   expect((await download).suggestedFilename()).toMatch(/^playchessbooks-.*\.json$/)
+})
+
+test('someone who has had the free week is never offered another, and pays on the day', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await noPlan(page, { status: 'canceled', free_week_used: true, free_lessons_left: 0 })
+  // Everywhere the plan is offered, no free week is promised.
+  await page.goto('/')
+  await expect(page.getByTestId('free-week-card-note')).toContainText('you pay today')
+  await expect(page.getByRole('button', { name: 'Start again' })).toBeVisible()
+  await expect(page.getByText('7 days free')).toHaveCount(0)
+  await page.goto('/library')
+  await expect(page.getByTestId('plan-banner')).toContainText('you pay today')
+  await page.goto('/account')
+  await expect(page.locator('main')).toContainText('No free week this time')
+  await page.goto('/pricing')
+  await expect(page.getByTestId('plan-card-note')).toContainText('you pay today')
+  await expect(page.getByTestId('plan-note')).not.toContainText('free days')
+  await page.getByRole('button', { name: 'Start again' }).click()
+  await expect(page.getByRole('dialog', { name: 'Welcome back' })).toContainText(
+    'Your yearly plan is active',
+  )
+  await page.goto('/account')
+  await expect(page.getByTestId('plan-status')).toContainText('Yearly plan, renews on')
+})
+
+test('a second free week that slipped through says what it will cost, and can be cancelled', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await noPlan(page, {
+    status: 'canceled',
+    free_week_used: true,
+    repeat_trial_ends_at: '2099-01-03T10:00:00Z',
+    repeat_trial_interval: 'month',
+  })
+  await page.goto('/library')
+  await expect(page.getByTestId('repeat-trial')).toContainText(
+    'Paddle charges US$4.99 for the first month on 3 January 2099',
+  )
+  // No second checkout next to it, so nobody pays twice.
+  await page.getByTestId('plan-banner').getByRole('button', { name: 'Start again' }).click()
+  await page.getByTestId('paywall-start').click()
+  await expect(page.getByTestId('paywall').getByRole('alert')).toContainText('pay twice')
+  await page.goto('/account')
+  await page.getByRole('button', { name: 'Cancel it and pay nothing' }).click()
+  await expect(page.getByTestId('repeat-trial')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Start again' })).toBeVisible()
 })
 
 test('the account page saves a name and connects Google', async ({ page }) => {

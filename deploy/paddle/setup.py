@@ -6,7 +6,8 @@
         --supabase-url https://<ref>.supabase.co [--dry-run]
 
 Creates or updates, by name, so it can run again safely:
-- the product, and its monthly and yearly prices (free trial, tax included, country prices),
+- the product, and its monthly and yearly prices, each with the free week and without it (for
+  readers who have had theirs), tax included, with the country prices,
 - the notification destination for the Supabase Edge Function billing-webhook,
 - a client-side token for Paddle.js.
 
@@ -82,6 +83,43 @@ def overrides(interval: str) -> list[dict[str, Any]]:
     ]
 
 
+def price_body(interval: str, free_week: bool) -> dict[str, Any]:
+    """A price as Paddle should have it. With and without the free week: the same amounts."""
+    amount, currency = PLAN["prices"][interval]["base"]
+    if free_week:
+        name = description = PLAN["prices"][interval]["name"]
+        trial = {"interval": "day", "frequency": PLAN["trial_days"]}
+    else:
+        name = PLAN["prices_without_free_week"][interval]["name"]
+        description = PLAN["prices_without_free_week"][interval]["description"]
+        trial = None
+    return {
+        "description": description,  # for us, in the dashboard
+        "name": name,  # what the reader sees at checkout
+        "unit_price": {"amount": amount, "currency_code": currency},
+        "unit_price_overrides": overrides(interval),
+        "trial_period": trial,
+        "tax_mode": "internal",
+        "quantity": {"minimum": 1, "maximum": 1},
+        "custom_data": {"interval": interval, "free_week": "yes" if free_week else "no"},
+    }
+
+
+def find_price(
+    existing: list[dict[str, Any]], interval: str, free_week: bool
+) -> dict[str, Any] | None:
+    """The price to update. Prices made before there were two of each don't say free_week: they
+    are told apart by their trial, so one is never turned into the other."""
+
+    def matches(x: dict[str, Any]) -> bool:
+        data = x.get("custom_data") or {}
+        has = data.get("free_week") or ("yes" if x.get("trial_period") else "no")
+        cycle = (x.get("billing_cycle") or {}).get("interval") or data.get("interval")
+        return cycle == interval and has == ("yes" if free_week else "no")
+
+    return next((x for x in existing if matches(x)), None)
+
+
 def check_plan() -> None:
     """Each country in one tier only, and no tier more than 50% below the base price (a cent of
     rounding allowed: $2.49 against $4.99)."""
@@ -118,38 +156,22 @@ def setup(p: Paddle, supabase_url: str) -> dict[str, str]:
         if product["id"].startswith("<")
         else p.all(f"/prices?product_id={product['id']}&status=active")
     )
-    for interval in INTERVALS:
-        want = PLAN["prices"][interval]
-        amount, currency = want["base"]
-        body = {
-            "description": want["name"],
-            "name": want["name"],
-            "unit_price": {"amount": amount, "currency_code": currency},
-            "unit_price_overrides": overrides(interval),
-            "trial_period": {"interval": "day", "frequency": PLAN["trial_days"]},
-            "tax_mode": "internal",
-            "quantity": {"minimum": 1, "maximum": 1},
-            "custom_data": {"interval": interval},
-        }
-        price = next(
-            (
-                x
-                for x in existing
-                if (x.get("custom_data") or {}).get("interval") == interval
-                or (x.get("billing_cycle") or {}).get("interval") == interval
-            ),
-            None,
-        )
-        if price:
-            # Paddle keeps a price's billing cycle for good; everything else can change.
-            price = p.call("PATCH", f"/prices/{price['id']}", body)
-            print(f"  {interval}: updated {price['id']}")
-        else:
-            body["product_id"] = product["id"]
-            body["billing_cycle"] = {"interval": interval, "frequency": 1}
-            price = p.call("POST", "/prices", body)
-            print(f"  {interval}: created {price['id']}")
-        out[f"price_{interval}"] = price["id"]
+    for free_week in (True, False):
+        for interval in INTERVALS:
+            key = f"price_{interval}" if free_week else f"price_{interval}_no_trial"
+            label = interval if free_week else f"{interval}, no free week"
+            body = price_body(interval, free_week)
+            price = find_price(existing, interval, free_week)
+            if price:
+                # Paddle keeps a price's billing cycle for good; everything else can change.
+                price = p.call("PATCH", f"/prices/{price['id']}", body)
+                print(f"  {label}: updated {price['id']}")
+            else:
+                body["product_id"] = product["id"]
+                body["billing_cycle"] = {"interval": interval, "frequency": 1}
+                price = p.call("POST", "/prices", body)
+                print(f"  {label}: created {price['id']}")
+            out[key] = price["id"]
 
     print("Webhook")
     hook = PLAN["webhook"]
@@ -210,6 +232,8 @@ Done. Now:
     VITE_PADDLE_CLIENT_TOKEN={ids["client_token"]}   (public, safe in the site)
     VITE_PADDLE_PRICE_MONTH={ids["price_month"]}
     VITE_PADDLE_PRICE_YEAR={ids["price_year"]}
+    VITE_PADDLE_PRICE_MONTH_NO_TRIAL={ids["price_month_no_trial"]}
+    VITE_PADDLE_PRICE_YEAR_NO_TRIAL={ids["price_year_no_trial"]}
 - Supabase > Edge Functions > Secrets: PADDLE_WEBHOOK_SECRET = the secret key of notification
   destination {ids["notification_setting"]}, and PADDLE_API_KEY + PADDLE_ENV={args.env}.
 - Cloud Run: the API key in secret paddle-api-key, and PADDLE_ENV={args.env}.

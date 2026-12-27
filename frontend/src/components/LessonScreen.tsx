@@ -256,9 +256,7 @@ export function LessonScreen() {
                 role="tab"
                 aria-selected={s.mode === m.id}
                 aria-label={
-                  m.id === 'study' && studyLocked
-                    ? `${m.label} (comes with the free week)`
-                    : m.label
+                  m.id === 'study' && studyLocked ? `${m.label} (comes with the plan)` : m.label
                 }
                 disabled={m.disabled}
                 onClick={() => selectMode(m.id)}
@@ -285,7 +283,7 @@ export function LessonScreen() {
                 coachLocked ? openPaywall('coach') : useCoach.getState().setOpen(!coachOpen)
               }
               aria-pressed={coachOpen}
-              aria-label={coachLocked ? 'AI coach (comes with the free week)' : 'AI coach'}
+              aria-label={coachLocked ? 'AI coach (comes with the plan)' : 'AI coach'}
               title="Ask the AI coach about this position"
               data-testid="coach-button"
               className="relative flex h-10 items-center gap-1 rounded-full px-2.5 text-sm sm:h-9 font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"

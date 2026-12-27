@@ -7,7 +7,6 @@ import {
   BILLING_ENABLED,
   FREE_FEATURES,
   FREE_LESSONS,
-  isLapsed,
   isSubscribed,
   openPaymentLink,
   REFUND_DAYS,
@@ -26,7 +25,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'How does the free week work?',
-    a: `A card is required: you enter it at checkout, and you get unlimited lessons, Study mode on all of them and the AI coach for ${TRIAL_DAYS} days. We email you two days before the week ends. Cancel before day ${TRIAL_DAYS} and you pay nothing.`,
+    a: `A card is required: you enter it at checkout, and you get unlimited lessons, Study mode on all of them and the AI coach for ${TRIAL_DAYS} days. We email you two days before the week ends. Cancel before day ${TRIAL_DAYS} and you pay nothing. There is one free week per person: if you come back later, the plan starts with a payment on the day.`,
   },
   {
     q: 'How do I cancel?',
@@ -84,7 +83,6 @@ export function PricingScreen() {
     if (subscribed) navigate('/account', true)
   }, [subscribed])
   if (subscribed) return null
-  const lapsed = signedIn && access.status === 'ready' && isLapsed(access.access)
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <TopBar />
@@ -126,7 +124,7 @@ export function PricingScreen() {
               Try a sample lesson first
             </Link>
           </section>
-          <PlanCard startLabel={lapsed ? 'Start again' : undefined} trial={!lapsed} />
+          <PlanCard access={signedIn && access.status === 'ready' ? access.access : null} />
         </div>
 
         <section className="mt-16 max-w-3xl">

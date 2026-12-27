@@ -77,6 +77,24 @@ function pagesHeaders(csp: string): Plugin {
   }
 }
 
+/** For the browser tests (playwright.config.ts), which run without the API: answers "is the
+ * coach on?" (GET /coach, asked on every lesson page) with no. Without this each of those pages
+ * was sent on to a server that isn't there, and logged a connection error. Tests of the coach
+ * answer the question themselves (page.route), before it gets here. */
+function e2eApi(): Plugin {
+  return {
+    name: 'e2e-api',
+    configurePreviewServer(server) {
+      if (!process.env.E2E) return
+      server.middlewares.use('/api/v1/coach', (req, res, next) => {
+        if (req.method !== 'GET') return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.end('{"enabled":false}')
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // VITE_* from .env files and the environment, as the app itself sees them.
   const csp = cspFor(cspOptions(loadEnv(mode, process.cwd(), 'VITE_')))
@@ -89,6 +107,7 @@ export default defineConfig(({ mode }) => {
       react(),
       linkPreview(),
       pagesHeaders(csp),
+      e2eApi(),
       tailwindcss(),
       // Installable app (PRD: PWA from the start). The service worker caches the app shell and
       // the engine, so a signed-in library opens offline too (lib/offlineRepo.ts keeps the

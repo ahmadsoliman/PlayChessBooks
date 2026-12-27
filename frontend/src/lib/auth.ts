@@ -607,7 +607,9 @@ export async function deleteAccount(): Promise<void> {
   // A subscription that still bills must be cancelled first (the database refuses too), and
   // that is checked before any PDF is removed.
   const { data: subs } = await sb.from('subscriptions').select('status, cancel_at_period_end')
-  if ((subs ?? []).some(stillBills)) throw new Error(friendlyError('SUBSCRIPTION_ACTIVE: '))
+  const { data: repeats } = await sb.from('repeat_trials').select('status, cancel_at_period_end')
+  if ([...(subs ?? []), ...(repeats ?? [])].some(stillBills))
+    throw new Error(friendlyError('SUBSCRIPTION_ACTIVE: '))
   for (;;) {
     const { data: files, error } = await sb.storage.from('book-files').list(id, { limit: 100 })
     if (error) throw new Error(error.message)

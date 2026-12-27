@@ -18,8 +18,13 @@ import {
   BILLING_ENABLED,
   cancelSubscription,
   describeAccess,
+  keepPlan,
   longDate,
   openBillingPortal,
+  per,
+  price,
+  RETURNING_NOTE,
+  startLabel,
   useAccess,
   useLocalPrices,
   CARD_NOTE,
@@ -30,6 +35,7 @@ import { setMovePreviewOn, useMovePreviewOn } from '../lib/movePreview'
 import { navigate } from '../lib/router'
 import { onSoundChange, setSoundOn, soundOn } from '../lib/sound'
 import { setTheme, useTheme } from '../lib/theme'
+import { RepeatTrialNotice } from './billing/RepeatTrialNotice'
 import { GoogleMark } from './GoogleButton'
 import { Link, TopBar } from './TopBar'
 import { initials } from '../lib/initials'
@@ -322,6 +328,7 @@ function Plan() {
   const local = useLocalPrices()
   const { busy, note, run } = useAction()
   const [confirming, setConfirming] = useState(false)
+  const [keeping, setKeeping] = useState(false)
   if (access.status !== 'ready')
     return (
       <Card title="Plan and billing" id="plan">
@@ -336,9 +343,44 @@ function Plan() {
       await cancelSubscription()
       setConfirming(false)
     }, 'Cancelled. Nothing more will be charged.')
+  // Cancelled, but the free week or the paid period still runs: the cancel can be taken back.
+  const canKeep = a.cancel_at_period_end && (a.status === 'trialing' || a.status === 'active')
+  const keep = () =>
+    void run(async () => {
+      await keepPlan()
+      setKeeping(false)
+    }, 'Your plan goes on.')
   return (
     <Card title="Plan and billing" id="plan">
       <p data-testid="plan-status">{describeAccess(a, local)}</p>
+      <RepeatTrialNotice />
+      {canKeep && keeping && (
+        <div
+          role="group"
+          aria-label="Keep your plan"
+          className="rounded-xl border border-line bg-sunken p-4"
+        >
+          <p>
+            {a.status === 'trialing' ? 'Your free week goes on as it was. ' : ''}
+            {ends ? `On ${longDate(ends)}` : 'When it ends'} Paddle charges{' '}
+            {price(a.interval ?? 'month', local)} to your card, then every{' '}
+            {per(a.interval ?? 'month')} until you cancel.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={PRIMARY} disabled={busy} onClick={keep}>
+              Yes, keep my plan
+            </button>
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={busy}
+              onClick={() => setKeeping(false)}
+            >
+              Leave it cancelled
+            </button>
+          </div>
+        </div>
+      )}
       {confirming && (
         <div
           role="group"
@@ -378,6 +420,16 @@ function Plan() {
             >
               {a.status === 'past_due' ? 'Update your card' : 'Manage billing'}
             </button>
+            {canKeep && !keeping && (
+              <button
+                type="button"
+                className={PRIMARY}
+                disabled={busy}
+                onClick={() => setKeeping(true)}
+              >
+                Keep my plan
+              </button>
+            )}
             {!a.cancel_at_period_end && !confirming && (
               <button
                 type="button"
@@ -391,14 +443,16 @@ function Plan() {
           </>
         ) : a.status === 'granted' ? null : (
           <button type="button" className={PRIMARY} onClick={() => openPaywall('plan')}>
-            {a.status === 'canceled' ? 'Start again' : 'Start your free week'}
+            {startLabel(a)}
           </button>
         )}
         <Link to="/pricing" className={BUTTON}>
           See the plan
         </Link>
       </div>
-      {!paying && a.status === 'none' && <p className="text-sm text-ink-faint">{CARD_NOTE}</p>}
+      {!paying && a.status !== 'granted' && (
+        <p className="text-sm text-ink-faint">{a.free_week_used ? RETURNING_NOTE : CARD_NOTE}</p>
+      )}
       <Note note={note} />
     </Card>
   )

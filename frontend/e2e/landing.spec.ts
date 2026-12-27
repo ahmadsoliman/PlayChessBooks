@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Landing page (PRD §23).
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test('landing page explains the app and its calls to action open the app', async ({ page }) => {
   await page.goto('/')
@@ -60,6 +60,11 @@ test('landing page fits a phone screen', async ({ page }) => {
   expect(width).toBeLessThanOrEqual(360)
 })
 
+/** The demos load after the first screen and are taller than the space kept for them, so on a
+ * phone everything below moves down. Wait for them before clicking there: a link that moves
+ * between press and release gets no click. */
+const demosLoaded = (page: Page) => expect(page.getByTestId('game-demo')).toBeVisible()
+
 test('landing page links the famous games, quiz, books and openings', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'Play a famous game' }).click()
@@ -73,10 +78,12 @@ test('landing page links the famous games, quiz, books and openings', async ({ p
   await expect(page).toHaveURL(/\/games\/opera-game$/)
 
   await page.goto('/')
+  await demosLoaded(page)
   await page.getByRole('link', { name: /Which classic fits your style/ }).click()
   await expect(page).toHaveURL(/\/quiz$/)
 
   await page.goto('/')
+  await demosLoaded(page)
   await page.getByRole('link', { name: 'club players' }).click()
   await expect(page).toHaveURL(/\/best-chess-books\/club-players$/)
 })

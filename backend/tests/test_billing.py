@@ -25,16 +25,26 @@ from tests.test_extract_api import SAMPLE_MD, StubBoard, StubText
 class Backends:
     """Supabase's REST API (the subscription row) and Paddle's API, recorded."""
 
-    def __init__(self, rows: list[dict[str, Any]], paddle_status: int = 200) -> None:
+    def __init__(
+        self,
+        rows: list[dict[str, Any]],
+        paddle_status: int = 200,
+        repeats: list[dict[str, Any]] | None = None,
+    ) -> None:
         self.rows = rows
         self.paddle_status = paddle_status
+        self.repeats = repeats
         self.seen: list[httpx.Request] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.seen.append(req)
         if req.url.host == "example-ref.supabase.co":
-            assert req.url.path == "/rest/v1/subscriptions"
             assert req.headers["apikey"] == "sb_publishable_test"
+            if req.url.path == "/rest/v1/repeat_trials":
+                if self.repeats is None:  # the migration isn't applied yet
+                    return httpx.Response(404, json={"code": "PGRST205"})
+                return httpx.Response(200, json=self.repeats)
+            assert req.url.path == "/rest/v1/subscriptions"
             return httpx.Response(200, json=self.rows)
         assert req.url.host == "sandbox-api.paddle.com"
         assert req.headers["authorization"] == "Bearer pdl_sdbx_apikey_test"
@@ -52,6 +62,10 @@ class Backends:
                         },
                     }
                 },
+            )
+        if req.method == "PATCH":
+            return httpx.Response(
+                200, json={"data": {"id": "sub_1", "next_billed_at": "2026-12-22T10:00:00Z"}}
             )
         return httpx.Response(
             200, json={"data": {"urls": {"general": {"overview": "https://portal.example/x"}}}}
@@ -97,6 +111,42 @@ def test_cancel_ends_the_subscription_at_the_end_of_the_period(tmp_path: Path) -
     assert read.headers["authorization"] == f"Bearer {t}"  # as the user: RLS shows only theirs
     assert cancel.url.path == "/subscriptions/sub_1/cancel"
     assert json.loads(cancel.content) == {"effective_from": "next_billing_period"}
+
+
+def test_keep_takes_back_a_cancel_before_it_happens(tmp_path: Path) -> None:
+    backends = Backends([ROW | {"cancel_at_period_end": True}])
+    r = make(tmp_path, backends).post("/api/v1/billing/keep", headers=bearer(token()))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"renews_at": "2026-12-22T10:00:00Z"}
+    keep = backends.seen[1]
+    assert (keep.method, keep.url.path) == ("PATCH", "/subscriptions/sub_1")
+    assert json.loads(keep.content) == {"scheduled_change": None}
+
+    # Nothing to take back: not cancelled, or already ended. Paddle isn't asked.
+    for row in (ROW, ROW | {"status": "canceled", "cancel_at_period_end": True}):
+        backends = Backends([row])
+        r = make(tmp_path, backends).post("/api/v1/billing/keep", headers=bearer(token()))
+        assert r.status_code == 409 and r.json()["error"]["code"] == "NOT_CANCELED"
+        assert len(backends.seen) == 1
+
+
+def test_a_second_free_week_is_cancelled_at_once(tmp_path: Path) -> None:
+    path = "/api/v1/billing/repeat-trial/cancel"
+    backends = Backends([ROW], repeats=[{"provider_subscription_id": "sub_2"}])
+    t = token()
+    r = make(tmp_path, backends).post(path, headers=bearer(t))
+    assert r.status_code == 200, r.text
+    read, cancel = backends.seen
+    assert read.headers["authorization"] == f"Bearer {t}"
+    assert read.url.params["activated_at"] == "is.null"  # never one that has been paid
+    assert cancel.url.path == "/subscriptions/sub_2/cancel"  # not the account's own plan
+    assert json.loads(cancel.content) == {"effective_from": "immediately"}
+
+    r = make(tmp_path, Backends([ROW], repeats=[])).post(path, headers=bearer(token()))
+    assert r.status_code == 404 and r.json()["error"]["code"] == "NO_SUBSCRIPTION"
+    r = make(tmp_path, Backends([ROW])).post(path, headers=bearer(token()))
+    assert r.status_code == 503
+    assert make(tmp_path, Backends([ROW], repeats=[])).post(path).status_code == 401
 
 
 def test_portal_link_for_the_accounts_subscription(tmp_path: Path) -> None:
