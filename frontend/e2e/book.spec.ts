@@ -1000,3 +1000,22 @@ test('what the reader sees about the borders is saved: a reload right after it c
     await expect(page.getByTestId('page-1').getByTestId('region')).toHaveCount(1)
   }
 })
+
+test('a click on a page that is still being looked at says so', async ({ page }) => {
+  await mockApi(page)
+  let ready = () => {}
+  const looked = new Promise<void>((r) => (ready = r))
+  await page.route('**/api/v1/regions', async (route) => {
+    await looked
+    await route.fallback()
+  })
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await expect(page.getByTestId('finding-status')).toBeVisible()
+  await clickPage(page, 1, 0.5, 0.2)
+  await expect(page.getByTestId('border-notice')).toContainText('Still looking for lessons')
+  ready()
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+  await clickPage(page, 1, 0.5, 0.2)
+  await expect(page.getByRole('dialog', { name: 'Page' })).toBeVisible()
+})

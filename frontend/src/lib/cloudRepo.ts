@@ -183,6 +183,17 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
     check(await sb.from('books').upsert(bookRow(b)))
   }
 
+  /** Changes to one book, one after the other: each reads the whole record and writes it back,
+   * so two at once (a page's lessons and a border the reader moved) would undo one of them. */
+  const changing = new Map<string, Promise<void>>()
+  const inTurn = (id: string, change: () => Promise<void>) => {
+    const mine = (changing.get(id) ?? Promise.resolve()).catch(() => {}).then(change)
+    changing.set(id, mine)
+    return mine.finally(() => {
+      if (changing.get(id) === mine) changing.delete(id)
+    })
+  }
+
   return {
     kind: 'cloud',
     async putLesson(l) {
@@ -252,12 +263,13 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
       return rows[0] ? toBook(rows[0]) : undefined
     },
     putBook,
-    async changeBook(id, fn) {
-      const b = await getBook(id)
-      if (!b) return
-      fn(b)
-      await putBook(b)
-    },
+    changeBook: (id, fn) =>
+      inTurn(id, async () => {
+        const b = await getBook(id)
+        if (!b) return
+        fn(b)
+        await putBook(b)
+      }),
     async deleteBook(id) {
       const b = await getBook(id)
       if (b?.keepFile) check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
