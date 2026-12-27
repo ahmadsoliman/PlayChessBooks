@@ -264,6 +264,97 @@ test('where a lesson goes on can be added by hand and taken away', async ({ page
   await expect(onP2).toHaveCount(1)
 })
 
+/** Draw a border over text without a diagram and turn it into a lesson; the server finds no
+ * board in it. */
+async function drawWithoutBoard(page: Page, code = 'BOARD_NOT_FOUND') {
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({ status: 422, json: { error: { code, message: 'No board.', detail: {} } } }),
+  )
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Draw a border' }).click()
+  const p1 = page.getByTestId('page-1')
+  await p1.scrollIntoViewIfNeeded()
+  const box = (await p1.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.32, { steps: 5 })
+  await page.mouse.up()
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Turn into a lesson' })
+    .click()
+  await expect(page).toHaveURL(/\/import\/review$/)
+}
+
+const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+test('a border without a board: a notice, then the text read from the starting position', async ({
+  page,
+}) => {
+  const seen = await mockApi(page)
+  await drawWithoutBoard(page)
+  await expect(page.getByRole('alert')).toContainText('We couldn’t find a board in this selection')
+  await expect(page.getByRole('link', { name: 'Back to the book' })).toBeVisible()
+  expect(seen.extract).toBe('') // nothing is read before the choice
+
+  // Cancelling the reading comes back to the choice, not to another look for a board.
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: { status: 'running', step: 'text' } }),
+  )
+  const start = page.getByRole('button', { name: 'Read from the starting position' })
+  await start.click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('alert')).toContainText('We couldn’t find a board in this selection')
+  await page.unroute('**/api/v1/jobs/job1')
+  await page.route('**/api/v1/jobs/job1', (route) =>
+    route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'from-pdf' } } }),
+  )
+
+  await start.click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+  expect(seen.extract).toContain(INITIAL_FEN)
+})
+
+test('a border without a board: the position can be set up by hand', async ({ page }) => {
+  const seen = await mockApi(page)
+  await drawWithoutBoard(page, 'BOARD_INVALID')
+  await expect(page.getByRole('alert')).toContainText('We couldn’t read a board in this selection')
+  await page.getByRole('button', { name: 'Set up the board by hand' }).click()
+
+  const setUp = page.getByRole('region', { name: 'Set up the board' })
+  await expect(setUp.getByLabel('FEN')).toHaveValue(INITIAL_FEN)
+  // Nothing was read from the page, so there is no read board to go back to.
+  await expect(setUp.getByRole('button', { name: 'Back to the board as read' })).toHaveCount(0)
+  await setUp.getByLabel('FEN').fill(EXERCISE_FEN)
+  await setUp.getByRole('button', { name: 'Looks right, read the text' }).click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+  expect(seen.extract).toContain(EXERCISE_FEN)
+})
+
+test('a border without a board, on a free account: going on costs one lesson', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'pcb-e2e-access',
+      JSON.stringify({ has_access: false, status: 'none', free_lessons_left: 2 }),
+    ),
+  )
+  await drawWithoutBoard(page)
+  await expect(page.getByTestId('free-lessons-left')).toContainText('2 free lessons left')
+  const start = page.getByRole('button', { name: /^Read from the starting position/ })
+  await expect(start.getByTestId('free-lessons-mark')).toContainText('2 free left')
+  await start.click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('pcb-e2e-access')!).free_lessons_left),
+    )
+    .toBe(1)
+})
+
 const inView = async (page: Page, testId: string) => {
   const box = (await page.getByTestId(testId).boundingBox())!
   const vh = page.viewportSize()!.height

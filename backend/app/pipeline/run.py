@@ -212,9 +212,13 @@ class TextLayerSource:
         return read_text_layer(self.items)
 
 
-def text_images(layout: Layout, continuations: list[Image.Image]) -> list[Image.Image]:
-    """What a reader reads: the text around the diagram, then every continuation."""
-    return ([layout.text] if layout.text is not None else []) + continuations
+def text_images(
+    layout: Layout | None, img: Image.Image, continuations: list[Image.Image]
+) -> list[Image.Image]:
+    """What a reader reads: the text around the diagram (the whole image when it has none),
+    then every continuation."""
+    text = layout.text if layout is not None else img
+    return ([text] if text is not None else []) + continuations
 
 
 MAX_SECOND_LOOK = 3000  # px on the long side
@@ -251,26 +255,33 @@ async def analyze(
 ) -> Analysis:
     """The whole reading. With `source.start_fen` (confirmed in the review step) the board is
     not read again and the position is trusted; the side to move is checked against the
-    book's moves (pipeline/turn.py)."""
+    book's moves (pipeline/turn.py). The image may then have no diagram at all: the user
+    chose the position, and the whole image is text."""
     confirmed = checked_start_fen(source.start_fen) if source.start_fen else None
     progress("layout")
     img = await asyncio.to_thread(load_image, source.image)
-    layout = await asyncio.to_thread(style.locate_regions, img)
+    layout: Layout | None = None
+    try:
+        layout = await asyncio.to_thread(style.locate_regions, img)
+    except PipelineError as e:
+        if confirmed is None or e.code != "BOARD_NOT_FOUND":
+            raise
     more = [await asyncio.to_thread(load_image, data) for data in source.continuations]
-    texts = text_images(layout, more)
+    texts = text_images(layout, img, more)
     if source.again:
         texts = [await asyncio.to_thread(second_look, t) for t in texts]
 
     if confirmed:
         placement = confirmed.split()[0]
     else:
+        assert layout is not None  # only a confirmed position goes on without a diagram
         progress("board")
         placement, _low, _flipped = await _read_placement(readers, layout)
 
     partial_fen = confirmed or f"{placement} w - - 0 1"
     try:
         progress("text")
-        marker = None if confirmed else await _read_marker(readers, layout, img)
+        marker = None if layout is None or confirmed else await _read_marker(readers, layout, img)
 
         def fen_of(doc: NormalizedText) -> str:
             if confirmed:

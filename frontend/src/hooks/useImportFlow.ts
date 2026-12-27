@@ -30,11 +30,12 @@ export function useImportFlow(source: ImportSource) {
   const [phase, dispatch] = useReducer(importReducer, START)
   const abort = useRef<AbortController | null>(null)
   const upload = useRef<{ for: Blob; blob: Blob } | null>(null)
+  /** Where Cancel goes back to: the board review, or the choice when there was no board. */
   const lastReview = useRef<ImportPhase | null>(null)
   /** Where the text goes on: the PDF region's other parts, or photos added in the review. */
   const [more, setMore] = useState<Blob[]>(source.continuations ?? [])
   useEffect(() => {
-    if (phase.kind === 'review') lastReview.current = phase
+    if (phase.kind === 'review' || phase.kind === 'no-board') lastReview.current = phase
   }, [phase])
 
   /** The image as it is sent: scaled down once, then reused for every request. */
@@ -53,9 +54,14 @@ export function useImportFlow(source: ImportSource) {
         sideHint: source.sideHint,
       })
     } catch (e) {
-      dispatch({ type: 'failed', error: toError(e) })
+      const error = toError(e)
+      // A border in a PDF may hold only text: say so, and let the user go on without a board.
+      const misread = error.code === 'BOARD_INVALID'
+      if (source.origin.kind === 'pdf' && (misread || error.code === 'BOARD_NOT_FOUND'))
+        dispatch({ type: 'noBoard', misread })
+      else dispatch({ type: 'failed', error })
     }
-  }, [image, source.sideHint])
+  }, [image, source])
 
   useEffect(() => {
     void readFirst()
@@ -123,7 +129,7 @@ export function useImportFlow(source: ImportSource) {
       backTo: source.origin.kind === 'pdf' ? returnPath(source.origin) : undefined,
     })
 
-  /** Stop reading the text and go back to the board as it was confirmed. */
+  /** Stop reading the text and go back to the board as it was confirmed (or to the choice). */
   const cancel = () => {
     abort.current?.abort()
     if (lastReview.current) dispatch({ type: 'restore', phase: lastReview.current })
@@ -138,6 +144,7 @@ export function useImportFlow(source: ImportSource) {
     cancel,
     more,
     setMore,
+    setUp: () => dispatch({ type: 'setUp' }),
     edit: (position: EditorPosition) => dispatch({ type: 'edit', position }),
   }
 }
