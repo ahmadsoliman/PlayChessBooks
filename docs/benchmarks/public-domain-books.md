@@ -12,7 +12,8 @@ languages. None had been tested before. Three numbers sum it up:
 
 36 evenly spaced pages per book, from the Internet Archive's PDFs, drawn at the sizes the browser
 uses (1600 px to find lessons, 300 dpi for the cut-out lesson). Every board was compared with the
-print by eye. Drawings that show no position (arrows, numbered squares) are left out.
+print by eye. Drawings that show no position (arrows, numbered squares) are left out. One diagram in Chess
+Fundamentals prints White's queen in black; reading it as printed counts as right.
 
 | Book | Language, print | Diagrams | Found | Exact | Notation | Main-line moves read |
 |---|---|---|---|---|---|---|
@@ -71,7 +72,7 @@ two-column move tables, black-letter headings, and the smudged pages of Le Sphin
 
    Blurring or shrinking the image first made it worse (7 to 14 of 30 boards exact, against 15), so
    this needs training on such boards. Until then, a warning when one side has two queens and the
-   other none would point at many of the colour mistakes.
+   other none would have caught 13 of the 62 wrong boards and flagged no right one.
 5. **Two columns seen as one.** On 7 of 14 two-column pages, all in Tartakower and Salvioli, the
    lesson border takes in the other column's text. Several have a printed line between the columns.
 6. **Text beside a diagram is left out.** Only the text above and below the board is read. In The
@@ -94,7 +95,7 @@ translator or editor; Egypt, 50 years after the author's death (Law 82 of 2002, 
 | Salvioli | Salvioli 1930 | free | free | free |
 | Die hypermoderne Schachpartie | Tartakower, 4 Feb 1956 | free | from 1 Jan 2027 | free |
 | The Middle Game in Chess | Znosko-Borovsky 1954; translator not named | free | unclear | unclear |
-| Chess Strategy | Ed. Lasker 1981, du Mont 1956 | free | from 2052 | from 2032 |
+| Chess Strategy | Ed. Lasker 1981, du Mont 1956 | free | from 2052 | not before 2031 |
 
 - **Shortlist, in the order I'd publish:** Chess Fundamentals, Common Sense in Chess, Staunton's
   Handbook, then Dufresne and Zukertort. Tartakower can join in January. The first two have the
@@ -103,9 +104,10 @@ translator or editor; Egypt, 50 years after the author's death (Law 82 of 2002, 
   Ministry, with a fee of up to EGP 1,000 for each work (Prime Minister's decree 497 of 2005 and
   its 2006 fee table, for article 183 of the law). Ask a lawyer whether that covers this site.
 - **Use scans that weren't made by Google** for books on the site: Google asks that its scans not
-  be used commercially. That is a request, not copyright, and the first three books on the
-  shortlist have other scans.
-- Only the terms above were checked. This is not legal advice.
+  be used commercially. That is a request, not copyright, and the scans used here for the
+  first three books on the shortlist aren't Google's.
+- The Egyptian term comes from summaries of the law, not its own text, and only the terms above
+  were checked. This is not legal advice.
 
 ## Run it again
 

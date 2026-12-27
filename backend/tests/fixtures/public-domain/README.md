@@ -1,8 +1,7 @@
 # Test pages from out-of-copyright books
 
-Real diagrams and pages from eight chess books that are free to use in the US, the EU and Egypt
-(authors died in 1941 or earlier, or in 1942 for Capablanca; every book was printed by 1921).
-They show how the app copes with print styles it wasn't tuned on. Results and the list of fixes:
+Real diagrams and pages from eight chess books that are free to use in the US, the EU and Egypt:
+every author had died by 1942 and every book was printed by 1921. They show how the app copes with print styles it wasn't tuned on. Results and the list of fixes:
 [docs/benchmarks/public-domain-books.md](../../../../docs/benchmarks/public-domain-books.md).
 
 | Files start with | Book | Author, died | Scan at the Internet Archive |
