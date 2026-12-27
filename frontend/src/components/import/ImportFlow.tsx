@@ -39,28 +39,35 @@ function FreeLessonsLeft({ locks }: { locks: Locks }) {
  * be read, from the starting position or from one the user sets up. */
 export function NoBoardNotice({
   misread,
+  move1,
   onReadText,
   onSetUp,
 }: {
   misread: boolean
+  /** The text starts with move 1: nothing is missing. */
+  move1?: boolean
   onReadText: (fen: string) => void
   onSetUp: () => void
 }) {
   const locks = useLocks()
   return (
-    <section aria-label="No board found" className="mt-6">
+    <section aria-label={move1 ? 'Where the game starts' : 'No board found'} className="mt-6">
       <div
         role="alert"
         className="mb-4 rounded-md border-l-4 border-marker bg-surface px-4 py-3 shadow-lift"
       >
         <h2 className="font-semibold">
-          {misread
-            ? 'We couldn’t read a board in this selection'
-            : 'We couldn’t find a board in this selection'}
+          {move1
+            ? 'This game starts from move 1'
+            : misread
+              ? 'We couldn’t read a board in this selection'
+              : 'We couldn’t find a board in this selection'}
         </h2>
         <p className="mt-1 text-ink-soft">
-          You can still read its text. Start from the normal starting position, or set up the
-          position the text is about. Moves that don’t fit the board are marked for you to check.
+          {move1
+            ? 'There is no diagram to check first. Read it from the normal starting position, or set up another one. '
+            : 'You can still read its text. Start from the normal starting position, or set up the position the text is about. '}
+          Moves that don’t fit the board are marked for you to check.
         </p>
       </div>
       <FreeLessonsLeft locks={locks} />

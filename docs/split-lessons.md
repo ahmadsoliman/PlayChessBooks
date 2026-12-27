@@ -45,7 +45,7 @@ Found by reading the code; none of these have a fixture yet.
 | G6 | Running head on the next page | Included in the lead when the lead has ≥ 3 lines | `head_of` starts at the column's first line |
 | G7 | Scanned PDF, lesson over two columns | Stack of tall, narrow parts is shrunk to 2500 px long side: one column plus most of another is ~500 px wide (~190 dpi), three parts worse. OCR quality drops | `cropRegion` final scale |
 | G8 | Photo of page N, then a photo of page N+1 | No way to add the second photo. Users must crop to the first page and lose the end of the lesson | import flow takes one `image` |
-| G9 | A diagram in the middle of a game's notes | Two separate lessons | PRD §24.1, by design in v1 |
+| G9 | A diagram in the middle of a game's notes | Two separate lessons. Since 2026-12-27 one lesson when the game starts at its title; else **Join with the lesson above** | PRD §24.1 |
 
 ## 3. Options
 
@@ -135,7 +135,7 @@ Cost: medium, plus a schema addition (additive, `schemaVersion` stays 1). The bo
 is already in the lesson as comments, so storing the reading in the user's own library
 doesn't change what is kept. Worth doing, but after D.
 
-### F. Lessons that span two diagrams (G9, later)
+### F. Lessons that span two diagrams (G9, done 2026-12-27 for games that start at their title)
 
 Join two regions into one lesson; the second diagram becomes a **checkpoint**: the tree's
 position at that point must match it, which also catches misread moves. This is the

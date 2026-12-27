@@ -11,6 +11,20 @@
 - **Keep my plan:** a cancelled plan can be kept on the account page for as long as it still runs.
   The free week goes on as it was, and the page says what is charged and when before it does.
 
+- **Lessons without a diagram:** in a PDF with text, a game now gets its own border from its title
+  ("Game 12", "Smith - Jones" over move 1), also when no diagram is near it. Before, a border could
+  only start at a diagram, so the lesson above ran on over such a game, and a book without
+  diagrams had no lessons. A game with several diagrams is one lesson: the diagrams printed among
+  its moves stay inside it. It is read from the starting position without looking for a board.
+- **Start a lesson here:** click a title on the page (inside a border or outside all of them) to
+  start a lesson there. The app then offers the same for the titles like it in the rest of the
+  book. This also works on scanned pages without text, one lesson at a time. **Join with the
+  lesson above** makes one lesson of two. All of it can be undone.
+- **Books opened before this change** look the same as they did: the borders found, changed and
+  drawn stay, and so do their lessons. **Book → Look for lessons again** uses the new rules on each
+  page as it is opened. `POST /regions` may answer `boardBox: null`, and has two new fields,
+  `gameLead` and `rest`.
+
 - **The game stays the main line when the comments name a move first:** a book often looks at
   other moves, or at the same move, before it prints the game's own move in bold ("6 Qh5 ... 6 Qf3
   ... **6 Qf3 Qf6**", or "8 Bg5 was coming. **8 Nc3**"). The first move named became the main

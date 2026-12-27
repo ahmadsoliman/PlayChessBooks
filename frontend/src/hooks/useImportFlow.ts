@@ -46,6 +46,8 @@ export function useImportFlow(source: ImportSource) {
   }, [source])
 
   const readFirst = useCallback(async () => {
+    if (source.noBoard)
+      return dispatch({ type: 'noBoard', misread: false, move1: source.noBoard.move1 })
     dispatch({ type: 'readBoard' })
     try {
       dispatch({

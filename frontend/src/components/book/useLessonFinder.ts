@@ -3,7 +3,7 @@
 // at most two requests at a time. Results are cached in the book record.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, detectRegions } from '../../lib/api'
-import { saveScan, type Book, type PageScan } from '../../lib/books'
+import { isStale, RULES, saveScan, type Book, type PageScan } from '../../lib/books'
 import {
   forDetection,
   looksScanned,
@@ -20,6 +20,12 @@ const without = (s: Record<number, PageStatus>, page: number) => {
   delete next[page]
   return next
 }
+/** The pages that need no (new) look. */
+const lookedAt = (b: Pick<Book, 'rules' | 'pages'>) =>
+  Object.keys(b.pages)
+    .map(Number)
+    .filter((p) => !isStale(b, b.pages[p]))
+
 export const AHEAD = 3
 
 export type PageStatus = 'finding' | 'failed'
@@ -33,7 +39,7 @@ export function useLessonFinder(
   const [error, setError] = useState<string | null>(null)
   const queue = useRef<number[]>([])
   const running = useRef(0)
-  const done = useRef(new Set(Object.keys(book.pages).map(Number)))
+  const done = useRef(new Set(lookedAt(book)))
   const texts = useRef(new Map<number, PageTextLayer>())
   const latest = useRef(onScan)
   useEffect(() => {
@@ -81,6 +87,9 @@ export function useLessonFinder(
             lead: found.lead,
             leadParts: found.leadParts ?? (found.lead ? [found.lead] : []),
             leadContinues: found.leadContinues ?? false,
+            gameLead: found.gameLead ?? null,
+            rest: found.rest ?? [],
+            rules: RULES,
           }
           await saveScan(book.id, page, scan)
           if (stopped.current) return
@@ -126,5 +135,10 @@ export function useLessonFinder(
     [want],
   )
 
-  return { status, error, want, retry, textOf }
+  /** Look again at the pages that `b` says were looked at with older rules. */
+  const again = useCallback((b: Pick<Book, 'rules' | 'pages'>) => {
+    done.current = new Set(lookedAt(b))
+  }, [])
+
+  return { status, error, want, retry, textOf, again }
 }

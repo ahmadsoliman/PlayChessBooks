@@ -283,7 +283,8 @@ export type PageBox = [number, number, number, number]
 export interface FoundRegion {
   id: string
   boxes: PageBox[]
-  boardBox: PageBox
+  /** The diagram it starts from; null for a game that starts at its title. */
+  boardBox: PageBox | null
   kind: 'lesson' | 'position'
   score: number
   continues: boolean
@@ -297,6 +298,16 @@ export interface PageRegions {
   leadParts?: PageBox[]
   /** The lead fills the last column too: the lesson goes on to the next page. */
   leadContinues?: boolean
+  /** The lead of a game that started at its title, when it goes on past diagrams here. */
+  gameLead?: PageTextRun | null
+  /** Text that belongs to no lesson. */
+  rest?: PageTextRun[]
+}
+
+/** Text in reading order over a page, and whether it goes on to the next one. */
+export interface PageTextRun {
+  parts: PageBox[]
+  continues: boolean
 }
 
 /** Text on a page for finding lessons, in page fractions (PRD §24.8). */

@@ -12,7 +12,12 @@ export interface MenuSpot {
   part: number // which of the region's parts
   x: number
   y: number
+  /** Opened with a key: the point is the border's corner, not a place the reader chose. */
+  byKey?: boolean
 }
+
+/** The `id` of the menu for a place on the page outside every border. */
+export const PAGE_SPOT = 'page'
 
 interface Props {
   spot: MenuSpot

@@ -53,6 +53,7 @@ function Review({ source }: { source: ImportSource }) {
             </div>
             <NoBoardNotice
               misread={phase.misread}
+              move1={phase.move1}
               onReadText={(fen) => void flow.readText(fen)}
               onSetUp={flow.setUp}
             />

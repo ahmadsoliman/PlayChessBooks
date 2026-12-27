@@ -729,8 +729,10 @@ A **lesson region** is one diagram plus the text that belongs to it: the label a
 | One diagram with text below | Diagram top to the next diagram (or the end of the column) |
 | Text continues in the next column or on the next page | The region has two boxes; the crop is the two parts stacked (§24.4). At most one continuation in v1 |
 | Exercise pages (several diagrams, short captions, answers elsewhere) | One region per diagram, marked **position only** |
-| Intro text, chapter titles, pages without diagrams | No region |
-| Two diagrams that belong to one game (a diagram in the middle of the notes) | Two regions in v1. Merging them is the multi-diagram lesson in §19 "Later" |
+| A game with a title and no diagram ("Game 12", players' names over move 1), on a page with text | From its title to the next title, heading or diagram that isn't part of it. Read from the starting position |
+| Diagrams printed among the moves of such a game | Inside the game's region, not lessons of their own. The next page's diagrams too, while the move numbers go on |
+| Several diagrams in a lesson that starts at a diagram | One region per diagram; **Join with the lesson above** makes them one |
+| Intro text, chapter titles | No region. The reader can start a lesson anywhere with **Start a lesson here** |
 
 ### 24.2 User flow
 1. **Library → Open a PDF book** (and on the landing page). The user picks or drops a PDF. The PDF is opened **in the browser** with pdf.js; the whole file is never uploaded.
@@ -742,6 +744,7 @@ A **lesson region** is one diagram plus the text that belongs to it: the label a
    - **Adjust the border**: drag the corners when the region is wrong (missed text, two lessons merged). On a lesson with several parts this is the part the menu was opened on. The new box is remembered for this book.
 5. After a lesson is made, or opened from its border, **Back to the book** opens the book with that lesson's border in view (from its start when it is taller than the screen). Opened any other way, a lesson's back button goes to the library, and "Next lesson in the book" keeps whichever of the two the lesson before it had.
 6. A user can also draw a region by hand (drag a rectangle) where nothing was found.
+7. **Start a lesson here** (in a border's menu, or on a click on text outside every border) starts a lesson at the clicked line, or at the first line of the title it is in. The border it was in ends there and keeps its lesson; the new one gets the text from there on. On a page with text the app then looks through the book for titles like it (the same label, two players, or the same font and size) and offers to start lessons at all of them. On a scan without text the line is found from the page's picture. **Join with the lesson above** does the opposite. Both have an **Undo**.
 
 **Landing page (§23):** the hero gets a second call to action, **Open a PDF book**, next to **Import a book page**; "How it works" step 1 becomes "Photograph a page or open a PDF"; a new **Read a whole book** section (see the §23.2 table) shows the outlining with a `ScriptedBoard`-style animation over a page drawn from the public sample lesson (no real book page, for copyright). The landing page detects nothing itself.
 
@@ -759,6 +762,7 @@ Steps for one page:
    - in reading order (column by column, top to bottom) each diagram starts a region that takes the side marker and label beside it, the caption, and every text block below it until the next diagram, a heading (larger or centered line, from the text layer when present) or the end of the column;
    - a region that reaches the end of the last column continues at the top of the next page, until the first diagram or heading there (needs the next page's result, so the viewer asks for it);
    - text blocks come from the text layer when present, otherwise from a morphological line/block segmentation of the image (dilate, connected components), the same way §7.1 finds the text part today.
+   - on a page with text, a game's title starts a region too (added 2026-12-27): a short centred line, or several, with White's first move or a "White / Black" header under it, or a label like "Game No. 12" (`pipeline/titles.py`). No model is used. A title right over a diagram is the diagram's caption.
 5. **Score** each region: high (diagram + text with move numbers), position only (diagram + a short caption), low (unusual layout). Low regions are drawn with a dashed border and the menu says "Check the border first".
 
 **Option for later, not v1:** a document layout model (e.g. PP-DocLayout, Apache-2.0, ONNX builds exist) for books where rule-based grouping fails. It would sit behind a `RegionDetector` interface like `BoardReader`. Avoid DocLayout-YOLO class models with AGPL code or weights.
@@ -832,6 +836,8 @@ POST /api/v1/regions                multipart: image (one page), style, textBloc
 
 POST /api/v1/extract                + textLayer? (JSON: [{text, font, bold, box}]) from a PDF region
 ```
+Since 2026-12-27 `boardBox` is null for a game that starts at its title, and the answer has `gameLead` (`{parts, continues}`: how such a game from the page before goes on here, past the diagrams that belong to it) and `rest` (text that belongs to no lesson).
+
 The `/regions` image is never stored, like `/board`. Cross-page continuation is resolved in the browser: when a region of page N says `continues: "next-page"`, the viewer takes the first text boxes of page N+1 above its first diagram.
 
 ### 24.9 Cost and performance
@@ -852,7 +858,7 @@ Mobile: pdf.js renders one page at a time at screen size, pages off screen are r
 2. A "Turn every lesson on this page into lessons" button: useful for born-digital books (cheap), expensive for scanned ones. Proposed for after M11.
 
 ### 24.11 Not in M11
-Whole-book batch conversion, EPUB, lessons that span two diagrams, reading diagram fonts from the text layer, a layout model, detection in the browser, other book styles (the region rules are tuned for the reference style; two-column books are handled, but unusual layouts may need manual borders).
+Whole-book batch conversion, EPUB, reading diagram fonts from the text layer, a layout model, detection in the browser, other book styles (the region rules are tuned for the reference style; two-column books are handled, but unusual layouts may need manual borders).
 
 ## 25. Library, editor and analysis upgrades (M12)
 

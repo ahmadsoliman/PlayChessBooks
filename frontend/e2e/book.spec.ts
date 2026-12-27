@@ -811,3 +811,157 @@ test('menus stay on screen on a narrow page', async ({ page }) => {
   await page.getByRole('button', { name: 'Book ▾' }).click()
   await onScreen('Book')
 })
+
+/** A four-page book of games with a title and no diagram, made here: "Game 1" to "Game 4", each
+ * 30% down its page, after the end of the game before it. */
+function gamesPdf(): Buffer {
+  const [w, h, size] = [595, 842, 11]
+  const note = 'White has more room here and can wait. Black must find a plan before the end.'
+  const text = (s: string, x: number, top: number) =>
+    `BT /F1 ${size} Tf ${x.toFixed(1)} ${(h - top * h - size).toFixed(1)} Td (${s}) Tj ET\n`
+  const pages = [1, 2, 3, 4].map((n) => {
+    let s = ''
+    for (let y = 0.07; y < 0.27; y += 0.02) s += text(note, 80, y)
+    s += text(`Game ${n}`, 278, 0.3) + text('Smith - Jones', 262, 0.32)
+    s += text('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6', 80, 0.35)
+    for (let y = 0.37; y < 0.88; y += 0.02) s += text(note, 80, y)
+    return s
+  })
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count 4 /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    ...pages.flatMap((s, i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${5 + 2 * i} 0 R ` +
+        '/Resources << /Font << /F1 3 0 R >> >> >>',
+      `<< /Length ${s.length} >>\nstream\n${s}endstream`,
+    ]),
+  ]
+  let pdf = '%PDF-1.4\n'
+  const at = objects.map((o, i) => {
+    const start = pdf.length
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`
+    return start
+  })
+  const xref = pdf.length
+  pdf += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n`
+  pdf += at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')
+  pdf += `trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(pdf, 'latin1')
+}
+
+/** Opens that book. The server finds the title on page 1 and misses the others. */
+async function openGames(page: Page) {
+  const seen = await mockApi(page)
+  const whole = [0.12, 0.06, 0.88, 0.9]
+  const columns = [[0.12, 0.88]]
+  await page.route('**/api/v1/regions', (route) => {
+    const first = (route.request().postData() ?? '').includes('"Game 1"')
+    const regions = [
+      {
+        id: 't1-300',
+        boxes: [[0.12, 0.296, 0.88, 0.9]],
+        boardBox: null,
+        kind: 'lesson',
+        score: 1,
+        continues: true,
+      },
+    ]
+    return route.fulfill({
+      json: first
+        ? { regions, columns, lead: [0.12, 0.06, 0.88, 0.28], gameLead: null, rest: [] }
+        : { regions: [], columns, lead: whole, gameLead: null, rest: [] },
+    })
+  })
+  let boards = 0
+  await page.route('**/api/v1/board', (route) => {
+    boards++
+    return route.fulfill({ status: 500, json: {} })
+  })
+  await page.goto('/book')
+  await page
+    .getByLabel('PDF book')
+    .setInputFiles({ name: 'games.pdf', mimeType: 'application/pdf', buffer: gamesPdf() })
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+  await expect(page.getByTestId('finding-status')).toHaveCount(0)
+  return { seen, boards: () => boards }
+}
+
+/** Clicks a page of the book at a point (page fractions), scrolled to the middle of the screen. */
+async function clickPage(page: Page, n: number, x: number, y: number) {
+  const el = page.getByTestId(`page-${n}`)
+  await el.evaluate(async (e, at) => {
+    // A message that just came or went under the header moves the page for a frame.
+    const settled = async () => {
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
+    }
+    await settled()
+    const r = e.getBoundingClientRect()
+    window.scrollBy({ top: r.top + at * r.height - innerHeight / 2, behavior: 'instant' })
+    await settled()
+  }, y)
+  const b = (await el.boundingBox())!
+  await page.mouse.click(b.x + x * b.width, b.y + y * b.height)
+}
+
+test('a game without a diagram has its own border and is read from move 1', async ({ page }) => {
+  const { seen, boards } = await openGames(page)
+  await clickPage(page, 1, 0.5, 0.5)
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await expect(menu.getByRole('button', { name: 'Just load the position' })).toHaveCount(0)
+  await menu.getByRole('button', { name: 'Turn into a lesson' }).click()
+  await expect(page).toHaveURL(/\/import\/review$/)
+  await expect(page.getByRole('alert')).toContainText('This game starts from move 1')
+  await page.getByRole('button', { name: 'Read from the starting position' }).click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
+  expect(seen.extract).toContain(INITIAL_FEN)
+  expect(seen.extract).toContain('Smith - Jones')
+  expect(boards()).toBe(0) // there is no board to look for
+})
+
+test('a reader starts a lesson at a title, then at the titles like it, and joins it again', async ({
+  page,
+}) => {
+  await openGames(page)
+  const on = (n: number) => page.getByTestId(`page-${n}`).getByTestId('region')
+  await expect(on(2)).toHaveCount(1) // the game from page 1 runs on over the next title
+
+  // Clicked on the title: from there on it is a lesson of its own.
+  await clickPage(page, 2, 0.5, 0.327)
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  await menu.getByRole('button', { name: 'Start a lesson here' }).click()
+  await expect(on(2)).toHaveCount(2)
+  const started = page.getByRole('button', { name: 'Lesson on page 2' })
+  await expect(started).toHaveCount(1)
+  const p2 = (await page.getByTestId('page-2').boundingBox())!
+  const top = ((await started.boundingBox())!.y - p2.y) / p2.height
+  expect(top).toBeGreaterThan(0.285)
+  expect(top).toBeLessThan(0.31) // at "Game 2", the line above the names
+
+  // The same on the other pages, in one go. Undo takes it back.
+  const notice = page.getByTestId('border-notice')
+  await expect(notice).toContainText('2 more titles in the book look like this one.')
+  await expect(on(3)).toHaveCount(0)
+  await notice.getByRole('button', { name: 'Start lessons there too' }).click()
+  await expect(on(3)).toHaveCount(1)
+  await expect(on(4)).toHaveCount(1)
+  await notice.getByRole('button', { name: 'Undo' }).click()
+  await expect(on(3)).toHaveCount(0)
+  await expect(on(2)).toHaveCount(2)
+
+  // It is saved with the book.
+  await page.reload()
+  await expect(on(2)).toHaveCount(2)
+
+  // Joined again with the game above it.
+  await clickPage(page, 2, 0.5, 0.5)
+  await menu.getByRole('button', { name: 'Join with the lesson above' }).click()
+  await expect(on(2)).toHaveCount(1)
+
+  // Text in no border has a menu too; a click next to it closes the menu and opens none.
+  await clickPage(page, 3, 0.5, 0.306)
+  const own = page.getByRole('dialog', { name: 'Page' })
+  await expect(own.getByRole('button', { name: 'Start a lesson here' })).toBeVisible()
+  await clickPage(page, 3, 0.5, 0.2)
+  await expect(own).toBeHidden()
+})
