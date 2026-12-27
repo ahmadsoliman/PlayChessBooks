@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /board: set up a position, then open it in Explore or Play vs computer (PRD §5.4).
 import { useEffect, useState } from 'react'
-import { buildFen, parseFen, START_PLACEMENT, type EditorPosition } from '../../lib/boardEdit'
+import { buildFen, parseFen, START_POSITION, type EditorPosition } from '../../lib/boardEdit'
 import { openPgn, openPosition } from '../../lib/openPosition'
 import { lessonToPgn } from '../../lib/pgn'
 import { loadedPgn, pgnAt, type LoadedPgn } from '../../lib/pgnRead'
@@ -10,12 +10,6 @@ import { TopBar } from '../TopBar'
 import { BoardEditor } from './BoardEditor'
 import { BoardImageDrop } from './BoardImageDrop'
 import { PgnField } from './PgnField'
-
-const START: EditorPosition = {
-  placement: START_PLACEMENT,
-  turn: 'w',
-  castling: { K: true, Q: true, k: true, q: true },
-}
 
 const PRIMARY =
   'flex-1 rounded-full bg-primary font-semibold px-4 py-2.5 text-sm text-on-primary shadow-lift hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40'
@@ -32,7 +26,7 @@ function lastPgn(position: EditorPosition): LoadedPgn | null {
 export function BoardScreen() {
   const [position, setPosition] = useState<EditorPosition>(() => {
     const fen = new URLSearchParams(window.location.search).get('fen')
-    return (fen && parseFen(fen)) || START
+    return (fen && parseFen(fen)) || START_POSITION
   })
   const [unsure, setUnsure] = useState<string[]>([])
   // The last board read from an image, to go back to after editing it.

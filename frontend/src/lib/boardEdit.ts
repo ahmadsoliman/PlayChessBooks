@@ -18,6 +18,12 @@ export interface EditorPosition {
 export const START_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
 export const EMPTY_PLACEMENT = '8/8/8/8/8/8/8/8'
 const NO_CASTLING: Castling = { K: false, Q: false, k: false, q: false }
+/** The position a game starts from. */
+export const START_POSITION: EditorPosition = {
+  placement: START_PLACEMENT,
+  turn: 'w',
+  castling: { K: true, Q: true, k: true, q: true },
+}
 
 /** Piece letters by square, from a FEN placement. */
 export function squares(placement: string): Map<string, string> {

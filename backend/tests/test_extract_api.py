@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.api.deps import Services
 from app.jobs import JobStore, RateLimiter
@@ -337,6 +337,73 @@ def test_extract_with_confirmed_position_skips_the_board(tmp_path: Path) -> None
         body = wait(client, r.json()["jobId"])
     assert body["status"] == "done", body
     assert body["lesson"]["startFen"] == SAMPLE_FEN
+
+
+START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+
+class SeenText(StubText):
+    """Keeps the size of every image it was asked to read."""
+
+    def __init__(self, name: str, markdown: str) -> None:
+        super().__init__(name, markdown)
+        self.sizes: list[tuple[int, int]] = []
+
+    async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+        self.sizes.append(image.size)
+        return await super().read_markdown(image, prompt)
+
+
+def text_only_png() -> bytes:
+    """A part of a page with text and no diagram."""
+    img = Image.new("RGB", (900, 400), "white")
+    d = ImageDraw.Draw(img)
+    for i in range(6):
+        d.text((40, 40 + 50 * i), "1 e4 e5 2 Nf3 Nc6 3 Bb5 and White is a little better.", fill=0)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def read_without_board(tmp_path: Path, text: StubText, start_fen: str | None) -> dict[str, Any]:
+    client, _ = make_client(tmp_path, Readers(StubBoard(), text))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": start_fen} if start_fen else {},
+            files={"image": ("p.png", text_only_png(), "image/png")},
+        )
+        return wait(client, r.json()["jobId"])
+
+
+def test_text_without_a_diagram_is_read_from_the_chosen_position(tmp_path: Path) -> None:
+    text = SeenText("x", "**1 e4 e5 2 ♘f3 ♘c6 3 ♗b5** and White is a little better.")
+    body = read_without_board(tmp_path, text, START_FEN)
+    assert body["status"] == "done", body
+    assert body["lesson"]["startFen"] == START_FEN
+    assert body["lesson"]["readingNotes"] == []
+    assert "1. e4 e5 2. Nf3 Nc6 3. Bb5" in " ".join(body["pgn"].split())
+    # The whole image is text, read once.
+    assert text.sizes == [(900, 400)]
+
+
+def test_text_whose_moves_do_not_fit_the_chosen_position_still_opens(tmp_path: Path) -> None:
+    text = StubText("x", "**24 ♖xd7 ♖xd7 25 ♕xd7** and White is winning.")
+    body = read_without_board(tmp_path, text, START_FEN)
+    assert body["status"] == "done", body
+    lesson = body["lesson"]
+    assert lesson["startFen"].startswith(START_FEN.split(" - ")[0])
+    assert lesson["root"]["children"] == []
+    assert "illegalMove" in [n["kind"] for n in lesson["readingNotes"]]
+    page = " ".join(r["text"] for p in lesson["reading"]["paragraphs"] for r in p)
+    assert "White is winning." in page
+
+
+def test_text_without_a_diagram_needs_a_chosen_position(tmp_path: Path) -> None:
+    text = StubText("x", SAMPLE_MD)
+    body = read_without_board(tmp_path, text, None)
+    assert body["error"]["code"] == "BOARD_NOT_FOUND"
+    assert text.calls == 0  # nothing was read, so nothing was counted
 
 
 def test_extract_rejects_an_illegal_confirmed_position(tmp_path: Path) -> None:
