@@ -97,17 +97,32 @@ def _classify(g: _Glyph) -> Side | None:
     return None
 
 
+def _without_ranks(glyphs: list[_Glyph]) -> list[_Glyph]:
+    """Leave out the numbers printed beside the ranks: "8" has two holes, like a B. They
+    are a column of three or more single characters, evenly spaced."""
+    column: list[_Glyph] = []
+    for g in glyphs:  # top to bottom
+        aligned = [
+            x
+            for x in glyphs
+            if abs((x.x0 + x.x1) - (g.x0 + g.x1)) <= max(x.x1 - x.x0, g.x1 - g.x0, 4)
+        ]
+        if len(aligned) > len(column):
+            column = aligned
+    steps = [b.y1 - a.y1 for a, b in zip(column, column[1:], strict=False)]
+    if len(column) < 3 or max(steps) - min(steps) > 0.25 * max(steps):
+        return glyphs
+    return [g for g in glyphs if not any(g is c for c in column)]
+
+
 def read_marker_glyph(crop: Image.Image) -> Side | None:
     """ "w" or "b" when the crop has exactly one one-letter line that is clearly W or B."""
     gray = np.asarray(crop.convert("L"), dtype=np.uint8)
     if gray.size == 0 or gray.std() < 8:
         return None  # blank
     _t, ink = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    found = {
-        side
-        for line in _lines(_glyphs(ink.astype(np.uint8)))
-        if len(line) == 1 and (side := _classify(line[0])) is not None
-    }
+    alone = [line[0] for line in _lines(_glyphs(ink.astype(np.uint8))) if len(line) == 1]
+    found = {side for g in _without_ranks(alone) if (side := _classify(g)) is not None}
     return found.pop() if len(found) == 1 else None
 
 
