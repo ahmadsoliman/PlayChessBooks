@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Reload after a failed page load, on Safari too:** a script file that a newer release
+  replaced comes back as the home page, which Safari reports as `'text/html' is not a valid
+  JavaScript MIME type`; that message now reloads the page once like the others, instead of
+  showing the error page (seen Dec 27 on a tab open since Dec 25). A page that reloaded itself
+  and then worked sends one `CLIENT_RELOAD` line (`kind=reload`, logged at INFO, not counted by
+  the `CLIENT_ERROR` alert), so a reload that cured the page can be told from one that didn't.
+
 - **Load a PGN:** **Set up a position** takes a PGN as well as a FEN: paste it, choose a `.pgn`
   file or drop one. The board shows the position after the last move, and **Analyse in Explore**
   opens there with all the game's moves, variations, comments and symbols. **Play vs computer**
