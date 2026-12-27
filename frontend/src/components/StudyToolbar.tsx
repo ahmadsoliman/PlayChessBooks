@@ -95,8 +95,21 @@ function ToolbarItems() {
         />
         Reveal all text
       </label>
+      <HideSideLines className="text-ink-soft" />
       <CoachSettings />
     </div>
+  )
+}
+
+/** "Hide side lines" (lib/sideLines.ts), in the study options and above Explore's moves. */
+export function HideSideLines({ className = '' }: { className?: string }) {
+  const hidden = useLesson((s) => s.hideSideLines)
+  const setHidden = useLesson((s) => s.setHideSideLines)
+  return (
+    <label className={`flex items-center gap-1.5 ${className}`}>
+      <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+      Hide side lines
+    </label>
   )
 }
 

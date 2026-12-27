@@ -2,7 +2,8 @@
 """Notation parser: tokens + start position → python-chess game tree (PRD §7.5).
 
 Rules, in short:
-1. Bold moves form the main line.
+1. Bold moves form the main line, also when the commentary names other moves for the same
+   turn, or the same move, before the bold one is printed (`_put_first`).
 2. Commentary after a bold block belongs to the last main-line move before it.
 3. A numbered run in commentary is an alternative to the move with the same number and
    colour: searched on the line being discussed, then on earlier lines (nearest first);
@@ -124,6 +125,10 @@ class TreeBuilder:
         self.kings_as_bishops = False
         self.before_main: set[int] = set()
         self.last_move: LastMove | None = None
+        self.next_main: Token | None = None  # the game's next bold move, while walking
+        # id(first move of a line) -> the text that introduced it, kept as a comment on the
+        # move before while that line continues the game (see `_put_first`)
+        self.lead_ins: dict[int, str] = {}
 
     # --- move numbers ---------------------------------------------------------------
 
@@ -421,6 +426,8 @@ class TreeBuilder:
         while i < len(tokens):
             t = tokens[i]
             self.past_main = i > last_bold
+            if self.next_main is None:
+                self.next_main = self._next_main_move(tokens, i)
             if t.kind == "RESULT":
                 self.game.headers["Result"] = t.text.strip()
                 if t.bold or not stack:
@@ -433,6 +440,7 @@ class TreeBuilder:
                 if stack:
                     self._close_all(stack)
                     stack = []
+                self.next_main = None
                 try:
                     i = self._read_main_move(tokens, i, main)
                 except PipelineError as e:
@@ -496,8 +504,16 @@ class TreeBuilder:
             else:
                 ctx.text.append(t.text)
                 i += 1
+        self.next_main = None
         if stack:
             self._close_all(stack)
+
+    def _next_main_move(self, tokens: list[Token], i: int) -> Token | None:
+        """The first move of the game printed from `i` on."""
+        for j in range(i, len(tokens)):
+            if tokens[j].bold and tokens[j].kind == "SAN" and self._starts_main_move(tokens, j):
+                return tokens[j]
+        return None
 
     def _unbold_side_lines(self, tokens: list[Token]) -> None:
         """Bold moves whose number doesn't continue the game are a side line that a reader
@@ -554,6 +570,7 @@ class TreeBuilder:
             i += 1
         san = tokens[i]
         node = self._play(main, san, sentence=self._sentence(tokens, i))
+        self._put_first(main.last, node, san)
         node_line_append(main, node)
         i += 1
         while i < len(tokens) and tokens[i].kind == "NAG":
@@ -561,7 +578,54 @@ class TreeBuilder:
             i += 1
         return i
 
+    def _put_first(self, parent: chess.pgn.GameNode, node: chess.pgn.GameNode, san: Token) -> None:
+        """Make the game's move `node` the first line from `parent`.
+
+        The commentary can name moves for this turn before the game's own move is printed
+        ("the active 6 Qh5 ... **6 Qf3**", "8 Bg5 was coming. **8 Nc3**"), and even the
+        same move. Those lines were added first, but they are side lines: the bold move is the
+        game's, and it is printed where it is bold."""
+        self._printed_at(node, san)
+        first = parent.variations[0]
+        if first is node:
+            return
+        assert isinstance(node, chess.pgn.ChildNode)
+        parent.promote_to_main(node)
+        # The text that introduced the line that stood first goes with that line again.
+        lead = self.lead_ins.pop(id(first), None)
+        if lead is not None and lead in parent.comments:
+            parent.comments.remove(lead)
+            first.starting_comments.insert(0, lead)
+        # Text before a main-line move is a comment on the move before, as PGN writes it.
+        for text in node.starting_comments:
+            _comment(parent, text)
+        node.starting_comments = []
+
     # --- commentary runs ------------------------------------------------------------
+
+    def _names_next_move(
+        self, tokens: list[Token], i: int, depth: int, anchor: tuple[Line, chess.Move]
+    ) -> bool:
+        """Whether the numbered move at `i` only names the game's next move before it is
+        printed ("6 Nd2 is calm, and 6 Qf3 is the sharpest. **6 Qf3**"): the
+        same move, with no line played on from it in that paragraph."""
+        line, move = anchor
+        main = self.lines[0]
+        if self.next_main is None or line.last is not main.last:
+            return False
+        if _parse(main.last.board(), self.next_main.text) != move:
+            return False
+        if len(self._run_tokens(tokens, i + 1, depth)) > 1:
+            return False
+        for j in range(i + 2, len(tokens)):
+            t = tokens[j]
+            if t.kind == "PARA" or t.bold:
+                break
+            if t.kind == "NUMBER" and t.number is not None:
+                deeper = self._depth_for(t.number, t.black) > depth
+                if deeper and self._starts_main_move(tokens, j):
+                    return False
+        return True
 
     def _read_numbered(self, tokens: list[Token], i: int, ctx: Context) -> int:
         num = tokens[i]
@@ -625,6 +689,15 @@ class TreeBuilder:
             ctx.text.extend([num.text, san.text])
             ctx.broken = True
             return i + 2
+        if self._names_next_move(tokens, i, depth, anchor):
+            # Part of the sentence: the game's own move follows, in bold.
+            dots = "..." if num.black else "."
+            ctx.text.append(f"{num.number}{dots}{san.text}")
+            i += 2
+            while i < len(tokens) and tokens[i].kind == "NAG":
+                ctx.text.append(tokens[i].text)
+                i += 1
+            return i
         parent_line, move = anchor
         pre = self._place_leading_text(ctx)
         node = parent_line.last.variation(move) if parent_line.last.has_variation(move) else None
@@ -635,6 +708,7 @@ class TreeBuilder:
             # A move that continues a line (the game, after its result): the text before it
             # is a comment on the move before, as PGN writes it.
             _comment(parent_line.last, pre)
+            self.lead_ins[id(node)] = _clean(pre)
         elif pre:
             node.starting_comments.append(pre)
         run = Line(parent_line.nodes + [node])

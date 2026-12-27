@@ -40,7 +40,7 @@ import { BookmarkList, BookmarkToggle, BookmarksMenu } from './Bookmarks'
 import { PageView, type RegionAction } from './PageView'
 import type { MenuSpot } from './RegionMenu'
 import { useLessonFinder } from './useLessonFinder'
-import { usePageScroll } from './usePageScroll'
+import { scrollToShow, usePageScroll } from './usePageScroll'
 import { keepInView } from '../../lib/keepInView'
 import { onScreen } from '../../lib/placeMenu'
 
@@ -141,10 +141,12 @@ export function BookViewer({ initial }: { initial: Book }) {
       const id = returnedFrom()
       const el = id && document.querySelector(`[data-region="${CSS.escape(id)}"]`)
       if (!el) return
-      // Bring the whole lesson into view, then mark it for a moment so it's easy to spot.
-      const r = el.getBoundingClientRect()
+      // Bring the lesson into view, then mark it for a moment so it's easy to spot.
       const top = header.current?.getBoundingClientRect().bottom ?? 0
-      if (r.top < top || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' })
+      window.scrollBy({
+        top: scrollToShow(el.getBoundingClientRect(), top, window.innerHeight),
+        behavior: 'instant',
+      })
       setReturned(id)
     },
   })

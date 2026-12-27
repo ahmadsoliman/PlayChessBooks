@@ -2,6 +2,7 @@
 import { previewProps } from '../../lib/movePreview'
 import { useMemo } from 'react'
 import { moveNag } from '../../lib/nag'
+import { sideLineShown } from '../../lib/sideLines'
 import { anchorIndex, keyMoments, variationStarts } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import { moveLabel } from '../../lib/display'
@@ -19,7 +20,11 @@ export function KeyMoments() {
   const reached = (n: MoveNode) =>
     anchorIndex(tree, n.id) <= revealedMain &&
     (introShown || revealedMain > 0 || !variationStarts(tree, n.id)[0]?.beforeMain)
-  const shown = all.filter((n) => revealAll || reached(n))
+  const hideSideLines = useLesson((s) => s.hideSideLines)
+  const currentId = useLesson((s) => (s.hideSideLines ? s.currentId : ''))
+  const inShownLine = (n: MoveNode) =>
+    variationStarts(tree, n.id).every((v) => sideLineShown({ tree, hideSideLines, currentId }, v))
+  const shown = all.filter((n) => (revealAll || reached(n)) && inShownLine(n))
   if (!shown.length) return null
   return (
     <div className="sticky top-0 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-surface shadow-[0_6px_8px_-8px_rgb(0_0_0/0.3)] px-4 py-2 text-xs">

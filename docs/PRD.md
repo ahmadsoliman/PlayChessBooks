@@ -243,7 +243,7 @@ A deterministic parser, not an LLM. This keeps it testable and free.
 **Tokenizer** turns normalized text into: `MOVE_NUMBER` (`5`, `5.`, `5...`), `SAN` (`Kg6`, `exd5`, `e8=Q`, `O-O`), `NAG` (`!`, `?`, `!?`, `?!`, `!!`, `??`, `+-`, `±`, `=`, `∞`, …), `RESULT`, `(`, `)`, `TEXT`, `PARA_BREAK`, plus a `bold` flag on every token.
 
 **Tree building rules:**
-1. **Main line** = bold move tokens, in order, starting from the diagram position.
+1. **Main line** = bold move tokens, in order, starting from the diagram position. Commentary before a bold move may name other moves for the same turn, or that very move: the others are side lines, and the bold move stays the main line.
 2. **Commentary** = the non-bold text after a bold block. It belongs to the last main-line move before it.
 3. **Anchoring a variation.** When commentary contains a numbered move run like `2 Kg6! Kf8 …` or `4...Be2? …`, the run is an alternative to the move with the same number and color. It is attached as a **sibling** of that node: a child of the position *before* it. The parser searches for the anchor:
    - first on the line being discussed (the current main line, or the enclosing variation if inside parentheses),
@@ -383,6 +383,7 @@ The goal: the page reads like the book, but the board always shows exactly what 
 - **"Back to split"** button (↑) returns to the position where the current variation started, and the panel scrolls back to the main text.
 - At the end of a variation the panel shows its closing comment ("and the g-pawn promotes.") and offers "Back to main line" and, if any, "Next alternative".
 - Each nesting depth has its own subtle color, used both in the panel and in the move tree.
+- **Hide side lines** (study options, and above the moves in Explore; off by default, kept in the browser): the text shows the main line and its comments only. The fork card, ↓, "Next alternative" and Key moments leave the side lines out too. Turning it on takes the board from a side line to the main move beside it. A side line still shows while the board is in it (a move played on the board can open it), and when it holds your own moves. In Guess the move, a side line move is answered with "is a side line in the book, not the main move" and guessed again. Copy PGN and share links keep every line.
 
 ### 10.3 Learning-focused extras (v1)
 - **Guess the move**: a toggle, on by default (the side to move at the start is the default side). Before each main-line move of the side the user chose, the board waits for the user to try the move. The main move is shown with its comment and a "you found it" note. A move the author gives as a side line opens that line (highlighted in the text, with a note that it isn't the main line); the main move stays hidden, and "Back to main line" returns to guess it. A move in no line of the book is taken back with "This move isn't mentioned in the book. Guess again." "Show the move" reveals the main move. Nothing is scored or stored.
@@ -739,7 +740,7 @@ A **lesson region** is one diagram plus the text that belongs to it: the label a
    - **Turn into a lesson**: the full import. Read the board → **position review** (§22.3, the same screen as a photo import, with the region crop next to the editor) → read the text → the lesson is saved in the book's group and opens in **Study**.
    - **Just load the position**: read the board → **position review** → the position opens in **Explore** (with the engine and Play vs computer), not saved unless the user saves it. Position-only regions offer only this.
    - **Adjust the border**: drag the corners when the region is wrong (missed text, two lessons merged). On a lesson with several parts this is the part the menu was opened on. The new box is remembered for this book.
-5. After a lesson is made, or opened from its border, **Back to the book** returns to the same page and scroll position. Opened any other way, a lesson's back button goes to the library, and "Next lesson in the book" keeps whichever of the two the lesson before it had.
+5. After a lesson is made, or opened from its border, **Back to the book** opens the book with that lesson's border in view (from its start when it is taller than the screen). Opened any other way, a lesson's back button goes to the library, and "Next lesson in the book" keeps whichever of the two the lesson before it had.
 6. A user can also draw a region by hand (drag a rectangle) where nothing was found.
 
 **Landing page (§23):** the hero gets a second call to action, **Open a PDF book**, next to **Import a book page**; "How it works" step 1 becomes "Photograph a page or open a PDF"; a new **Read a whole book** section (see the §23.2 table) shows the outlining with a `ScriptedBoard`-style animation over a page drawn from the public sample lesson (no real book page, for copyright). The landing page detects nothing itself.

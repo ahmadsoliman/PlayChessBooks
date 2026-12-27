@@ -5,7 +5,8 @@ The book prints the moves played as paragraphs of their own, in order, with the 
 between them. A paragraph that opens with the next move of the game is the main line, up to
 the first word that is not a move or the first move number that does not continue the game
 ("4 Re7 Rh6 4...Kd8! was simpler" stops at "4..."). Commentary about an alternative starts
-with a word or with an earlier move number, so it stays plain.
+with a word or with an earlier move number, so it stays plain. So does a sentence that opens
+with a move the game doesn't play ("8 Bg5 was coming." before a line of its own "8 Nc3").
 
 Short examples often give the moves inside a sentence instead ("it's a draw after 1 Kg6 Kh8
 2 h6 (or 2 Bd5) 2...Kg8 and ..."). When no paragraph opens with a move, the first numbered
@@ -22,6 +23,35 @@ def _ply(t: Token) -> int:
     return t.number * 2 + (1 if t.black else 0)
 
 
+def _opening(toks: list[Token]) -> int | None:
+    """Where the numbered move that opens the paragraph is; None when it opens otherwise."""
+    j = 0
+    while j < len(toks) and toks[j].kind == "TEXT" and not toks[j].text.strip():
+        j += 1
+    starts = j + 1 < len(toks) and toks[j].kind == "NUMBER" and toks[j + 1].kind == "SAN"
+    return j if starts else None
+
+
+def _moves_only(toks: list[Token]) -> bool:
+    return all(
+        t.kind in ("NUMBER", "SAN", "NAG", "RESULT") or is_gap(toks, i) for i, t in enumerate(toks)
+    )
+
+
+def _printed_later(paragraphs: list[list[Token]], index: int, ply: int) -> bool:
+    """Whether paragraph `index`, a sentence that opens with the move due at `ply`, comes before
+    the game's own move: a later paragraph of moves alone opens with the same number, before
+    any paragraph that plays on."""
+    if _moves_only(paragraphs[index]):
+        return False
+    for toks in paragraphs[index + 1 :]:
+        j = _opening(toks)
+        if j is None or _ply(toks[j]) < ply:
+            continue
+        return _ply(toks[j]) == ply and _moves_only(toks)
+    return False
+
+
 def infer_main_line(doc: NormalizedText) -> NormalizedText:
     """`doc` with its main line in bold, when no move in it is bold."""
     paragraphs = [tokenize(NormalizedText([p])) for p in doc.paragraphs]
@@ -29,15 +59,15 @@ def infer_main_line(doc: NormalizedText) -> NormalizedText:
         return doc
     out: list[list[Run]] = []
     expected: int | None = None  # ply of the next main-line move
-    for original, toks in zip(doc.paragraphs, paragraphs, strict=True):
-        j = 0
-        while j < len(toks) and toks[j].kind == "TEXT" and not toks[j].text.strip():
-            j += 1
-        starts = j + 1 < len(toks) and toks[j].kind == "NUMBER" and toks[j + 1].kind == "SAN"
-        if not starts or (expected is not None and _ply(toks[j]) != expected):
+    for index, (original, toks) in enumerate(zip(doc.paragraphs, paragraphs, strict=True)):
+        j = _opening(toks)
+        if j is None or (expected is not None and _ply(toks[j]) != expected):
             out.append(original)
             continue
         ply = _ply(toks[j])
+        if expected is not None and _printed_later(paragraphs, index, ply):
+            out.append(original)
+            continue
         k = j
         while k < len(toks):
             t = toks[k]

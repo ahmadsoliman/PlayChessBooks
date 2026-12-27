@@ -7,6 +7,7 @@ import { DEPTH_BORDER, DEPTH_TEXT, lastMoveLabel, moveLabel } from '../../lib/di
 import { evalNags, moveNag } from '../../lib/nag'
 import { isUserNode } from '../../lib/exploreTree'
 import { noteNodeIds } from '../../lib/readingNotes'
+import { sideLineShown } from '../../lib/sideLines'
 import { node as getNode, parentOf, variationStarts } from '../../lib/tree'
 import { useLesson } from '../../store/lessonStore'
 import type { MoveNode, TextBlock } from '../../types/lesson'
@@ -192,6 +193,8 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
   const tree = useLesson((s) => s.tree)!
   const lesson = useLesson((s) => s.lesson)!
   const stops = useMemo(() => noteNodeIds(lesson), [lesson])
+  const hideSideLines = useLesson((s) => s.hideSideLines)
+  const currentId = useLesson((s) => (s.hideSideLines ? s.currentId : ''))
   const rows: React.ReactNode[] = []
   let items: React.ReactNode[] = []
   const flush = (key: string) => {
@@ -214,7 +217,10 @@ export function InlineLine({ start, depth }: { start: MoveNode; depth: number })
       needNumber = true
     }
     const parent = parentOf(tree, cur.id)
-    const alternatives = parent?.children.slice(1).filter((a) => !a.beforeMain) ?? []
+    const alternatives =
+      parent?.children
+        .slice(1)
+        .filter((a) => !a.beforeMain && sideLineShown({ tree, hideSideLines, currentId }, a)) ?? []
     // The whole tree (depth -1) shows the alternatives to its first move right after it.
     if (
       (cur !== start || depth === -1) &&

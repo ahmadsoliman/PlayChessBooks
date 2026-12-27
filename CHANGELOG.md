@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **The game stays the main line when the comments name a move first:** a book often looks at
+  other moves, or at the same move, before it prints the game's own move in bold ("6 Qh5 ... 6 Qf3
+  ... **6 Qf3 Qf6**", or "8 Bg5 was coming. **8 Nc3**"). The first move named became the main
+  line and the rest of the game was read as a side line of it. The bold move is now always the
+  main line, the others are side lines, and a sentence that only names the game's next move keeps
+  it as text. When the bold is lost, a sentence that opens with a move the game doesn't play no
+  longer takes its place. Lessons already made keep their moves until their text is checked again.
+- **Hide side lines:** a checkbox in the study options and above the moves in Explore leaves the
+  author's side lines out, so the text is the game and the comments on it. The board leaves a side
+  line for the main move beside it. The choice is kept in this browser; off by default.
+- **Back to the book, at the lesson:** the book opens with the lesson's border in view, and stays
+  there when the pages change size right after opening (a scroll bar that appears), which could take
+  it back to the top of the page. A lesson taller than the screen shows from its start.
+
 - **A lesson's menu opens where you click:** on a PDF page, clicking or tapping a lesson's border
   opens its menu right there, on any page of the lesson. It used to open at the start of the
   lesson and scroll the book back to it, sometimes pages away. The menu stays on screen near the

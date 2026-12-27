@@ -29,6 +29,25 @@ export function pageAt(
   return lo
 }
 
+/** Space left between the header and a border that starts right below it. */
+const GAP = 12
+
+/**
+ * How far to scroll so that a border at `r` is in view between `top` and `bottom` (0: it is
+ * already). One that fits goes in the middle; a taller one starts at the top, since a lesson
+ * is read from its start.
+ */
+export function scrollToShow(
+  r: { top: number; bottom: number },
+  top: number,
+  bottom: number,
+): number {
+  if (r.top >= top && r.bottom <= bottom) return 0
+  const height = r.bottom - r.top
+  if (height > bottom - top - 2 * GAP) return r.top - top - GAP
+  return r.top - (top + (bottom - top - height) / 2)
+}
+
 interface Options {
   count: number
   /** False until the pages are laid out at their real size. */
@@ -38,7 +57,7 @@ interface Options {
   /** Something that changes whenever the pages change size (their width). */
   size: number
   header: RefObject<HTMLElement | null>
-  /** Called once, right after opening at `start`. */
+  /** Called once, right after opening at `start`; it may scroll on to a place on that page. */
   onOpened?: () => void
 }
 
@@ -67,8 +86,10 @@ export function usePageScroll({ count, ready, start, size, header, onOpened }: O
     if (pending.current !== null) {
       pageElement(pending.current)?.scrollIntoView({ block: 'start' })
       pending.current = null
-      measure()
       opened.current?.()
+      // Last, so the place kept when the pages change size (a scroll bar that appears) is where
+      // the reader was taken, not the top of the page.
+      measure()
       return
     }
     const { page, frac } = place.current
