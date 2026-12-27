@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Changed borders are saved before they show:** starting, joining or undoing a lesson on a book
+  page used to show first and save after, so a reload right then could lose it, and without a
+  connection nothing said that it wasn't saved. Changes to one book now also wait for each other in
+  the account: a border changed while pages were being looked at could be overwritten. A click on a
+  page that is still being looked at says so.
 - **Lessons without a diagram:** in a PDF with text, a game now gets its own border from its title
   ("Game 12", "Smith - Jones" over move 1), also when no diagram is near it. Before, a border could
   only start at a diagram, so the lesson above ran on over such a game, and a book without

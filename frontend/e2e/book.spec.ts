@@ -952,6 +952,7 @@ test('a reader starts a lesson at a title, then at the titles like it, and joins
   // It is saved with the book.
   await page.reload()
   await expect(on(2)).toHaveCount(2)
+  await expect(on(3)).toHaveCount(0)
 
   // Joined again with the game above it.
   await clickPage(page, 2, 0.5, 0.5)
@@ -964,4 +965,57 @@ test('a reader starts a lesson at a title, then at the titles like it, and joins
   await expect(own.getByRole('button', { name: 'Start a lesson here' })).toBeVisible()
   await clickPage(page, 3, 0.5, 0.2)
   await expect(own).toBeHidden()
+})
+
+test('what the reader sees about the borders is saved: a reload right after it changes nothing', async ({
+  page,
+}) => {
+  await openGames(page)
+  const on3 = page.getByTestId('page-3').getByTestId('region')
+  const notice = page.getByTestId('border-notice')
+  for (let round = 0; round < 4; round++) {
+    await expect(on3).toHaveCount(0)
+    await clickPage(page, 3, 0.5, 0.306)
+    await page
+      .getByRole('dialog', { name: 'Page' })
+      .getByRole('button', { name: 'Start a lesson here' })
+      .click()
+    await expect(on3).toHaveCount(1)
+    if (round % 2) {
+      await notice.getByRole('button', { name: 'Undo' }).click()
+      await expect(on3).toHaveCount(0)
+    }
+    await page.reload()
+    await expect(page.getByTestId('page-1').getByTestId('region')).toHaveCount(1)
+    await expect(on3).toHaveCount(round % 2 ? 0 : 1)
+    if (round % 2) continue
+    // Away again, through the border's own menu.
+    await clickPage(page, 3, 0.5, 0.5)
+    await page
+      .getByRole('dialog', { name: 'Lesson' })
+      .getByRole('button', { name: 'Join with the lesson above' })
+      .click()
+    await expect(on3).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('page-1').getByTestId('region')).toHaveCount(1)
+  }
+})
+
+test('a click on a page that is still being looked at says so', async ({ page }) => {
+  await mockApi(page)
+  let ready = () => {}
+  const looked = new Promise<void>((r) => (ready = r))
+  await page.route('**/api/v1/regions', async (route) => {
+    await looked
+    await route.fallback()
+  })
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  await expect(page.getByTestId('finding-status')).toBeVisible()
+  await clickPage(page, 1, 0.5, 0.2)
+  await expect(page.getByTestId('border-notice')).toContainText('Still looking for lessons')
+  ready()
+  await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
+  await clickPage(page, 1, 0.5, 0.2)
+  await expect(page.getByRole('dialog', { name: 'Page' })).toBeVisible()
 })

@@ -209,6 +209,25 @@ describe('cloud library', () => {
     expect(await repo.getBook('b1')).toBeUndefined()
   })
 
+  it('keeps every change to a book when several are saved at once', async () => {
+    await repo.putBook(book)
+    // The reader starts a lesson while pages are being looked at.
+    await Promise.all([
+      repo.changeBook('b1', (b) => {
+        b.pages[1] = { regions: [], lead: null }
+      }),
+      repo.changeBook('b1', (b) => {
+        b.starts = { 1: [{ id: 's1', x: 0.2, y: 0.3 }] }
+      }),
+      repo.changeBook('b1', (b) => {
+        b.pages[2] = { regions: [], lead: null }
+      }),
+    ])
+    const saved = (await repo.getBook('b1'))!
+    expect(Object.keys(saved.pages)).toEqual(['1', '2'])
+    expect(saved.starts?.[1]).toHaveLength(1)
+  })
+
   it('saves the latest 10 PDFs, and keeps every book', async () => {
     const pdf = new Blob(['%PDF'], { type: 'application/pdf' })
     const names = () => [...fake.files.keys()].map((p) => p.replace('user-1/', '')).sort()
