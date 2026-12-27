@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A border without a board:** when the part of a PDF page inside a border has no diagram (or
+  one that can't be read), the app says so and lets the reader go on: read the text from the
+  starting position, or set up the board by hand first. Before, this was an error with only **Try
+  again**. The text is read once, so it uses one lesson. `POST /extract` with `startFen` accepts
+  an image without a diagram and reads all of it as text.
+
 - **Famous games, corrected notes:** eight statements on the five game pages now match the board,
   in the notes, the stories and the page descriptions: the Réti game ends with a bishop and a rook
   and not two bishops, 11.Ba3 in the Evergreen Game doesn't stop Black from castling, and the

@@ -6,7 +6,7 @@ import { useImportFlow } from '../../hooks/useImportFlow'
 import { pendingImport, returnPath, type ImportSource } from '../../lib/importSource'
 import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
-import { BUTTON, ImportError, ImportProgress, ReviewStep } from './ImportFlow'
+import { BUTTON, ImportError, ImportProgress, NoBoardNotice, ReviewStep } from './ImportFlow'
 import { LessonImages, MoreParts } from './MoreParts'
 
 export function ReviewScreen() {
@@ -44,6 +44,19 @@ function Review({ source }: { source: ImportSource }) {
             <LessonImages preview={source.preview} parts={source.positionOnly ? [] : flow.more} />
             <p className="text-ink-soft">Reading the board…</p>
           </div>
+        )}
+
+        {phase.kind === 'no-board' && (
+          <>
+            <div className="mt-6">
+              <LessonImages preview={source.preview} parts={source.positionOnly ? [] : flow.more} />
+            </div>
+            <NoBoardNotice
+              misread={phase.misread}
+              onReadText={(fen) => void flow.readText(fen)}
+              onSetUp={flow.setUp}
+            />
+          </>
         )}
 
         {phase.kind === 'review' && (

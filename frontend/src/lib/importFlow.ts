@@ -3,16 +3,20 @@
 // user review it, then read the text from the confirmed position. Photos and PDF regions
 // both go through it.
 import type { BoardRead, JobError, JobStep } from './api'
-import { parseFen, type EditorPosition } from './boardEdit'
+import { parseFen, START_POSITION, type EditorPosition } from './boardEdit'
 import type { Box } from './boardPhoto'
 
 export type ImportPhase =
   | { kind: 'reading-board' }
+  /** No board to start from in a PDF selection: the user picks the position the text is read
+   * from. `misread`: something like a board is there, but not a legal position. */
+  | { kind: 'no-board'; misread: boolean }
   | {
       kind: 'review'
       position: EditorPosition
-      /** The position as read from the image, for "Back to the board as read". */
-      read: EditorPosition
+      /** The position as read from the image, for "Back to the board as read"; null when
+       * there was none and the user sets it up by hand. */
+      read: EditorPosition | null
       unsure: string[]
       sideKnown: boolean
       boardBox?: Box | null
@@ -23,6 +27,8 @@ export type ImportPhase =
 export type ImportEvent =
   | { type: 'readBoard' }
   | { type: 'boardRead'; read: BoardRead; sideHint?: 'w' | 'b' }
+  | { type: 'noBoard'; misread: boolean }
+  | { type: 'setUp' }
   | { type: 'edit'; position: EditorPosition }
   | { type: 'readText' }
   | { type: 'step'; step: JobStep | null }
@@ -54,6 +60,17 @@ export function importReducer(phase: ImportPhase, event: ImportEvent): ImportPha
         boardBox: event.read.boardBox,
       }
     }
+    case 'noBoard':
+      return { kind: 'no-board', misread: event.misread }
+    case 'setUp':
+      return {
+        kind: 'review',
+        position: START_POSITION,
+        read: null,
+        unsure: [],
+        sideKnown: false,
+        boardBox: null,
+      }
     case 'edit':
       return phase.kind === 'review' ? { ...phase, position: event.position } : phase
     case 'readText':

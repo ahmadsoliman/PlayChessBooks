@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
+import { START_POSITION } from './boardEdit'
 import { importReducer, START, type ImportPhase } from './importFlow'
 
 const FEN = '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1'
@@ -33,6 +34,20 @@ describe('import flow', () => {
   it('a board that is not a FEN is an error', () => {
     const p = importReducer(START, { type: 'boardRead', read: { ...read, fen: 'nonsense' } })
     expect(p).toMatchObject({ kind: 'error', error: { code: 'BOARD_INVALID' } })
+  })
+
+  it('a selection without a board can go on from a position set up by hand', () => {
+    const none = importReducer(START, { type: 'noBoard', misread: false })
+    expect(none).toEqual({ kind: 'no-board', misread: false })
+    const byHand = importReducer(none, { type: 'setUp' })
+    // Nothing was read, so there is nothing to go back to.
+    expect(byHand).toMatchObject({ kind: 'review', position: START_POSITION, read: null })
+    const position = { ...START_POSITION, turn: 'b' as const }
+    expect(importReducer(byHand, { type: 'edit', position })).toMatchObject({ position })
+    // Cancelling the reading brings the choice back.
+    expect(importReducer({ kind: 'working', step: null }, { type: 'restore', phase: none })).toBe(
+      none,
+    )
   })
 
   it('edits only change the board under review', () => {

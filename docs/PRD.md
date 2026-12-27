@@ -775,6 +775,8 @@ PDF region crop (+ text layer) ─────┘                               
 
 Nothing after the crop knows whether it came from a camera or a PDF. That is the main design rule of this milestone (§24.7).
 
+One exception: a border may hold only text. When `POST /board` answers `BOARD_NOT_FOUND` or `BOARD_INVALID` for a PDF region, the review says that there is no board and offers **Read from the starting position** and **Set up the board by hand** (the §22 editor). `POST /extract` then gets the chosen `startFen` and reads the whole image as text. A photo without a board is still an error, with advice on taking it again.
+
 ### 24.5 Text layer as a text source
 A born-digital PDF already contains the text, so OCR (≤ 45 s per lesson on the reference server) can be skipped:
 - The browser sends the region's text runs (`textLayer`: text, font name, bold flag, box) with the crop to `/extract`.

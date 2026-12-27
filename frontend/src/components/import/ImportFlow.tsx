@@ -4,11 +4,11 @@
 import type { ReactNode } from 'react'
 import { ERROR_HELP, type JobError, type JobStep } from '../../lib/api'
 import type { ImportPhase } from '../../lib/importFlow'
-import type { EditorPosition } from '../../lib/boardEdit'
+import { buildFen, START_POSITION, type EditorPosition } from '../../lib/boardEdit'
 import { BoardEditor } from '../editor/BoardEditor'
 import { BoardPhoto } from './BoardPhoto'
 import { freeLessonsText } from '../../lib/billing'
-import { useLocks } from '../../lib/paywall'
+import { useLocks, type Locks } from '../../lib/paywall'
 import { LessonCostMark } from '../billing/LessonCost'
 
 export const BUTTON =
@@ -22,6 +22,63 @@ const STEPS: { step: JobStep; label: string }[] = [
   { step: 'text', label: 'Reading the text' },
   { step: 'tree', label: 'Building the move tree' },
 ]
+
+/** Without the plan: how many free lessons are left to make. */
+function FreeLessonsLeft({ locks }: { locks: Locks }) {
+  if (locks.freeLeft === null) return null
+  return (
+    <p className="mb-3 text-sm text-ink-soft" data-testid="free-lessons-left">
+      {locks.freeLeft > 0
+        ? `Reading the text makes a lesson: you have ${freeLessonsText(locks.freeLeft)} left. Explore and Play vs computer are always free.`
+        : 'You’ve used your free lessons. Explore and Play vs computer are always free; start your free week to make more lessons.'}
+    </p>
+  )
+}
+
+/** The part of the page inside the border has no board that could be read: the text can still
+ * be read, from the starting position or from one the user sets up. */
+export function NoBoardNotice({
+  misread,
+  onReadText,
+  onSetUp,
+}: {
+  misread: boolean
+  onReadText: (fen: string) => void
+  onSetUp: () => void
+}) {
+  const locks = useLocks()
+  return (
+    <section aria-label="No board found" className="mt-6">
+      <div
+        role="alert"
+        className="mb-4 rounded-md border-l-4 border-marker bg-surface px-4 py-3 shadow-lift"
+      >
+        <h2 className="font-semibold">
+          {misread
+            ? 'We couldn’t read a board in this selection'
+            : 'We couldn’t find a board in this selection'}
+        </h2>
+        <p className="mt-1 text-ink-soft">
+          You can still read its text. Start from the normal starting position, or set up the
+          position the text is about. Moves that don’t fit the board are marked for you to check.
+        </p>
+      </div>
+      <FreeLessonsLeft locks={locks} />
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => onReadText(buildFen(START_POSITION))}
+          className={`inline-flex items-center ${PRIMARY_BUTTON}`}
+        >
+          Read from the starting position
+          <LessonCostMark cost={{ locked: locks.lessons, left: locks.freeLeft }} tone="onPrimary" />
+        </button>
+        <button className={BUTTON} onClick={onSetUp}>
+          Set up the board by hand
+        </button>
+      </div>
+    </section>
+  )
+}
 
 export function ReviewStep({
   phase,
@@ -44,23 +101,19 @@ export function ReviewStep({
   // Without the plan: how many free lessons are left, and a lock once they're used.
   const locks = useLocks()
   const cost = { locked: locks.lessons, left: locks.freeLeft }
+  const title = phase.read ? 'Check the board' : 'Set up the board'
   return (
-    <section aria-label="Check the board" className="mt-4">
-      <h2 className="font-book text-xl font-semibold">Check the board</h2>
+    <section aria-label={title} className="mt-4">
+      <h2 className="font-book text-xl font-semibold">{title}</h2>
       <p className="mb-3 text-ink-soft">
-        Compare it with the {positionOnly ? 'page' : 'photo'} and fix anything that was misread
-        {phase.sideKnown ? '' : ', including who is to move'}.
+        {phase.read
+          ? `Compare it with the ${positionOnly ? 'page' : 'photo'} and fix anything that was misread${phase.sideKnown ? '' : ', including who is to move'}.`
+          : 'Set up the position the text starts from, and who is to move.'}
         {positionOnly
           ? ''
           : ' The moves in the text are read from this position. If they show it’s the other side’s move, we switch it.'}
       </p>
-      {locks.freeLeft !== null && (
-        <p className="mb-3 text-sm text-ink-soft" data-testid="free-lessons-left">
-          {locks.freeLeft > 0
-            ? `Reading the text makes a lesson: you have ${freeLessonsText(locks.freeLeft)} left. Explore and Play vs computer are always free.`
-            : 'You’ve used your free lessons. Explore and Play vs computer are always free; start your free week to make more lessons.'}
-        </p>
-      )}
+      <FreeLessonsLeft locks={locks} />
       <BoardEditor
         value={phase.position}
         unsure={phase.unsure}
