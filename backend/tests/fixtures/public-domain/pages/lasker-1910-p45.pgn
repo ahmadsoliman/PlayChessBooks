@@ -1,0 +1,11 @@
+[Event "lasker-1910-p45"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+[FEN "1r2k1r1/pbppnp1p/1bn2P2/7q/Q7/B2B1N2/P4PPP/R3R1K1 w - - 0 19"]
+[SetUp "1"]
+
+19. Rad1 Qxf3 20. Rxe7+ Nxe7 21. Qxd7+ Kxd7 22. Bf5+ Kc6 23. Bd7# *
