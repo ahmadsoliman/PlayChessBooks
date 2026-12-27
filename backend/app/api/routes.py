@@ -91,12 +91,22 @@ class PageText(Camel):
 PAGE_TEXT = TypeAdapter(list[PageText])
 
 
+Fractions = tuple[float, float, float, float]  # x0, y0, x1, y1
+
+
 class RegionView(Camel):
     id: str
-    boxes: list[tuple[float, float, float, float]]
-    board_box: tuple[float, float, float, float]
+    boxes: list[Fractions]
+    board_box: Fractions | None  # null for a game that starts at its title
     kind: Literal["lesson", "position"]
     score: float
+    continues: bool
+
+
+class TextRunView(Camel):
+    """Text in reading order over the page, and whether it goes on to the next one."""
+
+    parts: list[Fractions]
     continues: bool
 
 
@@ -106,9 +116,14 @@ class RegionsView(Camel):
     # The end of a lesson from the previous page: the head of the first column (`lead`),
     # then of the next ones while each fills its column (`leadParts`, which starts with
     # `lead`). `leadContinues`: it fills the last column too and goes on overleaf.
-    lead: tuple[float, float, float, float] | None = None
-    lead_parts: list[tuple[float, float, float, float]] = []
+    lead: Fractions | None = None
+    lead_parts: list[Fractions] = []
     lead_continues: bool = False
+    # The lead of a game that started at its title: it goes on past the diagrams that belong to
+    # the game. Only when that makes a difference on this page.
+    game_lead: TextRunView | None = None
+    # Text that belongs to no lesson.
+    rest: list[TextRunView] = []
 
 
 class JobView(Camel):
@@ -480,7 +495,7 @@ async def regions(
         STYLES[style].detect_regions, img, [px(t) for t in page_text] or None
     )
 
-    def frac(b: Box) -> tuple[float, float, float, float]:
+    def frac(b: Box) -> Fractions:
         return (round(b[0] / w, 4), round(b[1] / h, 4), round(b[2] / w, 4), round(b[3] / h, 4))
 
     return RegionsView(
@@ -488,7 +503,7 @@ async def regions(
             RegionView(
                 id=r.id,
                 boxes=[frac(b) for b in r.boxes],
-                board_box=frac(r.board_box),
+                board_box=frac(r.board_box) if r.board_box else None,
                 kind=r.kind,
                 score=r.score,
                 continues=r.continues,
@@ -499,6 +514,10 @@ async def regions(
         lead=frac(found.lead) if found.lead else None,
         lead_parts=[frac(b) for b in found.lead_parts],
         lead_continues=found.lead_continues,
+        game_lead=TextRunView(parts=[frac(b) for b in game.parts], continues=game.continues)
+        if (game := found.game_lead)
+        else None,
+        rest=[TextRunView(parts=[frac(b) for b in p], continues=c) for p, c in found.rest],
     )
 
 

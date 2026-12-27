@@ -20,6 +20,18 @@ from PIL import Image
 
 from app.pipeline.image import to_gray
 from app.pipeline.layout import PAGE_MIN_AREA, BoardHit, Layout, find_boards, split_page, stack
+from app.pipeline.titles import (
+    Start,
+    TextLine,
+    game_starts,
+    has_words,
+    is_result,
+    move_number,
+    not_a_title,
+    shows_moves,
+    text_lines,
+    without_running_head,
+)
 
 Box = tuple[int, int, int, int]  # x0, y0, x1, y1 in page pixels
 
@@ -54,11 +66,26 @@ class Column:
 @dataclass
 class LessonRegion:
     id: str
-    boxes: list[Box]  # the first box holds the diagram; more boxes are its continuation
-    board_box: Box
+    boxes: list[Box]  # the first box holds the start; more boxes are its continuation
+    board_box: Box | None  # the diagram it starts from; None for a game that starts at its title
     kind: Literal["lesson", "position"]
     score: float
     continues: bool  # the text runs on to the top of the next page
+    # A game that starts at its title: the diagrams printed among its moves, and the ids of
+    # their own regions. Those are part of the game, not lessons beside it.
+    boards: list[Box] = field(default_factory=list)
+    holds: list[str] = field(default_factory=list)
+
+
+@dataclass
+class GameLead:
+    """The top of a page as a game from the previous page goes on there: like the lead, but
+    past the diagrams that belong to the game."""
+
+    parts: list[Box]
+    continues: bool
+    boards: list[Box]
+    holds: list[str]
 
 
 @dataclass
@@ -73,6 +100,11 @@ class PageRegions:
     lead_parts: list[Box] = field(default_factory=list)
     # The lead fills the last column too: the lesson goes on to the next page.
     lead_continues: bool = False
+    # Only when it differs from the lead: diagrams of the running game are on the page.
+    game_lead: GameLead | None = None
+    # Text that belongs to no lesson, as far as the rules can tell (after a chapter heading):
+    # where a lesson the reader starts by hand would end.
+    rest: list[tuple[list[Box], bool]] = field(default_factory=list)
 
     @property
     def lead(self) -> Box | None:
@@ -282,6 +314,52 @@ def _mark_headings(lines: list[Line], items: list[TextItem] | None, body_h: floa
         line.heading = bool(sizes) and max(sizes) > 1.3 * body
 
 
+def _settle_headings(columns: list[Column], lines: list[TextLine], boards: list[BoardHit]) -> None:
+    """With the page's own text, lines that only look like headings are told apart: "Notes by
+    E. Lasker", "And wins.", a table's "White   Black" and the "Black" over a diagram are part of
+    the game around them, and so are moves and full lines whose height was measured wrong."""
+    if not lines:
+        return
+    body = median(t.size for t in lines)
+    kept = {id(t) for t in without_running_head(lines)}
+    head = [t for t in lines if id(t) not in kept]  # "French Defence   175" at the top
+    for col in columns:
+        while head and col.lines and col.lines[0].y1 <= max(t.y1 for t in head) + 0.3 * body:
+            col.lines.pop(0)
+        for i, ln in enumerate(col.lines):
+            if not ln.heading:
+                continue
+            words = [
+                t
+                for t in lines
+                if ln.y0 <= (t.y0 + t.y1) / 2 < ln.y1 and t.x0 < col.x1 and t.x1 > col.x0
+            ]
+            over_board = any(
+                0 <= b.box[1] - ln.y1 < 1.5 * body and b.box[0] < ln.x1 and ln.x0 < b.box[2]
+                for b in boards
+            )
+            label = len(words) < 2 and not any(" " in t.text for t in words)
+            if (label and over_board) or ln.y1 - ln.y0 > 5 * body:  # or the frame of a picture
+                ln.heading = False
+                continue
+            if not words:
+                continue
+            large = max(words, key=lambda t: len(t.text)).size >= 1.25 * body
+            lm, rm = (ln.x0 - col.x0) / (col.x1 - col.x0), (col.x1 - ln.x1) / (col.x1 - col.x0)
+            centred = lm > 0.1 and rm > 0.1 and abs(lm - rm) < 0.12
+            above = ln.y0 - col.lines[i - 1].y1 if i else body
+            below = col.lines[i + 1].y0 - ln.y1 if i + 1 < len(col.lines) else body
+            no_words = not any(has_words(t.text) for t in words)
+            if (
+                any(not_a_title(t.text) for t in words)
+                or not (large or centred)
+                or len(words) > 2
+                or (no_words and min(above, below) < 0.8 * body)
+                or (no_words and any(re.search(r"[-–—x×]", t.text) for t in words))  # moves
+            ):
+                ln.heading = False
+
+
 def _text_in(items: list[TextItem] | None, box: Box) -> str:
     if not items:
         return ""
@@ -312,6 +390,11 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
         _mark_titles(
             col, [b for b in boards if col.x0 <= (b.box[0] + b.box[2]) / 2 < col.x1], body_h
         )
+    # Games that start at their title, from the page's own text (pipeline/titles.py).
+    words = text_lines(items, [b.box for b in boards]) if items else []
+    starts = game_starts(words, [(c.x0, c.x1) for c in columns])
+    _settle_headings(columns, words, boards)
+    spans = {id(s): _span(s, columns, body_h) for s in starts}
     # Text that reaches this far down fills its column, so the lesson may go on elsewhere.
     # Pages have about the same margin at the top and the bottom.
     top_margin = min(
@@ -335,6 +418,7 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
         col = columns[ci]
         stops = [b.box[1] for b in by_col.get(ci, []) if b.box[1] > y]
         stops += [ln.y0 for ln in col.lines if ln.heading and ln.y0 > y]
+        stops += [s.y0 for s in starts if ci in spans[id(s)] and s.y0 > y]
         return min(stops, default=h)
 
     def head_of(ci: int) -> tuple[Box, bool] | None:
@@ -425,6 +509,36 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
                 )
             )
 
+    flow = _Flow(columns, by_col, starts, spans, words, body_h, content_end, h)
+    ids = {id(b): r.id for b, r in zip(_in_columns(by_col), regions, strict=True)}
+    for s in starts:
+        walked = flow.game(s)
+        if walked is None:
+            continue
+        regions.append(
+            LessonRegion(
+                id=f"t{spans[id(s)][0] + 1}-{round(1000 * s.y0 / h)}",
+                boxes=[grow(b) for b in walked.parts],
+                board_box=None,
+                kind="lesson",
+                score=1.0,
+                continues=walked.continues,
+                boards=[b.box for b in walked.boards],
+                holds=[ids[id(b)] for b in walked.boards],
+            )
+        )
+    game_lead = None
+    if items:
+        walked = flow.lead()
+        if walked.boards or len(walked.parts) > 1:
+            game_lead = GameLead(
+                [grow(b) for b in walked.parts],
+                walked.continues,
+                [b.box for b in walked.boards],
+                [ids[id(b)] for b in walked.boards],
+            )
+    rest = [([grow(b) for b in w.parts], w.continues) for w in flow.rest()]
+
     lead_parts: list[Box] = []
     lead_continues = False
     head = head_of(0) if columns else None
@@ -436,13 +550,244 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
             lead_parts += more
     # Borders grown around text in neighbouring columns can run into each other in a narrow
     # gutter: pull them apart so no border overlaps another (and no crop takes in the
-    # neighbouring column's edge).
-    every = [b for r in regions for b in r.boxes] + lead_parts
-    apart = separate_boxes(every, gap=max(2, int(0.004 * w)), most=max(4, int(0.03 * w)))
-    for r in regions:
-        r.boxes, apart = apart[: len(r.boxes)], apart[len(r.boxes) :]
-    lead_parts = apart
-    return PageRegions(w, h, regions, [(c.x0, c.x1) for c in columns], lead_parts, lead_continues)
+    # neighbouring column's edge). A diagram inside a game is drawn only without that game, so
+    # its border and the game's don't push each other away.
+    held = {i for r in regions for i in r.holds} | set(game_lead.holds if game_lead else [])
+
+    def pull_apart(groups: list[list[Box]]) -> list[list[Box]]:
+        flat = separate_boxes(
+            [b for g in groups for b in g],
+            gap=max(2, int(0.004 * w)),
+            most=max(4, int(0.03 * w)),
+        )
+        out = []
+        for g in groups:
+            out.append(flat[: len(g)])
+            flat = flat[len(g) :]
+        return out
+
+    *boxes_of, lead_parts = pull_apart(
+        [r.boxes for r in regions if r.id not in held] + [lead_parts]
+    )
+    for r, own in zip([r for r in regions if r.id not in held], boxes_of, strict=True):
+        r.boxes = own
+    if held:
+        *boxes_of, _ = pull_apart([r.boxes for r in regions if not r.holds] + [lead_parts])
+        for r, own in zip([r for r in regions if not r.holds], boxes_of, strict=True):
+            if r.id in held:
+                r.boxes = own
+    if game_lead:
+        game_lead.parts = pull_apart(
+            [game_lead.parts] + [r.boxes for r in regions if r.id not in held]
+        )[0]
+    return PageRegions(
+        w,
+        h,
+        regions,
+        [(c.x0, c.x1) for c in columns],
+        lead_parts,
+        lead_continues,
+        game_lead,
+        rest,
+    )
+
+
+def _span(start: Start, columns: list[Column], body_h: float) -> list[int]:
+    """The columns a title stands over: one, or several for a title across the page."""
+    over = [
+        i
+        for i, c in enumerate(columns)
+        if min(c.x1, start.x1) - max(c.x0, start.x0)
+        > min(1.5 * body_h, 0.3 * (start.x1 - start.x0))
+    ]
+    if over:
+        return list(range(over[0], over[-1] + 1))
+    cx = (start.x0 + start.x1) / 2
+    return [min(range(len(columns)), key=lambda i: abs((columns[i].x0 + columns[i].x1) / 2 - cx))]
+
+
+def _in_columns(by_col: dict[int, list[BoardHit]]) -> list[BoardHit]:
+    """The page's boards in the order their regions get their ids: column by column."""
+    return [
+        b for ci in sorted(by_col) for b in sorted(by_col[ci], key=lambda b: (b.box[1], b.box[0]))
+    ]
+
+
+@dataclass
+class _Walked:
+    parts: list[Box]
+    boards: list[BoardHit]  # diagrams on the way that belong to the same game
+    continues: bool
+    moves: bool = False  # there are moves in the text
+
+
+class _Flow:
+    """The page in reading order, to follow a game over its diagrams.
+
+    A title across both columns splits the page into bands: the text above it is read column
+    by column, then the text below it. Within a band the text goes down a column and on at the
+    top of the next one.
+    """
+
+    def __init__(
+        self,
+        columns: list[Column],
+        by_col: dict[int, list[BoardHit]],
+        starts: list[Start],
+        spans: dict[int, list[int]],
+        text: list[TextLine],
+        body_h: float,
+        content_end: float,
+        height: int,
+    ) -> None:
+        self.columns, self.by_col, self.starts, self.spans = columns, by_col, starts, spans
+        self.body_h, self.content_end = body_h, content_end
+        self.text = text
+        cuts = sorted(s.y0 for s in starts if len(spans[id(s)]) > 1)
+        self.bands = list(zip([0, *cuts], [*cuts, height], strict=True))
+        # (column, top, bottom) in reading order
+        self.stretches = [(ci, a, b) for a, b in self.bands for ci in range(len(columns))]
+        # Diagrams with no moves under them: with several on a page, it is a page of exercises.
+        self.bare = sum(self._number_after(b) is None for b in _in_columns(by_col))
+
+    def _words(self, ci: int, y0: float, y1: float) -> list[str]:
+        """The text lines of column `ci` between two heights."""
+        c = self.columns[ci]
+        return [
+            t.text
+            for t in self.text
+            if y0 <= (t.y0 + t.y1) / 2 < y1 and c.x0 - 2 <= (t.x0 + t.x1) / 2 < c.x1 + 2
+        ]
+
+    def _where(self, b: BoardHit) -> int:
+        """The stretch a diagram is in."""
+        ci = next(i for i, boards in self.by_col.items() if any(o is b for o in boards))
+        return next(
+            k for k, (c, top, end) in enumerate(self.stretches) if c == ci and top <= b.box[1] < end
+        )
+
+    def _number_after(self, b: BoardHit) -> int | None:
+        """The first move number after a diagram, up to the next diagram or title."""
+        k = self._where(b)
+        y = float(b.box[3])
+        for ci, top, end in self.stretches[k:]:
+            y = max(y, top)
+            stops = [o.box[1] for o in self.by_col.get(ci, []) if y <= o.box[1] < end]
+            stops += [s.y0 for s in self.starts if ci in self.spans[id(s)] and y <= s.y0 < end]
+            for words in self._words(ci, y, min(stops, default=end)):
+                n = move_number(words)
+                if n is not None:
+                    return n
+            if stops:
+                return None
+            y = 0.0
+        return None
+
+    def _joins(self, b: BoardHit, before: list[str], beside: list[str], titled: bool) -> bool:
+        """Whether a diagram belongs to the game that runs above it, whose lines so far on this
+        page are `before`: the move numbers go on after it. Numbers that start again, a game that
+        has ended, or a page of exercises make it a lesson of its own. So does a title right over
+        a diagram (`titled`: "Game 12", then the position after move 22)."""
+        if titled and not any(shows_moves(t) for t in before + beside):
+            return False
+        after = self._number_after(b)
+        if after is None:  # the final position, or a diagram at the foot of the page
+            return self.bare < 2
+        if after == 1:
+            return False
+        last = next((n for t in reversed(before) if (n := move_number(t)) is not None), None)
+        if last is not None and abs(after - last) <= 3:
+            return True
+        ended = any(is_result(t) for t in before)
+        return not ended and (last is None or after > last)
+
+    def walk(self, k: int, y: int, *, title_end: int | None = None, join: bool = True) -> _Walked:
+        """Follow the text from height `y` in stretch `k` until something else starts.
+        `title_end`: the text starts with a title that ends there, whose own lines are no stop."""
+        out = _Walked([], [], False)
+        before: list[str] = []
+        quiet = y if title_end is None else title_end + 8 * self.body_h
+        for j in range(k, len(self.stretches)):
+            ci, top, bottom = self.stretches[j]
+            top = max(top, y) if j == k else top
+            col = self.columns[ci]
+            stops = [bottom]
+            stops += [
+                s.y0
+                for s in self.starts
+                if ci in self.spans[id(s)] and top < s.y0 < bottom and not (j == k and s.y0 <= y)
+            ]
+            stops += [
+                ln.y0
+                for ln in col.lines
+                if ln.heading and top <= ln.y0 < bottom and not (j == k and ln.y0 <= quiet)
+            ]
+            end = min(stops)
+            boards = [b for b in self.by_col.get(ci, []) if top <= b.box[1] < end]
+            inside: list[BoardHit] = []
+            at: float = top
+            for b in sorted(boards, key=lambda b: b.box[1]):
+                before += self._words(ci, at, b.box[1])
+                at = b.box[3]
+                beside = self._words(ci, b.box[1], b.box[3])  # a column of moves next to it
+                if not (join and self._joins(b, before, beside, title_end is not None)):
+                    end = b.box[1]
+                    break
+                before += beside
+                inside.append(b)
+            before += self._words(ci, at, end)
+            out.moves = out.moves or any(shows_moves(t) for t in before)
+            held = [ln for ln in col.lines if ln.y0 >= top - 1 and ln.y1 <= end + 1]
+            tops = [ln.y0 for ln in held] + [b.box[1] for b in inside]
+            if j == k and title_end is not None:
+                tops.append(top)
+            if tops:
+                foot = max([ln.y1 for ln in held] + [b.box[3] for b in inside], default=top + 1)
+                x0 = min([col.x0] + [b.box[0] for b in inside])
+                x1 = max([col.x1] + [b.box[2] for b in inside])
+                out.parts.append((x0, min(tops), x1, foot))
+                out.boards += inside
+            if end < bottom:
+                return out
+            last_band = bottom == self.stretches[-1][2]
+            if last_band and (not tops or out.parts[-1][3] < self.content_end):
+                return out
+        out.continues = bool(out.parts)
+        return out
+
+    def game(self, s: Start) -> _Walked | None:
+        """The game that starts at a title, or None for a title without moves under it: the one
+        over a diagram is the diagram's caption."""
+        span = self.spans[id(s)]
+        k = next(
+            k
+            for k, (ci, top, bottom) in enumerate(self.stretches)
+            if ci == span[0] and top <= s.y0 < bottom
+        )
+        walked = self.walk(k, s.y0, title_end=s.y1)
+        return walked if walked.parts and (walked.moves or walked.continues) else None
+
+    def lead(self) -> _Walked:
+        return self.walk(0, 0)
+
+    def rest(self) -> list[_Walked]:
+        """Text under headings that start no game."""
+        found = []
+        for k, (ci, top, bottom) in enumerate(self.stretches):
+            heads = [ln for ln in self.columns[ci].lines if ln.heading and top <= ln.y0 < bottom]
+            last = -1e9
+            for ln in heads:
+                near = ln.y0 - last < 3 * self.body_h
+                last = ln.y1
+                if near or any(
+                    ci in self.spans[id(s)] and s.y0 - 2 <= ln.y0 <= s.y1 + 8 * self.body_h
+                    for s in self.starts
+                ):
+                    continue
+                walked = self.walk(k, ln.y0, title_end=ln.y1, join=False)
+                if walked.parts:
+                    found.append(walked)
+        return found
 
 
 def separate_boxes(boxes: list[Box], gap: int, most: int) -> list[Box]:
@@ -482,12 +827,12 @@ def split_lesson(img: Image.Image) -> Layout:
     """
     if len(find_boards(to_gray(img))) <= 1:
         return split_page(img)
-    regions = detect_regions(img).regions
+    regions = [r for r in detect_regions(img).regions if r.board_box]
     if not regions:
         return split_page(img)
 
     def area(r: LessonRegion) -> int:
-        x0, y0, x1, y1 = r.board_box
+        x0, y0, x1, y1 = r.board_box or (0, 0, 0, 0)
         return (x1 - x0) * (y1 - y0)
 
     return split_page(crop_region(img, max(regions, key=area)))

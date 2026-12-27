@@ -13,7 +13,7 @@ import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import { openingPoint, type Area } from '../../lib/placeMenu'
 import type { ProgressMap } from '../../lib/progress'
-import { RegionMenu, type MenuSpot } from './RegionMenu'
+import { PAGE_SPOT, RegionMenu, type MenuSpot } from './RegionMenu'
 import type { PageStatus } from './useLessonFinder'
 import { useLessonCost } from '../../hooks/useLessonCost'
 import { LessonCostMark } from '../billing/LessonCost'
@@ -29,6 +29,7 @@ export type RegionAction =
   | 'remove'
   | 'extend' // add a part where the text goes on
   | 'shorten' // remove the last part
+  | 'join' // make it a part of the lesson above
 
 interface Props {
   open: OpenBook
@@ -58,6 +59,12 @@ interface Props {
   onDraw: (page: number, box: PageBox, end: { x: number; y: number }) => void
   onAdjust: (region: BookRegion, part: number, box: PageBox) => void
   onRetry: (page: number) => void
+  /** Whether "Join with the lesson above" can do something for this border. */
+  canJoin: (region: BookRegion) => boolean
+  /** A lesson starts at this point of the page (its picture is in `canvas`). */
+  onStart: (at: { x: number; y: number }, canvas: HTMLCanvasElement) => void
+  /** A click on the page outside every border, with no menu open. */
+  onPage: (spot: MenuSpot) => void
 }
 
 const pct = (n: number) => `${(n * 100).toFixed(3)}%`
@@ -148,8 +155,21 @@ export function PageView(p: Props) {
     const border = e.currentTarget.getBoundingClientRect()
     const { x, y } = openingPoint({ clientX, clientY, keyboard }, border, p.menuArea())
     const r = box.current!.getBoundingClientRect()
-    return { id, page, part, x: (x - r.left) / r.width, y: (y - r.top) / r.height }
+    const spot = { id, page, part, x: (x - r.left) / r.width, y: (y - r.top) / r.height }
+    return keyboard ? { ...spot, byKey: true } : spot
   }
+
+  // What a press on the page outside every border did: closed the open menu, or nothing yet, so
+  // that the click after it can open the page's own menu.
+  const free = useRef(false)
+  const startHere = (label: string) => (
+    <button
+      className={MENU_BUTTON}
+      onClick={() => p.selected && canvas.current && p.onStart(p.selected, canvas.current)}
+    >
+      {label}
+    </button>
+  )
 
   // Moving a corner of a border.
   const corner = (k: 0 | 1 | 2 | 3) => ({
@@ -199,9 +219,17 @@ export function PageView(p: Props) {
       <div
         className={`absolute inset-0 ${p.drawing ? 'cursor-crosshair touch-none' : ''}`}
         onPointerDown={(e) => {
+          free.current = !p.drawing && !p.selected && e.target === e.currentTarget
           if (p.drawing) drawStart(e)
           // A tap on the page outside any border closes the open menu.
           else if (e.target === e.currentTarget) p.onSelect(null)
+        }}
+        onClick={(e) => {
+          if (!free.current || e.target !== e.currentTarget) return
+          free.current = false
+          const r = e.currentTarget.getBoundingClientRect()
+          const [x, y] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
+          p.onPage({ id: PAGE_SPOT, page, part: 0, x, y })
         }}
         onPointerMove={drawMove}
         onPointerUp={drawEnd}
@@ -318,13 +346,21 @@ export function PageView(p: Props) {
                             <LessonCostMark cost={cost} />
                           </button>
                         )}
-                        <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'position')}>
-                          Just load the position
-                        </button>
+                        {!r.titled && (
+                          <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'position')}>
+                            Just load the position
+                          </button>
+                        )}
                         {r.kind === 'position' && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'lesson')}>
                             Read its text as a lesson
                             <LessonCostMark cost={cost} />
+                          </button>
+                        )}
+                        {!p.selected.byKey && startHere('Start a lesson here')}
+                        {p.canJoin(r) && (
+                          <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'join')}>
+                            Join with the lesson above
                           </button>
                         )}
                         <button
@@ -359,6 +395,17 @@ export function PageView(p: Props) {
             )
           })
         })}
+        {p.selected?.id === PAGE_SPOT && p.selected.page === page && (
+          <RegionMenu
+            spot={p.selected}
+            label="Page"
+            width={p.width}
+            area={p.menuArea}
+            adjusting={false}
+          >
+            {startHere('Start a lesson here')}
+          </RegionMenu>
+        )}
         {sketch && (
           <div
             className="region-border region-lesson absolute rounded-md"

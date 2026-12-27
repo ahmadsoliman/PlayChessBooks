@@ -323,6 +323,38 @@ that started on an earlier page, followed by the next columns' heads while each 
 column; `lead_continues` says it fills the last column too. Running heads are removed
 first, so one line is enough for a head (`MIN_HEAD_LINES`).
 
+### 5.4a Games that start at a title
+
+A border can start at a title as well as at a diagram, on pages with a text layer
+([pipeline/titles.py](../backend/app/pipeline/titles.py), no model):
+
+- `text_lines` joins the page's text runs into lines, leaving out text on the diagrams.
+- `game_starts` looks for White's first move in any notation ("1.e4", "1. P—K4"), or the
+  "White   Black" over a table of moves (it stays readable where a scan garbled the moves), and
+  walks up to the short, centred lines above it. A centred label with a number ("Game No. 12",
+  "Partie 7") is enough by itself. Running heads, results, "Notes by ..." and lines of moves
+  are not titles.
+- A title ends the text above it like a heading does. The region it starts has no
+  `board_box`, and the id `t{column}-{height}`; diagrams keep their ids `r1`, `r2`, ...
+- `_Flow` follows a game in reading order. A title over both columns splits the page into
+  bands. A diagram on the way belongs to the game if the move numbers go on after it; numbers
+  that start again, a result above it, or a page of diagrams without moves end the game. A
+  title right over a diagram, with no moves between, starts no region.
+- Diagrams inside a game keep their own regions in the answer. The browser hides them while
+  the game's border is there, and shows them again if the reader removes it.
+- `game_lead` is the page's lead for such a game: it goes on past the diagrams that belong to
+  it. `rest` is text under headings, in no lesson.
+- With the text at hand, `_settle_headings` also takes back headings that aren't: captions,
+  moves whose height an OCR layer has wrong, "And wins.".
+
+In the browser ([lib/books.ts](../frontend/src/lib/books.ts)), a lesson the reader starts is a
+point on a page (`Book.starts`). `regionsOnPage` cuts the border it is in at that point and gives
+the rest of its text to a new region, so saved scans are never rewritten.
+[lib/titles.ts](../frontend/src/lib/titles.ts) finds the title around a click and the ones like
+it in the book. One limit: a start under a title over both columns cuts only the column it is in.
+`PageScan.rules` says which rules looked at a page; **Look for lessons again** sets `Book.rules`,
+and pages looked at with older ones are looked at once more when they are opened.
+
 ### 5.5 Lesson or bare position
 
 Each region gets `kind`:
