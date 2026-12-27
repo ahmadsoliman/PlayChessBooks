@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A lesson's menu opens where you click:** on a PDF page, clicking or tapping a lesson's border
+  opens its menu right there, on any page of the lesson. It used to open at the start of the
+  lesson and scroll the book back to it, sometimes pages away. The menu stays on screen near the
+  edges, and scrolls and zooms with the page. **Adjust the border** changes the part of the lesson
+  the menu was opened on, and after **Add where it goes on** the menu opens at the new part.
+
 - **Famous games, corrected notes:** eight statements on the five game pages now match the board,
   in the notes, the stories and the page descriptions: the Réti game ends with a bishop and a rook
   and not two bishops, 11.Ba3 in the Evergreen Game doesn't stop Black from castling, and the

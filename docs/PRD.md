@@ -735,10 +735,10 @@ A **lesson region** is one diagram plus the text that belongs to it: the label a
 1. **Library → Open a PDF book** (and on the landing page). The user picks or drops a PDF. The PDF is opened **in the browser** with pdf.js; the whole file is never uploaded.
 2. The **book viewer** (`/book/:bookId`) shows the pages in a scrolling, virtualized list (only visible pages are drawn), with a page jump field, zoom, and thumbnails on desktop.
 3. As pages come into view, lessons are found (§24.3) and outlined with a **rectangular border**. A small badge counts lessons per page; the thumbnail strip shows which pages have lessons. Already imported regions get a check mark and open the saved lesson.
-4. Hover (desktop) or tap (mobile) highlights a region. Clicking it opens a small menu next to it:
+4. Hover (desktop) or tap (mobile) highlights a region. Clicking it opens a small menu where the reader clicked, on any page of the lesson, without moving the page (from the keyboard: at the border's top left corner). It stays on screen near the edges, and scrolls and zooms with the page:
    - **Turn into a lesson**: the full import. Read the board → **position review** (§22.3, the same screen as a photo import, with the region crop next to the editor) → read the text → the lesson is saved in the book's group and opens in **Study**.
    - **Just load the position**: read the board → **position review** → the position opens in **Explore** (with the engine and Play vs computer), not saved unless the user saves it. Position-only regions offer only this.
-   - **Adjust the border**: drag the corners when the region is wrong (missed text, two lessons merged). The new box is remembered for this book.
+   - **Adjust the border**: drag the corners when the region is wrong (missed text, two lessons merged). On a lesson with several parts this is the part the menu was opened on. The new box is remembered for this book.
 5. After a lesson is made, or opened from its border, **Back to the book** returns to the same page and scroll position. Opened any other way, a lesson's back button goes to the library, and "Next lesson in the book" keeps whichever of the two the lesson before it had.
 6. A user can also draw a region by hand (drag a rectangle) where nothing was found.
 
