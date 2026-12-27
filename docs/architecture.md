@@ -262,12 +262,22 @@ when that is more than 15% of the image.
 4. Gaps narrower than 0.6% of the page width are joined, since two-column books have narrow
    gutters.
 5. Narrow runs (under 15% of the width, such as a diagram label or a page number) and runs
-   that contain only a diagram and no text are merged into the neighbouring column.
+   that contain only a diagram and no text are merged into the neighbouring column. A run of
+   diagrams with at least three lines of text over or under them is a column of exercises,
+   and stays one.
+6. If one column is still wider than 60% of the text, `_crossed_gutter` looks for a strip near
+   the middle that is blank beside at least 95.5% of the inked rows. Titles over both columns
+   cross a gutter in only a few rows; letters run through any such strip of a one-column page.
+   (On 200 pages of four old books, at most 4.3% of the rows crossed a real gutter, and at
+   least 5.1% a strip that is none.)
+
+`_drop_rules` then takes the line printed between two columns out of the ink.
 
 ### 5.3 Lines and headings
 
 `_ink` first removes ink that reaches (almost) the image border, which on a scan is the
-page edge or the binding's shadow, and specks of under 4 pixels (halftone shadow, dirt).
+page edge or the binding's shadow, and specks (halftone shadow, dirt): under 4 pixels, or no
+side longer than 0.2% of the page's height.
 Left in, a shadow strip along a column joins all its lines into one.
 
 `find_lines` masks out boards and takes a horizontal ink profile inside each column. Each
@@ -287,6 +297,12 @@ at the top of a column, with text right below it ("Tal-Portisch" over "Candidate
 Final, Bled 1965"). A caption right under a diagram and a table of moves (wide inner gaps)
 don't count.
 
+`_mark_across` marks a centred line that runs over the gutter as a heading in both columns.
+
+`_captions` finds the label over a diagram ("No. 2"): centred, after a blank line and close
+above it. It belongs to that diagram's region and ends the text before it. When only centred
+lines stand above the first diagram of a column, the ones over its label are headings.
+
 `_mark_headings` marks lines as headings:
 
 - **With a PDF text layer:** a line is a heading if its largest font is more than 1.3× the
@@ -300,7 +316,7 @@ For each board, in its column:
 
 - **Width.** By default the region spans the whole column. If several diagrams sit side by
   side in the same row, the column is split halfway between neighbouring boards.
-- **Top.** The board's top, raised to include any text line beside the board (the "25c"
+- **Top.** The board's top, or its label's, raised to include any text line beside the board (the "25c"
   label and the side marker often start a little higher).
 - **Bottom.** The last text line below the board, before the **next stop**: the next
   diagram below in that column or the next heading (`stop_after`).

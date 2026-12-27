@@ -13,7 +13,7 @@ import { LOW_SCORE, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import { openingPoint, type Area } from '../../lib/placeMenu'
 import type { ProgressMap } from '../../lib/progress'
-import { PAGE_SPOT, RegionMenu, type MenuSpot } from './RegionMenu'
+import { PAGE_LAYER, PAGE_SPOT, RegionMenu, type MenuSpot } from './RegionMenu'
 import type { PageStatus } from './useLessonFinder'
 import { useLessonCost } from '../../hooks/useLessonCost'
 import { LessonCostMark } from '../billing/LessonCost'
@@ -61,7 +61,7 @@ interface Props {
   onRetry: (page: number) => void
   /** Whether "Join with the lesson above" can do something for this border. */
   canJoin: (region: BookRegion) => boolean
-  /** A lesson starts at this point of the page (its picture is in `canvas`). */
+  /** A border starts at this point of the page (its picture is in `canvas`). */
   onStart: (at: { x: number; y: number }, canvas: HTMLCanvasElement) => void
   /** A click on the page outside every border, with no menu open. */
   onPage: (spot: MenuSpot) => void
@@ -82,7 +82,9 @@ export function PageView(p: Props) {
   const [near, setNear] = useState(false)
   const [drawn, setDrawn] = useState(false)
   const [sketch, setSketch] = useState<PageBox | null>(null)
-  const [editing, setEditing] = useState<{ id: string; part: number; box: PageBox } | null>(null)
+  // The border being adjusted: the one whose menu is open. When that menu is gone, so is this.
+  const [adjusting, setEditing] = useState<{ spot: MenuSpot; box: PageBox } | null>(null)
+  const editing = adjusting && adjusting.spot === p.selected ? adjusting : null
   // Without the plan: the free lessons left on the buttons that make one, or a lock.
   const cost = useLessonCost()
   const { page, onVisible } = p
@@ -217,9 +219,11 @@ export function PageView(p: Props) {
       )}
 
       <div
+        {...{ [PAGE_LAYER]: true }}
         className={`absolute inset-0 ${p.drawing ? 'cursor-crosshair touch-none' : ''}`}
         onPointerDown={(e) => {
           free.current = !p.drawing && !p.selected && e.target === e.currentTarget
+          if (editing) return // a press beside the border must not lose its new size
           if (p.drawing) drawStart(e)
           // A tap on the page outside any border closes the open menu.
           else if (e.target === e.currentTarget) p.onSelect(null)
@@ -249,9 +253,13 @@ export function PageView(p: Props) {
                   : ''
           }`
           return parts.map((part, i) => {
-            const isEditing = editing?.id === r.id && editing.part === part.n
             const isOpen =
               p.selected?.id === r.id && p.selected.page === page && p.selected.part === part.n
+            const isEditing = isOpen && editing !== null
+            const save = () => {
+              p.onAdjust(r, part.n, norm(editing!.box))
+              p.onSelect(null)
+            }
             const [x0, y0, x1, y1] = isEditing ? norm(editing.box) : part.box
             const low = r.score < LOW_SCORE && r.origin === 'found'
             return (
@@ -270,14 +278,15 @@ export function PageView(p: Props) {
                     disabled={p.drawing}
                     data-linked={p.hovered === r.id ? 'true' : undefined}
                     // A key press on the button is a click too, one that counts no presses.
-                    onClick={(e) =>
-                      p.onSelect(isOpen ? null : spotOf(e, r.id, part.n, e.detail === 0))
-                    }
+                    onClick={(e) => {
+                      if (!editing)
+                        p.onSelect(isOpen ? null : spotOf(e, r.id, part.n, e.detail === 0))
+                    }}
                     onContextMenu={(e) => {
                       // A right-click opens the same menu as a click (and not the browser's).
                       if (p.drawing) return
                       e.preventDefault()
-                      p.onSelect(spotOf(e, r.id, part.n, false))
+                      if (!editing) p.onSelect(spotOf(e, r.id, part.n, false))
                     }}
                     onPointerEnter={() => p.onHover(r.id)}
                     onPointerLeave={() => p.onHover(null)}
@@ -316,20 +325,15 @@ export function PageView(p: Props) {
                     label={r.kind === 'lesson' ? 'Lesson' : 'Position'}
                     width={p.width}
                     area={p.menuArea}
-                    adjusting={isEditing}
+                    onSave={isEditing ? save : undefined}
+                    onClose={() => p.onSelect(null)}
                   >
                     {isEditing ? (
                       <>
-                        <button
-                          className={MENU_BUTTON}
-                          onClick={() => {
-                            p.onAdjust(r, part.n, norm(editing.box))
-                            setEditing(null)
-                          }}
-                        >
+                        <button className={MENU_BUTTON} onClick={save}>
                           Save the border
                         </button>
-                        <button className={MENU_BUTTON} onClick={() => setEditing(null)}>
+                        <button className={MENU_BUTTON} onClick={() => p.onSelect(null)}>
                           Cancel
                         </button>
                       </>
@@ -357,7 +361,7 @@ export function PageView(p: Props) {
                             <LessonCostMark cost={cost} />
                           </button>
                         )}
-                        {!p.selected.byKey && startHere('Start a lesson here')}
+                        {!p.selected.byKey && startHere('Split here')}
                         {p.canJoin(r) && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'join')}>
                             Join with the lesson above
@@ -365,7 +369,7 @@ export function PageView(p: Props) {
                         )}
                         <button
                           className={MENU_BUTTON}
-                          onClick={() => setEditing({ id: r.id, part: part.n, box: part.box })}
+                          onClick={() => setEditing({ spot: p.selected!, box: part.box })}
                         >
                           Adjust the border
                         </button>
@@ -401,9 +405,9 @@ export function PageView(p: Props) {
             label="Page"
             width={p.width}
             area={p.menuArea}
-            adjusting={false}
+            onClose={() => p.onSelect(null)}
           >
-            {startHere('Start a lesson here')}
+            {startHere('Start a border here')}
           </RegionMenu>
         )}
         {sketch && (

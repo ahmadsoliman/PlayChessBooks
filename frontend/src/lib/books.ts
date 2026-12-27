@@ -19,8 +19,9 @@ export interface PageScan {
   rules?: number
 }
 
-/** The rules for finding lessons: 2 also finds games by their title. */
-export const RULES = 2
+/** The rules for finding lessons: 2 also finds games by their title, 3 also sees the columns of
+ * pages of exercises and of pages with titles across them. */
+export const RULES = 3
 
 /** Where the reader said a lesson starts: the top of its first line, in page fractions. */
 export interface LessonStart {
@@ -41,6 +42,9 @@ export interface BookRegion {
   /** It starts at a title, found or shown by the reader, and not at a diagram. Diagrams inside
    * it belong to the game. */
   titled?: boolean
+  /** Starts (as region ids) that do not cut this border: they were there when the reader gave it
+   * the size it has. */
+  past?: string[]
 }
 
 export interface Book {
@@ -190,11 +194,13 @@ function cutsOn(book: Book, page: number): LessonStart[] {
   return starts.filter((s) => !own.some((r) => startsAt(r, page, s)))
 }
 
-/** The region up to the first place where the reader said another lesson starts. */
+/** The region up to the first place where the reader said another lesson starts, unless the
+ * reader changed the border after that: then it is as they left it. */
 function cutShort(book: Book, region: BookRegion): BookRegion {
   for (const [n, { page, box }] of region.parts.entries()) {
     const at = cutsOn(book, page)
       .filter((s) => regionId(page, s) !== region.id && holds(box, s.x, s.y))
+      .filter((s) => !region.past?.includes(regionId(page, s)))
       .filter((s) => n > 0 || s.y - box[1] >= SAME_TOP)
       .map((s) => s.y)
     if (!at.length) continue
@@ -328,6 +334,39 @@ export function regionsByPage(book: Book): Map<number, BookRegion[]> {
   return byPage
 }
 
+/** A border as the reader leaves it now: what was started on its pages before cuts it no more. */
+export const asLeft = (book: Book, region: BookRegion): BookRegion => {
+  const pages = [...new Set(region.parts.map((p) => p.page))]
+  const past = pages.flatMap((p) => (book.starts?.[p] ?? []).map((s) => regionId(p, s)))
+  return { ...region, past: past.filter((id) => id !== region.id) }
+}
+
+/** The book with a border as the reader changed or drew it, or without it. */
+export function withRegion<B extends Pick<Book, 'edits' | 'drawn'>>(
+  book: B,
+  region: BookRegion,
+  removed = false,
+): B {
+  if (region.origin === 'drawn') {
+    const list = (book.drawn[region.page] ?? []).filter((r) => r.id !== region.id)
+    return { ...book, drawn: { ...book.drawn, [region.page]: removed ? list : [...list, region] } }
+  }
+  const edit: BookRegion | null = removed ? null : { ...region, origin: 'adjusted' }
+  return { ...book, edits: { ...book.edits, [region.id]: edit } }
+}
+
+/** The book with that border as it was in `before`, when the change could not be saved. */
+export function withRegionOf(book: Book, before: Book, region: BookRegion): Book {
+  if (region.origin === 'drawn') {
+    const was = before.drawn[region.page]?.find((r) => r.id === region.id)
+    return withRegion(book, was ?? region, !was)
+  }
+  const edits = { ...book.edits }
+  if (region.id in before.edits) edits[region.id] = before.edits[region.id]
+  else delete edits[region.id]
+  return { ...book, edits }
+}
+
 /** The region with one more part, where its text goes on (a box the user drew). */
 export const withPart = (region: BookRegion, part: RegionPart): BookRegion => ({
   ...region,
@@ -392,21 +431,37 @@ export function joinAbove(book: Book, region: BookRegion): BorderChange | null {
   if (region.origin === 'drawn' || book.lessons[region.id]) return null
   const starts = book.starts?.[region.page] ?? []
   const others = starts.filter((s) => regionId(region.page, s) !== region.id)
-  if (others.length < starts.length)
+  const above = regionAbove(book, region)
+  const started = others.length < starts.length
+  // Without the start, the border it cut has its text again. One the reader changed since then
+  // doesn't: that one is made longer, like any other.
+  if (started && !above?.past?.includes(region.id))
     return {
       edits: region.id in book.edits ? { [region.id]: undefined } : {},
       starts: { [region.page]: others },
     }
-  const above = regionAbove(book, region)
   if (!above || above.origin === 'drawn') return null
   const parts = joined(above.parts, region.parts)
   if (parts.length > MAX_PARTS) return null
   const kind = above.kind === 'lesson' ? above.kind : region.kind
-  return { edits: { [above.id]: { ...above, parts, kind }, [region.id]: null } }
+  const longer = asLeft(book, { ...above, parts, kind })
+  return started
+    ? {
+        edits: { [above.id]: longer, [region.id]: undefined },
+        starts: { [region.page]: others },
+      }
+    : { edits: { [above.id]: longer, [region.id]: null } }
 }
 
-/** "Start a lesson here": the change that starts one at each place, or null when a border starts
- * at every one of them already. `now` makes the ids unique. */
+/** The top of the lesson of the diagram at a point of a page, if there is a diagram there. A
+ * border that started inside a diagram would leave a strip of the board above it. */
+export function diagramTop(book: Book, page: number, at: { x: number; y: number }): number | null {
+  const r = book.pages[page]?.regions.find((q) => q.boardBox && holds(q.boardBox, at.x, at.y))
+  return r ? Math.min(r.boardBox![1], r.boxes[0][1]) : null
+}
+
+/** "Start a border here" and "Split here": the change that starts one at each place, or null when
+ * a border starts at every one of them already. `now` makes the ids unique. */
 export function startLessons(
   book: Book,
   places: { page: number; x: number; y: number }[],
@@ -419,8 +474,17 @@ export function startLessons(
     const before = starts[page] ?? book.starts?.[page] ?? []
     // A start here whose border was removed: that one again.
     const again = before.find((s) => Math.abs(s.y - y) < SAME_TOP && Math.abs(s.x - x) < 0.3)
-    if (again) edits[regionId(page, again)] = undefined
-    else starts[page] = [...before, { id: `s${now.toString(36)}-${i}`, x, y }]
+    const id = again && regionId(page, again)
+    const passed = [...Object.values(book.edits), ...Object.values(book.drawn).flat()].some(
+      (r) => id && r?.past?.includes(id),
+    )
+    if (id) edits[id] = undefined
+    // (A border that this start cuts no more needs a new one.)
+    if (!id || passed)
+      starts[page] = [
+        ...before.filter((s) => s !== again),
+        { id: `s${now.toString(36)}-${i}`, x, y },
+      ]
   })
   return Object.keys(starts).length || Object.keys(edits).length ? { starts, edits } : null
 }
@@ -487,6 +551,33 @@ export async function createBook(open: OpenBook, size: number): Promise<Book> {
 
 const change = (id: string, fn: (b: Book) => void) => repo().changeBook(id, fn)
 
+/** A page's new scan, with the ids that its lessons had in the old one: the lessons made from
+ * them and the borders the reader changed go by those. */
+export function keepIds(old: PageScan | undefined, scan: PageScan): PageScan {
+  if (!old?.regions.length) return scan
+  const taken = new Set(old.regions.map((r) => r.id))
+  const free = (id: string) => {
+    let n = 0
+    let own = id
+    while (taken.has(own)) own = `${id}${String.fromCharCode(98 + n++)}` // r2b, r2c, …
+    taken.add(own)
+    return own
+  }
+  const same = (r: FoundRegion, o: FoundRegion) => {
+    if (r.boardBox && o.boardBox) return inBox(r.boardBox, o.boardBox)
+    const [a, b] = [r.boxes[0], o.boxes[0]]
+    return (
+      !r.boardBox && !o.boardBox && Math.abs(a[1] - b[1]) < SAME_TOP && holds(b, a[0] + 0.02, b[1])
+    )
+  }
+  const left = [...old.regions]
+  const ids = scan.regions.map((r) => {
+    const at = left.findIndex((o) => same(r, o))
+    return at < 0 ? null : left.splice(at, 1)[0].id
+  })
+  return { ...scan, regions: scan.regions.map((r, i) => ({ ...r, id: ids[i] ?? free(r.id) })) }
+}
+
 export const saveScan = (id: string, page: number, scan: PageScan) =>
   change(id, (b) => {
     b.pages[page] = scan
@@ -499,12 +590,7 @@ export const saveLastPage = (id: string, page: number) =>
 
 export const saveEdit = (id: string, region: BookRegion, removed = false) =>
   change(id, (b) => {
-    if (region.origin === 'drawn') {
-      const list = (b.drawn[region.page] ?? []).filter((r) => r.id !== region.id)
-      b.drawn[region.page] = removed ? list : [...list, region]
-    } else {
-      b.edits[region.id] = removed ? null : { ...region, origin: 'adjusted' }
-    }
+    Object.assign(b, withRegion(b, region, removed))
   })
 
 /** Save what the reader changed about the borders (moved, joined, started, or undone). */

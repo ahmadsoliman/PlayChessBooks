@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Page bookmarks in the book viewer: one tap marks the page being read; the list jumps back.
 // They're kept with the book in the user's library (lib/books.ts).
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { useCloseAway } from '../../hooks/useMenuClose'
 import { keepInView } from '../../lib/keepInView'
 
 const ICON_BUTTON =
@@ -113,20 +114,7 @@ export function BookmarksMenu({
   onRemove: (page: number) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
-  // Escape or a click elsewhere closes it.
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onOpen(false)
-    const onDown = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) onOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onDown)
-    }
-  }, [open, onOpen])
+  useCloseAway(box, open, () => onOpen(false))
 
   return (
     <div ref={box} className="relative">
