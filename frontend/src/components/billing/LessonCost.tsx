@@ -26,7 +26,7 @@ export function LessonCostMark({
         }`}
       >
         <LockIcon />
-        <span className="sr-only"> (comes with the free week)</span>
+        <span className="sr-only"> (comes with the plan)</span>
       </span>
     )
   if (cost.left === null || cost.left <= 0) return null

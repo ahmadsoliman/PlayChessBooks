@@ -6,6 +6,8 @@ import {
   BILLING_ENABLED,
   CARD_NOTE,
   FREE_LESSONS,
+  RETURNING_NOTE,
+  startLabel,
   price,
   SAVED_PDFS,
   TRIAL_DAYS,
@@ -40,11 +42,11 @@ const CARD =
 
 const SIGN_UP = `/signup?next=${encodeURIComponent('/library')}`
 
-const priceLine = (local: LocalPrices | null) =>
-  `${TRIAL_DAYS} days free, then ${price('month', local)} a month or ${price('year', local)} a year.`
+const priceLine = (local: LocalPrices | null, returning: boolean) =>
+  `${returning ? '' : `${TRIAL_DAYS} days free, then `}${price('month', local)} a month or ${price('year', local)} a year.`
 
 /** Who the offers are for: 'signedOut' (sign up free, or start the free week after sign-up),
- * 'free' (signed in without the plan: the free week opens the checkout), or null when there's
+ * 'free' (signed in without the plan: the button opens the checkout), or null when there's
  * nothing to offer: billing is off (self-hosted copies), or the account already has access. */
 type Offer = 'signedOut' | 'free' | null
 function useOffer(): Offer {
@@ -55,16 +57,18 @@ function useOffer(): Offer {
   return access.status === 'ready' && !access.access.has_access ? 'free' : null
 }
 
-/** "Start your free week": signed out, sign up first (then the plan); signed in, the checkout
- * opens over the page. The card line is under it, so the card form is no surprise. */
+/** "Start your free week" ("Start again" for a reader who has had it): signed out, sign up first
+ * (then the plan); signed in, the checkout opens over the page. The card line is under it, so
+ * the card form is no surprise. */
 function FreeWeekButton({ offer, className }: { offer: Exclude<Offer, null>; className: string }) {
+  const access = useAccess()
   return offer === 'signedOut' ? (
     <Link to={`/signup?next=${encodeURIComponent('/pricing')}`} className={className}>
       Start your free week
     </Link>
   ) : (
     <button type="button" className={className} onClick={() => openPaywall('plan')}>
-      Start your free week
+      {startLabel(access.status === 'ready' ? access.access : null)}
     </button>
   )
 }
@@ -126,7 +130,9 @@ export function LandingScreen() {
   const offer = useOffer()
   // Prices only matter with the free-week offer; before Paddle answers, US dollars show.
   const local = useLocalPrices()
-  const PRICE_LINE = priceLine(local)
+  const access = useAccess()
+  const returning = offer === 'free' && access.status === 'ready' && access.access.free_week_used
+  const PRICE_LINE = priceLine(local, returning)
   return (
     <div className="min-h-dvh bg-page text-ink">
       {/* Only the Library link here, when signed in: the other tools are in the app's header. */}
@@ -367,7 +373,7 @@ export function LandingScreen() {
         {offer && (
           <section className="my-6 grid gap-5 md:grid-cols-2" aria-labelledby="free-week">
             <h2 id="free-week" className="sr-only">
-              Free account and the free week
+              Free account and the plan
             </h2>
             <div className="flex flex-col rounded-3xl border border-line bg-surface p-7 shadow-lift sm:p-9">
               <h3 className="font-book text-3xl font-semibold tracking-tight">Free, for good.</h3>
@@ -412,7 +418,7 @@ export function LandingScreen() {
               <div className="mt-auto pt-7">
                 <FreeWeekButton offer={offer} className={PRIMARY} />
                 <p className="mt-2 text-sm text-ink-soft" data-testid="free-week-card-note">
-                  {CARD_NOTE}
+                  {returning ? RETURNING_NOTE : CARD_NOTE}
                 </p>
               </div>
             </div>

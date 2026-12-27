@@ -12,6 +12,9 @@ const free: Access = {
   interval: null,
   free_lessons_left: 1,
   free_lesson_ids: ['mine'],
+  free_week_used: false,
+  repeat_trial_ends_at: null,
+  repeat_trial_interval: null,
 }
 
 describe('paywall locks', () => {

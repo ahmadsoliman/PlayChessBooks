@@ -8,7 +8,7 @@ import { FREE_LESSONS, REFUND_DAYS, SAVED_PDFS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '26 December 2026'
+const UPDATED = '27 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -281,7 +281,8 @@ export function TermsScreen() {
           <li>
             You can start the plan with a free week after you enter a card. Cancel before day 7 and
             you pay nothing. Otherwise the plan starts and renews automatically every month or year
-            until you cancel. We email you two days before your free week ends.
+            until you cancel. We email you two days before your free week ends. There is one free
+            week per person: if you come back later, the plan is paid from the day you start it.
           </li>
           <li>
             Cancel any time on your <Link to="/account">Account</Link> page. You keep access until

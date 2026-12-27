@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  cancelRepeatTrial,
   cancelSubscription,
   coachLocked,
+  checkoutBlocked,
   describeAccess,
   freeLessonsText,
   isLapsed,
   isSubscribed,
+  keepPlan,
   lessonsLocked,
   studyLocked,
   toAccess,
   openBillingPortal,
+  repeatTrialText,
+  startLabel,
+  startNote,
+  startWords,
   yearlySaving,
   type Access,
 } from './billing'
@@ -24,6 +31,9 @@ const base: Access = {
   interval: 'month',
   free_lessons_left: 0,
   free_lesson_ids: [],
+  free_week_used: false,
+  repeat_trial_ends_at: null,
+  repeat_trial_interval: null,
 }
 
 describe('billing', () => {
@@ -83,6 +93,59 @@ describe('billing', () => {
       expect(isSubscribed({ ...base, status })).toBe(false)
   })
 
+  it('never offers a free week to someone who has had it', () => {
+    const none = { ...base, status: 'none' as const, has_access: false }
+    const again = { ...none, status: 'canceled' as const, free_week_used: true }
+    // A new account on a mailbox that has had its free week.
+    const sameMailbox = { ...none, free_week_used: true }
+    expect([startLabel(null), startLabel(none)]).toEqual(Array(2).fill('Start your free week'))
+    expect([startLabel(again), startWords(again)]).toEqual(['Start again', 'start again'])
+    expect([startLabel(sameMailbox), startWords(sameMailbox)]).toEqual([
+      'Start the plan',
+      'start the plan',
+    ])
+    expect(startNote(none, 'month')).toBe(
+      '7 days free, then US$4.99 a month. Card required. Cancel before day 7 and pay nothing.',
+    )
+    expect(startNote(again, 'year')).toBe(
+      'US$39.99 a year. No free week this time: you pay today. Cancel any time.',
+    )
+  })
+
+  it('takes any earlier plan as a used free week when the database doesn’t say', () => {
+    const { free_week_used, ...old } = base
+    expect(free_week_used).toBe(false)
+    for (const status of ['trialing', 'active', 'past_due', 'canceled'] as const)
+      expect(toAccess({ ...old, status }).free_week_used).toBe(true)
+    for (const status of ['none', 'granted'] as const)
+      expect(toAccess({ ...old, status }).free_week_used).toBe(false)
+    expect(toAccess({ ...old, status: 'none', free_week_used: true }).free_week_used).toBe(true)
+  })
+
+  it('says why checkout doesn’t open', () => {
+    const none = { ...base, status: 'none' as const, has_access: false }
+    const used = { ...none, free_week_used: true }
+    expect(checkoutBlocked(none, none)).toBeNull()
+    expect(checkoutBlocked(used, used)).toBeNull()
+    // The page still said "free week": tell the reader before asking for a payment.
+    expect(checkoutBlocked(used, none)).toMatch(/already had your free week.*payment today/)
+    expect(checkoutBlocked(base, none)).toMatch(/already have the plan/)
+    expect(checkoutBlocked({ ...base, cancel_at_period_end: true }, base)).toMatch(/Keep my plan/)
+    expect(checkoutBlocked({ ...used, repeat_trial_ends_at: '2027-01-03' }, used)).toMatch(
+      /pay twice/,
+    )
+  })
+
+  it('says what a second free week will cost, and when', () => {
+    const a = { ...base, repeat_trial_ends_at: '2099-01-03T10:00:00Z' }
+    expect(repeatTrialText({ ...a, repeat_trial_interval: 'year' })).toContain(
+      'Paddle charges US$39.99 for the first year on 3 January 2099',
+    )
+    expect(repeatTrialText({ ...a, repeat_trial_ends_at: '2020-01-03T10:00:00Z' })).toContain(
+      'the plan’s price soon',
+    )
+  })
+
   describe('the billing API', () => {
     afterEach(() => vi.unstubAllGlobals())
     const answer = (status: number, body: unknown) =>
@@ -94,6 +157,20 @@ describe('billing', () => {
       await expect(cancelSubscription()).resolves.toBe('2026-12-22T10:00:00Z')
       expect(fetch.mock.calls[0][0]).toBe('/api/v1/billing/cancel')
       expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'POST' })
+    })
+
+    it('keeps the plan, and ends a second free week', async () => {
+      const fetch = answer(200, { renews_at: '2026-12-22T10:00:00Z' })
+      vi.stubGlobal('fetch', fetch)
+      await keepPlan()
+      expect(fetch.mock.calls[0][0]).toBe('/api/v1/billing/keep')
+      vi.stubGlobal('fetch', answer(200, { ends_at: null }))
+      await cancelRepeatTrial()
+      const refused = { error: { message: 'Paddle didn’t accept that.' } }
+      vi.stubGlobal('fetch', answer(502, refused))
+      await expect(keepPlan()).rejects.toThrow('didn’t accept')
+      vi.stubGlobal('fetch', answer(502, refused))
+      await expect(cancelRepeatTrial()).rejects.toThrow('didn’t accept')
     })
 
     it('shows the server’s message when it can’t', async () => {

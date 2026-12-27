@@ -49,13 +49,10 @@ class Billing:
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(timeout=15, transport=self.transport)
 
-    async def subscription(self, token: str) -> Subscription:
-        """The account's subscription, read as the user."""
+    async def _rows(self, token: str, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        """The account's rows of a billing table, read as the user."""
         s = self.settings
-        url = f"{(s.supabase_url or '').rstrip('/')}/rest/v1/subscriptions"
-        params = {
-            "select": "provider_subscription_id,provider_customer_id,status,cancel_at_period_end"
-        }
+        url = f"{(s.supabase_url or '').rstrip('/')}/rest/v1/{table}"
         headers = {"apikey": s.supabase_publishable_key or "", "Authorization": f"Bearer {token}"}
         try:
             async with self._client() as c:
@@ -67,6 +64,15 @@ class Billing:
         if not isinstance(rows, list):
             log.warning("subscription read answered %s: %.200r", r.status_code, r.text)
             raise BillingError(503, "PROVIDER_ERROR", "Billing can't be reached right now.")
+        return rows
+
+    async def subscription(self, token: str) -> Subscription:
+        """The account's subscription, read as the user."""
+        rows = await self._rows(
+            token,
+            "subscriptions",
+            {"select": "provider_subscription_id,provider_customer_id,status,cancel_at_period_end"},
+        )
         if not rows:
             raise BillingError(404, "NO_SUBSCRIPTION", "This account has no subscription.")
         row = rows[0]
@@ -77,11 +83,13 @@ class Billing:
             cancel_at_period_end=bool(row.get("cancel_at_period_end")),
         )
 
-    async def _paddle(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def _paddle(
+        self, path: str, body: dict[str, Any], method: str = "POST"
+    ) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
         try:
             async with self._client() as c:
-                r = await c.post(f"{self.paddle}{path}", json=body, headers=headers)
+                r = await c.request(method, f"{self.paddle}{path}", json=body, headers=headers)
         except httpx.HTTPError as e:
             log.warning("Paddle %s failed: %r", path, e)
             raise BillingError(503, "PROVIDER_ERROR", "Paddle can't be reached right now.") from e
@@ -108,6 +116,36 @@ class Billing:
         change = data.get("scheduled_change") or {}
         ends: str | None = change.get("effective_at") or data.get("canceled_at")
         return ends
+
+    async def keep(self, token: str) -> str | None:
+        """Takes back a cancel that hasn't happened yet: the plan goes on as if it had never been
+        cancelled. Returns when the next payment is taken."""
+        sub = await self.subscription(token)
+        if sub.status not in ("trialing", "active") or not sub.cancel_at_period_end:
+            raise BillingError(409, "NOT_CANCELED", "This plan has no cancellation to take back.")
+        data = await self._paddle(f"/subscriptions/{sub.id}", {"scheduled_change": None}, "PATCH")
+        renews: str | None = data.get("next_billed_at")
+        return renews
+
+    async def cancel_repeat_trials(self, token: str) -> None:
+        """Ends a second free week (public.repeat_trials) at once: it gives no access, so there is
+        nothing to keep until its end, and nothing has been charged."""
+        rows = await self._rows(
+            token,
+            "repeat_trials",
+            {
+                "select": "provider_subscription_id",
+                "status": "in.(trialing,past_due,paused)",
+                "activated_at": "is.null",
+            },
+        )
+        if not rows:
+            raise BillingError(404, "NO_SUBSCRIPTION", "There is nothing to cancel.")
+        for row in rows:
+            await self._paddle(
+                f"/subscriptions/{row['provider_subscription_id']}/cancel",
+                {"effective_from": "immediately"},
+            )
 
     async def portal_url(self, token: str) -> str:
         """A signed-in link to Paddle's customer portal: card, invoices, plan, cancel."""

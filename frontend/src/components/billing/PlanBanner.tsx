@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // On the library, for an account without the plan: what is free, how many free lessons are
 // left, and once they're used (or a plan has ended) the free week one tap away.
-import { CARD_NOTE, FREE_LESSONS, freeLessonsText, isLapsed } from '../../lib/billing'
+import {
+  CARD_NOTE,
+  FREE_LESSONS,
+  freeLessonsText,
+  isLapsed,
+  RETURNING_NOTE,
+  startLabel,
+} from '../../lib/billing'
 import { openPaywall, useLocks } from '../../lib/paywall'
 import { Link } from '../TopBar'
 
@@ -27,7 +34,7 @@ export function PlanBanner() {
         ) : used ? (
           <>
             <strong className="text-ink">You’ve made your {FREE_LESSONS} free lessons.</strong>{' '}
-            Start your free week to keep turning pages into lessons, study them all with Guess the
+            {startLabel(access)} to keep turning pages into lessons, study them all with Guess the
             move and ask the AI coach. PDFs, Explore, Play vs computer and Set up stay free.
           </>
         ) : (
@@ -50,9 +57,13 @@ export function PlanBanner() {
             onClick={() => openPaywall(used ? 'lesson' : 'plan')}
             className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
           >
-            {lapsed ? 'Start again' : 'Start your free week'}
+            {startLabel(access)}
           </button>
-          {!lapsed && <span className="text-xs text-ink-faint">{CARD_NOTE}</span>}
+          {access.status !== 'past_due' && (
+            <span className="text-xs text-ink-faint">
+              {access.free_week_used ? RETURNING_NOTE : CARD_NOTE}
+            </span>
+          )}
         </div>
       )}
     </section>

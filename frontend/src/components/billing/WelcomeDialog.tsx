@@ -8,6 +8,7 @@ import {
   longDate,
   per,
   price,
+  repeatTrialText,
   useAccess,
   useLocalPrices,
   useWelcome,
@@ -63,7 +64,17 @@ export function WelcomeDialog() {
       ? access.access
       : null
   const local = useLocalPrices()
-  const { title, body } = summary(a, local)
+  // The checkout started a second free week: no plan, and a charge to come.
+  const repeat =
+    welcome?.status === 'ready' && welcome.repeat && access.status === 'ready'
+      ? access.access
+      : null
+  const { title, body } = repeat
+    ? {
+        title: 'You’ve already had your free week',
+        body: `So this second one doesn’t open the plan. ${repeatTrialText(repeat, local)}`,
+      }
+    : summary(a, local)
 
   return (
     <dialog
@@ -93,15 +104,23 @@ export function WelcomeDialog() {
             {title}
           </h2>
           <p className="mt-3 leading-relaxed text-ink-soft">{body}</p>
-          <p className="mt-5 text-sm font-medium text-ink">Start with a book you own:</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={PRIMARY} onClick={() => go('/book')}>
-              Open a PDF book
+          {repeat ? (
+            <button type="button" className={`${PRIMARY} mt-5`} onClick={() => go('/account')}>
+              Cancel it on your account page
             </button>
-            <button type="button" className={SECONDARY} onClick={() => go('/import')}>
-              Upload a book page
-            </button>
-          </div>
+          ) : (
+            <>
+              <p className="mt-5 text-sm font-medium text-ink">Start with a book you own:</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className={PRIMARY} onClick={() => go('/book')}>
+                  Open a PDF book
+                </button>
+                <button type="button" className={SECONDARY} onClick={() => go('/import')}>
+                  Upload a book page
+                </button>
+              </div>
+            </>
+          )}
           <p className="mt-5 border-t border-line-soft pt-4 text-sm text-ink-soft">
             Your plan, receipts and card are in{' '}
             <button

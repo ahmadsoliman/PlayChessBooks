@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **One free week per person:** *Start again* after a free week or a plan has ended now opens
+  checkout on a price without a free week: the same amount, paid on the day, and every button and
+  note says so. A second free week that starts another way gives no access; the app says when
+  Paddle would charge for it and cancels it with one press. New prices in `deploy/paddle`
+  (`VITE_PADDLE_PRICE_MONTH_NO_TRIAL`, `VITE_PADDLE_PRICE_YEAR_NO_TRIAL`) and a migration; the
+  order to go live is in docs/billing.md.
+- **Keep my plan:** a cancelled plan can be kept on the account page for as long as it still runs.
+  The free week goes on as it was, and the page says what is charged and when before it does.
+
 - **The game stays the main line when the comments name a move first:** a book often looks at
   other moves, or at the same move, before it prints the game's own move in bold ("6 Qh5 ... 6 Qf3
   ... **6 Qf3 Qf6**", or "8 Bg5 was coming. **8 Nc3**"). The first move named became the main

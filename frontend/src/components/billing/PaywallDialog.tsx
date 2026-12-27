@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The offer that opens when a free account taps something the plan adds (lib/paywall.ts): what
-// it unlocks, and the free week's checkout straight from here, with the card line under it.
+// it unlocks, and the checkout straight from here (the free week, or for someone who has had it
+// the plan paid today), with what is paid and when under it.
 import { useEffect, useRef, useState } from 'react'
 import {
-  CARD_NOTE,
   FREE_LESSONS,
   INTERVALS,
-  TRIAL_DAYS,
-  isLapsed,
   per,
   price,
   startCheckout,
+  startLabel,
+  startNote,
   useAccess,
   useLocalPrices,
   type Interval,
@@ -59,7 +59,6 @@ export function PaywallDialog() {
   }, [open])
 
   const a = access.status === 'ready' ? access.access : null
-  const lapsed = !!a && isLapsed(a)
   const pastDue = a?.status === 'past_due'
   const text = reason ? TEXT[reason] : null
 
@@ -109,7 +108,7 @@ export function PaywallDialog() {
             <LockIcon className="h-6 w-6" />
           </div>
           <h2 id="paywall-title" className="pr-8 font-book text-2xl font-semibold tracking-tight">
-            {lapsed
+            {a?.free_week_used
               ? text.title.replace('comes with the free week', 'comes with the plan')
               : text.title}
           </h2>
@@ -154,12 +153,10 @@ export function PaywallDialog() {
                 onClick={start}
                 data-testid="paywall-start"
               >
-                {busy ? 'Opening checkout…' : lapsed ? 'Start again' : 'Start your free week'}
+                {busy ? 'Opening checkout…' : startLabel(a)}
               </button>
               <p className="mt-2 text-center text-sm text-ink-soft" data-testid="paywall-card-note">
-                {lapsed
-                  ? `${price(interval, local)} a ${per(interval)}. Cancel any time.`
-                  : `${TRIAL_DAYS} days free, then ${price(interval, local)} a ${per(interval)}. ${CARD_NOTE}`}
+                {startNote(a, interval, local)}
               </p>
               {error && (
                 <p role="alert" className="mt-2 text-sm text-red-700">

@@ -1,11 +1,11 @@
 # Billing: paid access
 
-PlayChessBooks is free to use with an account, except making lessons (past 3 free ones), Guess
-the move on your own lessons, and the AI coach, which come with one plan. The plan starts with a
-7-day free trial after entering a card, then pays $4.99 a month or $39.99 a year, with prices set
-per country in Paddle. Paddle is the merchant of record: it sells to the customer, charges and
-files VAT and sales tax, and pays the business in Egypt. The full plan and the reasons behind it
-are in the "PlayChessBooks monetization: technical audit and payments plan" doc.
+PlayChessBooks is free to use with an account, except making lessons (past 3 free ones), Guess the
+move on your own lessons, and the AI coach, which come with one plan. The plan starts with a 7-day
+free trial after entering a card (once per person), then pays $4.99 a month or $39.99 a year, with
+prices set per country in Paddle. Paddle is the merchant of record: it sells to the customer,
+charges and files VAT and sales tax, and pays the business in Egypt. The full plan and the reasons
+behind it are in the "PlayChessBooks monetization: technical audit and payments plan" doc.
 
 Self-hosted copies of this code have no billing: it stays off unless you turn it on.
 
@@ -16,11 +16,12 @@ Self-hosted copies of this code have no billing: it stays off unless you turn it
 | Access in the database | `supabase/migrations/20261214170000_billing_access.sql` | Applied |
 | Webhook writes subscriptions: `public.billing_apply_event` | `supabase/migrations/20261215120000_billing_webhook.sql` | Applied |
 | Paddle webhook (Edge Function `billing-webhook`) | `supabase/functions/billing-webhook/` | Deployed |
-| `POST /api/v1/billing/cancel`, `POST /api/v1/billing/portal` | `backend/app/billing.py` | Built |
+| `POST /api/v1/billing/cancel`, `/keep`, `/repeat-trial/cancel`, `/portal` | `backend/app/billing.py` | Built |
 | Pricing page, free-week window (`PaywallDialog`), library banner, lock icons, account billing | `frontend/src/components/billing/`, `AccountScreen.tsx` | Built |
 | Checkout (Paddle.js), cancel button, portal link | `frontend/src/lib/billing.ts`, `lib/paddle.ts` | Built |
 | Trial reminder email, two days before the free week ends | `supabase/functions/trial-reminders/`, `supabase/migrations/20261215170000_trial_reminders.sql` | Built |
 | Free tier: 3 free lessons, free tools | `supabase/migrations/20261218120000_free_tier.sql` | Built |
+| One free week per person | `supabase/migrations/20261227130000_one_free_week.sql` | Built |
 | Grace job | | Later |
 
 ## How access works
@@ -33,7 +34,9 @@ Self-hosted copies of this code have no billing: it stays off unless you turn it
   late), or a failed renewal less than `past_due_grace_days` (7) old.
 - `public.my_access()`: what the app shows, one row: `has_access`, `status` (`none`, `trialing`,
   `active`, `past_due`, `canceled`, `granted`), `trial_ends_at`, `current_period_end`,
-  `cancel_at_period_end`, `interval`. Add columns at the end only; the frontend depends on these.
+  `cancel_at_period_end`, `interval`, the free lessons, `free_week_used`, and
+  `repeat_trial_ends_at` / `repeat_trial_interval` (a second free week that will charge). Add
+  columns at the end only; the frontend depends on these.
 
 ## The free tier
 
@@ -99,8 +102,9 @@ fails.
 
 How a subscription reaches the app:
 
-1. The reader presses *Start your free week*. `startCheckout()` opens Paddle.js checkout with
-   the price for the chosen period, the account's email, and `customData.user_id`.
+1. The reader presses *Start your free week* (or *Start again*, see below). `startCheckout()`
+   opens Paddle.js checkout with the price for the chosen period, the account's email, and
+   `customData.user_id`.
 2. Paddle sends `subscription.created` (status `trialing`) and later updates to the
    notification destination, the Edge Function `billing-webhook`. It checks the
    `Paddle-Signature` header (HMAC-SHA256 of `ts:body`, at most 5 minutes old) with
@@ -110,9 +114,48 @@ How a subscription reaches the app:
 3. The app asks `my_access()` again every 1.5 s for half a minute, then opens the library.
 
 Cancel: *Cancel subscription* on /account asks first, then calls `POST /billing/cancel`, which
-cancels at the end of the period (a paused subscription: at once). *Manage billing* opens
-Paddle's customer portal (card, invoices, switch monthly/yearly) from `POST /billing/portal`.
-Both use the account's own token to read its row, then the Paddle API key.
+cancels at the end of the period (a paused subscription: at once). *Manage billing* opens Paddle's
+customer portal (card, invoices, switch monthly/yearly) from `POST /billing/portal`. *Keep my plan*
+takes back a cancel while the free week or the paid period still runs: it says what is charged and
+when, then `POST /billing/keep` removes the scheduled change in Paddle. All use the account's own
+token to read its row, then the Paddle API key.
+
+### One free week
+
+The free week is part of a Paddle price (`trial_period`), and Paddle gives it to every checkout
+with that price, so the app keeps track of who has had theirs:
+
+- **Checkout.** There are two prices for each period, with the same amounts in every country: with
+  the free week, and without it (paid on the day). `startCheckout()` reads `my_access()` again and
+  takes the second kind when `free_week_used` is true. If that price isn't set, or the account
+  can't be read, checkout doesn't open. Buttons and notes follow the same flag, so nothing says
+  "free week" to a reader who will pay today.
+- **Who has had one.** `private.free_weeks` keeps the subscription id of a person's free week,
+  under the account and under the hash of its normalized mailbox, like the free lessons, and
+  outlives the account. The same subscription is always the same free week: support can move its
+  dates, and the account can change its email. `free_week_used` is also true for an account that
+  has had any subscription.
+- **The webhook.** Another free week that starts all the same goes to `public.repeat_trials`. It
+  gives no access and leaves the account's own subscription alone. The library, the account page
+  and the window after checkout say so, say what Paddle will charge and when, and cancel it at once
+  (`POST /billing/repeat-trial/cancel`), before anything is charged. The reminder email goes out
+  for it too. If it is left alone, Paddle's first payment (`active`) makes it the account's
+  subscription like any other. If that payment fails there are no grace days; after a payment
+  there are.
+
+Nothing is charged, activated or cancelled in Paddle without the reader pressing the button for it.
+To give someone more time, move the end of their free week in Paddle or add a row to
+`private.grants`.
+
+Going live, in this order (each step works without the next):
+
+1. `setup.py` adds the two prices without a free week. From then on don't run an older copy of
+   the script: it knew one price per period and could change the wrong one. If a Paddle discount
+   is limited to the old yearly or monthly price, add the new one to it.
+2. Set `VITE_PADDLE_PRICE_MONTH_NO_TRIAL` and `VITE_PADDLE_PRICE_YEAR_NO_TRIAL` for the site's
+   build.
+3. Merge: the site and the backend deploy. An account with an ended plan now pays on the day.
+4. Apply `20261227130000_one_free_week.sql`. Free weeks already running go on as they are.
 
 ### Settings
 
@@ -121,13 +164,14 @@ Both use the account's own token to read its row, then the Paddle API key.
 | `PADDLE_WEBHOOK_SECRET` | Supabase > Edge Functions > Secrets | The notification destination's secret key |
 | `paddle-api-key` → `PADDLE_API_KEY` | GCP Secret Manager, Cloud Run | Server API key (Paddle > Developer tools > Authentication) |
 | `PADDLE_ENV` | Cloud Run | `sandbox` (default) or `production` |
-| `VITE_PADDLE_ENV`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_PRICE_MONTH`, `VITE_PADDLE_PRICE_YEAR` | frontend build | Public. Without a token the CSP doesn't allow Paddle and checkout says it isn't open |
+| `VITE_PADDLE_ENV`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_PRICE_MONTH`, `VITE_PADDLE_PRICE_YEAR`, `VITE_PADDLE_PRICE_MONTH_NO_TRIAL`, `VITE_PADDLE_PRICE_YEAR_NO_TRIAL` | frontend build | Public. Without a token the CSP doesn't allow Paddle and checkout says it isn't open. Without the `NO_TRIAL` prices only starting again is closed: checkout never falls back to the free week |
 
 ### Setting up Paddle (sandbox first, then the same in live)
 
-The plan lives in `deploy/paddle/plan.json`: product, the two prices with their free week, and
-the country prices (amounts include tax). `deploy/paddle/setup.py` makes a Paddle account match
-it, creating or updating by name, so it is safe to run again after changing the file:
+The plan lives in `deploy/paddle/plan.json`: product, the monthly and yearly prices, each with the
+free week and without it, and the country prices (amounts include tax). `deploy/paddle/setup.py`
+makes a Paddle account match it, creating or updating by name, so it is safe to run again after
+changing the file:
 
 ```sh
 PADDLE_API_KEY=... python3 deploy/paddle/setup.py --env sandbox \
@@ -237,6 +281,8 @@ Billing stays off (`billing_enabled = 0`: everyone has access) until the last st
 ## Tests
 
 - Database: `supabase/tests/run.sh` (below) runs `billing_access` and `billing_webhook` tests.
+- One free week: `supabase/tests/one_free_week.test.sql`, `src/lib/checkout.test.ts` (which price
+  checkout opens with), and `python3 deploy/paddle/test_setup.py` (the prices, no Paddle needed).
 - Webhook signature: `node --experimental-strip-types supabase/functions/billing-webhook/signature.test.ts`.
 - Backend: `backend/tests/test_billing.py` fakes Supabase and Paddle.
 - Frontend: `src/lib/billing.test.ts`, `src/csp.test.ts`, and `e2e/account.spec.ts` (fake

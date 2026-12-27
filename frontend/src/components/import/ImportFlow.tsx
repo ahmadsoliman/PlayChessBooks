@@ -7,7 +7,7 @@ import type { ImportPhase } from '../../lib/importFlow'
 import { buildFen, START_POSITION, type EditorPosition } from '../../lib/boardEdit'
 import { BoardEditor } from '../editor/BoardEditor'
 import { BoardPhoto } from './BoardPhoto'
-import { freeLessonsText } from '../../lib/billing'
+import { freeLessonsText, startWords } from '../../lib/billing'
 import { useLocks, type Locks } from '../../lib/paywall'
 import { LessonCostMark } from '../billing/LessonCost'
 
@@ -30,7 +30,7 @@ function FreeLessonsLeft({ locks }: { locks: Locks }) {
     <p className="mb-3 text-sm text-ink-soft" data-testid="free-lessons-left">
       {locks.freeLeft > 0
         ? `Reading the text makes a lesson: you have ${freeLessonsText(locks.freeLeft)} left. Explore and Play vs computer are always free.`
-        : 'You’ve used your free lessons. Explore and Play vs computer are always free; start your free week to make more lessons.'}
+        : `You’ve used your free lessons. Explore and Play vs computer are always free; ${startWords(locks.access)} to make more lessons.`}
     </p>
   )
 }

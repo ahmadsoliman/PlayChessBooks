@@ -69,7 +69,7 @@ export function CoachCard({
           type="button"
           onClick={ask}
           disabled={disabled || state.kind === 'working'}
-          aria-label={locked ? `${label} (comes with the free week)` : undefined}
+          aria-label={locked ? `${label} (comes with the plan)` : undefined}
           className="relative inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:bg-hover disabled:opacity-50"
         >
           <span aria-hidden="true" className="text-primary">

@@ -5,7 +5,8 @@
 //
 // Settings (public, safe in the bundle): VITE_PADDLE_ENV sandbox|production,
 // VITE_PADDLE_CLIENT_TOKEN (test_… or live_…), VITE_PADDLE_PRICE_MONTH and
-// VITE_PADDLE_PRICE_YEAR (pri_…). The webhook (supabase/functions/billing-webhook) turns the
+// VITE_PADDLE_PRICE_YEAR (pri_…, with the free week), VITE_PADDLE_PRICE_MONTH_NO_TRIAL and
+// VITE_PADDLE_PRICE_YEAR_NO_TRIAL (the same amounts, paid on the day). The webhook (supabase/functions/billing-webhook) turns the
 // finished checkout into a row in public.subscriptions; the app then reads it with my_access().
 import type { Paddle, PaddleEventData } from '@paddle/paddle-js'
 
@@ -16,6 +17,11 @@ export const PADDLE_TOKEN = (env.VITE_PADDLE_CLIENT_TOKEN as string | undefined)
 export const PADDLE_PRICES: Record<PaddleInterval, string> = {
   month: (env.VITE_PADDLE_PRICE_MONTH as string | undefined) ?? '',
   year: (env.VITE_PADDLE_PRICE_YEAR as string | undefined) ?? '',
+}
+/** For readers who have had their free week: the same prices, paid on the day. */
+export const PADDLE_PRICES_NO_TRIAL: Record<PaddleInterval, string> = {
+  month: (env.VITE_PADDLE_PRICE_MONTH_NO_TRIAL as string | undefined) ?? '',
+  year: (env.VITE_PADDLE_PRICE_YEAR_NO_TRIAL as string | undefined) ?? '',
 }
 const ENVIRONMENT = env.VITE_PADDLE_ENV === 'production' ? 'production' : 'sandbox'
 

@@ -1,5 +1,5 @@
 {
-  "_comment": "The plan in Paddle (docs/billing.md). Amounts are in the currency's smallest unit and include tax. setup.py makes Paddle match this file. Keep the base prices in step with PRICES in frontend/src/lib/billing.ts.",
+  "_comment": "The plan in Paddle (docs/billing.md). Amounts are in the currency's smallest unit and include tax. setup.py makes Paddle match this file. prices_without_free_week are for readers who have had their free week: the same amounts and countries as prices. Keep the base prices in step with PRICES in frontend/src/lib/billing.ts.",
   "product": {
     "name": "PlayChessBooks access",
     "tax_category": "saas",
@@ -20,6 +20,16 @@
         "3999",
         "USD"
       ]
+    }
+  },
+  "prices_without_free_week": {
+    "month": {
+      "name": "Monthly",
+      "description": "Monthly, no free week"
+    },
+    "year": {
+      "name": "Yearly",
+      "description": "Yearly, no free week"
     }
   },
   "tiers": [
