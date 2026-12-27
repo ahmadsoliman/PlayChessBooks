@@ -142,7 +142,7 @@ export const GAMES: FamousGame[] = [
       'Eleven moves, a queen sacrifice and a double check: a short lesson about early queen moves and the uncastled king.',
     story: [
       'Two masters who would both become famous writers about chess, playing a casual game for a small stake in Vienna in 1910. It lasts eleven moves.',
-      'Black takes a pawn with the queen while White castles long and lines up a rook on the d-file. When the black king is left in the middle, a queen sacrifice and a double check finish the game at once.',
+      'Black takes a pawn with the queen while White castles long and lines up a rook on the d-file. When the black king is left in the middle, a queen sacrifice and a double check finish the game at once. In a Vienna newspaper report from April 1910, Black resigned after 10. Bg5+; the mate on move 11 appears in later books.',
       'It is a good first game to play with Guess the move: the winning idea is short, sharp and easy to remember.',
     ],
     moves:
