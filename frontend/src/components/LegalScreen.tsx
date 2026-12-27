@@ -101,10 +101,11 @@ export function PrivacyScreen() {
             work (contract, and our legitimate interest in keeping costs fair).
           </li>
           <li>
-            How many free lessons and free page readings were used, counted against your account and
-            against a one-way hash of your email address (so a new account with the same address
-            doesn't get new free lessons). The hash is all we keep, and we keep it after you delete
-            your account, only for this (our legitimate interest in keeping the free lessons fair).
+            How many free lessons and free page readings were used, and which subscription your free
+            week was, kept against your account and against a one-way hash of your email address (so
+            a new account with the same address doesn't get new free lessons or a second free week).
+            We keep these after you delete your account, only for this (our legitimate interest in
+            keeping the free lessons and the free week fair).
           </li>
           <li>
             In your browser: your sign-in session, your theme choice, and a copy of your library so
@@ -192,9 +193,9 @@ export function PrivacyScreen() {
           {SAVED_PDFS} are saved: when you upload another, the one uploaded longest ago is deleted
           automatically. Its book and lessons stay. Deleting your account deletes them at once;
           backups expire within days. Payment and tax records are kept by Paddle for as long as tax
-          law requires. Server logs are kept for about 30 days. The hash of your email address and
-          its count of free lessons used stay after you delete your account, so the free lessons
-          can't be used again with a new account.
+          law requires. Server logs are kept for about 30 days. The hash of your email address, its
+          count of free lessons used and the number of the subscription that was your free week stay
+          after you delete your account, so neither can be used again with a new account.
         </p>
       </Section>
       <Section title="Your rights">
