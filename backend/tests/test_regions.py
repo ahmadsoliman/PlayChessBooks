@@ -6,6 +6,8 @@ from PIL import Image
 from app.pipeline.image import to_gray
 from app.pipeline.layout import PAGE_MIN_AREA, find_board, find_boards
 from app.pipeline.regions import (
+    LessonRegion,
+    PageRegions,
     TextItem,
     crop_region,
     detect_regions,
@@ -13,6 +15,7 @@ from app.pipeline.regions import (
     split_lesson,
 )
 from app.pipeline.synth import render_book_page, render_diagram
+from tests.pages import book_page
 
 F = "8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1"
 G = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
@@ -283,3 +286,102 @@ def test_separate_boxes_pulls_neighbouring_columns_apart() -> None:
     # Boxes one above the other in a column are cut back vertically.
     top, below = separate_boxes([(0, 0, 100, 105), (0, 100, 100, 200)], gap=4, most=30)
     assert top[3] + 4 <= below[1]
+
+
+# Games found by their title, on pages with a text layer (pipeline/titles.py).
+MOVES = ("text", "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6")
+
+
+def games(found: PageRegions) -> list[LessonRegion]:
+    return [r for r in found.regions if r.board_box is None]
+
+
+def test_a_game_without_a_diagram_gets_its_own_border() -> None:
+    # A lesson with a diagram, then a game with a title and no diagram: the first border used
+    # to run on over the second game.
+    page, items, (board,) = book_page(
+        [[("board", F), ("text", "31.Kg5 Ke7 32.Kg6"), ("lines", "6"), ("title", "Smith - Jones"),
+          MOVES, ("lines", "20")]]
+    )  # fmt: skip
+    found = detect_regions(page, items)
+    lesson, game = found.regions
+    assert near(lesson.board_box or (0,) * 4, board) and lesson.id == "r1"
+    assert game.board_box is None and game.kind == "lesson" and game.id.startswith("t1-")
+    title = next(i for i in items if i.text == "Smith - Jones").box
+    assert lesson.boxes[0][3] < title[1] and game.boxes[0][1] <= title[1] < game.boxes[0][3]
+    assert not game.continues and game.holds == []
+
+
+def test_a_page_of_games_without_any_diagram() -> None:
+    game = [("title", "Smith - Jones"), MOVES, ("lines", "12")]
+    page, items, _ = book_page([[("lines", "5"), *game, *game, ("title", "Game 3"), MOVES,
+                                 ("lines", "20")]])  # fmt: skip
+    found = detect_regions(page, items)
+    assert len(found.regions) == len(games(found)) == 3
+    assert found.lead is not None and found.lead[3] < found.regions[0].boxes[0][1]
+    assert [r.continues for r in found.regions] == [False, False, True]
+
+
+def test_the_diagrams_of_a_game_stay_inside_it() -> None:
+    page, items, boards = book_page(
+        [[("title", "Smith - Jones"), MOVES, ("lines", "3"), ("board", F),
+          ("text", "12.Kf4 Ke6"), ("lines", "3"), ("board", G), ("text", "19.e4 Kd7"),
+          ("lines", "3")]]
+    )  # fmt: skip
+    found = detect_regions(page, items)
+    (game,) = games(found)
+    assert game.holds == ["r1", "r2"] and len(game.boards) == 2
+    assert game.boxes[0][3] > boards[1][3]
+    assert [r.id for r in found.regions] == ["r1", "r2", game.id]  # their own regions are kept
+
+
+def test_move_numbers_that_start_again_end_the_game() -> None:
+    page, items, _ = book_page(
+        [[("title", "Smith - Jones"), MOVES, ("text", "24.Rd1 Rd8"), ("text", "White resigns."),
+          ("board", F), ("text", "1.Kf4 Ke6"), ("lines", "3")]]
+    )  # fmt: skip
+    (game,) = games(detect_regions(page, items))
+    assert game.holds == []
+
+
+def test_a_title_over_a_diagram_is_its_caption() -> None:
+    page, items, _ = book_page(
+        [[("lines", "4"), ("title", "Game 12"), ("text", "Smith - Jones"), ("board", F),
+          ("text", "23.Kf4 Ke6 24.g4"), ("lines", "6")]]
+    )  # fmt: skip
+    found = detect_regions(page, items)
+    assert games(found) == [] and [r.id for r in found.regions] == ["r1"]
+
+
+def test_a_title_across_two_columns_starts_a_game_in_both() -> None:
+    page, items, _ = book_page(
+        [[("lines", "12"), ("to", "600"), MOVES, ("lines", "37")], [("lines", "9"), ("to", "600"),
+          ("lines", "10")]],
+        across=(540, "Game No. 7"),
+    )  # fmt: skip
+    found = detect_regions(page, items)
+    (game,) = games(found)
+    assert len(game.boxes) == 2 and not game.continues
+    assert game.boxes[1][0] > 500 and game.boxes[1][1] > 500
+    # The text above it, in both columns, is the end of the game before.
+    assert len(found.lead_parts) == 1 or found.lead_parts[1][3] < 540
+
+
+def test_a_game_goes_on_over_the_diagrams_of_the_next_page() -> None:
+    page, items, _ = book_page(
+        [[("text", "17.Kf4 Ke6"), ("lines", "4"), ("board", F), ("text", "20.g4 Kd6"),
+          ("lines", "40")]]
+    )  # fmt: skip
+    found = detect_regions(page, items)
+    # The lead stops at the diagram, for a lesson that starts at one, ...
+    assert found.lead is not None and found.lead[3] < (found.regions[0].board_box or found.lead)[1]
+    # ... and a game that is known to run on takes the diagram in.
+    lead = found.game_lead
+    assert lead is not None and lead.holds == ["r1"] and len(lead.boards) == 1
+    assert lead.parts[0][3] > lead.boards[0][3]
+
+
+def test_without_a_text_layer_only_diagrams_start_borders() -> None:
+    page, _, _ = book_page([[("title", "Smith - Jones"), MOVES, ("lines", "12"), ("board", F)]])
+    found = detect_regions(page)
+    assert games(found) == [] and found.game_lead is None and len(found.regions) == 1

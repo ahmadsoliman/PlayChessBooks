@@ -3,6 +3,7 @@
 // device: only a page image (to find lessons) and a lesson crop (to read it) are sent.
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PageBox, PageText, TextRun } from './api'
+import { lineTop } from './titles'
 
 type PdfJs = typeof import('pdfjs-dist')
 let lib: Promise<PdfJs> | null = null
@@ -71,6 +72,26 @@ export async function drawPage(page: PDFPageProxy, canvas: HTMLCanvasElement, wi
   await page.render({ canvas, viewport }).promise
 }
 
+/** On a page that is only a picture: the top of the line of print at a point, in page fractions,
+ * from the page as it is drawn on screen. */
+export function printTop(canvas: HTMLCanvasElement, { x, y }: { x: number; y: number }): number {
+  const { width: w, height: h } = canvas
+  const left = Math.floor(Math.max(0, x - 0.15) * w)
+  const top = Math.floor(Math.max(0, y - 0.06) * h)
+  const across = Math.min(w - left, Math.ceil(0.3 * w))
+  const down = Math.min(h - top, Math.ceil(0.1 * h))
+  const ctx = canvas.getContext('2d')
+  if (!ctx || across <= 0 || down <= 0) return y
+  const { data } = ctx.getImageData(left, top, across, down)
+  const ink = Array.from({ length: down }, (_, row) => {
+    let dark = 0
+    for (let i = 4 * row * across; i < 4 * (row + 1) * across; i += 4)
+      if (data[i] + data[i + 1] + data[i + 2] < 384) dark++
+    return dark > 0.01 * across ? dark : 0
+  })
+  return (top + lineTop(ink, y * h - top)) / h
+}
+
 async function pageCanvas(page: PDFPageProxy, longSide: number) {
   const base = page.getViewport({ scale: 1 })
   const viewport = page.getViewport({ scale: longSide / Math.max(base.width, base.height) })
@@ -107,25 +128,48 @@ export interface RegionPart {
 /**
  * The region cut out at reading resolution (PRD §24.4): one image per part, so text that
  * goes on in the next column or on the next page is read at full size, not shrunk into one
- * tall stack (docs/split-lessons.md). The first image holds the diagram.
+ * tall stack (docs/split-lessons.md). The first image holds the diagram. `blank`: boxes left
+ * white, such as the diagrams inside a game that is read from move 1.
  */
 export async function cropRegion(
   doc: PDFDocumentProxy,
   parts: RegionPart[],
+  blank: RegionPart[] = [],
   maxSide = 2500,
 ): Promise<Blob[]> {
   const out: Blob[] = []
-  for (const part of parts) out.push(await cropPart(doc, part, maxSide))
+  for (const part of parts) {
+    const white = blank.filter((b) => b.page === part.page).map((b) => b.box)
+    out.push(await cropPart(doc, part, white, maxSide))
+  }
   return out
 }
 
 /** One box of a page at about `maxSide` px wide, at most ~300 dpi, long side ≤ `maxSide`. */
-async function cropPart(doc: PDFDocumentProxy, part: RegionPart, maxSide: number) {
+async function cropPart(
+  doc: PDFDocumentProxy,
+  part: RegionPart,
+  white: PageBox[],
+  maxSide: number,
+) {
   const page = await doc.getPage(part.page)
   const base = page.getViewport({ scale: 1 })
   const [x0, y0, x1, y1] = part.box
   const scale = Math.min(maxSide / ((x1 - x0) * base.width), 300 / 72)
   const full = await pageCanvas(page, Math.max(base.width, base.height) * scale)
+  const paint = full.getContext('2d')
+  if (paint && white.length) {
+    paint.fillStyle = 'white'
+    for (const [bx0, by0, bx1, by1] of white) {
+      const pad = 0.004 * full.height
+      paint.fillRect(
+        bx0 * full.width - pad,
+        by0 * full.height - pad,
+        (bx1 - bx0) * full.width + 2 * pad,
+        (by1 - by0) * full.height + 2 * pad,
+      )
+    }
+  }
   const sx = x0 * full.width
   const sy = y0 * full.height
   const w = Math.max(1, Math.round((x1 - x0) * full.width))
@@ -155,18 +199,21 @@ export interface PageRun {
   size: number // font height as a fraction of the page height
   font: string
   bold: boolean
+  /** pdf.js's own name for the font: the same on every page while the book is open. */
+  fontId?: string
 }
 
 const BOLD = /bold|black|heavy|semibold|demi/i
 
 /** The page's text layer. Empty for scanned pages (or an OCR layer, which we don't trust
- * for moves; see `looksScanned`). */
-export async function pageText(page: PDFPageProxy): Promise<PageRun[]> {
+ * for moves; see `looksScanned`). Without `fonts` it is quicker, for looking through a whole
+ * book: the fonts' real names, and so most of the bold, are not known then. */
+export async function pageText(page: PDFPageProxy, fonts = true): Promise<PageRun[]> {
   const pdfjs = await loadPdfJs()
   const viewport = page.getViewport({ scale: 1 })
   const content = await page.getTextContent()
   // Font objects (with their real names) exist once the page's operators are loaded.
-  await page.getOperatorList().catch(() => null)
+  if (fonts) await page.getOperatorList().catch(() => null)
   const runs: PageRun[] = []
   for (const item of content.items) {
     if (!('str' in item) || !item.str) continue
@@ -179,7 +226,7 @@ export async function pageText(page: PDFPageProxy): Promise<PageRun[]> {
     let font = content.styles[item.fontName]?.fontFamily ?? ''
     let bold = false
     try {
-      if (page.commonObjs.has(item.fontName)) {
+      if (fonts && page.commonObjs.has(item.fontName)) {
         const f = page.commonObjs.get(item.fontName) as {
           name?: string
           bold?: boolean
@@ -201,6 +248,7 @@ export async function pageText(page: PDFPageProxy): Promise<PageRun[]> {
       size: height / viewport.height,
       font,
       bold,
+      fontId: item.fontName,
     })
   }
   return runs
@@ -223,20 +271,22 @@ export interface PageTextLayer {
   height: number
 }
 
-export async function pageTextLayer(page: PDFPageProxy): Promise<PageTextLayer> {
+export async function pageTextLayer(page: PDFPageProxy, fonts = true): Promise<PageTextLayer> {
   const { width, height } = page.getViewport({ scale: 1 })
-  return { runs: await pageText(page), width, height }
+  return { runs: await pageText(page, fonts), width, height }
 }
 
 /**
  * The region's own text for reading (PRD §24.5): runs inside its parts, without what sits
  * beside or above the bottom of the diagram (label, side marker), in PDF points so x and y
- * share one unit. `boardBox` is null for a border the user drew.
+ * share one unit. `boardBox` is null for a border the user drew. `blank`: boxes whose text is
+ * left out (the letters and numbers around a diagram inside the game).
  */
 export function regionText(
   pages: Map<number, PageTextLayer>,
   parts: RegionPart[],
   boardBox: PageBox | null,
+  blank: RegionPart[] = [],
 ): TextRun[] {
   const out: TextRun[] = []
   parts.forEach((part, i) => {
@@ -245,6 +295,7 @@ export function regionText(
     const { width: w, height: h } = layer
     for (const r of layer.runs) {
       if (!inside(r, part.box)) continue
+      if (blank.some((b) => b.page === part.page && inside(r, b.box))) continue
       if (i === 0 && boardBox && centre(r)[1] < boardBox[3]) continue
       out.push({
         text: r.text,

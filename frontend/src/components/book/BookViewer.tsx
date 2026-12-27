@@ -5,20 +5,30 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PageBox } from '../../lib/api'
 import { SAVED_PDFS } from '../../lib/billing'
 import {
+  boardsInside,
   deleteBook,
+  hasOldScans,
+  joinAbove,
   keepFile,
   lessonCount,
   nextRegion,
   openBooks,
   regionsByPage,
+  RULES,
+  saveBorders,
   saveEdit,
   saveLastPage,
+  saveRules,
   setBookmark,
+  startLessons,
+  undoOf,
   withBookmark,
+  withBorders,
   withoutLastPart,
   withPart,
   type Book,
   type BookRegion,
+  type BorderChange,
   type PageScan,
 } from '../../lib/books'
 import { bookPath, setPendingImport } from '../../lib/importSource'
@@ -26,6 +36,8 @@ import { lessonPath } from '../../lib/lessonPath'
 import {
   cropRegion,
   looksScanned,
+  pageTextLayer,
+  printTop,
   regionText,
   sideFromText,
   type PageTextLayer,
@@ -33,6 +45,14 @@ import {
 import { loadProgress, type ProgressMap } from '../../lib/progress'
 import { lessonsAllowed, openPaywall } from '../../lib/paywall'
 import { navigate } from '../../lib/router'
+import {
+  lineAt,
+  linesOf,
+  similarTitles,
+  startsAtMove1,
+  titleTop,
+  type TextLine,
+} from '../../lib/titles'
 import { Link } from '../TopBar'
 import { ThemeToggle } from '../ThemeToggle'
 import './book.css'
@@ -62,6 +82,22 @@ const nextAfter = () => new URLSearchParams(window.location.search).get('after')
 /** ... from a lesson opened in the library: the next lesson's back button goes there too. */
 const fromLibrary = () => new URLSearchParams(window.location.search).get('from') === 'library'
 
+/** Where a lesson that starts at this line starts: just above it. The point is at the line's
+ * left end, which is in the first column also for a title over two. */
+const placeOf = (page: number, line: TextLine) => ({
+  page,
+  x: line.x0 + 0.005,
+  y: Math.max(0, line.y0 - 0.004),
+})
+
+/** What the reader just changed about the borders, under the header, with a way back. */
+interface Notice {
+  text: string
+  undo?: BorderChange
+  /** Titles like the one just started at, on other pages. */
+  alike?: { page: number; x: number; y: number }[]
+}
+
 export function BookViewer({ initial }: { initial: Book }) {
   const [book, setBook] = useState(initial)
   const open = openBooks.get(book.id)!
@@ -77,6 +113,7 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [message, setMessage] = useState<string | null>(null)
   const [menu, setMenu] = useState<'book' | 'bookmarks' | null>(null)
   const [returned, setReturned] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const column = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
 
@@ -201,24 +238,122 @@ export function BookViewer({ initial }: { initial: Book }) {
     })
   }
 
+  /** Change borders (join, start, undo), here and in the saved book. */
+  const changeBorders = (c: BorderChange) => {
+    setBook((b) => withBorders(b, c))
+    void saveBorders(book.id, c)
+  }
+
+  // The book as it is now, for the search below, which takes a while in a long book.
+  const now = useRef(book)
+  useEffect(() => {
+    now.current = book
+  }, [book])
+  const search = useRef(0)
+  useEffect(
+    () => () => {
+      search.current++
+    },
+    [],
+  )
+
+  /** "Start a lesson here", then offer the same for the titles like this one (PRD §24.3). */
+  const onStart = async (page: number, at: { x: number; y: number }, canvas: HTMLCanvasElement) => {
+    setSelected(null)
+    setMessage(null)
+    const run = ++search.current
+    const layer = await finder.textOf(page)
+    const lines = looksScanned(layer.runs) ? [] : linesOf(layer)
+    const hit = lineAt(lines, at.x, at.y)
+    const line = hit && titleTop(hit, lines)
+    const place = line
+      ? placeOf(page, line)
+      : { page, x: at.x, y: Math.max(0, printTop(canvas, at) - 0.004) }
+    const c = startLessons(book, [place])
+    if (!c) return setNotice({ text: 'A lesson already starts here.' })
+    const undo = undoOf(book, c)
+    changeBorders(c)
+    setReturned(
+      Object.keys(c.edits ?? {})[0] ?? `p${page}-${c.starts?.[page].at(-1)?.id}`, // marked for a moment
+    )
+    const text = 'A lesson starts here now.'
+    setNotice({ text, undo })
+    if (!line) return
+    const linesOn = async (p: number) =>
+      linesOf(await pageTextLayer(await open.doc.getPage(p), false))
+    const here = await linesOn(page)
+    const same = here.find((l) => Math.abs(l.y0 - line.y0) < 0.003 && l.x0 === line.x0)
+    if (!same) return
+    const found = await similarTitles(
+      { page, line: same, lines: here },
+      open.pageCount,
+      linesOn,
+      () => search.current !== run,
+    ).catch(() => null)
+    const alike = (found ?? [])
+      .map((t) => placeOf(t.page, t.line))
+      .filter((p) => startLessons(now.current, [p]))
+    if (search.current === run && alike.length) setNotice({ text, undo, alike })
+  }
+
+  const startAlike = (places: NonNullable<Notice['alike']>) => {
+    const c = startLessons(book, places)
+    if (!c) return setNotice(null)
+    const many = places.length === 1 ? '1 more title' : `${places.length} more titles`
+    setNotice({ text: `Lessons start at ${many} now.`, undo: undoOf(book, c) })
+    changeBorders(c)
+  }
+
+  /** A click outside every border: a menu to start a lesson, if there is text there. */
+  const onPage = async (spot: MenuSpot) => {
+    if (!book.pages[spot.page]) return // not looked at yet
+    const layer = await finder.textOf(spot.page)
+    if (looksScanned(layer.runs) || lineAt(linesOf(layer), spot.x, spot.y)) setSelected(spot)
+  }
+
+  const lookAgain = () => {
+    const renewed = { ...book, rules: RULES }
+    setMenu(null)
+    setBook(renewed)
+    void saveRules(book.id)
+    finder.again(renewed)
+    want(current)
+    setNotice({
+      text: 'Looking for lessons again on each page you open. Your lessons and the borders you changed stay.',
+    })
+  }
+
   /** Cut the lesson out of the page and hand it to the review page (PRD §24.4). */
   const importRegion = async (region: BookRegion, positionOnly: boolean, backToLibrary = false) => {
     setBusy(region.id)
     setMessage(null)
     try {
-      const [image, ...continuations] = await cropRegion(
-        open.doc,
-        positionOnly ? region.parts.slice(0, 1) : region.parts,
-      )
       const layers = new Map<number, PageTextLayer>()
       for (const part of region.parts) layers.set(part.page, await finder.textOf(part.page))
       const scanned = [...layers.values()].some((l) => looksScanned(l.runs))
+      // A lesson that starts at a title: from move 1, or from a diagram right under the title.
+      // The other diagrams in it are left out of what is read; the reader still sees them.
+      const inside = region.titled ? boardsInside(book, region) : []
+      const move1 = !scanned && startsAtMove1(layers, region.parts, inside)
+      const first = move1
+        ? undefined
+        : inside.find((b) => b.page === region.page && b.box[1] - region.parts[0].box[1] < 0.12)
+      const blank = inside.filter((b) => b !== first)
+      const [image, ...continuations] = await cropRegion(
+        open.doc,
+        positionOnly ? region.parts.slice(0, 1) : region.parts,
+        blank,
+      )
+      const [seen] = blank.length ? await cropRegion(open.doc, region.parts.slice(0, 1)) : [image]
       const textLayer =
-        positionOnly || scanned ? undefined : regionText(layers, region.parts, region.boardBox)
+        positionOnly || scanned
+          ? undefined
+          : regionText(layers, region.parts, region.boardBox ?? first?.box ?? null, blank)
       await saveLastPage(book.id, region.page)
       setPendingImport({
         image,
-        preview: URL.createObjectURL(image),
+        preview: URL.createObjectURL(seen),
+        noBoard: region.titled && !first ? { move1 } : undefined,
         continuations,
         textLayer,
         groupId: book.groupId,
@@ -283,7 +418,13 @@ export function BookViewer({ initial }: { initial: Book }) {
 
   const onAction = (region: BookRegion, action: RegionAction) => {
     setSelected(null)
-    if (action === 'open') openLesson(book.lessons[region.id], region)
+    setNotice(null)
+    if (action === 'join') {
+      const c = joinAbove(book, region)
+      if (!c) return
+      setNotice({ text: 'Joined with the lesson above.', undo: undoOf(book, c) })
+      changeBorders(c)
+    } else if (action === 'open') openLesson(book.lessons[region.id], region)
     // Without the plan and with the free lessons used: the offer, not the board review.
     else if (action === 'lesson') {
       if (!lessonsAllowed()) openPaywall('lesson')
@@ -451,6 +592,20 @@ export function BookViewer({ initial }: { initial: Book }) {
                     {keepError}
                   </p>
                 )}
+                {hasOldScans(book) && (
+                  <div className="mt-3">
+                    <button
+                      className="font-medium underline underline-offset-2"
+                      onClick={lookAgain}
+                    >
+                      Look for lessons again
+                    </button>
+                    <p className="text-ink-faint">
+                      Now also finds games without a diagram. Your lessons and the borders you
+                      changed stay.
+                    </p>
+                  </div>
+                )}
                 <button
                   className="mt-3 text-red-800 underline underline-offset-2"
                   onClick={() => {
@@ -472,6 +627,7 @@ export function BookViewer({ initial }: { initial: Book }) {
           !finder.error &&
           !message &&
           !nextMessage &&
+          !notice &&
           finding.length > 0 && (
             <p
               role="status"
@@ -506,6 +662,50 @@ export function BookViewer({ initial }: { initial: Book }) {
             )}
           </p>
         )}
+        {notice && !drawing && !extending && (
+          <p
+            role="status"
+            data-testid="border-notice"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft"
+          >
+            <span>
+              {notice.text}
+              {notice.alike &&
+                (notice.alike.length === 1
+                  ? ' 1 more title in the book looks like this one.'
+                  : ` ${notice.alike.length} more titles in the book look like this one.`)}
+            </span>
+            {notice.alike && (
+              <button
+                className="font-medium text-ink underline underline-offset-2"
+                onClick={() => startAlike(notice.alike!)}
+              >
+                Start lessons there too
+              </button>
+            )}
+            {notice.undo && (
+              <button
+                className="underline underline-offset-2"
+                onClick={() => {
+                  search.current++
+                  changeBorders(notice.undo!)
+                  setNotice(null)
+                }}
+              >
+                Undo
+              </button>
+            )}
+            <button
+              className="underline underline-offset-2"
+              onClick={() => {
+                search.current++
+                setNotice(null)
+              }}
+            >
+              Close
+            </button>
+          </p>
+        )}
       </header>
 
       <div className="flex gap-4 px-3 py-4 sm:px-5">
@@ -532,6 +732,9 @@ export function BookViewer({ initial }: { initial: Book }) {
           {withLessons.length === 0 && (
             <p className="text-sm text-ink-faint">None yet. Scroll through the book.</p>
           )}
+          <p className="mb-2 text-xs text-ink-faint">
+            One missing? Click its title on the page to start a lesson there.
+          </p>
           <ul className="space-y-0.5 text-sm">
             {withLessons.map((p) => (
               <li key={p}>
@@ -576,6 +779,9 @@ export function BookViewer({ initial }: { initial: Book }) {
                 onDraw={onDraw}
                 onAdjust={onAdjust}
                 onRetry={finder.retry}
+                canJoin={(r) => joinAbove(book, r) !== null}
+                onStart={(at, canvas) => void onStart(p, at, canvas)}
+                onPage={(spot) => void onPage(spot)}
               />
             ))}
         </div>

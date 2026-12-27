@@ -456,6 +456,38 @@ def test_regions_endpoint(tmp_path: Path) -> None:
     assert len(body["columns"]) == 1 and body["lead"] is None
 
 
+def test_regions_gives_games_without_a_diagram(tmp_path: Path) -> None:
+    import json
+
+    from tests.pages import book_page
+
+    page, items, _ = book_page(
+        [[("title", "Smith - Jones"), ("text", "1.e4 e5 2.Nf3 Nc6"), ("lines", "4"),
+          ("board", SAMPLE_FEN), ("text", "12.Kf4 Ke6"), ("lines", "4")]]
+    )  # fmt: skip
+    buf = io.BytesIO()
+    page.save(buf, "PNG")
+    w, h = page.size
+    text = [
+        {"text": i.text, "x0": i.box[0] / w, "y0": i.box[1] / h, "x1": i.box[2] / w,
+         "y1": i.box[3] / h, "size": i.size / h}
+        for i in items
+    ]  # fmt: skip
+    client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
+    r = client.post(
+        "/api/v1/regions",
+        files={"image": ("p.png", buf.getvalue(), "image/png")},
+        data={"text": json.dumps(text)},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    diagram, game = body["regions"]
+    assert game["boardBox"] is None and game["kind"] == "lesson"
+    # The diagram in the game keeps its own region; its box is inside the game's.
+    assert game["boxes"][0][1] < diagram["boardBox"][1] < game["boxes"][0][3]
+    assert body["gameLead"] is None and body["rest"] == []
+
+
 def test_regions_has_its_own_rate_limit(tmp_path: Path) -> None:
     client, services = make_client(
         tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)), rate="1/hour"

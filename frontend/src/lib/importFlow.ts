@@ -9,8 +9,9 @@ import type { Box } from './boardPhoto'
 export type ImportPhase =
   | { kind: 'reading-board' }
   /** No board to start from in a PDF selection: the user picks the position the text is read
-   * from. `misread`: something like a board is there, but not a legal position. */
-  | { kind: 'no-board'; misread: boolean }
+   * from. `misread`: something like a board is there, but not a legal position. `move1`: none
+   * is needed, the text starts with move 1. */
+  | { kind: 'no-board'; misread: boolean; move1?: boolean }
   | {
       kind: 'review'
       position: EditorPosition
@@ -27,7 +28,7 @@ export type ImportPhase =
 export type ImportEvent =
   | { type: 'readBoard' }
   | { type: 'boardRead'; read: BoardRead; sideHint?: 'w' | 'b' }
-  | { type: 'noBoard'; misread: boolean }
+  | { type: 'noBoard'; misread: boolean; move1?: boolean }
   | { type: 'setUp' }
   | { type: 'edit'; position: EditorPosition }
   | { type: 'readText' }
@@ -61,7 +62,7 @@ export function importReducer(phase: ImportPhase, event: ImportEvent): ImportPha
       }
     }
     case 'noBoard':
-      return { kind: 'no-board', misread: event.misread }
+      return { kind: 'no-board', misread: event.misread, move1: event.move1 }
     case 'setUp':
       return {
         kind: 'review',

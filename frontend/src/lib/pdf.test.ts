@@ -48,6 +48,15 @@ describe('region text', () => {
     expect(regionText(pages, parts.slice(0, 1), null).map((t) => t.text)).toContain('39d')
   })
 
+  it('leaves out what is printed around a diagram inside the game', () => {
+    const inside = [{ page: 3, box: [0, 0.45, 1, 0.6] as [number, number, number, number] }]
+    expect(regionText(pages, parts, null, inside).map((t) => t.text)).toEqual([
+      '39d',
+      'Bacrot – Chabanon',
+      'and wins.',
+    ])
+  })
+
   it('a scan has (almost) no text layer', () => {
     expect(looksScanned([run('12', 0, 0)])).toBe(true)
     expect(looksScanned(page3.runs.concat(page3.runs, page3.runs))).toBe(false)

@@ -18,6 +18,9 @@ export interface ImportSource {
   origin: ImportOrigin
   /** Who is to move, from the PDF's own text beside the diagram ("W" / "B"). */
   sideHint?: 'w' | 'b'
+  /** A game that starts at its title, not at a diagram: no board is looked for. `move1`: its text
+   * starts with move 1, so it is read from the starting position. */
+  noBoard?: { move1: boolean }
   /** "Just load the position": skip the text and open the board in Explore. */
   positionOnly?: boolean
   /** Reached with "Next lesson" from a lesson opened in the library: the new lesson's back
