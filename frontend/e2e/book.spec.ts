@@ -890,9 +890,15 @@ async function openGames(page: Page) {
 /** Clicks a page of the book at a point (page fractions), scrolled to the middle of the screen. */
 async function clickPage(page: Page, n: number, x: number, y: number) {
   const el = page.getByTestId(`page-${n}`)
-  await el.evaluate((e, at) => {
+  await el.evaluate(async (e, at) => {
+    // A message that just came or went under the header moves the page for a frame.
+    const settled = async () => {
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
+    }
+    await settled()
     const r = e.getBoundingClientRect()
     window.scrollBy({ top: r.top + at * r.height - innerHeight / 2, behavior: 'instant' })
+    await settled()
   }, y)
   const b = (await el.boundingBox())!
   await page.mouse.click(b.x + x * b.width, b.y + y * b.height)

@@ -366,7 +366,7 @@ export function BookViewer({ initial }: { initial: Book }) {
         },
         positionOnly,
         backToLibrary,
-        sideHint: sideFromText(layers.get(region.page), region.boardBox),
+        sideHint: sideFromText(layers.get(region.page), region.boardBox ?? first?.box ?? null),
       })
       navigate('/import/review')
     } catch {

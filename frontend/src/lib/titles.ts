@@ -63,13 +63,14 @@ function lineOf(runs: PageRun[]): TextLine {
   }
 }
 
-/** The line at a point, or the nearest one within a line's height of it. */
+/** The line at a point, or the nearest one within two lines' height of it (a finger on a phone
+ * covers that much). */
 export function lineAt(lines: TextLine[], x: number, y: number): TextLine | null {
   let best: { line: TextLine; far: number } | null = null
   for (const line of lines) {
     const dx = Math.max(line.x0 - x, x - line.x1, 0)
     const dy = Math.max(line.y0 - y, y - line.y1, 0)
-    if (dy > line.size || dx > 0.12) continue
+    if (dy > 2 * line.size || dx > 0.12) continue
     const far = dy + dx / 4
     if (!best || far < best.far) best = { line, far }
   }
