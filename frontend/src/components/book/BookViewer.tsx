@@ -224,8 +224,22 @@ export function BookViewer({ initial }: { initial: Book }) {
     goTo(page, Math.abs(page - current) <= 3)
   }
 
+  /** Save a change to the book. When that fails (no connection, say), the page says so, and the
+   * change must not show: false. */
+  const saved = async (save: () => Promise<void>) => {
+    setMessage(null)
+    try {
+      await save()
+      return true
+    } catch (e) {
+      setNotice(null)
+      setMessage(e instanceof Error ? e.message : 'This could not be saved. Please try again.')
+      return false
+    }
+  }
+
   const updateRegion = async (region: BookRegion, removed = false) => {
-    await saveEdit(book.id, region, removed)
+    if (!(await saved(() => saveEdit(book.id, region, removed)))) return
     setBook((b) => {
       if (region.origin === 'drawn') {
         const list = (b.drawn[region.page] ?? []).filter((r) => r.id !== region.id)
@@ -238,17 +252,31 @@ export function BookViewer({ initial }: { initial: Book }) {
     })
   }
 
-  /** Change borders (join, start, undo), here and in the saved book. */
-  const changeBorders = (c: BorderChange) => {
-    setBook((b) => withBorders(b, c))
-    void saveBorders(book.id, c)
-  }
-
-  // The book as it is now, for the search below, which takes a while in a long book.
+  // The book as it is now, for work that takes a while.
   const now = useRef(book)
   useEffect(() => {
     now.current = book
   }, [book])
+
+  /** Change borders (join, start, undo): saved first, then shown, so that what the reader sees
+   * is what the book has when it is opened again. One change waits for the one before it.
+   * Answers how to undo it; null when there is nothing to change, undefined when not saved. */
+  const turn = useRef<Promise<unknown>>(Promise.resolve())
+  const changeBorders = (make: (b: Book) => BorderChange | null) => {
+    const mine = turn.current.then(async () => {
+      const c = make(now.current)
+      if (!c) return null
+      const undo = undoOf(now.current, c)
+      setNotice({ text: 'Saving…' })
+      if (!(await saved(() => saveBorders(book.id, c)))) return undefined
+      now.current = withBorders(now.current, c)
+      setBook((b) => withBorders(b, c))
+      setNotice(null)
+      return { change: c, undo }
+    })
+    turn.current = mine.catch(() => {})
+    return mine
+  }
   const search = useRef(0)
   useEffect(
     () => () => {
@@ -260,7 +288,6 @@ export function BookViewer({ initial }: { initial: Book }) {
   /** "Start a lesson here", then offer the same for the titles like this one (PRD §24.3). */
   const onStart = async (page: number, at: { x: number; y: number }, canvas: HTMLCanvasElement) => {
     setSelected(null)
-    setMessage(null)
     const run = ++search.current
     const layer = await finder.textOf(page)
     const lines = looksScanned(layer.runs) ? [] : linesOf(layer)
@@ -269,10 +296,10 @@ export function BookViewer({ initial }: { initial: Book }) {
     const place = line
       ? placeOf(page, line)
       : { page, x: at.x, y: Math.max(0, printTop(canvas, at) - 0.004) }
-    const c = startLessons(book, [place])
-    if (!c) return setNotice({ text: 'A lesson already starts here.' })
-    const undo = undoOf(book, c)
-    changeBorders(c)
+    const done = await changeBorders((b) => startLessons(b, [place]))
+    if (done === null) setNotice({ text: 'A lesson already starts here.' })
+    if (!done) return
+    const { change: c, undo } = done
     setReturned(
       Object.keys(c.edits ?? {})[0] ?? `p${page}-${c.starts?.[page].at(-1)?.id}`, // marked for a moment
     )
@@ -296,26 +323,31 @@ export function BookViewer({ initial }: { initial: Book }) {
     if (search.current === run && alike.length) setNotice({ text, undo, alike })
   }
 
-  const startAlike = (places: NonNullable<Notice['alike']>) => {
-    const c = startLessons(book, places)
-    if (!c) return setNotice(null)
+  const startAlike = async (places: NonNullable<Notice['alike']>) => {
+    const done = await changeBorders((b) => startLessons(b, places))
+    if (!done) return
     const many = places.length === 1 ? '1 more title' : `${places.length} more titles`
-    setNotice({ text: `Lessons start at ${many} now.`, undo: undoOf(book, c) })
-    changeBorders(c)
+    setNotice({ text: `Lessons start at ${many} now.`, undo: done.undo })
   }
 
   /** A click outside every border: a menu to start a lesson, if there is text there. */
   const onPage = async (spot: MenuSpot) => {
-    if (!book.pages[spot.page]) return // not looked at yet
+    if (!book.pages[spot.page])
+      return setNotice({
+        text:
+          finder.status[spot.page] === 'failed'
+            ? 'Lessons couldn’t be looked for on this page. Press Retry at the top of the page first.'
+            : 'Still looking for lessons on this page. Try again in a moment.',
+      })
     const layer = await finder.textOf(spot.page)
     if (looksScanned(layer.runs) || lineAt(linesOf(layer), spot.x, spot.y)) setSelected(spot)
   }
 
-  const lookAgain = () => {
-    const renewed = { ...book, rules: RULES }
+  const lookAgain = async () => {
     setMenu(null)
-    setBook(renewed)
-    void saveRules(book.id)
+    if (!(await saved(() => saveRules(book.id)))) return
+    const renewed = { ...now.current, rules: RULES }
+    setBook((b) => ({ ...b, rules: RULES }))
     finder.again(renewed)
     want(current)
     setNotice({
@@ -420,10 +452,9 @@ export function BookViewer({ initial }: { initial: Book }) {
     setSelected(null)
     setNotice(null)
     if (action === 'join') {
-      const c = joinAbove(book, region)
-      if (!c) return
-      setNotice({ text: 'Joined with the lesson above.', undo: undoOf(book, c) })
-      changeBorders(c)
+      void changeBorders((b) => joinAbove(b, region)).then((done) => {
+        if (done) setNotice({ text: 'Joined with the lesson above.', undo: done.undo })
+      })
     } else if (action === 'open') openLesson(book.lessons[region.id], region)
     // Without the plan and with the free lessons used: the offer, not the board review.
     else if (action === 'lesson') {
@@ -596,7 +627,7 @@ export function BookViewer({ initial }: { initial: Book }) {
                   <div className="mt-3">
                     <button
                       className="font-medium underline underline-offset-2"
-                      onClick={lookAgain}
+                      onClick={() => void lookAgain()}
                     >
                       Look for lessons again
                     </button>
@@ -678,7 +709,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             {notice.alike && (
               <button
                 className="font-medium text-ink underline underline-offset-2"
-                onClick={() => startAlike(notice.alike!)}
+                onClick={() => void startAlike(notice.alike!)}
               >
                 Start lessons there too
               </button>
@@ -688,8 +719,8 @@ export function BookViewer({ initial }: { initial: Book }) {
                 className="underline underline-offset-2"
                 onClick={() => {
                   search.current++
-                  changeBorders(notice.undo!)
-                  setNotice(null)
+                  const back = notice.undo!
+                  void changeBorders(() => back)
                 }}
               >
                 Undo
