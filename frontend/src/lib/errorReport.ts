@@ -3,9 +3,11 @@
 // alerts in deploy/monitoring.sh. Only the error's message, its stack and the page's path go:
 // no query string, no lesson content, no account. Off in development and in the e2e build.
 
-import { reloadForChunkError } from './chunkReload'
+import { onReloadRecovered, reloadForChunkError } from './chunkReload'
 
-type Kind = 'error' | 'unhandledrejection' | 'react'
+/** reload: not an error, but a page that reloaded itself after its code failed to load and
+ * then worked (lib/chunkReload.ts). The API logs it apart from errors, as CLIENT_RELOAD. */
+type Kind = 'error' | 'unhandledrejection' | 'react' | 'reload'
 
 const API = `${((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')}/api/v1`
 const ON =
@@ -88,6 +90,7 @@ export function startErrorReports(): void {
   window.addEventListener('unhandledrejection', (ev) => {
     if (!reloadForChunkError(ev.reason)) reportError(ev.reason, 'unhandledrejection')
   })
+  onReloadRecovered((message) => reportError(message, 'reload'))
 }
 
 /** For tests. */

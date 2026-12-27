@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isChunkLoadError,
+  onReloadRecovered,
   reloadForChunkError,
   resetChunkReload,
   startChunkReload,
@@ -37,6 +38,14 @@ describe('isChunkLoadError', () => {
       isChunkLoadError(new TypeError('error loading dynamically imported module: https://x/a.js')),
     ).toBe(true)
     expect(isChunkLoadError(new Error('Unable to preload CSS for /assets/a.css'))).toBe(true)
+    // Safari, when a file a newer release replaced comes back as the home page.
+    expect(
+      isChunkLoadError(
+        new TypeError(
+          "'text/html' is not a valid JavaScript MIME type for module script 'https://playchessbooks.site/assets/FeatureDemos-nMtf1nNn.js'.",
+        ),
+      ),
+    ).toBe(true)
     expect(isChunkLoadError(new TypeError('x is not a function'))).toBe(false)
     expect(isChunkLoadError(undefined)).toBe(false)
   })
@@ -115,5 +124,55 @@ describe('reloadForChunkError', () => {
     vi.runAllTimers()
     expect(reload).toHaveBeenCalledTimes(1)
     expect(ev.defaultPrevented).toBe(false)
+  })
+})
+
+describe('onReloadRecovered', () => {
+  it('tells, on the reloaded page, that the reload worked', () => {
+    expect(reloadForChunkError(chunk())).toBe(true)
+    vi.runAllTimers()
+    expect(reload).toHaveBeenCalledTimes(1)
+    // The reloaded page.
+    resetChunkReload()
+    const done = vi.fn()
+    onReloadRecovered(done)
+    vi.advanceTimersByTime(5_000)
+    expect(done).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(5_000)
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(done.mock.calls[0][0]).toContain('AuthScreen-03RY1_Fp.js')
+    // Once only, and not again on a later page.
+    window.dispatchEvent(new Event('pagehide'))
+    onReloadRecovered(done)
+    vi.runAllTimers()
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells nothing when the code fails again after the reload', () => {
+    reloadForChunkError(chunk())
+    vi.runAllTimers()
+    resetChunkReload()
+    const done = vi.fn()
+    onReloadRecovered(done)
+    expect(reloadForChunkError(chunk())).toBe(false)
+    vi.runAllTimers()
+    expect(done).not.toHaveBeenCalled()
+  })
+
+  it('tells it early when the visitor leaves the reloaded page first', () => {
+    reloadForChunkError(chunk())
+    vi.runAllTimers()
+    resetChunkReload()
+    const done = vi.fn()
+    onReloadRecovered(done)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing on a page that no chunk reload opened', () => {
+    const done = vi.fn()
+    onReloadRecovered(done)
+    vi.runAllTimers()
+    expect(done).not.toHaveBeenCalled()
   })
 })

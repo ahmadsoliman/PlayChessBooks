@@ -18,13 +18,47 @@ let leavingTimer: ReturnType<typeof setTimeout> | undefined
 /** How long to wait before reloading, so a navigation that cancelled the load is seen first. */
 const RELOAD_DELAY_MS = 100
 
-/** The messages browsers and Vite give when a script file of the app can't be fetched. */
+/** The messages browsers and Vite give when a script file of the app can't be fetched. A file
+ * that a newer release replaced comes back as the home page (Cloudflare answers a missing file
+ * with index.html), which Safari reports as "'text/html' is not a valid JavaScript MIME type". */
 const CHUNK_LOAD =
-  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS for/i
+  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS for|is not a valid JavaScript MIME type/i
+
+/** Written just before the reload, read by the reloaded page (onReloadRecovered). */
+const RELOADED = 'pcb:chunk-reloaded'
+/** The reloaded page counts as recovered once it has gone this long without the same failure. */
+const RECOVERY_MS = 10_000
+let failedAgain = false
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error ?? '')
+}
 
 export function isChunkLoadError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? '')
-  return CHUNK_LOAD.test(message)
+  return CHUNK_LOAD.test(messageOf(error))
+}
+
+/** On the page that a chunk reload opened: calls done once, with the failure that caused the
+ * reload, when the page goes RECOVERY_MS (or until the visitor leaves it) without another
+ * chunk load failure. A failure that the reload didn't cure is reported as an error instead. */
+export function onReloadRecovered(done: (message: string) => void): void {
+  let message: string | null
+  try {
+    message = sessionStorage.getItem(RELOADED)
+    sessionStorage.removeItem(RELOADED)
+  } catch {
+    return
+  }
+  if (message === null) return
+  failedAgain = false
+  let sent = false
+  const send = () => {
+    if (sent || failedAgain) return
+    sent = true
+    done(message)
+  }
+  setTimeout(send, RECOVERY_MS)
+  window.addEventListener('pagehide', send, { once: true })
 }
 
 function reloadedRecently(): boolean {
@@ -46,7 +80,9 @@ export function willReloadFor(error: unknown): boolean {
 /** Reload the page once for a chunk load error. True when the page is reloading, so the
  * caller shouldn't report the error or show it; false otherwise, including the second time. */
 export function reloadForChunkError(error: unknown): boolean {
-  if (!started || !isChunkLoadError(error)) return false
+  if (!isChunkLoadError(error)) return false
+  failedAgain = true
+  if (!started) return false
   // The page is going away: the failed load is the navigation's doing, not worth a report.
   if (reloading || leaving) return true
   try {
@@ -60,6 +96,7 @@ export function reloadForChunkError(error: unknown): boolean {
     if (leaving) return
     try {
       sessionStorage.setItem(KEY, String(Date.now()))
+      sessionStorage.setItem(RELOADED, messageOf(error).slice(0, 300))
     } catch {
       reloading = false
       return
@@ -97,6 +134,7 @@ export function startChunkReload(): void {
 /** For tests. */
 export function resetChunkReload(): void {
   reloading = false
+  failedAgain = false
   leaving = false
   clearTimeout(leavingTimer)
 }

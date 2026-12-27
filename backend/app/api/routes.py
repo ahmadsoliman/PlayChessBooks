@@ -140,7 +140,7 @@ class ClientError(BaseModel):
     """An error in the browser (frontend lib/errorReport.ts). Text only: no page content, no
     query strings, no user ids."""
 
-    kind: Literal["error", "unhandledrejection", "react"] = "error"
+    kind: Literal["error", "unhandledrejection", "react", "reload"] = "error"
     message: str = Field(max_length=1000)
     stack: str = Field(default="", max_length=4000)
     path: str = Field(default="", max_length=300)
@@ -203,6 +203,16 @@ async def client_errors(
     except ValidationError:
         return Response(status_code=204)
     if _foreign(report):
+        return Response(status_code=204)
+    if report.kind == "reload":
+        # Not an error: a page reloaded itself after its code failed to load (frontend
+        # lib/chunkReload.ts), then worked. Logged apart so the CLIENT_ERROR alert skips it.
+        log.info(
+            "CLIENT_RELOAD path=%s release=%s message=%r",
+            _QUERY.sub("", report.path),
+            report.release,
+            report.message,
+        )
         return Response(status_code=204)
     one_line = (report.stack or report.message).replace("\n", " | ")[:2000]
     log.error(

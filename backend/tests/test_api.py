@@ -104,3 +104,26 @@ def test_client_error_reports_are_limited_and_bad_ones_ignored(caplog) -> None: 
             c.post("/api/v1/client-errors", json={"message": "again"})
     # 30 an hour per IP, and the two bad reports above counted too.
     assert len([m for m in caplog.messages if m.startswith("CLIENT_ERROR")]) == 28
+
+
+def test_client_reload_report_is_logged_apart_from_errors(caplog) -> None:  # type: ignore[no-untyped-def]
+    from app.api.deps import default_services
+    from app.main import create_app
+    from app.settings import get_settings
+
+    c = TestClient(create_app(default_services(get_settings())))
+    message = (
+        "'text/html' is not a valid JavaScript MIME type for module script "
+        "'https://playchessbooks.site/assets/FeatureDemos-nMtf1nNn.js'."
+    )
+    with caplog.at_level("INFO", logger="app.api.routes"):
+        r = c.post(
+            "/api/v1/client-errors",
+            json={"kind": "reload", "message": message, "path": "/?x=1", "release": "abc"},
+        )
+    assert r.status_code == 204
+    assert not [m for m in caplog.messages if m.startswith("CLIENT_ERROR")]
+    line = next(m for m in caplog.messages if m.startswith("CLIENT_RELOAD"))
+    assert "path=/ " in line and "release=abc" in line and "FeatureDemos" in line
+    record = next(r for r in caplog.records if r.getMessage().startswith("CLIENT_RELOAD"))
+    assert record.levelname == "INFO"
