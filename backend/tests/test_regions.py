@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Lesson regions on book pages (M11-01, M11-11, M11-12)."""
 
-from PIL import Image
+from random import Random
+
+from PIL import Image, ImageDraw
 
 from app.pipeline.image import to_gray
 from app.pipeline.layout import PAGE_MIN_AREA, find_board, find_boards
 from app.pipeline.regions import (
+    Box,
     LessonRegion,
     PageRegions,
     TextItem,
@@ -385,3 +388,126 @@ def test_without_a_text_layer_only_diagrams_start_borders() -> None:
     page, _, _ = book_page([[("title", "Smith - Jones"), MOVES, ("lines", "12"), ("board", F)]])
     found = detect_regions(page)
     assert games(found) == [] and found.game_lead is None and len(found.regions) == 1
+
+
+# --- pages whose two columns are easy to miss ---
+
+
+class Page:
+    """A page drawn line by line, for layouts that `drawn_page` has no words for."""
+
+    W, H, LINE = 1040, 1600, 20
+
+    def __init__(self) -> None:
+        self.img = Image.new("RGB", (self.W, self.H), "white")
+        self.d = ImageDraw.Draw(self.img)
+
+    def line(self, x0: int, x1: int, y: int) -> None:
+        """Words from `x0` to `x1`; where the words end differs from line to line."""
+        x, lengths = x0, Random(1000 * y + x0)
+        while x < x1:
+            end = min(x + lengths.randint(12, 80), x1)
+            self.d.rectangle((x, y, end, y + self.LINE), fill="black")
+            x = end + 8
+
+    def lines(self, x0: int, x1: int, y: int, n: int) -> int:
+        for _ in range(n):
+            self.line(x0, x1, y)
+            y += 32
+        return y
+
+    def moves(self, x0: int, y: int, n: int) -> int:
+        """A table of moves: the number, White's move and Black's."""
+        for k in range(n):
+            for a, b in ((0, 28), (60, 110 + 5 * (k % 4)), (180, 235)):
+                self.d.rectangle((x0 + a, y, x0 + b, y + self.LINE), fill="black")
+            y += 32
+        return y
+
+    def board(self, middle: int, y: int, square: int = 46) -> Box:
+        diagram = render_diagram(F, square=square)
+        x = middle - diagram.width // 2
+        self.img.paste(diagram, (x, y))
+        return (x, y, x + diagram.width, y + diagram.height)
+
+    def halftone(self, x0: int, y0: int, x1: int, y1: int) -> None:
+        """The grey dots a scan has where the paper is dark."""
+        for y in range(y0, y1, 9):
+            for x in range(x0 + (y // 9 % 2) * 5, x1, 11):
+                self.d.rectangle((x, y, x + 1, y + 1), fill="black")
+
+
+def exercise_page() -> tuple[Page, Box, Box]:
+    """The end of a game on the left, two exercises on the right: a heading over them, each with
+    its number over the diagram and a question under it."""
+    p = Page()
+    p.d.rectangle((75, 85, 105, 100), fill="black")  # the page number and running head
+    p.line(400, 680, 85)
+    y = 160
+    for moves, notes in ((5, 4), (5, 8), (12, 3)):
+        y = p.lines(75, 525, p.moves(175, y, moves), notes)
+    p.line(600, 975, 160)  # "What would you have played?"
+    p.line(720, 855, 192)
+    p.line(760, 815, 256)  # "No.1"
+    first = p.board(788, 310)
+    p.lines(565, 1014, first[3] + 45, 3)
+    p.line(760, 815, first[3] + 180)
+    second = p.board(788, first[3] + 235)
+    p.lines(565, 1014, second[3] + 45, 2)
+    p.halftone(505, second[3] + 10, 860, 1590)
+    return p, first, second
+
+
+def test_a_column_of_exercises_beside_a_column_of_text() -> None:
+    p, first, second = exercise_page()
+    r = detect_regions(p.img)
+    assert len(r.columns) == 2
+    assert [near(x.board_box or (0,), b) for x, b in zip(r.regions, (first, second), strict=True)]
+    for region in r.regions:  # no border reaches over the text on the left
+        assert all(box[0] > 530 for box in region.boxes)
+    a, b = (x.boxes[0] for x in r.regions)
+    # Each has its own number over it, and ends at its question.
+    assert a[1] <= 256 < first[1] and a[3] < first[3] + 180
+    assert first[3] + 180 >= b[1] > a[3]
+    # The game on the left ends in its column: the heading on the right is not its text.
+    assert len(r.lead_parts) == 1
+    assert r.lead_parts[0][2] < 560 and r.lead_parts[0][3] > 1300
+
+
+def test_titles_across_and_a_line_between_the_columns() -> None:
+    p = Page()
+    left, right = (60, 500), (540, 980)
+    p.d.line((519, 130, 523, 700), fill="black", width=3)  # it leans, as in a scan
+    p.d.line((519, 860, 523, 1500), fill="black", width=3)
+    p.lines(*left, 130, 18)
+    board = p.board(760, 140, square=34)
+    p.lines(*right, board[3] + 30, 8)
+    p.line(400, 640, 780)  # the next game's title, over both columns
+    p.lines(*left, 860, 20)
+    p.lines(*right, 860, 20)
+    r = detect_regions(p.img)
+    assert len(r.columns) == 2
+    (region,) = r.regions
+    assert region.boxes[0][0] > 505
+    assert board[3] + 200 < region.boxes[0][3] < 760  # down to the title, and not over it
+    assert r.lead_parts[0][2] < 540 and 660 < r.lead_parts[0][3] < 760
+
+
+def test_a_table_of_moves_does_not_make_two_columns() -> None:
+    p = Page()
+    y = 120
+    for _ in range(4):  # moves in two halves of the page, with notes across it between them
+        for k in range(6):
+            for x in (120, 620):
+                p.line(x, x + 200 + 20 * (k % 3), y)
+            y += 32
+        y = p.lines(75, 965, y, 3)
+    assert len(detect_regions(p.img).columns) == 1
+
+
+def test_dirt_over_the_running_head() -> None:
+    p = Page()
+    p.line(700, 760, 14)
+    p.line(400, 680, 64)
+    p.lines(75, 965, 130, 40)
+    assert detect_regions(p.img).lead_parts[0][1] > 110
