@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A removed border comes back when it was wrong:** *Look for lessons again* kept a removed border
+  away also when the new one has another shape, so a page whose wide borders were removed showed
+  none of the right ones. It now stays away only when the new border is the same.
 - **Borders on two-column pages:** a column that is nearly all diagrams (a page of exercises beside
   the end of a game) was taken for part of the column next to it, so its borders ran over the
   whole page. So were the columns of a page with a title or a printed line between them, and a
