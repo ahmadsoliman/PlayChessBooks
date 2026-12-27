@@ -103,3 +103,43 @@ def test_justified_text_splits_paragraphs_at_short_lines() -> None:
     ]
     paras = text_layer_markdown(items).split("\n\n")
     assert len(paras) == 2 and paras[1].startswith("Next paragraph")
+
+
+def _run(text: str, x: float, y: float, bold: bool = False, font: str = "Serif") -> LayerItem:
+    return LayerItem(
+        text=text, x0=x, y0=y, x1=x + 5 * len(text), y1=y + 10, size=10, bold=bold, font=font
+    )
+
+
+def test_a_figurine_has_the_weight_of_its_move() -> None:
+    """Digital books often take the figurines from a font that has no bold."""
+    bold = [
+        _run("18…", 0, 0, True),
+        _run("♕", 15, 0),
+        _run("xa1+ 19.", 20, 0, True),
+        _run(" ", 60, 0, True),
+        _run("♔", 65, 0),
+        _run("e2", 70, 0, True),
+    ]
+    assert text_layer_markdown(bold) == "**18…♕xa1+ 19. ♔e2**"
+    promotion = [_run("13. d8=", 0, 0, True), _run("♕", 35, 0), _run("+", 40, 0, True)]
+    assert text_layer_markdown(promotion) == "**13. d8=♕+**"
+    plain = [_run("After ", 0, 0), _run("♕", 30, 0, True), _run("d2 wins.", 35, 0)]
+    assert text_layer_markdown(plain) == "After ♕d2 wins."
+    alone = [_run("the", 0, 0, True), _run("♕", 20, 0), _run("moves", 30, 0, True)]
+    assert text_layer_markdown(alone) == "**the** ♕ **moves**"
+
+
+def test_the_letters_under_the_board_are_not_text() -> None:
+    files = [_run(c, 20.0 * i, 0) for i, c in enumerate("abcdefgh")]
+    assert text_layer_markdown([*files, _run("A plan.", 0, 20)]) == "A plan."
+
+
+def test_the_caption_is_a_paragraph_of_its_own() -> None:
+    layer = [
+        _run("An example. After 12…b6, White", 40, 0),
+        _run("to move.", 60, 12),
+        _run("White stands better here.", 0, 24),
+    ]
+    want = "An example. After 12…b6, White\nto move.\n\nWhite stands better here."
+    assert text_layer_markdown(layer) == want

@@ -318,11 +318,47 @@ export function regionText(
 export const looksScanned = (runs: PageRun[]) =>
   runs.reduce((n, r) => n + r.text.trim().length, 0) < 40
 
-/** The side-to-move marker printed beside a diagram ("W" or "B", PRD §4), from the text
- * layer: a lone letter level with the board's top half, left or right of it. */
+/** The side to move printed with a diagram: "Black to move" at the end of its caption, or a
+ * lone "W" or "B" level with the board's top half, left or right of it (PRD §4). */
 export function sideFromText(layer: PageTextLayer | undefined, board: PageBox | null) {
   if (!layer || !board) return undefined
-  const [bx0, by0, bx1, by1] = board
+  return sideFromCaption(layer, board) ?? sideFromMarker(layer, board)
+}
+
+const CAPTION_SIDE =
+  /\b(white|black),?\s+to\s+(?:move|play)(?:\s+and\s+(?:win|draw|mate)s?(?:\s+in\s+\w+)?)?\s*[.:]?\s*$/i
+const MAX_CAPTION = 250 // characters, as in the backend's text/caption.py
+
+/** The first lines under the board, up to the one that ends with whose move it is. */
+function sideFromCaption(layer: PageTextLayer, [bx0, , bx1, by1]: PageBox) {
+  const width = bx1 - bx0
+  const under = layer.runs
+    .filter((r) => {
+      const [cx, cy] = centre(r)
+      return r.text.trim() && cy >= by1 && cx > bx0 - width && cx < bx1 + width
+    })
+    .sort((a, b) => centre(a)[1] - centre(b)[1])
+  const lines: PageRun[][] = []
+  for (const r of under) {
+    const last = lines.at(-1)
+    if (last && centre(r)[1] - centre(last[0])[1] < 0.5 * r.size) last.push(r)
+    else if (lines.length < 4) lines.push([r])
+    else break
+  }
+  let caption = ''
+  for (const line of lines) {
+    line.sort((a, b) => a.x0 - b.x0)
+    const text = line.map((r) => r.text).join('')
+    if (/^(?:abcdefgh|hgfedcba)$/.test(text.replace(/\s/g, ''))) continue
+    caption = `${caption} ${text}`
+    if (caption.length > MAX_CAPTION) return undefined
+    const side = CAPTION_SIDE.exec(caption)?.[1].toLowerCase()
+    if (side) return side === 'white' ? ('w' as const) : ('b' as const)
+  }
+  return undefined
+}
+
+function sideFromMarker(layer: PageTextLayer, [bx0, by0, bx1, by1]: PageBox) {
   for (const r of layer.runs) {
     const t = r.text.trim()
     if (t !== 'W' && t !== 'B') continue
