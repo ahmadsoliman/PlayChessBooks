@@ -226,6 +226,7 @@ test('a border can be drawn by hand and removed', async ({ page }) => {
   await expect(p1.getByTestId('region')).toHaveCount(2)
   await menu.getByRole('button', { name: 'Remove this border' }).click()
   await expect(p1.getByTestId('region')).toHaveCount(1)
+  await expect(page.getByTestId('saving-border')).toHaveCount(0)
 
   // Reopening the book (same PDF) keeps what was found: no new requests for page 1.
   await page.reload()
@@ -364,7 +365,8 @@ test('the menu of a lesson over several pages opens where its border is clicked'
     x: (middle.x - small.x) / small.width,
     y: (middle.y - 40 - small.y) / small.height,
   }
-  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('button', { name: 'Zoom in' }).focus()
+  await page.keyboard.press('Enter') // (a click would close the menu)
   await expect.poll(async () => (await p3.boundingBox())!.width).toBeGreaterThan(small.width + 20)
   await expect(async () => {
     const big = (await p3.boundingBox())!
@@ -389,6 +391,19 @@ test('the menu of a lesson opens at its border from the keyboard', async ({ page
   await expect(menu).toBeHidden()
 })
 
+/** Drags a corner of the border being adjusted: 0 top left, 1 top right, 2 bottom right, 3 bottom
+ * left. */
+async function dragCorner(page: Page, on: Locator, k: number, dx: number, dy: number) {
+  const corner = on.locator('.cursor-move').nth(k)
+  await corner.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const c = (await corner.boundingBox())!
+  const [x, y] = [c.x + c.width / 2, c.y + c.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y + dy, { steps: 4 })
+  await page.mouse.up()
+}
+
 test('Adjust the border changes the part of the lesson its menu was opened on', async ({
   page,
 }) => {
@@ -400,15 +415,10 @@ test('Adjust the border changes the part of the lesson its menu was opened on', 
   await menu.getByRole('button', { name: 'Adjust the border' }).click()
   await expect(page.locator('.cursor-move')).toHaveCount(4)
 
-  const corner = p3.locator('.cursor-move').first()
-  await corner.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  const c = (await corner.boundingBox())!
-  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(c.x + c.width / 2 + 40, c.y + c.height / 2 + 30, { steps: 4 })
-  await page.mouse.up()
+  await dragCorner(page, p3, 0, 40, 30)
   await menu.getByRole('button', { name: 'Save the border' }).click()
   await expect(page.locator('.cursor-move')).toHaveCount(0)
+  await expect(menu).toBeHidden() // done: not the border's menu again
 
   await expect.poll(async () => (await border.boundingBox())!.width).toBeLessThan(before.width - 30)
   expect((await first.boundingBox())!.width).toBeCloseTo(firstBefore.width, 0)
@@ -929,7 +939,7 @@ test('a reader starts a lesson at a title, then at the titles like it, and joins
   // Clicked on the title: from there on it is a lesson of its own.
   await clickPage(page, 2, 0.5, 0.327)
   const menu = page.getByRole('dialog', { name: 'Lesson' })
-  await menu.getByRole('button', { name: 'Start a lesson here' }).click()
+  await menu.getByRole('button', { name: 'Split here' }).click()
   await expect(on(2)).toHaveCount(2)
   const started = page.getByRole('button', { name: 'Lesson on page 2' })
   await expect(started).toHaveCount(1)
@@ -942,7 +952,7 @@ test('a reader starts a lesson at a title, then at the titles like it, and joins
   const notice = page.getByTestId('border-notice')
   await expect(notice).toContainText('2 more titles in the book look like this one.')
   await expect(on(3)).toHaveCount(0)
-  await notice.getByRole('button', { name: 'Start lessons there too' }).click()
+  await notice.getByRole('button', { name: 'Start borders there too' }).click()
   await expect(on(3)).toHaveCount(1)
   await expect(on(4)).toHaveCount(1)
   await notice.getByRole('button', { name: 'Undo' }).click()
@@ -962,7 +972,7 @@ test('a reader starts a lesson at a title, then at the titles like it, and joins
   // Text in no border has a menu too; a click next to it closes the menu and opens none.
   await clickPage(page, 3, 0.5, 0.306)
   const own = page.getByRole('dialog', { name: 'Page' })
-  await expect(own.getByRole('button', { name: 'Start a lesson here' })).toBeVisible()
+  await expect(own.getByRole('button', { name: 'Start a border here' })).toBeVisible()
   await clickPage(page, 3, 0.5, 0.2)
   await expect(own).toBeHidden()
 })
@@ -978,7 +988,7 @@ test('what the reader sees about the borders is saved: a reload right after it c
     await clickPage(page, 3, 0.5, 0.306)
     await page
       .getByRole('dialog', { name: 'Page' })
-      .getByRole('button', { name: 'Start a lesson here' })
+      .getByRole('button', { name: 'Start a border here' })
       .click()
     await expect(on3).toHaveCount(1)
     if (round % 2) {
@@ -999,6 +1009,134 @@ test('what the reader sees about the borders is saved: a reload right after it c
     await page.reload()
     await expect(page.getByTestId('page-1').getByTestId('region')).toHaveCount(1)
   }
+})
+
+test('the menus close on a click outside them, also outside the book', async ({ page }) => {
+  await openGames(page)
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  const { height } = page.viewportSize()!
+  const outside: [string, () => Promise<void>][] = [
+    ['the header', () => page.getByText('/ 4', { exact: true }).click()],
+    ['beside the pages', () => page.mouse.click(3, height - 40)],
+    ['another page', () => clickPage(page, 2, 0.5, 0.02)],
+    ['Escape', () => page.keyboard.press('Escape')],
+  ]
+  for (const [where, click] of outside) {
+    await clickPage(page, 1, 0.5, 0.5)
+    await expect(menu, where).toBeVisible()
+    await click()
+    await expect(menu, where).toBeHidden()
+  }
+  const book = page.getByRole('dialog', { name: 'Book' })
+  await page.getByRole('button', { name: 'Book ▾' }).click()
+  await expect(book).toBeVisible()
+  await page.mouse.click(3, height - 40)
+  await expect(book).toBeHidden()
+})
+
+test('a border being adjusted: Enter saves it at once, Escape and Cancel leave it', async ({
+  page,
+}) => {
+  await openGames(page)
+  const p1 = page.getByTestId('page-1')
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  const border = p1.getByTestId('region')
+  const handles = page.locator('.cursor-move')
+  const width = async () => (await border.boundingBox())!.width
+  const adjust = async () => {
+    await clickPage(page, 1, 0.5, 0.5)
+    await menu.getByRole('button', { name: 'Adjust the border' }).click()
+    await expect(handles).toHaveCount(4)
+    await dragCorner(page, p1, 2, -40, -30)
+  }
+  const before = await width()
+
+  // Left as it was, and the border's menu does not come back.
+  for (const leave of [
+    () => page.keyboard.press('Escape'),
+    () => menu.getByRole('button', { name: 'Cancel' }).click(),
+  ]) {
+    await adjust()
+    expect(await width()).toBeLessThan(before - 30)
+    await leave()
+    await expect(handles).toHaveCount(0)
+    await expect(menu).toBeHidden()
+    expect(await width()).toBeCloseTo(before, 0)
+  }
+
+  // A click beside the border does not throw the new size away.
+  await adjust()
+  await clickPage(page, 1, 0.5, 0.02)
+  await clickPage(page, 1, 0.5, 0.45)
+  await expect(handles).toHaveCount(4)
+
+  // Saved with Enter: from then on, no frame shows the old size.
+  const after = await width()
+  await border.evaluate((el) => {
+    const seen: number[] = []
+    Object.assign(window, { seen })
+    const look = () => {
+      seen.push(el.getBoundingClientRect().width)
+      if (seen.length < 40) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await page.keyboard.press('Enter')
+  await expect(handles).toHaveCount(0)
+  await expect(menu).toBeHidden()
+  await expect.poll(() => page.evaluate<number>('seen.length')).toBe(40)
+  for (const w of await page.evaluate<number[]>('seen')) expect(w).toBeCloseTo(after, 0)
+  await expect(page.getByTestId('saving-border')).toHaveCount(0)
+  await page.reload()
+  await expect(border).toHaveCount(1)
+  expect(await width()).toBeCloseTo(after, 0)
+})
+
+test('a border cut in two can be made larger again', async ({ page }) => {
+  await openGames(page)
+  const p1 = page.getByTestId('page-1')
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  const heights = async () => {
+    const h = (await p1.boundingBox())!.height
+    const all = await p1.getByTestId('region').all()
+    return Promise.all(all.map(async (r) => (await r.boundingBox())!.height / h))
+  }
+  const [whole] = await heights()
+  await clickPage(page, 1, 0.5, 0.376)
+  await menu.getByRole('button', { name: 'Split here' }).click()
+  await expect(p1.getByTestId('region')).toHaveCount(2)
+  const [upper, lower] = await heights()
+  expect(upper).toBeLessThan(0.1)
+  expect(upper + lower).toBeCloseTo(whole, 1)
+
+  await clickPage(page, 1, 0.3, 0.33)
+  await menu.getByRole('button', { name: 'Adjust the border' }).click()
+  await dragCorner(page, p1, 2, 0, 90)
+  const [larger] = await heights()
+  expect(larger).toBeGreaterThan(upper + 0.05)
+  await menu.getByRole('button', { name: 'Save the border' }).click()
+  await expect(menu).toBeHidden()
+  await expect(page.getByTestId('saving-border')).toHaveCount(0)
+  expect((await heights())[0]).toBeCloseTo(larger, 2)
+  await page.reload()
+  await expect(p1.getByTestId('region')).toHaveCount(2)
+  expect((await heights())[0]).toBeCloseTo(larger, 2)
+})
+
+test('Split here inside a diagram does not cut the board', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/book')
+  await page.getByLabel('PDF book').setInputFiles(PDF)
+  const p1 = page.getByTestId('page-1')
+  await expect(p1.getByTestId('region')).toHaveCount(1)
+  await expect(page.getByTestId('finding-status')).toHaveCount(0)
+  await clickPage(page, 1, 0.5, 0.42) // on the second rank
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Split here' })
+    .click()
+  await expect(page.getByTestId('border-notice')).toContainText('A border already starts here.')
+  await expect(p1.getByTestId('region')).toHaveCount(1)
 })
 
 test('a click on a page that is still being looked at says so', async ({ page }) => {

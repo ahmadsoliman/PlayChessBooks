@@ -16,6 +16,9 @@ export interface MenuSpot {
   byKey?: boolean
 }
 
+/** Marks the part of a page that borders are on. */
+export const PAGE_LAYER = 'data-page-layer'
+
 /** The `id` of the menu for a place on the page outside every border. */
 export const PAGE_SPOT = 'page'
 
@@ -26,13 +29,47 @@ interface Props {
   width: number
   /** The part of the screen the menu may use. */
   area: () => Area
-  /** Whether the border is being adjusted: the menu then has other buttons, and another size. */
-  adjusting: boolean
+  /** The border is being adjusted: the menu then has other buttons, and Enter does this. */
+  onSave?: () => void
+  /** A click outside the menu, or Escape. */
+  onClose: () => void
   children: ReactNode
 }
 
-export function RegionMenu({ spot, label, width, area, adjusting, children }: Props) {
+export function RegionMenu({ spot, label, width, area, onSave, onClose, children }: Props) {
   const menu = useRef<HTMLDivElement>(null)
+  const adjusting = !!onSave
+
+  const on = useRef({ onSave, onClose })
+  useEffect(() => {
+    on.current = { onSave, onClose }
+  })
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      const at = e.target instanceof Element ? e.target : document.body
+      // A press on a page is the page's: it closes the menu, or moves it to another border.
+      if (menu.current?.contains(at) || at.closest(`[${PAGE_LAYER}]`)) return
+      // A border that is being adjusted stays so until it is saved or cancelled.
+      if (!on.current.onSave) on.current.onClose()
+    }
+    const key = (e: KeyboardEvent) => {
+      const { onSave, onClose } = on.current
+      const at = e.target instanceof Element ? e.target : document.body
+      if (e.key === 'Escape') onClose()
+      // Enter on a button presses that button, and in a field it is the field's.
+      else if (e.key === 'Enter' && onSave && !e.repeat && !at.closest('input, [role=dialog]')) {
+        e.preventDefault()
+        onSave()
+      }
+    }
+    // Capturing: a key on the border itself must not press it as well.
+    document.addEventListener('pointerdown', away, true)
+    document.addEventListener('keydown', key, true)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      document.removeEventListener('keydown', key, true)
+    }
+  }, [])
 
   const place = useCallback(
     (follow: boolean) => {

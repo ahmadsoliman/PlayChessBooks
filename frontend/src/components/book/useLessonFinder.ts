@@ -3,7 +3,7 @@
 // at most two requests at a time. Results are cached in the book record.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, detectRegions } from '../../lib/api'
-import { isStale, RULES, saveScan, type Book, type PageScan } from '../../lib/books'
+import { isStale, keepIds, RULES, saveScan, type Book, type PageScan } from '../../lib/books'
 import {
   forDetection,
   looksScanned,
@@ -42,8 +42,10 @@ export function useLessonFinder(
   const done = useRef(new Set(lookedAt(book)))
   const texts = useRef(new Map<number, PageTextLayer>())
   const latest = useRef(onScan)
+  const pages = useRef(book.pages)
   useEffect(() => {
     latest.current = onScan
+    pages.current = book.pages
   })
   // Set again on every mount: React's StrictMode (in development) unmounts and mounts once
   // more, and a flag left true would stop the finder for good.
@@ -82,7 +84,7 @@ export function useLessonFinder(
           const layer = await textOf(page)
           const text = looksScanned(layer.runs) ? undefined : forDetection(layer.runs)
           const found = await detectRegions(await pageImage(pdfPage), text)
-          const scan: PageScan = {
+          const scan = keepIds(pages.current[page], {
             regions: found.regions,
             lead: found.lead,
             leadParts: found.leadParts ?? (found.lead ? [found.lead] : []),
@@ -90,7 +92,7 @@ export function useLessonFinder(
             gameLead: found.gameLead ?? null,
             rest: found.rest ?? [],
             rules: RULES,
-          }
+          })
           await saveScan(book.id, page, scan)
           if (stopped.current) return
           latest.current(page, scan)

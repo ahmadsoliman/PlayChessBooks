@@ -3,16 +3,22 @@
 import { describe, expect, it } from 'vitest'
 import type { FoundRegion, PageBox } from './api'
 import {
+  asLeft,
   boardsInside,
+  diagramTop,
   hasOldScans,
   isStale,
   joinAbove,
+  keepIds,
   lessonsInReadingOrder,
   regionsOnPage,
   regionsTouching,
+  RULES,
   startLessons,
   undoOf,
   withBorders,
+  withRegion,
+  withRegionOf,
   type Book,
   type PageScan,
 } from './books'
@@ -24,7 +30,7 @@ const scan = (regions: FoundRegion[], more: Partial<PageScan> = {}): PageScan =>
   leadContinues: false,
   gameLead: null,
   rest: [],
-  rules: 2,
+  rules: RULES,
   ...more,
 })
 const diagram = (id: string, box: PageBox, continues = false): FoundRegion => ({
@@ -56,7 +62,7 @@ const book = (pages: Record<number, PageScan>, over: Partial<Book> = {}): Book =
   ...over,
 })
 const ids = (b: Book, page: number) => regionsOnPage(b, page).map((r) => r.id)
-/** The book after "Start a lesson here" at a point. */
+/** The book after "Start a border here" at a point. */
 const started = (b: Book, page: number, y: number, now = 0) =>
   withBorders(b, startLessons(b, [{ page, x: 0.2, y }], now)!)
 const S = 'p3-s0-0'
@@ -105,7 +111,7 @@ describe('games found by their title', () => {
   })
 })
 
-describe('Start a lesson here', () => {
+describe('Start a border here, and Split here', () => {
   it('cuts the border it is in: the first part keeps its id, the rest is a new lesson', () => {
     const b0 = book({
       3: scan([diagram('r1', [0.1, 0.1, 0.9, 0.95], true)]),
@@ -245,6 +251,90 @@ describe('Join with the lesson above', () => {
   })
 })
 
+describe('a border the reader changed', () => {
+  const top = (b: Book) => regionsOnPage(b, 3).find((r) => r.id === 'p3-r1')!.parts[0].box
+  const resized = (b: Book, y1: number) => {
+    const r = regionsOnPage(b, 3).find((q) => q.id === 'p3-r1')!
+    const [x0, y0, x1] = r.parts[0].box
+    return withRegion(b, asLeft(b, { ...r, parts: [{ page: 3, box: [x0, y0, x1, y1] }] }))
+  }
+  const b0 = book({ 3: scan([diagram('r1', [0.1, 0.1, 0.9, 0.9])]) })
+
+  it('stays as it is, also when a start had cut it', () => {
+    const cut = started(b0, 3, 0.4)
+    expect(top(cut)[3]).toBeCloseTo(0.396)
+    const larger = resized(cut, 0.5)
+    expect(top(larger)[3]).toBe(0.5)
+    // Also when the border under it was removed, and only a strip of the board was left.
+    const strip = withBorders(started(b0, 3, 0.15), { edits: { [S]: null } })
+    expect(top(strip)[3]).toBeCloseTo(0.146)
+    expect(top(resized(strip, 0.5))[3]).toBe(0.5)
+    // A new start in it does cut it.
+    expect(top(started(larger, 3, 0.3, 1))[3]).toBeCloseTo(0.296)
+  })
+
+  it('is split again where it was split before', () => {
+    const removed = withBorders(started(b0, 3, 0.4), { edits: { [S]: null } })
+    const again = started(resized(removed, 0.9), 3, 0.4, 1)
+    expect(regionsOnPage(again, 3).map((r) => r.parts[0].box.slice(1, 4))).toEqual([
+      [0.1, 0.9, 0.396],
+      [0.4, 0.9, 0.9],
+    ])
+  })
+
+  it('is made longer when the one under it joins it', () => {
+    const b = resized(started(b0, 3, 0.4), 0.35)
+    const s = regionsOnPage(b, 3).find((r) => r.id === S)!
+    const c = joinAbove(b, s)!
+    const one = withBorders(b, c)
+    expect(regionsOnPage(one, 3).map((r) => r.id)).toEqual(['p3-r1'])
+    expect(top(one)).toEqual([0.1, 0.1, 0.9, 0.9])
+    expect(regionsOnPage(withBorders(one, undoOf(b, c)), 3)).toEqual(regionsOnPage(b, 3))
+  })
+
+  it('goes back when it could not be saved', () => {
+    const [r1] = regionsOnPage(b0, 3)
+    const drawn = { ...r1, id: 'p3-d1', origin: 'drawn' as const }
+    const moved = { ...drawn, parts: [{ page: 3, box: [0, 0, 0.5, 0.5] as PageBox }] }
+    const with1 = withRegion(b0, drawn)
+    expect(withRegionOf(resized(b0, 0.5), b0, r1).edits).toEqual({})
+    expect(withRegionOf(with1, b0, drawn).drawn[3]).toEqual([])
+    expect(withRegionOf(withRegion(with1, moved), with1, moved)).toEqual(with1)
+    expect(withRegionOf(withRegion(with1, drawn, true), with1, drawn)).toEqual(with1)
+  })
+
+  it('never starts inside a diagram, which would leave a strip of the board above it', () => {
+    const on = { x: 0.5, y: 0.14 } // the second rank
+    expect(diagramTop(b0, 3, on)).toBe(0.1)
+    expect(startLessons(b0, [{ page: 3, ...on, y: diagramTop(b0, 3, on)! }])).toBeNull()
+    expect(diagramTop(b0, 3, { x: 0.5, y: 0.6 })).toBeNull()
+  })
+})
+
+describe('a page looked at again', () => {
+  it('keeps the ids of its lessons, whatever their new order', () => {
+    const at = (id: string, x: number, y: number): FoundRegion => ({
+      ...diagram(id, [x, y, x + 0.4, y + 0.3]),
+      boardBox: [x + 0.05, y + 0.02, x + 0.35, y + 0.2],
+    })
+    const old = scan([
+      at('r1', 0.55, 0.1),
+      at('r2', 0.05, 0.3),
+      game('t1-700', [0.05, 0.7, 0.95, 0.9]),
+    ])
+    const now = scan([
+      at('r1', 0.05, 0.3),
+      at('r2', 0.55, 0.1),
+      at('r3', 0.55, 0.5),
+      game('t2-701', [0.05, 0.701, 0.5, 0.9]),
+    ])
+    expect(keepIds(old, now).regions.map((r) => r.id)).toEqual(['r2', 'r1', 'r3', 't1-700'])
+    expect(keepIds(undefined, now)).toBe(now)
+    // One that was not there before never takes the id of one that is gone.
+    expect(keepIds(old, scan([at('r1', 0.55, 0.6)])).regions[0].id).toBe('r1b')
+  })
+})
+
 describe('reading order and books from before', () => {
   it('a game across both columns comes after both columns above it', () => {
     const across = {
@@ -269,7 +359,7 @@ describe('reading order and books from before', () => {
     const b = book({ 3: old })
     expect(hasOldScans(b)).toBe(true)
     expect(isStale(b, old)).toBe(false)
-    const asked = { ...b, rules: 2 }
+    const asked = { ...b, rules: RULES }
     expect(isStale(asked, old)).toBe(true)
     expect(isStale(asked, scan([]))).toBe(false)
     expect(hasOldScans(asked)).toBe(false)

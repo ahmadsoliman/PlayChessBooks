@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { useMenuClose } from './useMenuClose'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useCloseAway, useMenuClose } from './useMenuClose'
 
 function Menu() {
   const menu = useRef<HTMLDetailsElement>(null)
@@ -39,5 +39,31 @@ describe('useMenuClose', () => {
     expect(menu().open).toBe(true)
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(menu().open).toBe(false)
+  })
+})
+
+describe('useCloseAway', () => {
+  const close = vi.fn()
+  function Box({ open }: { open: boolean }) {
+    const box = useRef<HTMLDivElement>(null)
+    useCloseAway(box, open, close)
+    return (
+      <>
+        <div ref={box}>Inside</div>
+        <div>Outside</div>
+      </>
+    )
+  }
+
+  it('asks to close on a press outside and on Escape, only while open', () => {
+    const { rerender } = render(<Box open={false} />)
+    fireEvent.pointerDown(screen.getByText('Outside'))
+    expect(close).not.toHaveBeenCalled()
+    rerender(<Box open />)
+    fireEvent.pointerDown(screen.getByText('Inside'))
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.pointerDown(screen.getByText('Outside'))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(close).toHaveBeenCalledTimes(2)
   })
 })

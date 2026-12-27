@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Borders on two-column pages:** a column that is nearly all diagrams (a page of exercises beside
+  the end of a game) was taken for part of the column next to it, so its borders ran over the
+  whole page. So were the columns of a page with a title or a printed line between them, and a
+  page with grey scanner dots there. The number over a diagram ("No. 2") is now inside its border,
+  and a heading over the first diagram is no longer added to the lesson before it. Pages looked at
+  before keep their borders; **Book → Look for lessons again** finds them anew, and lessons and
+  changed borders stay with their diagrams.
+- **Split here** in a border's menu cuts it in two at the click. On a diagram it cuts above it: a
+  click inside one used to leave a thin strip of the board. Outside every border the menu says
+  **Start a border here** (it was *Start a lesson here*).
+- **Changing a border's size** always counts, also when it was cut before: it went back to where it
+  was cut. The new size shows at once, with *Saving…* until it is saved. Enter saves, Escape
+  cancels, and after either the menu is closed instead of showing the border's menu again.
+- **Menus on a book page** close on a click anywhere outside them, also outside the pages.
+
 - **One free week per person:** *Start again* after a free week or a plan has ended now opens
   checkout on a price without a free week: the same amount, paid on the day, and every button and
   note says so. A second free week that starts another way gives no access; the app says when
@@ -21,7 +36,7 @@
   only start at a diagram, so the lesson above ran on over such a game, and a book without
   diagrams had no lessons. A game with several diagrams is one lesson: the diagrams printed among
   its moves stay inside it. It is read from the starting position without looking for a board.
-- **Start a lesson here:** click a title on the page (inside a border or outside all of them) to
+- **Start a border here:** click a title on the page (inside a border or outside all of them) to
   start a lesson there. The app then offers the same for the titles like it in the rest of the
   book. This also works on scanned pages without text, one lesson at a time. **Join with the
   lesson above** makes one lesson of two. All of it can be undone.

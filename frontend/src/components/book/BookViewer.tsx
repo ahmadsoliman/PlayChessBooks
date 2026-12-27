@@ -5,8 +5,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PageBox } from '../../lib/api'
 import { SAVED_PDFS } from '../../lib/billing'
 import {
+  asLeft,
   boardsInside,
   deleteBook,
+  diagramTop,
   hasOldScans,
   joinAbove,
   keepFile,
@@ -26,6 +28,8 @@ import {
   withBorders,
   withoutLastPart,
   withPart,
+  withRegion,
+  withRegionOf,
   type Book,
   type BookRegion,
   type BorderChange,
@@ -61,6 +65,7 @@ import { PageView, type RegionAction } from './PageView'
 import type { MenuSpot } from './RegionMenu'
 import { useLessonFinder } from './useLessonFinder'
 import { scrollToShow, usePageScroll } from './usePageScroll'
+import { useCloseAway } from '../../hooks/useMenuClose'
 import { keepInView } from '../../lib/keepInView'
 import { onScreen } from '../../lib/placeMenu'
 
@@ -116,6 +121,8 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const column = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
+  const bookMenu = useRef<HTMLDivElement>(null)
+  useCloseAway(bookMenu, menu === 'book', () => setMenu(null))
 
   /** Where a border's menu may be: over the pages, below the header, on screen. */
   const menuArea = useCallback(() => {
@@ -238,20 +245,6 @@ export function BookViewer({ initial }: { initial: Book }) {
     }
   }
 
-  const updateRegion = async (region: BookRegion, removed = false) => {
-    if (!(await saved(() => saveEdit(book.id, region, removed)))) return
-    setBook((b) => {
-      if (region.origin === 'drawn') {
-        const list = (b.drawn[region.page] ?? []).filter((r) => r.id !== region.id)
-        return { ...b, drawn: { ...b.drawn, [region.page]: removed ? list : [...list, region] } }
-      }
-      return {
-        ...b,
-        edits: { ...b.edits, [region.id]: removed ? null : { ...region, origin: 'adjusted' } },
-      }
-    })
-  }
-
   // The book as it is now, for work that takes a while.
   const now = useRef(book)
   useEffect(() => {
@@ -277,6 +270,25 @@ export function BookViewer({ initial }: { initial: Book }) {
     turn.current = mine.catch(() => {})
     return mine
   }
+
+  /** Save one border as the reader moved, drew or removed it. It shows at once, since they have
+   * just put it there, with "Saving…" until it is saved; when that fails it goes back. */
+  const [saving, setSaving] = useState(0)
+  const updateRegion = (changed: BookRegion, removed = false) => {
+    const before = now.current
+    const region = asLeft(before, changed)
+    const show = (as: (b: Book) => Book) => {
+      now.current = as(now.current)
+      setBook(as)
+    }
+    show((b) => withRegion(b, region, removed))
+    setSaving((n) => n + 1)
+    turn.current = turn.current.then(async () => {
+      if (!(await saved(() => saveEdit(book.id, region, removed))))
+        show((b) => withRegionOf(b, before, region))
+      setSaving((n) => n - 1)
+    })
+  }
   const search = useRef(0)
   useEffect(
     () => () => {
@@ -285,25 +297,27 @@ export function BookViewer({ initial }: { initial: Book }) {
     [],
   )
 
-  /** "Start a lesson here", then offer the same for the titles like this one (PRD §24.3). */
+  /** "Start a border here" or "Split here", then offer the same for the titles like this one (PRD §24.3). */
   const onStart = async (page: number, at: { x: number; y: number }, canvas: HTMLCanvasElement) => {
     setSelected(null)
     const run = ++search.current
     const layer = await finder.textOf(page)
     const lines = looksScanned(layer.runs) ? [] : linesOf(layer)
     const hit = lineAt(lines, at.x, at.y)
-    const line = hit && titleTop(hit, lines)
+    // Inside a diagram, the border starts at the top of it.
+    const top = diagramTop(now.current, page, at)
+    const line = top === null && hit ? titleTop(hit, lines) : null
     const place = line
       ? placeOf(page, line)
-      : { page, x: at.x, y: Math.max(0, printTop(canvas, at) - 0.004) }
+      : { page, x: at.x, y: top ?? Math.max(0, printTop(canvas, at) - 0.004) }
     const done = await changeBorders((b) => startLessons(b, [place]))
-    if (done === null) setNotice({ text: 'A lesson already starts here.' })
+    if (done === null) setNotice({ text: 'A border already starts here.' })
     if (!done) return
     const { change: c, undo } = done
     setReturned(
       Object.keys(c.edits ?? {})[0] ?? `p${page}-${c.starts?.[page].at(-1)?.id}`, // marked for a moment
     )
-    const text = 'A lesson starts here now.'
+    const text = 'A border starts here now.'
     setNotice({ text, undo })
     if (!line) return
     const linesOn = async (p: number) =>
@@ -327,10 +341,10 @@ export function BookViewer({ initial }: { initial: Book }) {
     const done = await changeBorders((b) => startLessons(b, places))
     if (!done) return
     const many = places.length === 1 ? '1 more title' : `${places.length} more titles`
-    setNotice({ text: `Lessons start at ${many} now.`, undo: done.undo })
+    setNotice({ text: `Borders start at ${many} now.`, undo: done.undo })
   }
 
-  /** A click outside every border: a menu to start a lesson, if there is text there. */
+  /** A click outside every border: a menu to start a border, if there is text there. */
   const onPage = async (spot: MenuSpot) => {
     if (!book.pages[spot.page])
       return setNotice({
@@ -461,16 +475,16 @@ export function BookViewer({ initial }: { initial: Book }) {
       if (!lessonsAllowed()) openPaywall('lesson')
       else void importRegion(region, false)
     } else if (action === 'position') void importRegion(region, true)
-    else if (action === 'remove') void updateRegion(region, true)
+    else if (action === 'remove') updateRegion(region, true)
     else if (action === 'extend') {
       setDrawing(false)
       setExtending(region)
-    } else if (action === 'shorten') void updateRegion(withoutLastPart(region))
+    } else if (action === 'shorten') updateRegion(withoutLastPart(region))
   }
 
   const onDraw = (page: number, box: PageBox, end: { x: number; y: number }) => {
     if (extending) {
-      void updateRegion(withPart(extending, { page, box }))
+      updateRegion(withPart(extending, { page, box }))
       setExtending(null)
       setSelected({ id: extending.id, page, part: extending.parts.length, ...end })
       return
@@ -484,13 +498,13 @@ export function BookViewer({ initial }: { initial: Book }) {
       score: 1,
       origin: 'drawn',
     }
-    void updateRegion(region)
+    updateRegion(region)
     setDrawing(false)
     setSelected({ id: region.id, page, part: 0, ...end })
   }
 
   const onAdjust = (region: BookRegion, part: number, box: PageBox) =>
-    void updateRegion({
+    updateRegion({
       ...region,
       parts: region.parts.map((q, n) => (n === part ? { ...q, box } : q)),
     })
@@ -591,7 +605,7 @@ export function BookViewer({ initial }: { initial: Book }) {
           >
             Draw a border
           </button>
-          <div className="relative">
+          <div ref={bookMenu} className="relative">
             <button
               className={QUIET}
               aria-expanded={menu === 'book'}
@@ -632,8 +646,8 @@ export function BookViewer({ initial }: { initial: Book }) {
                       Look for lessons again
                     </button>
                     <p className="text-ink-faint">
-                      Now also finds games without a diagram. Your lessons and the borders you
-                      changed stay.
+                      Now also finds games without a diagram, and the columns of exercise pages.
+                      Your lessons and the borders you changed stay.
                     </p>
                   </div>
                 )}
@@ -711,7 +725,7 @@ export function BookViewer({ initial }: { initial: Book }) {
                 className="font-medium text-ink underline underline-offset-2"
                 onClick={() => void startAlike(notice.alike!)}
               >
-                Start lessons there too
+                Start borders there too
               </button>
             )}
             {notice.undo && (
@@ -764,7 +778,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             <p className="text-sm text-ink-faint">None yet. Scroll through the book.</p>
           )}
           <p className="mb-2 text-xs text-ink-faint">
-            One missing? Click its title on the page to start a lesson there.
+            One missing? Click its title on the page to start a border there.
           </p>
           <ul className="space-y-0.5 text-sm">
             {withLessons.map((p) => (
@@ -817,6 +831,15 @@ export function BookViewer({ initial }: { initial: Book }) {
             ))}
         </div>
       </div>
+      {saving > 0 && !busy && (
+        <div
+          role="status"
+          data-testid="saving-border"
+          className="fixed inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-canvas shadow-lift"
+        >
+          Saving…
+        </div>
+      )}
       {busy && (
         <div
           role="status"
