@@ -16,7 +16,8 @@ export default defineConfig({
     storageState: 'e2e/fixtures/signed-in.json',
   },
   webServer: {
-    command: 'VITE_FAKE_AUTH=1 VITE_BILLING_ENABLED=1 npm run build && npx vite preview --port 4173 --strictPort',
+    command:
+      'VITE_FAKE_AUTH=1 VITE_BILLING_ENABLED=1 npm run build && E2E=1 npx vite preview --port 4173 --strictPort',
     port: 4173,
     reuseExistingServer: !process.env.CI,
   },
