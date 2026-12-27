@@ -42,10 +42,10 @@ export function useLessonFinder(
   const done = useRef(new Set(lookedAt(book)))
   const texts = useRef(new Map<number, PageTextLayer>())
   const latest = useRef(onScan)
-  const pages = useRef(book.pages)
+  const current = useRef(book)
   useEffect(() => {
     latest.current = onScan
-    pages.current = book.pages
+    current.current = book
   })
   // Set again on every mount: React's StrictMode (in development) unmounts and mounts once
   // more, and a flag left true would stop the finder for good.
@@ -84,7 +84,7 @@ export function useLessonFinder(
           const layer = await textOf(page)
           const text = looksScanned(layer.runs) ? undefined : forDetection(layer.runs)
           const found = await detectRegions(await pageImage(pdfPage), text)
-          const scan = keepIds(pages.current[page], {
+          const scan = keepIds(current.current, page, {
             regions: found.regions,
             lead: found.lead,
             leadParts: found.leadParts ?? (found.lead ? [found.lead] : []),

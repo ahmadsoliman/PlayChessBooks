@@ -20,6 +20,7 @@ import {
   withRegion,
   withRegionOf,
   type Book,
+  type BookRegion,
   type PageScan,
 } from './books'
 
@@ -328,10 +329,62 @@ describe('a page looked at again', () => {
       at('r3', 0.55, 0.5),
       game('t2-701', [0.05, 0.701, 0.5, 0.9]),
     ])
-    expect(keepIds(old, now).regions.map((r) => r.id)).toEqual(['r2', 'r1', 'r3', 't1-700'])
-    expect(keepIds(undefined, now)).toBe(now)
+    const b = book({ 3: old })
+    expect(keepIds(b, 3, now).regions.map((r) => r.id)).toEqual(['r2', 'r1', 'r3', 't1-700'])
+    expect(keepIds(b, 4, now)).toBe(now)
     // One that was not there before never takes the id of one that is gone.
-    expect(keepIds(old, scan([at('r1', 0.55, 0.6)])).regions[0].id).toBe('r1b')
+    expect(keepIds(b, 3, scan([at('r1', 0.55, 0.6)])).regions[0].id).toBe('r1b')
+  })
+
+  describe('where the reader had removed a border', () => {
+    // Two exercises in the right column, whose borders ran over the whole page at first.
+    const wide = (id: string, y: number): FoundRegion => ({
+      ...diagram(id, [0.06, y, 0.98, y + 0.38]),
+      boardBox: [0.58, y, 0.94, y + 0.23],
+    })
+    const own = (id: string, y: number): FoundRegion => ({
+      ...wide(id, y),
+      boxes: [[0.53, y - 0.04, 0.98, y + 0.32]],
+    })
+    const right = scan([own('r1', 0.2), own('r2', 0.58)])
+    const looked = (over: Partial<Book>, old: PageScan, now = right) => {
+      const b = book({ 3: old }, over)
+      return ids({ ...b, pages: { 3: keepIds(b, 3, now) } }, 3)
+    }
+    const both = { edits: { 'p3-r1': null, 'p3-r2': null } }
+
+    it('shows the new one when the removed one had another shape', () => {
+      const old = scan([wide('r1', 0.2), wide('r2', 0.58)], { rules: 2 })
+      expect(looked(both, old)).toEqual(['p3-r1b', 'p3-r2b'])
+      expect(looked({ edits: { 'p3-r1': null } }, old)).toEqual(['p3-r1b', 'p3-r2'])
+    })
+
+    it('keeps it away when the new one is the same', () => {
+      const old = { ...right, rules: 2 }
+      expect(looked(both, old)).toEqual([])
+      expect(looked(both, { ...right, rules: RULES })).toEqual([])
+      expect(looked(both, { regions: right.regions, lead: null })).toEqual([])
+    })
+
+    it('shows it also when the page was looked at again before this was fixed', () => {
+      // Then the new border had the removed one's id, and its shape was gone.
+      const old = { ...right, rules: 3 }
+      expect(looked(both, old)).toEqual(['p3-r1b', 'p3-r2b'])
+      // Not where the reader has a border of their own instead.
+      const drawn: BookRegion = {
+        id: 'p2-d1',
+        page: 2,
+        parts: [
+          { page: 2, box: [0.1, 0.5, 0.9, 0.9] },
+          { page: 3, box: [0.5, 0.1, 1, 0.55] },
+        ],
+        boardBox: null,
+        kind: 'lesson',
+        score: 1,
+        origin: 'drawn',
+      }
+      expect(looked({ ...both, drawn: { 2: [drawn] } }, old)).toEqual(['p3-r2b'])
+    })
   })
 })
 

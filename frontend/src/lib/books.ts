@@ -20,8 +20,9 @@ export interface PageScan {
 }
 
 /** The rules for finding lessons: 2 also finds games by their title, 3 also sees the columns of
- * pages of exercises and of pages with titles across them. */
-export const RULES = 3
+ * pages of exercises and of pages with titles across them. 4 finds the same as 3, and shows a
+ * border again where the reader had removed a wrong one (keepIds). */
+export const RULES = 4
 
 /** Where the reader said a lesson starts: the top of its first line, in page fractions. */
 export interface LessonStart {
@@ -551,9 +552,17 @@ export async function createBook(open: OpenBook, size: number): Promise<Book> {
 
 const change = (id: string, fn: (b: Book) => void) => repo().changeBook(id, fn)
 
+const sameShape = (a: PageBox, b: PageBox) => a.every((side, i) => Math.abs(side - b[i]) < 0.05)
+
 /** A page's new scan, with the ids that its lessons had in the old one: the lessons made from
- * them and the borders the reader changed go by those. */
-export function keepIds(old: PageScan | undefined, scan: PageScan): PageScan {
+ * them and the borders the reader changed go by those. A border that the reader removed stays
+ * away, unless it has another shape now: what they removed was the wrong one. */
+export function keepIds(
+  book: Pick<Book, 'pages' | 'edits' | 'drawn'>,
+  page: number,
+  scan: PageScan,
+): PageScan {
+  const old = book.pages[page]
   if (!old?.regions.length) return scan
   const taken = new Set(old.regions.map((r) => r.id))
   const free = (id: string) => {
@@ -570,10 +579,20 @@ export function keepIds(old: PageScan | undefined, scan: PageScan): PageScan {
       !r.boardBox && !o.boardBox && Math.abs(a[1] - b[1]) < SAME_TOP && holds(b, a[0] + 0.02, b[1])
     )
   }
+  const replaced = (r: FoundRegion) =>
+    [...Object.values(book.edits), ...Object.values(book.drawn).flat()].some((own) =>
+      own?.parts.some((p) => p.page === page && inBox(r.boardBox ?? r.boxes[0], p.box)),
+    )
   const left = [...old.regions]
   const ids = scan.regions.map((r) => {
     const at = left.findIndex((o) => same(r, o))
-    return at < 0 ? null : left.splice(at, 1)[0].id
+    if (at < 0) return null
+    const [was] = left.splice(at, 1)
+    if (book.edits[`p${page}-${was.id}`] !== null) return was.id
+    // With rules 3 a removed border kept its id whatever its shape, so the old scan can't tell
+    // which one was removed. It stays away where the reader put a border of their own.
+    const meant = old.rules === 3 ? replaced(r) : sameShape(was.boxes[0], r.boxes[0])
+    return meant ? was.id : null
   })
   return { ...scan, regions: scan.regions.map((r, i) => ({ ...r, id: ids[i] ?? free(r.id) })) }
 }
