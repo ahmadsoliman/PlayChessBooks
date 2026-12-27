@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Famous games, corrected notes:** eight statements on the five game pages now match the board,
+  in the notes, the stories and the page descriptions: the Réti game ends with a bishop and a rook
+  and not two bishops, 11.Ba3 in the Evergreen Game doesn't stop Black from castling, and the
+  counts of developed pieces (Opera Game) and of material (Immortal Game) are right.
+
 - **Reload after a failed page load, on Safari too:** a script file that a newer release
   replaced comes back as the home page, which Safari reports as `'text/html' is not a valid
   JavaScript MIME type`; that message now reloads the page once like the others, instead of

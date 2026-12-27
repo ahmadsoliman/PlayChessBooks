@@ -51,7 +51,7 @@ export const GAMES: FamousGame[] = [
     notes: {
       6: 'The pin looks active, but Black will soon give up this bishop for the knight to hold on to a pawn.',
       9: 'White recaptures with the queen, which is now developed and eyes b7 and f7 at once.',
-      11: 'Another piece joins the game. Count the developed pieces: White has three, Black one.',
+      11: 'Another piece joins the game. Count the developed pieces: White has two, Black none.',
       13: 'A double attack on f7 and b7. Black has to block with the queen, which shuts in the f8 bishop.',
       17: 'Every White move so far has developed a piece or created a threat.',
       19: 'A piece for two pawns, to open lines against the king in the centre.',
@@ -78,13 +78,13 @@ export const GAMES: FamousGame[] = [
     story: [
       'Played in London in 1851, during a break in the first international chess tournament, this casual game became the symbol of the romantic era of chess: attack first, count material later.',
       'White plays the King’s Gambit, lets his king be chased to f1, and keeps bringing pieces towards the black king instead of answering threats. When Black finally grabs both white rooks, the remaining minor pieces are perfectly placed.',
-      'Modern engines find improvements for both sides. That doesn’t matter much: the final position, with Black a queen and two rooks ahead and mated, is worth seeing once on your own board.',
+      'Modern engines find improvements for both sides. That doesn’t matter much: the final position, with Black a queen, two rooks and a bishop ahead and mated, is worth seeing once on your own board.',
     ],
     moves:
       'e4 e5 f4 exf4 Bc4 Qh4+ Kf1 b5 Bxb5 Nf6 Nf3 Qh6 d3 Nh5 Nh4 Qg5 Nf5 c6 g4 Nf6 Rg1 cxb5 h4 Qg6 h5 Qg5 Qf3 Ng8 Bxf4 Qf6 Nc3 Bc5 Nd5 Qxb2 Bd6 Bxg1 e5 Qxa1+ Ke2 Na6 Nxg7+ Kd8 Qf6+ Nxf6 Be7#',
     notes: {
       3: 'The King’s Gambit: White offers a pawn to open the f-file and take the centre.',
-      6: 'An early queen check. White’s king has to move, but Black’s queen will be chased all game.',
+      6: 'An early queen check. White’s king moves and can no longer castle, but Black’s queen will be chased all game.',
       8: 'A counter-gambit, to pull the bishop away from c4 and f7.',
       21: 'White leaves the bishop on b5 to be taken and brings a rook towards the kingside instead.',
       33: 'The knight lands on d5, the centre of the attack.',
@@ -118,7 +118,7 @@ export const GAMES: FamousGame[] = [
     notes: {
       7: 'The Evans Gambit: a pawn for time to build the centre with c3 and d4.',
       13: 'White castles and keeps opening lines rather than winning the pawn back.',
-      21: 'The bishop on a3 stops the black king from castling short.',
+      21: 'The bishop on a3 lines up with the knight on e7, close to the black king.',
       33: 'A knight sacrifice that opens the g-file for Black but the e-file for White.',
       38: 'Black takes the f3 knight and threatens mate on g2. White has to be faster.',
       39: 'The combination begins: the rook clears the way on the e-file.',
@@ -139,9 +139,9 @@ export const GAMES: FamousGame[] = [
     result: '1-0',
     opening: 'caro-kann',
     summary:
-      'Eleven moves, a queen sacrifice and a mate with two bishops: a short lesson about early queen moves and the uncastled king.',
+      'Eleven moves, a queen sacrifice and a double check: a short lesson about early queen moves and the uncastled king.',
     story: [
-      'Two masters who would both become famous writers about chess, playing a quick game in Vienna in 1910. It lasts eleven moves.',
+      'Two masters who would both become famous writers about chess, playing a casual game for a small stake in Vienna in 1910. It lasts eleven moves.',
       'Black takes a pawn with the queen while White castles long and lines up a rook on the d-file. When the black king is left in the middle, a queen sacrifice and a double check finish the game at once.',
       'It is a good first game to play with Guess the move: the winning idea is short, sharp and easy to remember.',
     ],
@@ -151,7 +151,7 @@ export const GAMES: FamousGame[] = [
       2: 'The Caro-Kann: Black prepares ...d5 with the c-pawn, a solid choice.',
       12: 'The queen comes out early to win back the pawn with check.',
       15: 'White castles long. The rook on d1 now stands behind the queen on the d-file, facing the black king.',
-      16: 'Black takes the knight, expecting the queen to take back. The d-file is the problem.',
+      16: 'Black takes the knight. White can’t take back, because the black queen on e5 guards e4. The d-file is the problem.',
       17: 'A queen sacrifice to draw the king onto d8.',
       19: 'A double check from the bishop and the d1 rook: the king must move.',
       21: 'Checkmate with the bishop, guarded by the rook behind it.',
@@ -182,7 +182,7 @@ export const GAMES: FamousGame[] = [
       13: 'The knight takes over the e4 square that ...f5 was meant to control.',
       19: 'The queen joins the attack on h7, supported by the bishop on d3.',
       21: 'The queen sacrifice. Black must take, and the king walks out.',
-      23: 'A double check: the knight checks from f6 and uncovers the d3 bishop. The king has to step forward.',
+      23: 'A double check: the knight checks from f6 and uncovers the d3 bishop. The king steps forward, because 12...Kh8 13. Ng6 is mate.',
       27: 'Each check pushes the king one step further up the board.',
       33: 'The king has reached the far side of the board.',
       35: 'The white king steps aside and uncovers the a1 rook along the first rank: checkmate. Castling long would have mated too.',
