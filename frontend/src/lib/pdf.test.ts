@@ -68,4 +68,25 @@ describe('side marker', () => {
     expect(sideFromText(layer('Black', 0.2, 0.15), board)).toBeUndefined()
     expect(sideFromText(layer('B', 0.2, 0.15), null)).toBeUndefined()
   })
+
+  const under = (...lines: string[]): PageTextLayer => ({
+    width: 500,
+    height: 800,
+    runs: lines.map((text, i) => run(text, 0.35, 0.41 + 0.03 * i)),
+  })
+  const board: [number, number, number, number] = [0.3, 0.1, 0.7, 0.4]
+
+  it('is named at the end of the caption under the diagram', () => {
+    expect(sideFromText(under('a b c d e f g h', 'Diagram 9 · Black to move'), board)).toBe('b')
+    expect(sideFromText(under('After 12…b6, White', 'to move.', 'A quiet plan.'), board)).toBe('w')
+    expect(sideFromText(under('White to play and win'), board)).toBe('w')
+  })
+
+  it('is not taken from the text of the lesson', () => {
+    expect(sideFromText(under('It is hard for White to move the rook.'), board)).toBeUndefined()
+    expect(
+      sideFromText(under('One', 'Two', 'Three', 'Four', 'White to move'), board),
+    ).toBeUndefined()
+    expect(sideFromText(under('Diagram 9'), board)).toBeUndefined()
+  })
 })

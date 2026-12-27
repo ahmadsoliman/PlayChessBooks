@@ -35,6 +35,13 @@ def test_unclear_markers_are_left_to_the_text_reader() -> None:
     assert read_marker_glyph(_crop("White to move", size=16)) is None
 
 
+def test_the_numbers_beside_the_ranks_are_no_marker() -> None:
+    """An "8" has two holes, like a B: every such diagram used to be Black's move."""
+    assert read_marker_glyph(_crop("8", "7", "6")) is None
+    assert read_marker_glyph(_crop("8", "7", "6", "5")) is None
+    assert read_marker_glyph(_crop("25c", "B")) == "b"
+
+
 def test_squares_beside_the_diagram() -> None:
     """Some books print a square: filled when Black is to move, an outline when White is."""
     board = (200, 20, 600, 420)

@@ -46,6 +46,7 @@ from app.pipeline.turn import check_turn, first_bold_move
 from app.providers.prompts import READ_MARKER
 from app.providers.text_readers import PAID_READERS, TextReader, read_page
 from app.styles import BookStyle
+from app.text.caption import take_caption
 from app.text.figurines import has_groups, resolve_icons, without_groups
 from app.text.normalized import NormalizedText, parse_markdown
 from app.text.parts import join_parts
@@ -283,12 +284,18 @@ async def analyze(
         progress("text")
         marker = None if layout is None or confirmed else await _read_marker(readers, layout, img)
 
+        caption_side: Side | None = None  # in words under the diagram: "Black to move"
+
         def fen_of(doc: NormalizedText) -> str:
             if confirmed:
+                if caption_side == confirmed.split()[1]:
+                    return confirmed  # the user and the book agree
                 turn = check_turn(confirmed, doc)
                 if turn.verdict == "switch" and turn.other_fen:
                     return turn.other_fen
                 return confirmed
+            if caption_side is not None:
+                return full_fen(placement, caption_side)
             first_move, first_san = first_bold_move(doc)
             side = style.side_to_move(placement, marker, first_move, first_san)
             return full_fen(placement, side)
@@ -339,9 +346,14 @@ async def analyze(
             try:
                 raw = await src.read(texts)
                 last_move = raw.last_move or last_move
-                doc = await asyncio.to_thread(settle, raw)
                 if raw.icon_markdown:
                     doc = await asyncio.to_thread(name_icons, raw.icon_markdown)
+                else:
+                    side, caption = take_caption(raw)
+                    caption_side = side or caption_side
+                    doc = await asyncio.to_thread(settle, raw)
+                    if caption:
+                        doc.paragraphs.insert(0, caption)
             except PipelineError as e:
                 # A reader that fails (down, timed out, out of credits) hands over to the next.
                 # No access (free lessons used), signed out or already read again: every
