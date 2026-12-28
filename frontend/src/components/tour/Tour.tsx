@@ -147,11 +147,11 @@ export function Tour({
       at={at}
       onGo={setAt}
       onStep={(step) => tell.current?.(step)}
+      onSeen={() => void markTourSeen(id, signedIn)}
       onEnd={() => {
         setAt(null)
         useTour.setState({ running: null })
         tell.current?.(null)
-        void markTourSeen(id, signedIn)
       }}
     />
   )
@@ -162,12 +162,16 @@ function TourCard({
   at,
   onGo,
   onStep,
+  onSeen,
   onEnd,
 }: {
   steps: TourStep[]
   at: number
   onGo: (at: number) => void
   onStep: (step: string) => void
+  /** The reader ended the tour: called once, at the press itself. */
+  onSeen: () => void
+  /** The card is gone from the screen. */
   onEnd: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -217,7 +221,18 @@ function TourCard({
     setPlace((old) => (old?.left === p.left && old.top === p.top ? old : p))
   }, [shot, at])
 
-  const close = () => dialog.current?.close()
+  // Remembered at the press: the browser tells a moment later that the dialog has closed, and a
+  // page that is reloaded or left in between would forget it.
+  const seen = useRef(false)
+  const remember = () => {
+    if (seen.current) return
+    seen.current = true
+    onSeen()
+  }
+  const close = () => {
+    remember()
+    dialog.current?.close()
+  }
   const go = (by: 1 | -1) => {
     const to = stepFrom(steps, at + by, by)
     if (to >= 0) onGo(to)
@@ -230,7 +245,11 @@ function TourCard({
       data-testid="tour"
       aria-label={TOUR_TEXT.name}
       aria-describedby="tour-step"
-      onClose={onEnd}
+      onCancel={remember}
+      onClose={() => {
+        remember()
+        onEnd()
+      }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent"
     >
       <svg aria-hidden="true" className="absolute inset-0 h-full w-full">
