@@ -75,6 +75,30 @@ describe('Tour', () => {
     expect(title()).toBe('Find the book’s next move')
   })
 
+  it('remembers at the press, before the browser says that the dialog has closed', async () => {
+    // As in a browser, which tells it later: a page reloaded right after Skip never hears it.
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false
+    }
+    for (const end of [
+      () => press('Skip'),
+      () => fireEvent(screen.getByTestId('tour'), new Event('cancel', { cancelable: true })), // Escape
+    ]) {
+      seen.tours.clear()
+      render(
+        <>
+          <Things names={['board', 'moves']} />
+          <Tour id="study" ready />
+        </>,
+      )
+      await wait(600)
+      expect(seen.tours.size).toBe(0)
+      end()
+      expect(seen.tours.has('study')).toBe(true)
+      cleanup()
+    }
+  })
+
   it('waits until the screen is ready and shows what the first step is about', async () => {
     const at = (ready: boolean, names: string[]) => (
       <>
