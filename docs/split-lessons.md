@@ -168,8 +168,10 @@ needs; 3 is the most visible feature but depends on 2.
 
 ## 5. Decisions (2026-12-13)
 
-1. A lesson may run over at most 3 pages and 6 parts (`MAX_PAGES`, `MAX_PARTS` in
-   [lib/books.ts](../frontend/src/lib/books.ts); `MAX_CONTINUATIONS` = 5 in the API).
+1. A lesson found by the app may run over at most 3 pages (`MAX_PAGES` in
+   [lib/books.ts](../frontend/src/lib/books.ts)). It may have 20 parts, also when the reader joins
+   borders or adds photos (`MAX_PARTS` in [lib/parts.ts](../frontend/src/lib/parts.ts);
+   `MAX_CONTINUATIONS` = 19 in the API). It was 6 until 2026-12-28.
 2. For an extra photo the app preselects the text at the top of it, and the user confirms
    or adjusts it.
 3. Saved lessons may keep the text read from the book, so a lesson can be continued later
@@ -195,7 +197,7 @@ pages against hand-checked answers; skips without the private fixtures).
 
 ## 7. Steps 2 and 3: parts read separately, more photos
 
-- **`POST /extract`** takes `continuations`: up to 5 more images holding text only.
+- **`POST /extract`** takes `continuations`: up to 19 more images holding text only.
   `analyze` reads the text part of the lesson image, then each continuation, one call per
   part (`ReaderSource`), and joins the readings with `join_parts`
   ([text/parts.py](../backend/app/text/parts.py)): a part break is a line break, a word
@@ -203,7 +205,10 @@ pages against hand-checked answers; skips without the private fixtures).
   sentence end followed by a heading or a bold main-line move (a new sentence alone often
   goes on the same paragraph, and a wrong break moves the author's text). The cross-check and the
   move-by-move merge then work on the joined text as before. Each part counts toward the
-  daily AI-reading cap.
+  daily AI-reading cap: a scanned lesson with 20 parts uses 20 of an account's 40 reads a day, and
+  more than a free account has in all (15). A PDF's own text costs none when it reads cleanly. A
+  paid reader reads the first part, then up to four at the same time (`at_once`), so that 20 parts
+  are read within `JOB_TIMEOUT_S`.
 - **PDF lessons** are cut out one image per part (`cropRegion` returns a list), each at up
   to 300 dpi, instead of one stacked image that shrank scanned text. The first image holds
   the diagram and goes to `/board`; the rest go as continuations.

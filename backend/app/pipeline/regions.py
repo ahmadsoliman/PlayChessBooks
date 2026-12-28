@@ -75,6 +75,8 @@ class LessonRegion:
     # their own regions. Those are part of the game, not lessons beside it.
     boards: list[Box] = field(default_factory=list)
     holds: list[str] = field(default_factory=list)
+    # A title over several columns. The boxes start under it, one for each column.
+    title: Box | None = None
 
 
 @dataclass
@@ -219,7 +221,12 @@ def find_columns(ink: NDArray[np.uint8], boards: list[BoardHit]) -> list[tuple[i
             cols.append([x0, x1])
     # One wide column, or a narrow one (White's moves) split off beside it: look closer.
     if cols and max(b - a for a, b in cols) > 0.6 * (cols[-1][1] - cols[0][0]):
-        gutter = _crossed_gutter(filled, cols[0][0], cols[-1][1])
+        gutter = _crossed_gutter(filled, cols[0][0], cols[-1][1]) or _crossed_gutter(
+            _without_centred(filled, cols[0][0], cols[-1][1], boards),
+            cols[0][0],
+            cols[-1][1],
+            text=0.25,
+        )
         if gutter:
             cols = [[cols[0][0], gutter[0]], [gutter[1], cols[-1][1]]]
     return [(c[0], c[1]) for c in cols]
@@ -240,10 +247,31 @@ def _drop_rules(ink: NDArray[np.uint8], columns: list[tuple[int, int]]) -> None:
             ink[:, a:b][thin[labels]] = 0
 
 
-def _crossed_gutter(ink: NDArray[np.uint8], x0: int, x1: int) -> tuple[int, int] | None:
+def _without_centred(
+    ink: NDArray[np.uint8], x0: int, x1: int, boards: list[BoardHit]
+) -> NDArray[np.uint8]:
+    """The page without its centred lines. A game's title can take four lines or more over both
+    columns ("Game 12", the players, the place, the opening), which is too much for a gutter that
+    only a few lines may cross. Lines of text in columns reach the page's sides."""
+    out = ink.copy()
+    rows = ink[:, x0:x1].any(axis=1)
+    for y0, y1 in _runs(rows):
+        if any(b.box[1] < y1 and y0 < b.box[3] for b in boards):
+            continue
+        xs = np.flatnonzero(ink[y0:y1, x0:x1].any(axis=0))
+        lm, rm = xs[0] / (x1 - x0), 1 - (xs[-1] + 1) / (x1 - x0)
+        if min(lm, rm) > 0.08 and abs(lm - rm) < 0.06:
+            out[y0:y1] = 0
+    return out
+
+
+def _crossed_gutter(
+    ink: NDArray[np.uint8], x0: int, x1: int, text: float = 0.35
+) -> tuple[int, int] | None:
     """The gutter of a two-column page that looks like one column because titles and rules stand
     across it: a strip near the middle that is blank beside nearly every line of text. Letters
-    run through any such strip of a real one-column page."""
+    run through any such strip of a real one-column page. `text`: the least text on both sides
+    of it, as a share of the page's height."""
     h, w = ink.shape
     if x1 - x0 < 0.5 * w:
         return None
@@ -257,7 +285,7 @@ def _crossed_gutter(ink: NDArray[np.uint8], x0: int, x1: int) -> tuple[int, int]
         np.count_nonzero(ink[:, middle + strip : x1].any(axis=1)),
     )
     # A page with little text says too little: a few lines can leave a blank strip by chance.
-    if beside < 0.35 * h or best > 0.045 * beside:
+    if beside < text * h or best > 0.045 * beside:
         return None
     clear = crossed <= 0.045 * beside
     a = b = middle - lo
@@ -540,6 +568,9 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
     starts = game_starts(words, [(c.x0, c.x1) for c in columns])
     _settle_headings(columns, words, boards)
     spans = {id(s): _span(s, columns, body_h) for s in starts}
+    for s in starts:
+        if len(spans[id(s)]) > 1:
+            s.under = _title_end(s, columns[spans[id(s)][0]], columns[spans[id(s)][1]], ink)
     # Text that reaches this far down fills its column, so the lesson may go on elsewhere.
     # Pages have about the same margin at the top and the bottom.
     top_margin = min(
@@ -566,33 +597,44 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
         stops += [s.y0 for s in starts if ci in spans[id(s)] and s.y0 > y]
         return min(stops, default=h)
 
-    def head_of(ci: int) -> tuple[Box, bool] | None:
-        """The text at the top of column `ci`, before its first diagram or heading, and
-        whether it runs to the end of the column."""
+    pad = max(2, int(0.004 * h))
+    across = [s.y0 for s in starts if len(spans[id(s)]) > 1]
+
+    def fills(stop: int, bottom: int) -> bool:
+        """Whether text that ends at `bottom`, before a stop, goes on in the next column: it
+        reaches the foot of the page, or a title that stands over several columns."""
+        if stop == h:
+            return bool(bottom >= content_end)
+        return any(abs(stop - y) < 2 * pad for y in across) and bool(stop - bottom <= 6 * body_h)
+
+    def head_of(ci: int) -> tuple[Box, bool, bool] | None:
+        """The text at the top of column `ci`, before its first diagram or heading, whether it
+        fills the column, and whether that is down to the foot of the page."""
         col = columns[ci]
         end = stop_after(ci, -1)
         lines = [ln for ln in col.lines if ln.y1 <= end]
         if len(lines) < MIN_HEAD_LINES:
             return None
         box = (col.x0, lines[0].y0, col.x1, lines[-1].y1)
-        return box, end == h and lines[-1].y1 >= content_end
+        return box, fills(end, lines[-1].y1), end == h
 
-    def run_on(ci: int) -> tuple[list[Box], bool]:
+    def run_on(ci: int, foot: bool) -> tuple[list[Box], bool]:
         """Text that goes on after column `ci` is full: the heads of the next columns, as
-        long as each fills its column, and whether it then goes on to the next page."""
+        long as each fills its column, and whether it then goes on to the next page. `foot`:
+        column `ci` is full down to the foot of the page, not to a title over the columns."""
         boxes: list[Box] = []
         for nxt in range(ci + 1, len(columns)):
             head = head_of(nxt)
             if head is None:
                 return boxes, False
-            box, full = head
+            box, full, to_foot = head
             boxes.append(grow(box))
+            foot = foot and to_foot
             if not full:
                 return boxes, False
-        return boxes, True
+        return boxes, foot
 
     regions: list[LessonRegion] = []
-    pad = max(2, int(0.004 * h))
     xpad = max(2, int(0.008 * w))
 
     def grow(b: Box) -> Box:
@@ -629,12 +671,12 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
             boxes: list[Box] = [grow((x0, top, x1, bottom))]
             # A diagram at the foot of a column (with or without text under it) goes on in
             # the next column, or on the next page after the last one.
-            reaches_end = stop == h and len(row) == 1 and bottom >= content_end
+            reaches_end = len(row) == 1 and fills(stop, bottom)
             continues = False
             # (A diagram alone, as in a photo of just the board, goes on nowhere.)
             text_elsewhere = any(ln.y1 <= by0 or ln.y0 >= by1 for c in columns for ln in c.lines)
             if reaches_end and text_elsewhere:
-                more, continues = run_on(ci)
+                more, continues = run_on(ci, stop == h)
                 boxes += more
 
             text = " ".join(_text_in(items, box) for box in boxes)
@@ -670,6 +712,7 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
                 continues=walked.continues,
                 boards=[b.box for b in walked.boards],
                 holds=[ids[id(b)] for b in walked.boards],
+                title=grow((s.x0, s.y0, s.x1, s.under)) if len(spans[id(s)]) > 1 else None,
             )
         )
     game_lead = None
@@ -688,10 +731,10 @@ def detect_regions(img: Image.Image, items: list[TextItem] | None = None) -> Pag
     lead_continues = False
     head = head_of(0) if columns else None
     if head:
-        box, full = head
+        box, full, to_foot = head
         lead_parts.append(grow(box))
         if full:
-            more, lead_continues = run_on(0)
+            more, lead_continues = run_on(0, to_foot)
             lead_parts += more
     # Borders grown around text in neighbouring columns can run into each other in a narrow
     # gutter: pull them apart so no border overlaps another (and no crop takes in the
@@ -749,6 +792,17 @@ def _span(start: Start, columns: list[Column], body_h: float) -> list[int]:
         return list(range(over[0], over[-1] + 1))
     cx = (start.x0 + start.x1) / 2
     return [min(range(len(columns)), key=lambda i: abs((columns[i].x0 + columns[i].x1) / 2 - cx))]
+
+
+def _title_end(s: Start, left: Column, right: Column, ink: NDArray[np.uint8]) -> int:
+    """Where a title over two columns ends, with the lines right under it that also run over the
+    gutter (the place and the date can be a line as wide as the page)."""
+    end = s.under or s.y1
+    for ln in [ln for ln in left.lines if ln.y0 >= end - 2][:3]:
+        if not ink[ln.y0 : ln.y1, left.x1 : max(right.x0, left.x1 + 1)].any():
+            break
+        end = ln.y1
+    return end
 
 
 def _in_columns(by_col: dict[int, list[BoardHit]]) -> list[BoardHit]:
@@ -846,26 +900,37 @@ class _Flow:
         ended = any(is_result(t) for t in before)
         return not ended and (last is None or after > last)
 
-    def walk(self, k: int, y: int, *, title_end: int | None = None, join: bool = True) -> _Walked:
+    def walk(
+        self,
+        k: int,
+        y: int,
+        *,
+        title_end: int | None = None,
+        under: int | None = None,
+        join: bool = True,
+    ) -> _Walked:
         """Follow the text from height `y` in stretch `k` until something else starts.
-        `title_end`: the text starts with a title that ends there, whose own lines are no stop."""
+        `title_end`: the text starts with a title that ends there, whose own lines are no stop.
+        `under`: that title stands over several columns, which all start at this height."""
         out = _Walked([], [], False)
         before: list[str] = []
         quiet = y if title_end is None else title_end + 8 * self.body_h
         for j in range(k, len(self.stretches)):
             ci, top, bottom = self.stretches[j]
-            top = max(top, y) if j == k else top
+            first = j == k or (under is not None and top == self.stretches[k][1])
+            if first:  # right under the title
+                top = max(top, y if under is None else under)
             col = self.columns[ci]
             stops = [bottom]
             stops += [
                 s.y0
                 for s in self.starts
-                if ci in self.spans[id(s)] and top < s.y0 < bottom and not (j == k and s.y0 <= y)
+                if ci in self.spans[id(s)] and top <= s.y0 < bottom and not (j == k and s.y0 <= y)
             ]
             stops += [
                 ln.y0
                 for ln in col.lines
-                if ln.heading and top <= ln.y0 < bottom and not (j == k and ln.y0 <= quiet)
+                if ln.heading and top <= ln.y0 < bottom and not (first and ln.y0 <= quiet)
             ]
             end = min(stops)
             boards = [b for b in self.by_col.get(ci, []) if top <= b.box[1] < end]
@@ -884,7 +949,7 @@ class _Flow:
             out.moves = out.moves or any(shows_moves(t) for t in before)
             held = [ln for ln in col.lines if ln.y0 >= top - 1 and ln.y1 <= end + 1]
             tops = [ln.y0 for ln in held] + [b.box[1] for b in inside]
-            if j == k and title_end is not None:
+            if j == k and title_end is not None and under is None:
                 tops.append(top)
             if tops:
                 foot = max([ln.y1 for ln in held] + [b.box[3] for b in inside], default=top + 1)
@@ -894,8 +959,11 @@ class _Flow:
                 out.boards += inside
             if end < bottom:
                 return out
+            # Every column under a title over them all is that game's, also when they are short.
+            following = self.stretches[j + 1][1] if j + 1 < len(self.stretches) else None
+            goes_on = under is not None and following == self.stretches[k][1]
             last_band = bottom == self.stretches[-1][2]
-            if last_band and (not tops or out.parts[-1][3] < self.content_end):
+            if last_band and not goes_on and (not tops or out.parts[-1][3] < self.content_end):
                 return out
         out.continues = bool(out.parts)
         return out
@@ -909,7 +977,8 @@ class _Flow:
             for k, (ci, top, bottom) in enumerate(self.stretches)
             if ci == span[0] and top <= s.y0 < bottom
         )
-        walked = self.walk(k, s.y0, title_end=s.y1)
+        under = s.under if len(span) > 1 else None
+        walked = self.walk(k, s.y0, title_end=s.y1, under=under)
         return walked if walked.parts and (walked.moves or walked.continues) else None
 
     def lead(self) -> _Walked:

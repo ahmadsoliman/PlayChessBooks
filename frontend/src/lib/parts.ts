@@ -3,8 +3,9 @@
 // first, then where its text goes on. The import page and the review page both let the
 // reader add, remove and reorder them.
 
-/** A lesson and up to 5 more parts (backend MAX_CONTINUATIONS). */
-export const MAX_PARTS = 6
+/** The most parts of a lesson: a border's boxes in a PDF, or photos. The server takes the first
+ * and up to 19 more (backend MAX_CONTINUATIONS). */
+export const MAX_PARTS = 20
 
 /** `list` with the item at `i` moved by `delta` places (kept inside the list). */
 export function moveItem<T>(list: readonly T[], i: number, delta: number): T[] {

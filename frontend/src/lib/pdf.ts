@@ -138,9 +138,12 @@ export async function cropRegion(
   maxSide = 2500,
 ): Promise<Blob[]> {
   const out: Blob[] = []
+  // A long lesson's parts are packed a little tighter: they are sent together, and the server
+  // takes 32 MB at most.
+  const quality = parts.length > 6 ? 0.85 : 0.92
   for (const part of parts) {
     const white = blank.filter((b) => b.page === part.page).map((b) => b.box)
-    out.push(await cropPart(doc, part, white, maxSide))
+    out.push(await cropPart(doc, part, white, maxSide, quality))
   }
   return out
 }
@@ -151,6 +154,7 @@ async function cropPart(
   part: RegionPart,
   white: PageBox[],
   maxSide: number,
+  quality: number,
 ) {
   const page = await doc.getPage(part.page)
   const base = page.getViewport({ scale: 1 })
@@ -184,7 +188,7 @@ async function cropPart(
   ctx.fillRect(0, 0, crop.width, crop.height)
   ctx.drawImage(full, sx, sy, w, h, 0, 0, crop.width, crop.height)
   full.width = full.height = 0
-  const blob = await toJpeg(crop, 0.92)
+  const blob = await toJpeg(crop, quality)
   crop.width = crop.height = 0
   return blob
 }

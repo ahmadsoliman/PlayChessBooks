@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { PageBox } from '../../lib/api'
-import { LOW_SCORE, type BookRegion } from '../../lib/books'
+import { LOW_SCORE, MAX_PARTS, type BookRegion } from '../../lib/books'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import { openingPoint, type Area } from '../../lib/placeMenu'
 import type { ProgressMap } from '../../lib/progress'
@@ -20,6 +20,21 @@ import { LessonCostMark } from '../billing/LessonCost'
 
 export const MENU_BUTTON =
   'w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-hover focus-visible:outline-2 focus-visible:outline-ink'
+
+/** A menu button that can't be used now, greyed out, with the reason under it. It can still be
+ * reached with the keyboard, so that a screen reader says why. */
+function Unavailable({ label, why }: { label: string; why: string }) {
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      className="w-full cursor-not-allowed rounded-lg px-3 py-2 text-left text-sm font-medium text-ink-faint focus-visible:outline-2 focus-visible:outline-ink"
+    >
+      {label}
+      <span className="mt-0.5 block text-xs font-normal">{why}</span>
+    </button>
+  )
+}
 
 export type RegionAction =
   | 'lesson'
@@ -59,8 +74,8 @@ interface Props {
   onDraw: (page: number, box: PageBox, end: { x: number; y: number }) => void
   onAdjust: (region: BookRegion, part: number, box: PageBox) => void
   onRetry: (page: number) => void
-  /** Whether "Join with the lesson above" can do something for this border. */
-  canJoin: (region: BookRegion) => boolean
+  /** Why "Join with the lesson above" can do nothing for this border; null when it can. */
+  whyNoJoin: (region: BookRegion) => string | null
   /** A border starts at this point of the page (its picture is in `canvas`). */
   onStart: (at: { x: number; y: number }, canvas: HTMLCanvasElement) => void
   /** A click on the page outside every border, with no menu open. */
@@ -88,6 +103,16 @@ export function PageView(p: Props) {
   // Without the plan: the free lessons left on the buttons that make one, or a lock.
   const cost = useLessonCost()
   const { page, onVisible } = p
+  const joinButton = (r: BookRegion) => {
+    const why = p.whyNoJoin(r)
+    const label = 'Join with the lesson above'
+    if (why) return <Unavailable label={label} why={why} />
+    return (
+      <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'join')}>
+        {label}
+      </button>
+    )
+  }
 
   // Draw the page only while it is near the screen; far pages give their memory back.
   useEffect(() => {
@@ -363,22 +388,24 @@ export function PageView(p: Props) {
                           </button>
                         )}
                         {!p.selected.byKey && startHere('Split here')}
-                        {p.canJoin(r) && (
-                          <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'join')}>
-                            Join with the lesson above
-                          </button>
-                        )}
+                        {joinButton(r)}
                         <button
                           className={MENU_BUTTON}
                           onClick={() => setEditing({ spot: p.selected!, box: part.box })}
                         >
                           Adjust the border
                         </button>
-                        {r.kind === 'lesson' && (
-                          <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'extend')}>
-                            Add where it goes on
-                          </button>
-                        )}
+                        {r.kind === 'lesson' &&
+                          (r.parts.length < MAX_PARTS ? (
+                            <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'extend')}>
+                              Add where it goes on
+                            </button>
+                          ) : (
+                            <Unavailable
+                              label="Add where it goes on"
+                              why={`This lesson has ${MAX_PARTS} parts, the most it can have.`}
+                            />
+                          ))}
                         {r.parts.length > 1 && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'shorten')}>
                             Remove its last part

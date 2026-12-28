@@ -9,6 +9,7 @@ import {
   hasOldScans,
   isStale,
   joinAbove,
+  joinWithAbove,
   keepIds,
   lessonsInReadingOrder,
   regionsOnPage,
@@ -245,10 +246,95 @@ describe('Join with the lesson above', () => {
     expect(regionsOnPage(withBorders(b, joinAbove(b, s)!), 3)).toEqual(regionsOnPage(b0, 3))
   })
 
-  it('is not offered with nothing above, or once a lesson was made from the border', () => {
-    const [r1, r2] = regionsOnPage(book(pages), 3)
-    expect(joinAbove(book(pages), r1)).toBeNull()
-    expect(joinAbove(book(pages, { lessons: { 'p3-r2': 'l' } }), r2)).toBeNull()
+  it('says why it can’t with nothing above, or once a lesson was made from the border', () => {
+    const why = (b: Book, n: number) =>
+      (joinWithAbove(b, regionsOnPage(b, 3)[n]) as { why: string }).why
+    expect(why(book(pages), 0)).toMatch(/^Page 2 is above it/) // not looked at yet
+    expect(why(book({ ...pages, 2: scan([]) }), 0)).toMatch(/^There is no lesson above it/)
+    expect(why(book(pages, { lessons: { 'p3-r2': 'l' } }), 1)).toMatch(/^You already made a lesson/)
+    expect(joinAbove(book(pages), regionsOnPage(book(pages), 3)[0])).toBeNull()
+  })
+
+  describe('with borders the reader drew', () => {
+    const drew = (id: string, page: number, box: PageBox): BookRegion => ({
+      id: `p${page}-${id}`,
+      page,
+      parts: [{ page, box }],
+      boardBox: null,
+      kind: 'lesson',
+      score: 1,
+      origin: 'drawn',
+    })
+    const shown = (b: Book, page: number) =>
+      regionsOnPage(b, page).map((r) => [r.id, r.origin, r.parts.map((q) => [q.page, q.box[1]])])
+    /** Joins the border and checks that Undo brings everything back. */
+    const join = (b: Book, id: string, page: number) => {
+      const c = joinAbove(
+        b,
+        regionsOnPage(b, page).find((r) => r.id === id)!,
+      )!
+      const after = withBorders(b, c)
+      const back = withBorders(after, undoOf(b, c))
+      for (const p of [3, 4]) expect(regionsOnPage(back, p)).toEqual(regionsOnPage(b, p))
+      return after
+    }
+    const found = { 3: scan([diagram('r1', [0.1, 0.1, 0.9, 0.4])]), 4: scan([]) }
+
+    it('joins one to a border that was found, and the other way round', () => {
+      const under = book(found, { drawn: { 3: [drew('d1', 3, [0.1, 0.6, 0.9, 0.9])] } })
+      const one = join(under, 'p3-d1', 3)
+      expect(shown(one, 3)).toEqual([['p3-r1', 'adjusted', [[3, 0.1], [3, 0.6]]]]) // prettier-ignore
+      expect(one.drawn[3]).toEqual([])
+
+      const over = book({ 3: scan([diagram('r1', [0.1, 0.6, 0.9, 0.9])]), 4: scan([]) }, {
+        drawn: { 3: [drew('d1', 3, [0.1, 0.1, 0.9, 0.4])] },
+      }) // prettier-ignore
+      expect(shown(join(over, 'p3-r1', 3), 3)).toEqual([
+        ['p3-d1', 'drawn', [[3, 0.1], [3, 0.6]]], // prettier-ignore
+      ])
+    })
+
+    it('joins two of them, on one page or over a page break', () => {
+      const [a, b] = [drew('d1', 3, [0.1, 0.1, 0.9, 0.3]), drew('d2', 3, [0.1, 0.5, 0.9, 0.8])]
+      const c = drew('d3', 4, [0.1, 0.1, 0.9, 0.3])
+      const all = book({ 3: scan([]), 4: scan([]) }, { drawn: { 3: [a, b], 4: [c] } })
+      const two = join(all, 'p3-d2', 3)
+      expect(shown(two, 3)).toEqual([['p3-d1', 'drawn', [[3, 0.1], [3, 0.5]]]]) // prettier-ignore
+      const three = join(two, 'p4-d3', 4)
+      expect(three.drawn[4]).toEqual([])
+      expect(shown(three, 3)[0][2]).toEqual([[3, 0.1], [3, 0.5], [4, 0.1]]) // prettier-ignore
+    })
+
+    it('makes one longer with a border started outside every other', () => {
+      const b = started(
+        book({ 3: scan([]) }, { drawn: { 3: [drew('d1', 3, [0.1, 0.1, 0.9, 0.3])] } }),
+        3,
+        0.5,
+      )
+      expect(ids(b, 3)).toEqual([S, 'p3-d1'])
+      expect(shown(join(b, S, 3), 3)).toEqual([
+        ['p3-d1', 'drawn', [[3, 0.1], [3, 0.5]]], // prettier-ignore
+      ])
+    })
+
+    it('stops at 20 parts', () => {
+      const long = (n: number) => ({
+        ...drew('d1', 3, [0.1, 0.1, 0.2, 0.2]),
+        parts: Array.from({ length: n }, (_, k) => ({
+          page: 3,
+          box: [0.1, 0.1 + 0.02 * (k % 2), 0.2, 0.2] as PageBox,
+        })),
+      })
+      const with20 = (n: number) =>
+        book({ 3: scan([]), 4: scan([]) }, {
+          drawn: { 3: [long(n)], 4: [drew('d2', 4, [0.1, 0.1, 0.9, 0.3])] },
+        }) // prettier-ignore
+      const d2 = (b: Book) => regionsOnPage(b, 4)[0]
+      expect(joinAbove(with20(19), d2(with20(19)))!.drawn![3][0].parts).toHaveLength(20)
+      expect(joinWithAbove(with20(20), d2(with20(20)))).toEqual({
+        why: 'Together they have 21 parts. A lesson can have 20 at most.',
+      })
+    })
   })
 })
 
@@ -309,6 +395,36 @@ describe('a border the reader changed', () => {
     expect(diagramTop(b0, 3, on)).toBe(0.1)
     expect(startLessons(b0, [{ page: 3, ...on, y: diagramTop(b0, 3, on)! }])).toBeNull()
     expect(diagramTop(b0, 3, { x: 0.5, y: 0.6 })).toBeNull()
+  })
+})
+
+describe('a game whose title stands over two columns', () => {
+  const two: FoundRegion = {
+    ...game('t1-114', [0.04, 0.22, 0.48, 0.94]),
+    boxes: [
+      [0.04, 0.22, 0.48, 0.94],
+      [0.51, 0.22, 0.95, 0.94],
+    ],
+    title: [0.25, 0.11, 0.75, 0.2],
+  }
+  const b = book({ 3: scan([two]) })
+
+  it('has one border for each column, and a start in its title says nothing new', () => {
+    expect(regionsOnPage(b, 3)[0].parts.map((p) => p.box)).toEqual(two.boxes)
+    expect(startLessons(b, [{ page: 3, x: 0.3, y: 0.11 }])).toBeNull()
+    expect(startLessons(b, [{ page: 3, x: 0.1, y: 0.225 }])).toBeNull()
+    // Also one the reader had shown before the title was found.
+    const before = started(book({ 3: scan([]) }), 3, 0.223)
+    expect(ids({ ...before, pages: b.pages }, 3)).toEqual(['p3-t1-114'])
+  })
+
+  it('takes the place of the wide border it had, also when that was removed', () => {
+    const wide = game('t1-114', [0.04, 0.11, 0.95, 0.94])
+    const old = { pages: { 3: scan([wide], { rules: 4 }) }, edits: {}, drawn: {} }
+    expect(keepIds(old, 3, scan([two])).regions[0].id).toBe('t1-114')
+    const gone = { ...old, edits: { 'p3-t1-114': null } }
+    const now = keepIds(gone, 3, scan([two]))
+    expect(ids(book({ 3: now }, { edits: gone.edits }), 3)).toEqual(['p3-t1-114b'])
   })
 })
 

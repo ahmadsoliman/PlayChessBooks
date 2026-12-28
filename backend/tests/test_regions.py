@@ -367,8 +367,53 @@ def test_a_title_across_two_columns_starts_a_game_in_both() -> None:
     (game,) = games(found)
     assert len(game.boxes) == 2 and not game.continues
     assert game.boxes[1][0] > 500 and game.boxes[1][1] > 500
+    # The title stands over the borders, not half in each.
+    assert game.title and 530 < game.title[1] < 540 + 24 < game.boxes[0][1]
     # The text above it, in both columns, is the end of the game before.
     assert len(found.lead_parts) == 1 or found.lead_parts[1][3] < 540
+
+
+FOUR_LINES = "Game 2\nSmithson - Longbottom-Jones\nSomewhere on Sea 1928\nGiuoco Piano"
+
+
+def test_a_title_of_four_lines_over_two_columns() -> None:
+    """Four lines over the gutter made the page look like one column, with one wide border."""
+    page, items, (board,) = book_page(
+        [[("to", "220"), ("text", "1 e4 e5"), ("lines", "52")],
+         [("to", "220"), ("lines", "18"), ("text", "4 c3"), ("board", F), ("text", "4 ... d6"),
+          ("lines", "18")]],
+        across=(100, FOUR_LINES),
+    )  # fmt: skip
+    for text in (items, None):  # with the page's own text, and from the picture alone
+        found = detect_regions(page, text)
+        assert len(found.columns) == 2
+        lesson = found.regions[0]
+        assert near(lesson.board_box or (0,) * 4, board)
+        assert lesson.boxes[0][0] > 540  # only in its own column
+    (game,) = games(detect_regions(page, items))
+    left, right = game.boxes
+    assert left[2] < right[0] and right[2] > 990  # down the left column, then the right
+    assert left[1] > 190 and right[1] > 190  # both start under the title
+    assert left[3] > 1450 and right[3] > board[3] + 100  # to the foot of both
+    assert game.holds == [lesson.id] and game.title
+
+
+def test_a_title_of_four_lines_in_the_middle_of_two_columns() -> None:
+    page, items, _ = book_page(
+        [[("lines", "18"), ("to", "720"), ("text", "1 d4 d5"), ("lines", "30")],
+         [("lines", "18"), ("to", "720"), ("lines", "31")]],
+        across=(600, FOUR_LINES),
+    )  # fmt: skip
+    found = detect_regions(page, items)
+    (game,) = games(found)
+    left, right = game.boxes
+    assert left[2] < right[0] and min(left[1], right[1]) > 690
+    # The right column used to end at the title's second line.
+    assert min(left[3], right[3]) > 1400
+    # The end of the game before it is above the title, in both columns, and stops there.
+    assert len(found.lead_parts) == 2 and not found.lead_continues
+    assert found.game_lead and len(found.game_lead.parts) == 2 and not found.game_lead.continues
+    assert all(b[3] < 600 for b in found.lead_parts + found.game_lead.parts)
 
 
 def test_a_game_goes_on_over_the_diagrams_of_the_next_page() -> None:
@@ -503,6 +548,29 @@ def test_a_table_of_moves_does_not_make_two_columns() -> None:
                 p.line(x, x + 200 + 20 * (k % 3), y)
             y += 32
         y = p.lines(75, 965, y, 3)
+    assert len(detect_regions(p.img).columns) == 1
+
+
+def test_both_columns_under_a_title_are_its_game_also_when_they_are_short() -> None:
+    page, items, _ = book_page(
+        [[("lines", "19"), ("to", "720"), ("text", "1 d4 d5"), ("lines", "15")],
+         [("lines", "19"), ("to", "720"), ("lines", "14")]],
+        across=(600, FOUR_LINES),
+    )  # fmt: skip
+    (game,) = games(detect_regions(page, items))
+    assert len(game.boxes) == 2 and not game.continues
+
+
+def test_centred_lines_do_not_make_two_columns() -> None:
+    """One column of text under a long title, and a page with nothing but centred lines."""
+    p = Page()
+    for y, half in ((90, 60), (122, 190), (154, 110), (186, 80)):
+        p.line(520 - half, 520 + half, y)
+    p.lines(75, 965, 250, 38)
+    assert len(detect_regions(p.img).columns) == 1
+    p = Page()
+    for k in range(40):
+        p.line(520 - 60 - 9 * (k % 7), 520 + 60 + 9 * (k % 7), 100 + 34 * k)
     assert len(detect_regions(p.img).columns) == 1
 
 

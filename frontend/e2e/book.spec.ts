@@ -1003,12 +1003,50 @@ test('what the reader sees about the borders is saved: a reload right after it c
     await clickPage(page, 3, 0.5, 0.5)
     await page
       .getByRole('dialog', { name: 'Lesson' })
-      .getByRole('button', { name: 'Join with the lesson above' })
+      .getByRole('button', { name: 'Remove this border' })
       .click()
     await expect(on3).toHaveCount(0)
     await page.reload()
     await expect(page.getByTestId('page-1').getByTestId('region')).toHaveCount(1)
   }
+})
+
+test('a border drawn by hand joins the lesson above; where that can’t be done, the menu says why', async ({
+  page,
+}) => {
+  await openGames(page)
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  const join = menu.getByRole('button', { name: 'Join with the lesson above' })
+
+  // The first lesson of the book: greyed out, with the reason in words. The keyboard reaches it.
+  await clickPage(page, 1, 0.5, 0.5)
+  await expect(join).toHaveAttribute('aria-disabled', 'true')
+  await expect(menu.getByText('There is no lesson above it')).toBeInViewport()
+  await join.focus()
+  await expect(join).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeVisible() // nothing happened
+  await page.keyboard.press('Escape')
+
+  // One drawn on page 3 joins the game that starts on page 1. Undo brings it back.
+  const on3 = page.getByTestId('page-3').getByTestId('region')
+  await page.getByRole('button', { name: 'Draw a border' }).click()
+  const p3 = page.getByTestId('page-3')
+  await p3.scrollIntoViewIfNeeded()
+  const box = (await p3.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.05)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.28, { steps: 5 })
+  await page.mouse.up()
+  await expect(on3).toHaveAttribute('aria-label', 'Lesson on page 3')
+  await expect(join).not.toHaveAttribute('aria-disabled')
+  await join.click()
+  await expect(on3).toHaveAttribute('aria-label', 'Lesson on page 1')
+  const notice = page.getByTestId('border-notice')
+  await expect(notice).toContainText('Joined with the lesson above.')
+  await notice.getByRole('button', { name: 'Undo' }).click()
+  await expect(on3).toHaveAttribute('aria-label', 'Lesson on page 3')
+  await expect(page.getByTestId('page-2').getByTestId('region')).toHaveCount(1)
 })
 
 test('the menus close on a click outside them, also outside the book', async ({ page }) => {

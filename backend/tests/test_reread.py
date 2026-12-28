@@ -69,7 +69,7 @@ def test_reread_cleans_typed_figurines_and_checks_its_input() -> None:
     assert moves(Lesson.model_validate(r.json()["lesson"]).root) == ["e4", "e5", "Nf3"]
     bad = client.post("/api/v1/reread", json={"startFen": "8/8/8/8 w - - 0 1", "paragraphs": []})
     assert bad.status_code == 400
-    long = [[{"text": "x" * 30_000, "bold": False}]]
+    long = [[{"text": "x" * 100_001, "bold": False}]]
     assert (
         client.post("/api/v1/reread", json={"startFen": START, "paragraphs": long}).status_code
         == 413

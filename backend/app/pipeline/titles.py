@@ -50,6 +50,9 @@ class Start:
     x0: int
     x1: int
     text: str
+    # Where the lines that stand over the whole page's text end. The players' names over the moves
+    # in one column can be a part of the title too, further down.
+    under: int = 0
 
 
 # A piece and where it goes, as books print it: "Nf3", "Kt—KB3", "P to Q 4", "♘f3", "Castles".
@@ -258,16 +261,27 @@ def game_starts(lines: list[TextLine], columns: list[tuple[int, int]]) -> list[S
                 _overlap(s, top) or centred_in(s, left, right) or centred_in(top, left, right)
             ):
                 s.y1 = max(s.y1, *(ln.y1 for ln in title))
+                over_page(s, title)
                 return
-        found.append(
-            Start(
-                top.y0,
-                max(ln.y1 for ln in title),
-                min(ln.x0 for ln in title),
-                max(ln.x1 for ln in title),
-                top.text,
-            )
+        s = Start(
+            top.y0,
+            max(ln.y1 for ln in title),
+            min(ln.x0 for ln in title),
+            max(ln.x1 for ln in title),
+            top.text,
         )
+        over_page(s, title)
+        found.append(s)
+
+    def over_page(s: Start, title: list[TextLine]) -> None:
+        """A title in the middle of the page is as wide as its longest line there: "Game 2" alone
+        can miss a column it stands over."""
+        if not centred_in(s, left, right):
+            return
+        for ln in title:
+            if centred_in(ln, left, right):
+                s.x0, s.x1 = min(s.x0, ln.x0), max(s.x1, ln.x1)
+                s.under = max(s.under, ln.y1)
 
     for i, ln in enumerate(lines):
         # "White" and "Black" over the moves say the same as a first move, which old scans often

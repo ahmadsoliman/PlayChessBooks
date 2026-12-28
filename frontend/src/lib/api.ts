@@ -95,6 +95,9 @@ export interface TextRun {
   part: number
 }
 
+const shortNumbers = (_key: string, value: unknown) =>
+  typeof value === 'number' ? Math.round(value * 100) / 100 : value
+
 export async function startExtract(
   image: Blob,
   style = 'figurine-wb',
@@ -110,7 +113,8 @@ export async function startExtract(
     image,
     style,
     startFen,
-    textLayer: textLayer?.length ? JSON.stringify(textLayer) : undefined,
+    // Shorter numbers: the server takes 1 MB of text, and a lesson can have 20 parts.
+    textLayer: textLayer?.length ? JSON.stringify(textLayer, shortNumbers) : undefined,
     continuations: continuations.length ? continuations : undefined,
     rereadOf,
   })
@@ -288,6 +292,8 @@ export interface FoundRegion {
   kind: 'lesson' | 'position'
   score: number
   continues: boolean
+  /** A title over several columns: the boxes start under it. */
+  title?: PageBox | null
 }
 
 export interface PageRegions {

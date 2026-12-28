@@ -190,6 +190,8 @@ class CappedReader:
     has already counted: it uses up the daily and app-wide limits, not the account's pages for
     the month."""
 
+    at_once = 4  # pages of one lesson that it may read at the same time (ReaderSource)
+
     def __init__(self, inner: TextReader, budget: PaidBudget, new_page: bool = True) -> None:
         self.inner = inner
         self.budget = budget
