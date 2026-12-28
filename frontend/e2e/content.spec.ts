@@ -29,6 +29,20 @@ test('a famous game plays without an account and ends with the free-account offe
   await expect(page).toHaveURL(/\/signup\?next=%2Flibrary/)
 })
 
+test('a game that does not exist says so and leads to the famous games', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  for (const slug of ['undefined', 'no-such-game']) {
+    await page.goto(`/games/${slug}/play?mode=study`)
+    await expect(page.getByText('We couldn’t find that game.')).toBeVisible()
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+  }
+  await page.getByRole('link', { name: 'See them all' }).click()
+  await expect(page).toHaveURL(/\/games$/)
+  await expect(page.getByRole('link', { name: /Opera Game/ }).first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('the quiz ends on a result page that can be shared', async ({ page }) => {
   await page.goto('/quiz')
   // The quiz buttons only work once the app has replaced the prerendered copy.

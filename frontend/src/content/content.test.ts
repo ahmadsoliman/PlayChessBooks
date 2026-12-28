@@ -101,6 +101,13 @@ describe('content routes', () => {
   })
 })
 
+describe('links to games', () => {
+  it('book and opening pages, and quiz results, link to games that exist', () => {
+    for (const { slug, game } of [...BOOKS, ...OPENINGS])
+      expect(gameBySlug(game), slug).not.toBeNull()
+  })
+})
+
 describe('landing page links', () => {
   it('name games and lists that exist', () => {
     for (const [slug, name, year] of LANDING_GAMES)
