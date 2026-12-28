@@ -26,6 +26,8 @@
   Paddle would charge for it and cancels it with one press. New prices in `deploy/paddle`
   (`VITE_PADDLE_PRICE_MONTH_NO_TRIAL`, `VITE_PADDLE_PRICE_YEAR_NO_TRIAL`) and a migration; the
   order to go live is in docs/billing.md.
+- **The quiz lists the books it can suggest,** each with a link to its result page. Search engines
+  could find those six pages only through the sitemap.
 - **Keep my plan:** a cancelled plan can be kept on the account page for as long as it still runs.
   The free week goes on as it was, and the page says what is charged and when before it does.
 
