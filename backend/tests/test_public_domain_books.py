@@ -57,11 +57,8 @@ MISREAD = {
 }
 # These books print their moves in a notation the parser doesn't know yet: German, Italian,
 # Spanish and French. English descriptive notation ("P-K4") is read (notation/descriptive.py).
-MOVES_NOT_READ = {p.stem for p in LESSONS} - {
-    "capablanca-1921-p75",
-    "lasker-1910-p45",
-    "staunton-1848-p453",
-}
+ENGLISH = ("capablanca-1921", "lasker-1910", "staunton-1848")
+MOVES_NOT_READ = {p.stem for p in LESSONS if not p.stem.startswith(ENGLISH)}
 
 
 def known_gaps(names: list[str], gaps: set[str], reason: str) -> list[object]:

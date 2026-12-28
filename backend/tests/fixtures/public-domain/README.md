@@ -22,7 +22,9 @@ every author had died by 1942 and every book was printed by 1921. They show how 
   reader's accuracy. `salvioli-1885-pdf094-crop.jpg` is a lesson as the browser cuts it out.
 - `pages/`: five lessons with their diagram, the page's text copied by hand (`.md`), the moves it
   must give (`.pgn`) and the starting position (`answers.json`).
-- `games/`: three game scores without a diagram that belongs to them (`.md` and `.pgn`).
+- `games/`: game scores without a diagram that belongs to them (`.md` and `.pgn`). The two
+  `capablanca-1921-gameNN` files are games 1 and 11 of *Chess Fundamentals* as Project Gutenberg
+  prints them (eBook 33870), with its page numbers and picture marks taken out.
 
 Only add books that are free in all three places: 70 years after the death of the author, any
 translator and any editor. Other real book pages stay in `fixtures-private/`.

@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 from app.pipeline.image import to_gray
 from app.pipeline.layout import PAGE_MIN_AREA, find_board, find_boards
 from app.pipeline.regions import (
+    MOVE_NUMBER,
     Box,
     LessonRegion,
     PageRegions,
@@ -511,3 +512,17 @@ def test_dirt_over_the_running_head() -> None:
     p.line(400, 680, 64)
     p.lines(75, 965, 130, 40)
     assert detect_regions(p.img).lead_parts[0][1] > 110
+
+
+def test_move_numbers_of_old_books_count() -> None:
+    """A lesson in an old book: "1 P-K4" and "19. ...... QxKt" are move numbers too."""
+    for text in (
+        "1 Ne2",
+        "12.Kf3",
+        "1...Ke7",
+        "1. P—K 4",
+        "19. ...... Q×Kt",
+        "7. ........ Kt x Kt",
+    ):
+        assert MOVE_NUMBER.search(text), text
+    assert not MOVE_NUMBER.search("Example 49. The position")

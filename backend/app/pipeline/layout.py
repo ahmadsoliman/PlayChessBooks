@@ -2,6 +2,7 @@
 """Step 1: split a book page into the diagram, the side-to-move marker and the text (PRD §7.1)."""
 
 from dataclasses import dataclass
+from typing import Any
 
 import cv2
 import numpy as np
@@ -65,7 +66,8 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
     )
     extra = _hits_in(gray, local, min_area)
     for scale in SMALLER if min(h, w) >= LARGE_IMAGE else ():
-        small = cv2.resize(gray, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
+        size = (round(w * scale), round(h * scale))
+        small = cv2.resize(gray, size, interpolation=cv2.INTER_AREA).astype(np.uint8)
         small_blur = cv2.GaussianBlur(small, (5, 5), 0)
         _, small_binary = cv2.threshold(small_blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
         for b in _hits_in(small, small_binary, min_area):
@@ -94,14 +96,14 @@ LARGE_IMAGE = 600
 SMALLER = (2 / 3, 1 / 2)
 
 
-def _hits_in(gray: NDArray[np.uint8], binary: NDArray[np.uint8], min_area: float) -> list[BoardHit]:
+def _hits_in(gray: NDArray[np.uint8], binary: NDArray[Any], min_area: float) -> list[BoardHit]:
     """The boards whose outline is in `binary` (ink white), checked on `gray`."""
     h, w = gray.shape
     # Close small gaps in the frame so it forms one contour.
-    binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    closed = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     # Every contour, not just the outer ones: a screenshot's frame or a box drawn around the
     # diagram and its text encloses the board.
-    contours, _ = cv2.findContours(binary, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    contours, _ = cv2.findContours(closed, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     hits: list[BoardHit] = []
     for c in contours:
         area = cv2.contourArea(c)

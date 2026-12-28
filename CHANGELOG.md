@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Old English notation:** pages that print moves as `P-K4`, `Kt x B ch` or Staunton's
+  `R. to K. B's 6th (ch.)` become normal lessons, with the moves in today's notation. The app
+  tells from the page which notation it is in, so pages in today's notation read as before. A
+  move like `Kt-B3` or `PxP` is settled by the board and by the moves that follow it. Tried on the
+  14 games of Capablanca's *Chess Fundamentals* (1921): 13 are read to the last move, and one
+  stops at a misprint.
+- **Boards on old scans:** the board finder also looks with a threshold worked out for each part
+  of the page, and at a smaller copy of a large image, and only adds boards the first look missed.
+  3 of the 5 test diagrams it missed are found; nothing changes on the other test pages.
+- **Lessons in old books:** a move number before a pawn move (`1 P-K4`) or a row of dots
+  (`19. ...... QxKt`) now counts when the text layer tells a lesson from a bare position.
+
 - **A removed border comes back when it was wrong:** *Look for lessons again* kept a removed border
   away also when the new one has another shape, so a page whose wide borders were removed showed
   none of the right ones. It now stays away only when the new border is the same.

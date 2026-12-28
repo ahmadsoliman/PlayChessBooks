@@ -16,6 +16,7 @@ lesson's move tree is always in modern notation.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -191,12 +192,50 @@ def _wing_of(square: chess.Square) -> str:
     return "Q" if chess.square_file(square) < 4 else "K"
 
 
-def _fits(board: chess.Board, square: chess.Square, piece: _Piece, wing_strict: bool) -> bool:
+def _fits(board: chess.Board, square: chess.Square, piece: _Piece) -> bool:
     if board.piece_type_at(square) != piece.kind:
         return False
-    if piece.pawn_of is not None and chess.square_file(square) not in _files(piece.pawn_of):
-        return False
-    return not (wing_strict and piece.wing is not None and _wing_of(square) != piece.wing)
+    return piece.pawn_of is None or chess.square_file(square) in _files(piece.pawn_of)
+
+
+def origins(board: chess.Board) -> dict[chess.Square, chess.Square]:
+    """Where each piece on the board stood at the start (of the game, or of the position the
+    moves were played from): "QR" is the rook that started on the queen's side."""
+    start = board.root()
+    where = {sq: sq for sq in chess.SQUARES if start.piece_at(sq)}
+    for move in board.move_stack:
+        if start.is_castling(move):
+            kingside = start.is_kingside_castling(move)
+            rank = chess.square_rank(move.from_square)
+            rook_from = chess.square(7 if kingside else 0, rank)
+            king = where.pop(move.from_square, move.from_square)
+            rook = where.pop(rook_from, rook_from)
+            where[chess.square(6 if kingside else 2, rank)] = king
+            where[chess.square(5 if kingside else 3, rank)] = rook
+        else:
+            if start.is_en_passant(move):
+                where.pop(_taken(start, move), None)
+            where[move.to_square] = where.pop(move.from_square, move.from_square)
+        start.push(move)
+    return where
+
+
+def _on_wing(
+    found: list[chess.Move],
+    wing: str | None,
+    square_of: Callable[[chess.Move], chess.Square],
+    board: chess.Board,
+) -> list[chess.Move]:
+    """The moves of the piece on `wing` ("QR-Q1": the rook that started on the queen's side,
+    else the one standing there); all of them when that tells none apart."""
+    if wing is None or len(found) < 2:
+        return found
+    started = origins(board)
+    by_origin = [m for m in found if _wing_of(started.get(square_of(m), square_of(m))) == wing]
+    if by_origin:
+        return by_origin
+    standing = [m for m in found if _wing_of(square_of(m)) == wing]
+    return standing or found
 
 
 def moves(board: chess.Board, move: str) -> list[chess.Move]:
@@ -205,7 +244,7 @@ def moves(board: chess.Board, move: str) -> list[chess.Move]:
     bare = move.rstrip("+#")
     if bare.startswith(("O-O", "Castles")):
         sides = {"O-O-O": ["O-O-O"], "O-O": ["O-O"]}.get(bare, ["O-O", "O-O-O"])
-        return [m for san in sides if (m := _san(board, san)) is not None]
+        return [mv for san in sides if (mv := _san(board, san)) is not None]
     m = _FORM.fullmatch(bare)
     if m is None:
         return []
@@ -216,32 +255,26 @@ def moves(board: chess.Board, move: str) -> list[chess.Move]:
     frm = _squares(m["frm"], board.turn) if m["frm"] else None
     promo = {"Q": chess.QUEEN, **_TYPES}.get(m["promo"] or "")
 
-    def candidates(wing_strict: bool) -> list[chess.Move]:
-        out = []
-        for mv in board.legal_moves:
-            if not _fits(board, mv.from_square, mover, wing_strict):
-                continue
-            if frm is not None and mv.from_square not in frm:
-                continue
-            if mv.promotion and promo and mv.promotion != promo:
-                continue
-            if to_squares is not None:
-                if mv.to_square in to_squares:
-                    out.append(mv)
-                continue
-            assert target is not None
-            if not board.is_capture(mv):
-                continue
-            taken = mv.to_square
-            if board.is_en_passant(mv):
-                taken = chess.square(
-                    chess.square_file(mv.to_square), chess.square_rank(mv.from_square)
-                )
-            if _fits(board, taken, target, wing_strict) and (at is None or mv.to_square in at):
-                out.append(mv)
-        return out
-
-    found = candidates(True) or candidates(False)
+    found = []
+    for mv in board.legal_moves:
+        if not _fits(board, mv.from_square, mover):
+            continue
+        if frm is not None and mv.from_square not in frm:
+            continue
+        if mv.promotion and promo and mv.promotion != promo:
+            continue
+        if to_squares is not None:
+            if mv.to_square in to_squares:
+                found.append(mv)
+            continue
+        assert target is not None
+        if not board.is_capture(mv):
+            continue
+        if _fits(board, _taken(board, mv), target) and (at is None or mv.to_square in at):
+            found.append(mv)
+    found = _on_wing(found, mover.wing, lambda mv: mv.from_square, board)
+    if target is not None:
+        found = _on_wing(found, target.wing, lambda mv: _taken(board, mv), board)
     if check:
         checks = [mv for mv in found if board.gives_check(mv)]
         found = checks or found
@@ -265,6 +298,13 @@ def parse_move(board: chess.Board, move: str) -> chess.Move | None:
         found = moves(board, move)
         return found[0] if found else None
     return _san(board, move)
+
+
+def _taken(board: chess.Board, mv: chess.Move) -> chess.Square:
+    """The square of the piece a capture takes (not the one moved to, en passant)."""
+    if board.is_en_passant(mv):
+        return chess.square(chess.square_file(mv.to_square), chess.square_rank(mv.from_square))
+    return mv.to_square
 
 
 def _san(board: chess.Board, san: str) -> chess.Move | None:

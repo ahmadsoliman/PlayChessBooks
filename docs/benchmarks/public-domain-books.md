@@ -8,6 +8,22 @@ languages. None had been tested before. Three numbers sum it up:
   parser doesn't know. The same games in today's notation are read without a mistake.
 - **Whole lessons:** none is usable without setting up the board or typing the moves by hand.
 
+### Since then (2026-12-28)
+
+- **English descriptive notation is read** (fix 1, English part). The three English pages in the
+  test set (Capablanca, Emanuel Lasker, Staunton) give every main-line move: 25 of 25. So do 13
+  of the 14 games of *Chess Fundamentals* (Project Gutenberg's text); the fourteenth stops at a
+  misprint (`P K 4` with no dash). Edward Lasker's *Chess Strategy* and Znosko-Borovsky's *The
+  Middle Game* were not measured again. German, Italian, Spanish and French are still 0.
+- **Boards found:** the finder also looks with local thresholds and at two thirds and half the
+  size of a large image (fix 2, in part). 3 of the 5 missed test diagrams are found now
+  (`salvioli-1885-pdf094-crop.jpg` among them); `salvioli-1885-pdf101.jpg` and `-pdf165.jpg`
+  still aren't. The 396 pages were not measured again.
+- **Move numbers before a `P`** count when the text layer tells a lesson from a bare position (fix
+  3, in part). The app still trusts a scan's hidden text.
+
+The scorecard below is as measured on 2026-12-27.
+
 ## Scorecard
 
 36 evenly spaced pages per book, from the Internet Archive's PDFs, drawn at the sizes the browser
