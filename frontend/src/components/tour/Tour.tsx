@@ -15,8 +15,9 @@ export const TOUR_DIALOG = 'data-tour-dialog'
 /** Before the first card: the page draws first. */
 const SETTLE_MS = 400
 const LOOK_AGAIN_MS = 250
-/** Room between what is lit and the dimmed part. */
+/** Room between what is lit and the dimmed part, and between that and the window's edge. */
 const PAD = 5
+const EDGE = 2
 
 const look = (): Look => ({
   sees: (name) => findSeen(name) !== null,
@@ -29,7 +30,17 @@ const litBy = (step: TourStep): Area[] =>
     const seen = findSeen(name)
     if (!seen) return []
     const { left, top, right, bottom } = seen.area
-    return [{ left: left - PAD, top: top - PAD, right: right + PAD, bottom: bottom + PAD }]
+    return [
+      {
+        left: Math.max(EDGE, left - PAD),
+        top: Math.max(EDGE, top - PAD),
+        right: Math.min(
+          (document.documentElement.clientWidth || window.innerWidth) - EDGE,
+          right + PAD,
+        ),
+        bottom: Math.min(window.innerHeight - EDGE, bottom + PAD),
+      },
+    ]
   })
 
 const canShow = (step: TourStep) => !!step.missing || step.at.some((name) => findSeen(name))

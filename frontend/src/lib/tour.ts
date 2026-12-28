@@ -98,8 +98,8 @@ const GAP = 12
 
 const size = (a: Area) => Math.max(0, a.right - a.left) * Math.max(0, a.bottom - a.top)
 
-/** The card's top left corner: next to what is lit without covering it, or where it covers the
- * least of it; in the middle of the window when nothing is. */
+/** The card's top left corner: next to what is lit (the first thing, if it can) without covering
+ * it, or where it covers the least of it; in the middle of the window when nothing is. */
 export function placeCard(
   lit: Area[],
   card: Size,
@@ -132,7 +132,7 @@ export function placeCard(
       ...(rtl ? [left, right] : [right, left]),
     ]
   }
-  const places = [...around(all), ...lit.flatMap(around), at(middle.left, maxTop)]
+  const places = [...lit.flatMap(around), ...around(all), at(middle.left, maxTop)]
   const covered = ({ left, top }: { left: number; top: number }) => {
     const box = { left, top, right: left + card.width, bottom: top + card.height }
     // As shares: a corner of a whole page is a smaller loss than half a menu.

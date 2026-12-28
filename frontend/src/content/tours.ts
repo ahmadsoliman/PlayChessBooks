@@ -96,8 +96,8 @@ const STUDY: TourStep[] = [
     title: 'The text moves the board',
     text: (look) =>
       look.touch
-        ? 'Press any move in the text to see it on the board. An underlined move or square is only shown there; press the move again to play it.'
-        : 'Press any move in the text to see it on the board, or rest the mouse on it for a small board. An underlined move or square is only shown there; press the move again to play it.',
+        ? 'The text appears here as you go. Press a move in it to see it on the board. An underlined move or square is only shown there; press the move again to play it.'
+        : 'The text appears here as you go. Press a move in it to see it on the board, or rest the mouse on it for a small board. An underlined move or square is only shown there; press the move again to play it.',
   },
   {
     id: 'moves',
