@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A famous game that doesn't exist** (`/games/undefined/play`) now says so and links to the games
+  there are. Signed out, it stayed blank and was reported as an error: the app looked for the game
+  in the library, and nobody was signed in.
 - **A removed border comes back when it was wrong:** *Look for lessons again* kept a removed border
   away also when the new one has another shape, so a page whose wide borders were removed showed
   none of the right ones. It now stays away only when the new border is the same.

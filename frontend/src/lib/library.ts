@@ -24,7 +24,8 @@ export async function saveLesson(lesson: Lesson): Promise<Lesson> {
   return lesson
 }
 
-export const getLesson = (id: string) => repo().getLesson(id)
+/** Async, so that being signed out (repo() throws) is a rejection the caller's catch sees. */
+export const getLesson = async (id: string) => repo().getLesson(id)
 
 export const listLessons = () => repo().listLessons()
 
