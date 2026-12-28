@@ -249,9 +249,11 @@ describe('Join with the lesson above', () => {
   it('says why it can’t with nothing above, or once a lesson was made from the border', () => {
     const why = (b: Book, n: number) =>
       (joinWithAbove(b, regionsOnPage(b, 3)[n]) as { why: string }).why
-    expect(why(book(pages), 0)).toMatch(/^Page 2 is above it/) // not looked at yet
+    expect(why(book(pages), 0)).toMatch(/^Page 2 hasn’t been looked at yet/) // not looked at yet
     expect(why(book({ ...pages, 2: scan([]) }), 0)).toMatch(/^There is no lesson above it/)
-    expect(why(book(pages, { lessons: { 'p3-r2': 'l' } }), 1)).toMatch(/^You already made a lesson/)
+    expect(why(book(pages, { lessons: { 'p3-r2': 'l' } }), 1)).toMatch(
+      /^A lesson was made from it already/,
+    )
     expect(joinAbove(book(pages), regionsOnPage(book(pages), 3)[0])).toBeNull()
   })
 
@@ -332,7 +334,7 @@ describe('Join with the lesson above', () => {
       const d2 = (b: Book) => regionsOnPage(b, 4)[0]
       expect(joinAbove(with20(19), d2(with20(19)))!.drawn![3][0].parts).toHaveLength(20)
       expect(joinWithAbove(with20(20), d2(with20(20)))).toEqual({
-        why: 'Together they have 21 parts. A lesson can have 20 at most.',
+        why: 'That makes 21 parts. The most is 20.',
       })
     })
   })

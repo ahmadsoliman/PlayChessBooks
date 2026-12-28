@@ -403,7 +403,7 @@ export function PageView(p: Props) {
                           ) : (
                             <Unavailable
                               label="Add where it goes on"
-                              why={`This lesson has ${MAX_PARTS} parts, the most it can have.`}
+                              why={`It has ${MAX_PARTS} parts, the most it can.`}
                             />
                           ))}
                         {r.parts.length > 1 && (

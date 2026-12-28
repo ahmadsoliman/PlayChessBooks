@@ -446,11 +446,11 @@ export const undoOf = (book: Book, c: BorderChange): BorderChange => {
 }
 
 /** "Join with the lesson above": the change that makes `region` a part of the lesson before it,
- * or why that can't be done, in words for the reader. Borders the reader drew join like any
+ * or why that can't be done, in a few words for the reader (one line of the menu). Borders the reader drew join like any
  * other. A start the reader showed is taken away again. */
 export function joinWithAbove(book: Book, region: BookRegion): BorderChange | { why: string } {
   const { id, page } = region
-  if (book.lessons[id]) return { why: 'You already made a lesson from this border.' }
+  if (book.lessons[id]) return { why: 'A lesson was made from it already.' }
   const own = book.starts?.[page]?.find((s) => regionId(page, s) === id)
   const starts = own && {
     starts: { [page]: book.starts![page].filter((s) => s !== own) },
@@ -468,13 +468,13 @@ export function joinWithAbove(book: Book, region: BookRegion): BorderChange | { 
     return {
       why:
         page > 1 && !book.pages[page - 1]
-          ? `Page ${page - 1} is above it. Scroll there first, so its lessons are found.`
-          : 'There is no lesson above it, here or on the page before.',
+          ? `Page ${page - 1} hasn’t been looked at yet.`
+          : 'There is no lesson above it.',
     }
   const parts = joined(above.parts, region.parts)
   if (parts.length > MAX_PARTS)
     return {
-      why: `Together they have ${parts.length} parts. A lesson can have ${MAX_PARTS} at most.`,
+      why: `That makes ${parts.length} parts. The most is ${MAX_PARTS}.`,
     }
   const kind = above.kind === 'lesson' ? above.kind : region.kind
   const longer = asLeft(book, { ...above, parts, kind })
