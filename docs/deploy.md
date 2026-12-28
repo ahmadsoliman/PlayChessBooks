@@ -196,10 +196,11 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API_URL/api/v1/board"   # 401
 ## 6. Frontend on Cloudflare (Workers static assets)
 
 Cloudflare's Git integration now deploys new sites as a **Worker with static assets** (built
-with `npm run build`, deployed with `npx wrangler deploy`). There is no Worker code: the
-settings are in `frontend/wrangler.jsonc` (the `dist/` folder, and `index.html` for app routes
-like `/library`). The site's address is `https://playchessbooks.<your-subdomain>.workers.dev`;
-your subdomain is shown under **Workers & Pages** > **Account details** (right side).
+with `npm run build`, deployed with `npx wrangler deploy`). The settings are in
+`frontend/wrangler.jsonc` (the `dist/` folder, and `index.html` for app routes like `/library`).
+The Worker's only code, `frontend/src/worker/site.ts`, runs when an address has no file. The
+site's address is `https://playchessbooks.<your-subdomain>.workers.dev`; your subdomain is shown
+under **Workers & Pages** > **Account details** (right side).
 
 ### Option A: connected to GitHub (recommended: every push to `main` deploys)
 
@@ -258,6 +259,9 @@ cd ..
   permissions policies) and cache rules. Cloudflare applies it to the static assets.
 - `not_found_handling: "single-page-application"` in `wrangler.jsonc` makes routes like
   `/library` work on reload.
+- A missing script file (`/assets/...`, `/engine/...`, `/pdfjs/...`) is answered with 404 and
+  `no-store`, not with `index.html`: for some seconds during a release a browser can ask for a new
+  file that isn't there yet, and it would keep the wrong answer for a year.
 
 ### Classic Cloudflare Pages instead
 

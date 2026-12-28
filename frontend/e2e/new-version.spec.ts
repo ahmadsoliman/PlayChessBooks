@@ -24,15 +24,36 @@ const TYPES: Record<string, string> = {
 let release = 'one'
 /** Page requests get no answer, as on a connection that hangs. */
 let hang = false
+/** A script file of the lesson page isn't there yet: 'page' answers it with the home page to keep
+ * for a year, as Cloudflare did before src/worker/site.ts, and '404' as it does now. */
+let missing: 'page' | '404' | null = null
+let missed = 0
+const NOT_YET = /^\/assets\/MiniBoard-/
 let server: Server | undefined
 let site: string
 
 test.beforeEach(async () => {
   release = 'one'
   hang = false
+  missing = null
+  missed = 0
   const started = createServer((req, res) => {
     const path = normalize(new URL(req.url ?? '/', 'http://localhost').pathname)
     if (hang && req.headers['sec-fetch-mode'] === 'navigate') return
+    if (missing && NOT_YET.test(path)) {
+      missed++
+      if (missing === '404') {
+        res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
+        res.end('Not found')
+      } else {
+        res.writeHead(200, {
+          'Content-Type': 'text/html',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        })
+        res.end(readFileSync(join(DIST, 'index.html')))
+      }
+      return
+    }
     let file = join(DIST, path)
     // Unknown paths get index.html, as on Cloudflare (wrangler.jsonc).
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(DIST, 'index.html')
@@ -110,4 +131,39 @@ test('a connection that hangs gets the saved copy', async ({ page }) => {
   hang = true
   await page.goto(`${site}/about`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+})
+
+const failed = (page: Page) => page.getByRole('heading', { name: 'Something went wrong' })
+const board = (page: Page) => page.locator('cg-board').first()
+
+test('a page that failed during a release works once the release is out', async ({ page }) => {
+  missing = '404'
+  await page.goto(`${site}/sample`)
+  await expect(failed(page)).toBeVisible()
+  expect(missed).toBeGreaterThan(0)
+  missing = null
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await expect(board(page)).toBeVisible()
+})
+
+test('a browser that kept the home page as a script file replaces it', async ({
+  page,
+  context,
+}) => {
+  missing = 'page'
+  await page.goto(`${site}/sample`)
+  await expect(failed(page)).toBeVisible()
+  expect(missed).toBeGreaterThan(0)
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  // The release is out, and a plain reload still gets the wrong copy.
+  missing = null
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await expect(failed(page)).toBeVisible()
+
+  // The next visit (a new tab: this one has just reloaded itself).
+  const later = await context.newPage()
+  await later.goto(`${site}/sample`)
+  await expect(board(later)).toBeVisible()
+  await later.reload()
+  await expect(board(later)).toBeVisible()
 })

@@ -845,8 +845,9 @@ every move in an answer is checked before it is shown. See [ai-coach.md](ai-coac
 Details in [deploy.md](deploy.md).
 
 - **Frontend:** a Vite build served as static assets by a Cloudflare Worker
-  ([frontend/wrangler.jsonc](../frontend/wrangler.jsonc)). `VITE_API_BASE` points it at
-  the API.
+  ([frontend/wrangler.jsonc](../frontend/wrangler.jsonc)); the Worker's code
+  ([src/worker/site.ts](../frontend/src/worker/site.ts)) only answers missing script files with
+  404. `VITE_API_BASE` points it at the API.
 - **Backend:** a Docker image on Google Cloud Run, deployed by
   [deploy-backend.yml](../.github/workflows/deploy-backend.yml) through Workload Identity
   Federation. The text reader is LlamaParse, with optional Gemini fallback.

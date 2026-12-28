@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Opening the site during a release** could leave some pages broken in that browser ("Something
+  went wrong on this page."), also after a reload: a script file that wasn't there yet was answered
+  with the home page, and the browser kept that for a year. A missing script file now gets a 404
+  that nothing keeps, and a browser that still holds a wrong copy replaces it by itself the next
+  time a page fails to load.
 - **No boards in blocks of text:** the board finder's look at a smaller copy of a page took two
   blocks of text in an old German book for boards. A board only that look finds now has to look
   more like a board.
