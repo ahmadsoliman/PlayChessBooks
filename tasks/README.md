@@ -52,4 +52,5 @@ Do **not** use `@lichess-org/stockfish-web` or `lila-stockfish-web`: they are AG
 
 Book pages and their text are copyrighted. Real book images and full transcriptions go in `fixtures-private/` (git-ignored, shared privately). The public repo only holds:
 - synthetic pages rendered by our own generator (M3/M4), and
-- short PGN fixtures where the author's comments are kept brief enough for testing.
+- short PGN fixtures where the author's comments are kept brief enough for testing, and
+- pages of out-of-copyright books, free in the US, the EU and Egypt (`backend/tests/fixtures/public-domain/`, sources in its README).

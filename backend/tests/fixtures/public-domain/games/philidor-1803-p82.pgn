@@ -1,0 +1,11 @@
+[Event "philidor-1803-p82"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+[FEN "rnbqk1nr/pppp1ppp/8/8/2B1P2b/5N2/PPPP3P/RNBQ1R1K b kq - 0 7"]
+[SetUp "1"]
+
+7... Be7 8. Bxf7+ Kf8 9. Ne5 Nf6 10. Bb3 Qe8 11. Nf7 Rg8 12. e5 d5 13. exf6 gxf6 14. Bxd5 Bg4 15. Qe1 Bh5 16. d4 Bxf7 17. Bh6+ Rg7 18. Nc3 Bxd5+ 19. Nxd5 Qf7 20. Nxe7 Qxe7 21. Qxe7+ Kxe7 22. Bxg7 *
