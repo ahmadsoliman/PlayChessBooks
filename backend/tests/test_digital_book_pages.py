@@ -64,7 +64,9 @@ def _lessons(page: Path) -> list[tuple[bytes, list[LayerItem]]]:
         ],
     )
     out = []
-    for region in found.regions:
+    # A lesson border without a diagram (a page of text, since PR 146) has no answer here.
+    for region in (r for r in found.regions if r.board_box is not None):
+        assert region.board_box is not None
         items = []
         for part, (x0, y0, x1, y1) in enumerate(region.boxes):
             for r in runs:
