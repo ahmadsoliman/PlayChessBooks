@@ -10,8 +10,8 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     // The PWA service worker would hide API requests from page.route() mocks.
     serviceWorkers: 'block',
-    // Signed in with the stand-in account (VITE_FAKE_AUTH): the library stays in the browser.
-    // e2e/auth.spec.ts starts signed out. The paid plan is on; the stand-in account has access
+    // Signed in with the stand-in account (VITE_FAKE_AUTH): the library stays in the browser. The
+    // guided tours were seen before, except in e2e/tour.spec.ts. e2e/auth.spec.ts starts signed out. The paid plan is on; the stand-in account has access
     // unless a test takes it away (e2e/account.spec.ts).
     storageState: 'e2e/fixtures/signed-in.json',
   },

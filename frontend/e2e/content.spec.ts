@@ -3,7 +3,7 @@
 // quiz, and the prerendered HTML that search engines and link previews read.
 import { expect, test } from '@playwright/test'
 
-test.use({ storageState: { cookies: [], origins: [] } })
+test.use({ storageState: 'e2e/fixtures/signed-out.json' })
 
 test('a famous game plays without an account and ends with the free-account offer', async ({
   page,

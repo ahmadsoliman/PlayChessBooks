@@ -1,0 +1,12 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:4173",
+      "localStorage": [
+        { "name": "pcb-tour:book", "value": "1" },
+        { "name": "pcb-tour:study", "value": "1" }
+      ]
+    }
+  ]
+}
