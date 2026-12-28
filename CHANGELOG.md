@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **A tour of the PDF view and of Study mode** opens the first time each is on screen: five cards on
+  a book's pages (borders, their menu, a missed lesson, finding your way, what is under *Book* and
+  *?*) and six in a lesson (guessing, the text, the moves, the study options, Play, Explore and the
+  coach, sharing). What a card is about is lit and the rest is dimmed; the border's step opens its
+  real menu. Skip, Escape or the last card end it for good, in this browser and in the account, so
+  another device doesn't show it again. Leaving the screen half way doesn't count.
+- **The PDF view has a "?" button** like a lesson's (the ? key opens it too). Both sheets now start
+  with *Take the tour of this screen* and end with what else is good to know there.
+
 - **A famous game that doesn't exist** (`/games/undefined/play`) now says so and links to the games
   there are. Signed out, it stayed blank and was reported as an error: the app looked for the game
   in the library, and nobody was signed in.

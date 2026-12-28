@@ -165,6 +165,7 @@ function BookNav({ engineButton }: { engineButton: React.ReactNode }) {
   const swipeX = useRef<number | null>(null)
   return (
     <div
+      data-tour="moves"
       className="flex touch-pan-y items-center justify-center gap-0 select-none sm:gap-1"
       onPointerDown={(e) => {
         if (e.pointerType !== 'mouse') swipeX.current = e.clientX

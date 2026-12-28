@@ -914,3 +914,37 @@ Added 2026-12-12 at the user's request. Fourteen changes in four areas. The rule
 
 ### 25.5 Not in M12
 Saving your Explore moves into the lesson itself (they live in the settings), sharing them in share links, renaming or annotating your moves, saving Play games to the library, clocks.
+
+## 26. Guided tours
+The first time a reader opens the PDF view (§24.2) or Study mode (§10), a short tour shows them around: one card a step, beside what it is about, which is lit while the rest of the screen is dimmed.
+
+- **Short on purpose:** at most six steps, in the order a new reader needs them. A step has one idea; related controls share it. What is worth finding but not worth a step is a tip on the screen's **?** sheet, which also has the keys and **Take the tour of this screen**. The last step points at the **?**.
+- **When it opens:** once the screen shows what its first step points at, no dialog is open, nobody is typing, and the reader isn't in the middle of something (an open border menu, a drawing, on the way to the next lesson). On a lesson that opens in another mode it waits for Study.
+- **What is missing:** a step whose things aren't on screen is left out and not counted (the coach, for example). A border may still be being looked for, so its two steps then say what will come, and light the border when it appears.
+- **What remembers it:** Skip, Escape or the last card set `tour:book` or `tour:study` in `user_settings` and `pcb-tour:...` in the browser's storage. Signed in, no other device shows it again. Signed out (the sample, famous games) only the browser remembers. Leaving the screen half way doesn't count as seen.
+- **The page under it waits:** the tour is a modal `<dialog>`, so clicks, Escape and the lesson's keys don't reach the page. Focus is on **Next**, and a screen reader hears each step.
+- **One more tour:** its id and steps in `frontend/src/content/tours.ts` (every word is there, for translation), `data-tour="name"` on what the steps point at, and `<Tour id ready />` on the screen.
+
+### 26.1 What each screen can do, and where a new reader learns it
+
+| PDF view | Where |
+|---|---|
+| Borders found as you scroll; press one, **Turn into a lesson** | Step 1 |
+| A border's menu: Split here, Adjust, Add where it goes on, Join, Remove | Step 2 (shows the menu) |
+| **Start a border here** at a title; **Draw a border** | Step 3 |
+| Page number, bookmarks, the list of pages with lessons, opening where you left off | Step 4 |
+| **Book** menu: keep the PDF, look for lessons again, remove the book | Step 5 |
+| Just load the position; the same start at similar titles; dashed borders; Started and Done marks; Enter and Escape | ? sheet |
+| Undo, Retry, Look for lessons again, saving | Said by the page when they matter |
+| Zoom, theme, back to the library | Not explained |
+
+| Study mode | Where |
+|---|---|
+| Hidden text, guessing on the board, Hint, Show the move | Step 1 |
+| Moves in the text, the hover board, underlined moves and squares | Step 2 |
+| The move buttons, side lines, arrow keys or swiping, flip, engine | Step 3 |
+| Guess on or off and as which side, auto-play, hide side lines, author's ideas, reveal all | Step 4 |
+| Play vs computer, Explore, the AI coach | Step 5 |
+| Lesson menu: PGN, share link, Lichess, edit the position, save | Step 6 |
+| Rename, Fix move, Restart lesson, the score and Retry mistakes, sounds, the hover board's switch, all keys | ? sheet |
+| Key moments, Choose a line, Back to main line, Check the moves, Next lesson | Said by the page when they matter |

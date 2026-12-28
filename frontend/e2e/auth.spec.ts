@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test } from '@playwright/test'
 
-test.use({ storageState: { cookies: [], origins: [] } })
+test.use({ storageState: 'e2e/fixtures/signed-out.json' })
 
 test('the landing page is open to everyone, the app asks to sign in', async ({ page }) => {
   await page.goto('/')
