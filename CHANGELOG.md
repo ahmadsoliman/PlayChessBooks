@@ -13,7 +13,9 @@
   3 of the 5 test diagrams it missed are found; nothing changes on the other test pages.
 - **Lessons in old books:** a move number before a pawn move (`1 P-K4`) or a row of dots
   (`19. ...... QxKt`) now counts when the text layer tells a lesson from a bare position.
-
+- **A famous game that doesn't exist** (`/games/undefined/play`) now says so and links to the games
+  there are. Signed out, it stayed blank and was reported as an error: the app looked for the game
+  in the library, and nobody was signed in.
 - **A removed border comes back when it was wrong:** *Look for lessons again* kept a removed border
   away also when the new one has another shape, so a page whose wide borders were removed showed
   none of the right ones. It now stays away only when the new border is the same.
@@ -38,6 +40,8 @@
   Paddle would charge for it and cancels it with one press. New prices in `deploy/paddle`
   (`VITE_PADDLE_PRICE_MONTH_NO_TRIAL`, `VITE_PADDLE_PRICE_YEAR_NO_TRIAL`) and a migration; the
   order to go live is in docs/billing.md.
+- **The quiz lists the books it can suggest,** each with a link to its result page. Search engines
+  could find those six pages only through the sitemap.
 - **Keep my plan:** a cancelled plan can be kept on the account page for as long as it still runs.
   The free week goes on as it was, and the page says what is charged and when before it does.
 

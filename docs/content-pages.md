@@ -55,6 +55,10 @@ prerender step can run again without a new build.
   `noindex`; `/games/<slug>/play` points its canonical link at the game page.
 - `dist/_headers` sends `X-Robots-Tag: noindex` on every `*.workers.dev` address (the old
   address and pull request previews), so only playchessbooks.site is listed.
+- Every page in the sitemap can be reached from the landing page through plain links in the static
+  HTML: a page that only the sitemap names is found late or not at all. `e2e/sitemap.spec.ts`
+  follows the links and names the pages it can't reach, so a new page needs a link from another
+  one (the quiz's result pages are listed on `/quiz`).
 - Search Console and Bing Webmaster Tools steps: `docs/seo.md`.
 
 ## Share pictures

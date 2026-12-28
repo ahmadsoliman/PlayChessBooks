@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // /lesson/:id — loads the lesson from memory or the library, then shows the lesson screen.
 // Its own module so the lesson screen, the stores and the chess code load only when needed.
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { getResume } from '../lib/resume'
 import { decodeShare, SHARED_ID } from '../lib/share'
 import { Chess } from 'chess.js'
 import { boardOnlyLesson, getLesson } from '../lib/library'
-import { memoryLesson, setUnsaved, UNSAVED_ID } from '../lib/unsaved'
+import { GAME_LESSON_PREFIX } from '../content/gameLesson'
+import { isMemoryLesson, memoryLesson, setUnsaved, UNSAVED_ID } from '../lib/unsaved'
 import { INITIAL_FEN } from '../lib/position'
 import { loadUserMoves } from '../hooks/useSaveUserMoves'
 import { useLesson, type Mode } from '../store/lessonStore'
@@ -14,6 +15,10 @@ import { usePlay } from '../store/playStore'
 import { node } from '../lib/tree'
 import { LessonScreen } from './LessonScreen'
 import { Link } from './TopBar'
+
+const ContentRoute = lazy(() =>
+  import('./content/ContentRoutes').then((m) => ({ default: m.ContentRoute })),
+)
 
 /**
  * /analysis and /play (PRD §25.1): a board on its own, from the starting position or
@@ -41,11 +46,15 @@ export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }
     let live = true
     void (async () => {
       const inMemory = memoryLesson(id)
+      // A game we don't have (/games/undefined/play) is in nobody's library either, and the
+      // game pages are open to people who aren't signed in and have none.
       const lesson =
         inMemory ??
         (id === SHARED_ID
           ? await decodeShare(window.location.hash.slice(1))
-          : await getLesson(id).catch(() => undefined))
+          : isMemoryLesson(id)
+            ? null
+            : await getLesson(id).catch(() => undefined))
       if (!live) return
       if (!lesson) return setState('missing')
       const params = new URLSearchParams(window.location.search)
@@ -75,6 +84,9 @@ export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
+  // The game's own page says that it can't be found and links to the games there are.
+  if (state === 'missing' && id.startsWith(GAME_LESSON_PREFIX))
+    return <ContentRoute route={{ name: 'game', slug: id.slice(GAME_LESSON_PREFIX.length) }} />
   if (state === 'missing')
     return (
       <div className="min-h-dvh bg-canvas p-8 text-center text-ink">

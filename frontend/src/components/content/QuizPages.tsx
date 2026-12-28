@@ -85,6 +85,24 @@ export function QuizPage() {
             ))}
           </div>
         </section>
+
+        {/* Plain links, also in the static HTML: search engines can't answer the quiz. */}
+        <section className="mt-12">
+          <h2 className="font-book text-2xl font-semibold">The books it can suggest</h2>
+          <p className="mt-2 leading-relaxed text-ink-soft">
+            Rather look around first? Each result has its own page.
+          </p>
+          <ul className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            {BOOKS.map((b) => (
+              <li key={b.slug}>
+                <Link to={`/quiz/${b.slug}`} className="font-semibold text-link underline">
+                  {b.title}
+                </Link>
+                <span className="block text-sm text-ink-soft">{b.author}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </ContentShell>
   )
