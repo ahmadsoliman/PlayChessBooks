@@ -49,7 +49,8 @@ It is open source. Anyone can self-host it with their own AI keys, and the maint
 - A review/correction screen for extraction mistakes. v1 assumes extraction is correct (§19).
 - Automatic repair of illegal moves. v1 shows an error.
 - AI rewording of the author's text, text-to-speech, progress tracking, spaced repetition.
-- Languages other than English. Descriptive notation (P-K4).
+- Languages other than English. (English descriptive notation, P-K4, is read since 2026-12-28:
+  §7.5.)
 - Storing book images anywhere permanently.
 
 ## 3. Users
@@ -260,6 +261,8 @@ A deterministic parser, not an LLM. This keeps it testable and free.
    - Intro paragraphs before the first bold move → lesson intro (root comment).
 8. **NAGs** directly after a SAN token are attached to that move.
 9. **Validation**: every SAN is played with `python-chess` from its parent position. An illegal or ambiguous move stops the job with an error that names the move, its parent line and the source sentence (v1 behavior, per decision 6).
+
+**Descriptive notation** (2026-12-28, `notation/descriptive.py`). Pages printed in English descriptive notation (`1 P-K4, P-K4; 2 Kt-KB3`, `19. ...... QxKt`, Staunton's `R. to K. B's 6th (ch.)`) are told from the text: a page reads this way only when its descriptive moves outnumber its algebraic ones, so a page in today's notation reads as before. Each move keeps its printed text and gets a short form (`N-KB3`, `RxN+`, `R(Q2)-K2`). The tree builder parses the short form on the board: files are named from each side (White's K4 is e4, Black's is e5), `Kt` is a knight, `ch`/`mate` is a check, `Castles` either side the board allows, a missing rank is the first (`QR-Q`). Every reading of an ambiguous move (`Kt-B3`, `PxP`, `R-Q1`) is legal-move checked and the search over the run (`resolve_lookalikes`) keeps the one the moves after it allow, the likeliest first: a quiet move for `-`, a queen for a promotion, a piece by the wing it started on (`QR`), else the wing it stands on. Old move tables: a black move after a row of dots (`7. ........ KtxKt`) or after its white move's number repeated (`1. P to K's 4th. 1. P to K's 4th.`), and punctuation between moves (`;`, `.`) is a gap. The move tree is always in modern notation. German, Italian, Spanish and French notation are not read yet.
 
 Lines that would be ambiguous to the rules above (e.g. a numbered run whose anchor can't be found) are errors in v1 and are logged (without the image) as test cases for the next parser version.
 

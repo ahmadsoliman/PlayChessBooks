@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from app.notation import descriptive
 from app.text.normalized import NormalizedText
 
 Kind = Literal["NUMBER", "SAN", "REF", "NAG", "RESULT", "OPEN", "CLOSE", "TEXT", "PARA"]
@@ -36,7 +37,27 @@ _TOKEN = re.compile(
     """,
     re.VERBOSE,
 )
+# A page in English descriptive notation ("1 P-K4, P-K4; 2 Kt-KB3"), see `descriptive`: the
+# moves are read in that notation only, and a black move may follow its number with a row of
+# dots ("19. ...... QxKt").
+_DESC = descriptive.DESC_RE
+_TOKEN_DESCRIPTIVE = re.compile(
+    rf"""
+    (?P<RESULT>(?<![\w-])(?:1-0|0-1|1/2-1/2)(?![\w-]))
+  | (?P<NUMBER>(?<![\w.])\d{{1,3}}(?:\.?[ \t]*(?:\.[ \t]*){{2,}}|\s*\.\.\.|\.)?
+        (?=\s*(?:{_DESC})(?![A-Za-z])))
+  | (?P<REF>\.\.\.(?=\s*(?:{_DESC})(?![A-Za-z])))
+  | (?P<DESC>(?<![\w'’-])(?:{_DESC})(?![A-Za-z]))
+  | (?P<OPEN>[(\[])
+  | (?P<CLOSE>[)\]])
+    """,
+    re.VERBOSE,
+)
 _NAG_AFTER = re.compile(rf"(?:{_MOVE_NAG})|\s*(?:{_POS_NAG})(?=\s|$|[),;.])")
+# Old books set a move's "!" or "?" apart from it ("Q x R !").
+_NAG_AFTER_SPACED = re.compile(
+    rf"[ \t]*(?:{_MOVE_NAG})(?=\s|$|[),;.])|\s*(?:{_POS_NAG})(?=\s|$|[),;.])"
+)
 
 
 @dataclass
@@ -49,6 +70,17 @@ class Token:
     nag: int | None = None  # NAG code
     # SAN: where it is printed, as (paragraph, run, start, end) in the NormalizedText
     span: tuple[int, int, int, int] | None = None
+    # SAN from a page in descriptive notation: the move in short form ("N-KB3"), parsed by
+    # `descriptive.moves`; `text` keeps the move as printed. None once the move is known.
+    move: str | None = None
+    # TEXT: punctuation that only separates moves on a page in descriptive notation
+    # ("P-K4; 2 Kt-KB3", "B. to K's 5th. 1. R. to ...").
+    gap: bool = False
+
+    @property
+    def san(self) -> str:
+        """The move to parse: the short form of a descriptive move, else the text."""
+        return self.move or self.text
 
 
 def is_gap(tokens: list[Token], j: int) -> bool:
@@ -57,6 +89,8 @@ def is_gap(tokens: list[Token], j: int) -> bool:
     t = tokens[j]
     if t.kind != "TEXT":
         return False
+    if t.gap:
+        return True
     text = t.text.strip()
     if text != ",":
         return not text
@@ -83,18 +117,53 @@ def _merge_text(tokens: list[Token], text: str, bold: bool) -> None:
 
 def tokenize(doc: NormalizedText) -> list[Token]:
     tokens: list[Token] = []
+    old = descriptive.notation_of(doc) == "descriptive"
     for p_index, paragraph in enumerate(doc.paragraphs):
         if p_index:
             tokens.append(Token("PARA", "\n\n"))
         for r_index, run in enumerate(paragraph):
-            _tokenize_run(run.text, run.bold, tokens, (p_index, r_index))
+            _tokenize_run(run.text, run.bold, tokens, (p_index, r_index), old)
+    if old:
+        _descriptive_layout(tokens)
     return tokens
 
 
-def _tokenize_run(s: str, bold: bool, tokens: list[Token], where: tuple[int, int] = (0, 0)) -> None:
+def _descriptive_layout(tokens: list[Token]) -> None:
+    """How old books set their moves out: punctuation between moves is a gap, and a column
+    of Black's moves repeats the number of White's ("1. P to K's 4th. 1. P to K's 4th.")."""
+    for j, t in enumerate(tokens):
+        if t.kind != "TEXT" or not 0 < j < len(tokens) - 1:
+            continue
+        if not re.fullmatch(r"\s*[.,;:]{1,2}\s*", t.text):
+            continue
+        before, after = tokens[j - 1].kind, tokens[j + 1].kind
+        t.gap = before in ("SAN", "NAG") and after in ("SAN", "NUMBER")
+    for j, t in enumerate(tokens):
+        if t.kind != "NUMBER" or t.black:
+            continue
+        k = j - 1
+        moves = 0
+        while k >= 0 and (tokens[k].kind in ("SAN", "NAG") or is_gap(tokens, k)):
+            moves += tokens[k].kind == "SAN"
+            k -= 1
+        prev = tokens[k] if k >= 0 else None
+        if (
+            moves == 1
+            and prev is not None
+            and prev.kind == "NUMBER"
+            and not prev.black
+            and prev.number == t.number
+        ):
+            t.black = True
+
+
+def _tokenize_run(
+    s: str, bold: bool, tokens: list[Token], where: tuple[int, int] = (0, 0), old: bool = False
+) -> None:
+    pattern = _TOKEN_DESCRIPTIVE if old else _TOKEN
     pos = 0
     while pos < len(s):
-        m = _TOKEN.search(s, pos)
+        m = pattern.search(s, pos)
         if not m:
             _merge_text(tokens, s[pos:], bold)
             return
@@ -108,17 +177,17 @@ def _tokenize_run(s: str, bold: bool, tokens: list[Token], where: tuple[int, int
                 pos += 1
             digits = re.match(r"\d+", raw)
             assert digits is not None
-            tokens.append(
-                Token("NUMBER", s[m.start() : pos], bold, int(digits[0]), black="..." in raw)
-            )
+            black = raw.count(".") >= 2 if old else "..." in raw
+            tokens.append(Token("NUMBER", s[m.start() : pos], bold, int(digits[0]), black=black))
         elif kind == "REF":
             tokens.append(Token("REF", raw, bold))
-        elif kind == "SAN":
+        elif kind in ("SAN", "DESC"):
             dotted = bool(tokens) and tokens[-1].kind == "REF"
             span = (*where, m.start(), m.end())
-            tokens.append(Token("SAN", raw, bold, black=dotted, span=span))
+            move = descriptive.canonical(raw) if kind == "DESC" else None
+            tokens.append(Token("SAN", raw, bold, black=dotted, span=span, move=move))
             while True:
-                n = _NAG_AFTER.match(s, pos)
+                n = (_NAG_AFTER_SPACED if old else _NAG_AFTER).match(s, pos)
                 if not n:
                     break
                 sym = n.group(0).strip()

@@ -7,6 +7,7 @@ which is the only input the notation parser (M5) sees.
 
 import re
 from dataclasses import dataclass, field
+from typing import Literal
 
 FIGURINES = {
     "♔": "K", "♕": "Q", "♖": "R", "♗": "B", "♘": "N", "♙": "",
@@ -32,6 +33,9 @@ class NormalizedText:
     # notation/last_move.py).
     main_line: list[str] = field(default_factory=list)
     last_move: str | None = None
+    # "algebraic" or "descriptive" (P-K4): the notation the moves are printed in, worked out
+    # from the text when None (`notation.descriptive.notation_of`).
+    notation: Literal["algebraic", "descriptive"] | None = None
 
     def plain(self) -> str:
         return "\n\n".join("".join(r.text for r in p) for p in self.paragraphs)

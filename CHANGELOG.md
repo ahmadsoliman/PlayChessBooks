@@ -11,6 +11,17 @@
 - **The PDF view has a "?" button** like a lesson's (the ? key opens it too). Both sheets now start
   with *Take the tour of this screen* and end with what else is good to know there.
 
+- **Old English notation:** pages that print moves as `P-K4`, `Kt x B ch` or Staunton's
+  `R. to K. B's 6th (ch.)` become normal lessons, with the moves in today's notation. The app
+  tells from the page which notation it is in, so pages in today's notation read as before. A
+  move like `Kt-B3` or `PxP` is settled by the board and by the moves that follow it. Tried on the
+  14 games of Capablanca's *Chess Fundamentals* (1921): 13 are read to the last move, and one
+  stops at a misprint.
+- **Boards on old scans:** the board finder also looks with a threshold worked out for each part
+  of the page, and at a smaller copy of a large image, and only adds boards the first look missed.
+  3 of the 5 test diagrams it missed are found; nothing changes on the other test pages.
+- **Lessons in old books:** a move number before a pawn move (`1 P-K4`) or a row of dots
+  (`19. ...... QxKt`) now counts when the text layer tells a lesson from a bare position.
 - **A famous game that doesn't exist** (`/games/undefined/play`) now says so and links to the games
   there are. Signed out, it stayed blank and was reported as an error: the app looked for the game
   in the library, and nobody was signed in.

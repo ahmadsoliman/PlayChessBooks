@@ -27,7 +27,7 @@ docker compose up
 - The lesson schema lives in `backend/app/models/lesson.py`. After changing it run `make schema` (regenerates `docs/lesson.schema.json`, `frontend/src/types/lesson.ts` and the fixtures).
 
 ## Fixtures and copyright
-Book pages and their text are copyrighted. Never commit real book images or transcriptions of a book's prose. Put them in `fixtures-private/` (git-ignored). Public fixtures use game moves (facts) with comments written by us, or synthetic pages we render.
+Book pages and their text are copyrighted. Never commit real book images or transcriptions of a book's prose. Put them in `fixtures-private/` (git-ignored). Public fixtures use game moves (facts) with comments written by us, synthetic pages we render, or pages of out-of-copyright books (`backend/tests/fixtures/public-domain/`).
 
 ## Adding a book style
 See PRD §17. A new style needs a `BookStyle` implementation, a public synthetic fixture page and its expected PGN.
