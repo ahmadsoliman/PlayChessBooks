@@ -48,10 +48,55 @@ PAGE_MIN_AREA = 0.008
 
 def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> list[BoardHit]:
     """Every near-square quadrilateral that looks like an 8x8 board, in reading order
-    (top to bottom, then left to right for boards side by side)."""
+    (top to bottom, then left to right for boards side by side).
+
+    One black-and-white threshold for the whole image finds nearly every board. Two more
+    looks find the rest, and only add boards the first one missed: a threshold worked out
+    for each part of the page (a faint or shaded board on an uneven scan), and the image at
+    two thirds and half its size when it is large (a frame whose gaps are wider than the
+    5 px the frame is closed over)."""
     h, w = gray.shape
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
     _, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    hits = _drop_nested(_hits_in(gray, binary, min_area))
+    block = max(15, (min(h, w) // 16) | 1)
+    local = cv2.adaptiveThreshold(
+        blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, block, 10
+    )
+    extra = _hits_in(gray, local, min_area)
+    for scale in SMALLER if min(h, w) >= LARGE_IMAGE else ():
+        small = cv2.resize(gray, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
+        small_blur = cv2.GaussianBlur(small, (5, 5), 0)
+        _, small_binary = cv2.threshold(small_blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+        for b in _hits_in(small, small_binary, min_area):
+            quad = (b.quad / scale).astype(np.float32)
+            x0, y0 = np.floor(quad.min(axis=0)).astype(int)
+            x1, y1 = np.ceil(quad.max(axis=0)).astype(int)
+            box = (max(int(x0), 0), max(int(y0), 0), min(int(x1), w), min(int(y1), h))
+            score = checker_score(warp(gray, quad, 256))
+            extra.append(BoardHit(quad, box, b.area / scale**2, score))
+    for b in _drop_nested(extra):
+        if all(_overlap(b.box, k.box) < 0.5 for k in hits):
+            hits.append(b)
+    # Rows of boards: boards whose tops are within half a board height share a row.
+    hits.sort(key=lambda b: b.box[1])
+    rows: list[list[BoardHit]] = []
+    for b in hits:
+        if rows and b.box[1] - rows[-1][0].box[1] < 0.5 * (b.box[3] - b.box[1]):
+            rows[-1].append(b)
+        else:
+            rows.append([b])
+    return [b for row in rows for b in sorted(row, key=lambda b: b.box[0])]
+
+
+# Pixels on the short side from which the image is also searched smaller, at these scales.
+LARGE_IMAGE = 600
+SMALLER = (2 / 3, 1 / 2)
+
+
+def _hits_in(gray: NDArray[np.uint8], binary: NDArray[np.uint8], min_area: float) -> list[BoardHit]:
+    """The boards whose outline is in `binary` (ink white), checked on `gray`."""
+    h, w = gray.shape
     # Close small gaps in the frame so it forms one contour.
     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     # Every contour, not just the outer ones: a screenshot's frame or a box drawn around the
@@ -84,16 +129,7 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
         x1, y1 = np.ceil(quad.max(axis=0)).astype(int)
         box = (max(int(x0), 0), max(int(y0), 0), min(int(x1), w), min(int(y1), h))
         hits.append(BoardHit(quad, box, float(area), score))
-    hits = _drop_nested(hits)
-    # Rows of boards: boards whose tops are within half a board height share a row.
-    hits.sort(key=lambda b: b.box[1])
-    rows: list[list[BoardHit]] = []
-    for b in hits:
-        if rows and b.box[1] - rows[-1][0].box[1] < 0.5 * (b.box[3] - b.box[1]):
-            rows[-1].append(b)
-        else:
-            rows.append([b])
-    return [b for row in rows for b in sorted(row, key=lambda b: b.box[0])]
+    return hits
 
 
 def _overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:

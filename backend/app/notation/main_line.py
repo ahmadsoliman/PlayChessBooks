@@ -14,6 +14,7 @@ run of moves on the page is the main line, across bracketed alternatives when th
 after them continues it.
 """
 
+from app.notation.descriptive import notation_of
 from app.notation.tokens import Token, is_gap, tokenize
 from app.text.normalized import NormalizedText, Run
 
@@ -54,7 +55,8 @@ def _printed_later(paragraphs: list[list[Token]], index: int, ply: int) -> bool:
 
 def infer_main_line(doc: NormalizedText) -> NormalizedText:
     """`doc` with its main line in bold, when no move in it is bold."""
-    paragraphs = [tokenize(NormalizedText([p])) for p in doc.paragraphs]
+    notation = notation_of(doc)  # of the whole page: one paragraph may be too short to tell
+    paragraphs = [tokenize(NormalizedText([p], notation=notation)) for p in doc.paragraphs]
     if any(t.kind == "SAN" and t.bold for p in paragraphs for t in p):
         return doc
     out: list[list[Run]] = []
@@ -88,7 +90,7 @@ def infer_main_line(doc: NormalizedText) -> NormalizedText:
         out.append([r for r in runs if r.text])
     if expected is None:
         return _inline_main_line(doc, paragraphs)
-    return NormalizedText(out)
+    return NormalizedText(out, notation=notation)
 
 
 def _inline_main_line(doc: NormalizedText, paragraphs: list[list[Token]]) -> NormalizedText:
@@ -114,7 +116,7 @@ def _inline_main_line(doc: NormalizedText, paragraphs: list[list[Token]]) -> Nor
                 runs.append(Run(t.text, bold=is_bold))
         out = list(doc.paragraphs)
         out[index] = _trim_bold(runs)
-        return NormalizedText(out)
+        return NormalizedText(out, notation=doc.notation)
     return doc
 
 

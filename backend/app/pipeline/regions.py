@@ -118,8 +118,9 @@ MIN_HEAD_LINES = 1
 # A run of diagrams with this many lines of text over and under them is a column of its own.
 CAPTION_LINES = 3
 
-# Move numbers as books print them: "1 Ne2", "12.Kf3", "1...Ke7", "5…h5".
-MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(\.{1,3}|…)?\s*[KQRBNO♔-♟a-h]")
+# Move numbers as books print them: "1 Ne2", "12.Kf3", "1...Ke7", "5…h5", and in old books
+# "1 P-K4", "19. ...... QxKt" (notation/descriptive.py).
+MOVE_NUMBER = re.compile(r"(?<![\w.])\d{1,3}\s*(?:(?:\s*\.){1,8}|…)?\s*[KQRBNOP♔-♟a-h]")
 
 
 def _ink(gray: NDArray[np.uint8]) -> NDArray[np.uint8]:

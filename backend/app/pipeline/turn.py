@@ -39,12 +39,13 @@ def other_side_fen(fen: str) -> str | None:
 
 
 def first_bold_move(doc: NormalizedText) -> tuple[str | None, str | None]:
-    """The first bold move as printed ("1...Ke7") and its SAN ("Ke7")."""
+    """The first bold move as printed ("1...Ke7") and its SAN ("Ke7"; for a descriptive
+    move, its short form "K-K2", see `notation.descriptive`)."""
     tokens = tokenize(doc)
     for i, t in enumerate(tokens):
         if t.kind == "SAN" and t.bold:
             prefix = tokens[i - 1].text if i and tokens[i - 1].kind == "NUMBER" else ""
-            return prefix + t.text, t.text
+            return prefix + t.text, t.san
     return None, None
 
 

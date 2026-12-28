@@ -34,10 +34,7 @@ MODEL = Path(get_settings().board_model_path)
 
 # The diagram is there but the board finder misses it at this size.
 BOARD_NOT_FOUND = {
-    "philidor-1803-pdf183.jpg",
-    "salvioli-1885-pdf094-crop.jpg",
     "salvioli-1885-pdf101.jpg",
-    "salvioli-1885-pdf137.jpg",
     "salvioli-1885-pdf165.jpg",
 }
 # Found, but the board model gets at least one square wrong.
@@ -49,14 +46,22 @@ MISREAD = {
     "dufresne-zukertort-1873-pdf342.jpg",
     "philidor-1803-pdf113.jpg",  # pieces printed as letters
     "philidor-1803-pdf134.jpg",
+    "philidor-1803-pdf183.jpg",
+    "salvioli-1885-pdf094-crop.jpg",  # old piece shapes
     "salvioli-1885-pdf108.jpg",
+    "salvioli-1885-pdf137.jpg",
     "sphinx-1866-pdf068.jpg",  # bishops drawn as jesters
     "sphinx-1866-pdf325.jpg",
     "staunton-1848-pdf404.jpg",  # a white pawn read as black
     "vazquez-1874-pdf154.jpg",  # White's pieces printed upside down
 }
-# Every one of these books prints its moves in a notation the parser doesn't know.
-MOVES_NOT_READ = {p.stem for p in LESSONS}
+# These books print their moves in a notation the parser doesn't know yet: German, Italian,
+# Spanish and French. English descriptive notation ("P-K4") is read (notation/descriptive.py).
+MOVES_NOT_READ = {p.stem for p in LESSONS} - {
+    "capablanca-1921-p75",
+    "lasker-1910-p45",
+    "staunton-1848-p453",
+}
 
 
 def known_gaps(names: list[str], gaps: set[str], reason: str) -> list[object]:
