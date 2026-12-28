@@ -103,12 +103,6 @@ export function ShortcutsSheet({
             On a phone, swipe left or right under the board to step.
           </p>
         )}
-        <h3 className="mt-4 border-t border-line pt-4 text-sm font-semibold">{TOUR_TEXT.more}</h3>
-        <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm text-ink-soft">
-          {TIPS[tour].map((tip) => (
-            <li key={tip}>{tip}</li>
-          ))}
-        </ul>
         {lesson && (
           <>
             <label className="mt-4 flex items-center gap-2 border-t border-line pt-4 text-sm font-medium">
@@ -132,6 +126,12 @@ export function ShortcutsSheet({
             </label>
           </>
         )}
+        <h3 className="mt-4 border-t border-line pt-4 text-sm font-semibold">{TOUR_TEXT.more}</h3>
+        <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm text-ink-soft">
+          {TIPS[tour].map((tip) => (
+            <li key={tip}>{tip}</li>
+          ))}
+        </ul>
       </div>
     </dialog>
   )
