@@ -83,9 +83,13 @@ export function seenPart(el: Element): Area | null {
     : null
 }
 
-/** The first thing marked `data-tour="name"` that the reader can see, and what shows of it. */
+/** Everything on the page marked `data-tour="name"`; for "a|b", first the a's, then the b's. */
+export const marked = (name: string): HTMLElement[] =>
+  name.split('|').flatMap((n) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${n}"]`)])
+
+/** The first of them that the reader can see, and what shows of it. */
 export function findSeen(name: string): { el: HTMLElement; area: Area } | null {
-  for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)) {
+  for (const el of marked(name)) {
     const area = seenPart(el)
     if (area) return { el, area }
   }

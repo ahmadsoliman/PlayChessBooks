@@ -15,7 +15,8 @@ export interface Look {
 
 export interface TourStep {
   id: string
-  /** The `data-tour` names of what is lit. What isn't on screen is left out. */
+  /** The `data-tour` names of what is lit. What isn't on screen is left out; "a|b" is b only when
+   * a isn't there. */
   at: string[]
   title: string
   text: string | ((look: Look) => string)
@@ -50,7 +51,7 @@ const BOOK: TourStep[] = [
   },
   {
     id: 'fix',
-    at: ['border', 'border-menu'],
+    at: ['border-menu|border'],
     still: true,
     title: 'A border isn’t quite right?',
     text: 'The same menu fixes it. Cut it in two with “Split here”, change its size, add the part where the lesson goes on, or join it with the lesson above.',

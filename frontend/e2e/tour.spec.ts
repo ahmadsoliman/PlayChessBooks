@@ -73,8 +73,8 @@ test('the PDF view: every step, the border’s real menu, and it stays away afte
   await expect(card(page)).toContainText('A border isn’t quite right?')
   const menu = page.locator('[data-tour="border-menu"]')
   await expect(menu).toContainText('Split here')
-  await expect(page.getByTestId('tour-lit')).toHaveCount(2)
-  await wellPlaced(page)
+  // The menu is what is lit, not dimmed with the page.
+  await wellPlaced(page, menu)
 
   await press(page, 'Next')
   await expect(card(page)).toContainText('A lesson has no border?')
@@ -189,6 +189,8 @@ test('seen on one device, it is not shown on another one with the same account',
   await page.goto('/lesson/sample?mode=study')
   await expect(card(page)).toBeVisible()
   await press(page, 'Skip')
+  await expect(card(page)).toHaveCount(0)
+  await page.waitForTimeout(500) // saving to the account
   // Another browser: nothing remembered here, but the account knows.
   await page.evaluate(() => localStorage.removeItem('pcb-tour:study'))
   await page.reload()

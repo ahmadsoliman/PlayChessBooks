@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TOURS, TOUR_TEXT, type Look, type TourId, type TourStep } from '../../content/tours'
 import { useAuth } from '../../lib/auth'
 import type { Area } from '../../lib/placeMenu'
-import { findSeen, markTourSeen, placeCard, tourSeen } from '../../lib/tour'
+import { findSeen, marked, markTourSeen, placeCard, tourSeen } from '../../lib/tour'
 import { useTour } from '../../store/tourStore'
 
 /** Marks the tour's dialog: a press on it is not a press beside the page's open menu. */
@@ -191,9 +191,7 @@ function TourCard({
     if (!step.still)
       for (const name of step.at)
         if (!findSeen(name))
-          document
-            .querySelector(`[data-tour="${name}"]`)
-            ?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+          marked(name)[0]?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
     let frame = 0
     let last = ''
     const follow = () => {
@@ -206,14 +204,14 @@ function TourCard({
       frame = requestAnimationFrame(follow)
     }
     follow()
-    // A button that went away with its step (Back, on the first one) had the focus.
-    if (!dialog.current?.contains(document.activeElement)) next.current?.focus()
     return () => cancelAnimationFrame(frame)
   }, [steps, step, at])
 
   useLayoutEffect(() => {
     const el = card.current
     if (!el) return
+    // A button that went away with its step (Back, on the first one) had the focus.
+    if (!el.contains(document.activeElement)) next.current?.focus()
     const rtl = getComputedStyle(document.documentElement).direction === 'rtl'
     const p = placeCard(shot.lit, el.getBoundingClientRect(), shot.view, rtl)
     setPlace((old) => (old?.left === p.left && old.top === p.top ? old : p))
@@ -236,11 +234,22 @@ function TourCard({
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent"
     >
       <svg aria-hidden="true" className="absolute inset-0 h-full w-full">
-        <path
-          fillRule="evenodd"
-          className="fill-black/55"
-          d={`M0 0H9999V9999H0Z${shot.lit.map(rounded).join('')}`}
-        />
+        {/* A mask, so that where two lit things meet both stay lit. */}
+        <mask id="tour-lit">
+          <rect width="100%" height="100%" fill="white" />
+          {shot.lit.map((a, i) => (
+            <rect
+              key={i}
+              x={a.left}
+              y={a.top}
+              width={a.right - a.left}
+              height={a.bottom - a.top}
+              rx="12"
+              fill="black"
+            />
+          ))}
+        </mask>
+        <rect width="100%" height="100%" className="fill-black/55" mask="url(#tour-lit)" />
       </svg>
       {shot.lit.map((a, i) => (
         <span
@@ -297,15 +306,5 @@ function TourCard({
         </div>
       </div>
     </dialog>
-  )
-}
-
-/** A lit part's hole in the dimmed layer, with round corners like its frame. */
-function rounded({ left, top, right, bottom }: Area): string {
-  const r = Math.min(12, (right - left) / 2, (bottom - top) / 2)
-  return (
-    `M${left + r} ${top}H${right - r}A${r} ${r} 0 0 1 ${right} ${top + r}V${bottom - r}` +
-    `A${r} ${r} 0 0 1 ${right - r} ${bottom}H${left + r}A${r} ${r} 0 0 1 ${left} ${bottom - r}` +
-    `V${top + r}A${r} ${r} 0 0 1 ${left + r} ${top}Z`
   )
 }
