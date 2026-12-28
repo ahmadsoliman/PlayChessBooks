@@ -4,9 +4,9 @@
 {$DOMAIN::80} {
 	encode zstd gzip
 
-	# Uploads: MAX_UPLOAD_MB plus room for the form.
+	# Uploads: a lesson's parts come together, up to 20 of them (each at most MAX_UPLOAD_MB).
 	request_body {
-		max_size 12MB
+		max_size 32MB
 	}
 
 	handle /api/* {

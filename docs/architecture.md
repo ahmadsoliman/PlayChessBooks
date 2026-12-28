@@ -193,7 +193,7 @@ A rate-limit answer stops the queue and tells the user to try again later.
 A border with a score below 0.5 is drawn dashed, as a hint to check it. When a found region
 has `continues = true`, the next page's lead boxes (`leadParts`) are added as more parts,
 and again from that page if its lead goes on too (`leadContinues`), up to `MAX_PAGES` (3)
-pages and `MAX_PARTS` (6) parts. So a lesson that runs over columns and page breaks is read
+pages and `MAX_PARTS` (20) parts. So a lesson that runs over columns and page breaks is read
 as one. `regionsByPage` groups every region by the pages it has a part on, so the viewer
 draws the continued parts there (dashed). Pages cached before `leadParts` existed only have
 `lead`, which is used as a one-box lead.
@@ -269,7 +269,9 @@ when that is more than 15% of the image.
    the middle that is blank beside at least 95.5% of the inked rows. Titles over both columns
    cross a gutter in only a few rows; letters run through any such strip of a one-column page.
    (On 200 pages of four old books, at most 4.3% of the rows crossed a real gutter, and at
-   least 5.1% a strip that is none.)
+   least 5.1% a strip that is none.) A title of four lines crosses more than that, so a page
+   with no gutter is looked at once more without its centred lines (`_without_centred`). What is
+   left must still fill 25% of the page's height on both sides.
 
 `_drop_rules` then takes the line printed between two columns out of the ink.
 
@@ -330,6 +332,8 @@ the page height minus the top margin minus 3 line heights), `run_on` follows it:
 - The next column's head (`head_of`: the text at the top of that column before its first
   diagram or heading) is added as another box. If that head fills its column too, the
   column after it is added, and so on.
+- A title over several columns ends them like the foot of the page does: the text above it goes
+  on at the top of the next column, but not on the next page.
 - When the text fills the last column, the region gets `continues = true`, and the browser
   adds the next page's lead. A region that continues is a lesson even if this page shows
   only its caption.
@@ -353,7 +357,9 @@ A border can start at a title as well as at a diagram, on pages with a text laye
 - A title ends the text above it like a heading does. The region it starts has no
   `board_box`, and the id `t{column}-{height}`; diagrams keep their ids `r1`, `r2`, ...
 - `_Flow` follows a game in reading order. A title over both columns splits the page into
-  bands. A diagram on the way belongs to the game if the move numbers go on after it; numbers
+  bands. The game's boxes start under such a title, one for each column (`Start.under`), and the
+  region's `title` says where it is, so that a click on it is not a new lesson. Every column of
+  that band is the game's, short or not. A diagram on the way belongs to the game if the move numbers go on after it; numbers
   that start again, a result above it, or a page of diagrams without moves end the game. A
   title right over a diagram, with no moves between, starts no region.
 - Diagrams inside a game keep their own regions in the answer. The browser hides them while
@@ -368,6 +374,9 @@ point on a page (`Book.starts`). `regionsOnPage` cuts the border it is in at tha
 the rest of its text to a new region, so saved scans are never rewritten.
 [lib/titles.ts](../frontend/src/lib/titles.ts) finds the title around a click and the ones like
 it in the book. One limit: a start under a title over both columns cuts only the column it is in.
+**Join with the lesson above** (`joinWithAbove`) gives the change that makes a border a part of the
+one before it, or the reason why not, which the menu shows. It works on found, started and drawn
+borders; a change to drawn ones is in `BorderChange.drawn`, so that *Undo* can take it back.
 `PageScan.rules` says which rules looked at a page; **Look for lessons again** sets `Book.rules`,
 and pages looked at with older ones are looked at once more when they are opened.
 

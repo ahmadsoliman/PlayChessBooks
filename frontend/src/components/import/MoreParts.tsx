@@ -10,7 +10,7 @@ import { BUTTON, PRIMARY_BUTTON } from './ImportFlow'
 import { PartList } from './PartList'
 import { PhotoCropper } from './PhotoCropper'
 
-/** A lesson and up to 5 more parts (backend MAX_CONTINUATIONS). */
+/** The parts after the first (backend MAX_CONTINUATIONS). */
 export const MAX_MORE = MAX_PARTS - 1
 
 interface Props {

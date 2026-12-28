@@ -584,7 +584,7 @@ def test_extract_caps_the_text_layer(tmp_path: Path) -> None:
     r = client.post(
         "/api/v1/extract",
         files={"image": ("p.png", page_png(), "image/png")},
-        data={"textLayer": json.dumps([run] * 5001)},
+        data={"textLayer": json.dumps([run] * 20_001)},
     )
     assert r.status_code == 400
 
@@ -653,10 +653,44 @@ def test_extract_caps_the_continuations(tmp_path: Path) -> None:
     client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
     with client:
         files = [("image", ("p.png", page_png(), "image/png"))] + [
-            ("continuations", (f"c{i}.png", png_of_text(), "image/png")) for i in range(6)
+            ("continuations", (f"c{i}.png", png_of_text(), "image/png")) for i in range(20)
         ]
         r = client.post("/api/v1/extract", files=files)
-    assert r.status_code == 400
+    assert r.status_code == 400 and "19 more parts" in r.json()["error"]["message"]
+
+
+def test_a_lesson_of_20_parts(tmp_path: Path) -> None:
+    """The parts are read a few at a time by a paid reader, and joined in their order."""
+    import asyncio
+
+    class Slow:
+        name = "slow"
+        at_once = 4
+        calls = running = most = 0
+
+        async def read_markdown(self, image: Image.Image, prompt: str = "") -> str:
+            n, self.calls = self.calls, self.calls + 1
+            self.running += 1
+            self.most = max(self.most, self.running)
+            await asyncio.sleep(0.02 if n % 2 else 0.05)
+            self.running -= 1
+            return SAMPLE_MD if n == 0 else f"Note number {n} of the book."
+
+    reader = Slow()
+    client, _ = make_client(tmp_path, Readers(StubBoard(), reader))
+    with client:
+        r = client.post(
+            "/api/v1/extract",
+            data={"startFen": SAMPLE_FEN},
+            files=[("image", ("p.png", page_png(), "image/png"))]
+            + [("continuations", (f"c{i}.png", png_of_text(), "image/png")) for i in range(19)],
+        )
+        body = wait(client, r.json()["jobId"])
+    assert body["status"] == "done", body
+    assert reader.calls == 20 and reader.most == 4
+    text = " ".join(run["text"] for p in body["lesson"]["reading"]["paragraphs"] for run in p)
+    at = [text.index(f"Note number {n} of") for n in range(1, 20)]
+    assert at == sorted(at)
 
 
 def png_of_text() -> bytes:

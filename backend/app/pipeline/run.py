@@ -190,9 +190,14 @@ class ReaderSource:
     async def read(self, texts: list[Image.Image]) -> NormalizedText:
         if not texts:
             return NormalizedText()
-        # One after the other: a local reader takes one page at a time anyway, and a part
-        # that fails stops the reading before the next costs a paid call.
-        parts = [await read_page(self.reader, t) for t in texts]
+        # The first part alone, then a few at once, so that a lesson with 20 parts is read in
+        # time (JOB_TIMEOUT_S). A local reader takes one page at a time. A part that fails stops
+        # the reading before more parts cost a paid call.
+        parts = [await read_page(self.reader, texts[0])]
+        at_once = getattr(self.reader, "at_once", 1)
+        for n in range(1, len(texts), at_once):
+            some = texts[n : n + at_once]
+            parts += await asyncio.gather(*(read_page(self.reader, t) for t in some))
         md = join_parts([p.markdown for p in parts])
         if not has_groups(md):
             doc = parse_markdown(md)
@@ -223,6 +228,15 @@ def text_images(
 
 
 MAX_SECOND_LOOK = 3000  # px on the long side
+# The browser sends parts of 2500 px at most. A lesson can have 20 of them, all in memory.
+MAX_PART_SIDE = 3000
+
+
+def load_part(data: bytes) -> Image.Image:
+    """An image where the text goes on, no larger than reading it needs."""
+    img = load_image(data)
+    img.thumbnail((MAX_PART_SIDE, MAX_PART_SIDE), Image.Resampling.LANCZOS)
+    return img
 
 
 def second_look(img: Image.Image) -> Image.Image:
@@ -267,7 +281,7 @@ async def analyze(
     except PipelineError as e:
         if confirmed is None or e.code != "BOARD_NOT_FOUND":
             raise
-    more = [await asyncio.to_thread(load_image, data) for data in source.continuations]
+    more = [await asyncio.to_thread(load_part, data) for data in source.continuations]
     texts = text_images(layout, img, more)
     if source.again:
         texts = [await asyncio.to_thread(second_look, t) for t in texts]

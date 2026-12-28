@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Borders under a title over two columns:** a game whose title takes four lines or so (*Game 2*,
+  the players, the place, the opening) got one wide border around both columns, since the title's
+  lines crossed the gap between them. It now gets a border for each column, left then right, that
+  start under the title. A game whose right column was cut off at the title's second line, or left
+  out, has all of it, and text above such a title goes on from the left column to the right one.
+  Pages looked at before keep their borders; **Book → Look for lessons again** finds them anew, and
+  lessons and changed borders stay.
+- **Join with the lesson above** is always in a border's menu. Where it can't be used it is greyed
+  out, with the reason under it: a lesson was made from the border, nothing is above it, or the two
+  have too many parts. Borders drawn by hand can be joined too, with *Undo*. A border started
+  outside every other one now makes the lesson above longer; it only went away.
+- **A lesson can have 20 parts** (it was 6): borders in a book, and photos. A paid reader reads up
+  to four parts at the same time, so a long lesson is ready in time. Each part read by AI still
+  counts as one page. Self-hosting: the upload limit in `deploy/Caddyfile` is 32 MB now.
+
 - **Opening the site during a release** could leave some pages broken in that browser ("Something
   went wrong on this page."), also after a reload: a script file that wasn't there yet was answered
   with the home page, and the browser kept that for a year. A missing script file now gets a 404

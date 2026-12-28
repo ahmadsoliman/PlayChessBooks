@@ -325,9 +325,10 @@ test('the menu of a lesson over several pages opens where its border is clicked'
   const scrollY = () => page.evaluate<number>('scrollY')
   const before = await scrollY()
 
-  // In the middle and in each corner of what is on screen. A second click closes it.
+  // In the middle and in each corner of what is on screen. A second click closes it. (On a phone
+  // the menu is taller than half the screen, so there the middle one is a little higher.)
   const a = await clickable(page, border)
-  const middle = { x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2 }
+  const middle = { x: (a.left + a.right) / 2, y: a.top + 0.35 * (a.bottom - a.top) }
   for (const at of [
     middle,
     { x: a.left + 10, y: a.top + 10 },
@@ -897,8 +898,8 @@ async function openGames(page: Page) {
   return { seen, boards: () => boards }
 }
 
-/** Clicks a page of the book at a point (page fractions), scrolled to the middle of the screen. */
-async function clickPage(page: Page, n: number, x: number, y: number) {
+/** Brings a height of a page of the book (a page fraction) to the middle of the screen. */
+async function scrollTo(page: Page, n: number, y: number) {
   const el = page.getByTestId(`page-${n}`)
   await el.evaluate(async (e, at) => {
     // A message that just came or went under the header moves the page for a frame.
@@ -910,7 +911,12 @@ async function clickPage(page: Page, n: number, x: number, y: number) {
     window.scrollBy({ top: r.top + at * r.height - innerHeight / 2, behavior: 'instant' })
     await settled()
   }, y)
-  const b = (await el.boundingBox())!
+  return (await el.boundingBox())!
+}
+
+/** Clicks a page of the book at a point (page fractions), scrolled to the middle of the screen. */
+async function clickPage(page: Page, n: number, x: number, y: number) {
+  const b = await scrollTo(page, n, y)
   await page.mouse.click(b.x + x * b.width, b.y + y * b.height)
 }
 
@@ -1003,12 +1009,49 @@ test('what the reader sees about the borders is saved: a reload right after it c
     await clickPage(page, 3, 0.5, 0.5)
     await page
       .getByRole('dialog', { name: 'Lesson' })
-      .getByRole('button', { name: 'Join with the lesson above' })
+      .getByRole('button', { name: 'Remove this border' })
       .click()
     await expect(on3).toHaveCount(0)
+    await expect(page.getByTestId('saving-border')).toHaveCount(0)
     await page.reload()
     await expect(page.getByTestId('page-1').getByTestId('region')).toHaveCount(1)
   }
+})
+
+test('a border drawn by hand joins the lesson above; where that can’t be done, the menu says why', async ({
+  page,
+}) => {
+  await openGames(page)
+  const menu = page.getByRole('dialog', { name: 'Lesson' })
+  const join = menu.getByRole('button', { name: 'Join with the lesson above' })
+
+  // The first lesson of the book: greyed out, with the reason in words. The keyboard reaches it.
+  await clickPage(page, 1, 0.5, 0.5)
+  await expect(join).toHaveAttribute('aria-disabled', 'true')
+  await expect(menu.getByText('There is no lesson above it')).toBeInViewport()
+  await join.focus()
+  await expect(join).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeVisible() // nothing happened
+  await page.keyboard.press('Escape')
+
+  // One drawn on page 3 joins the game that starts on page 1. Undo brings it back.
+  const on3 = page.getByTestId('page-3').getByTestId('region')
+  await page.getByRole('button', { name: 'Draw a border' }).click()
+  const box = await scrollTo(page, 3, 0.16)
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.06)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.27, { steps: 5 })
+  await page.mouse.up()
+  await expect(on3).toHaveAttribute('aria-label', 'Lesson on page 3')
+  await expect(join).not.toHaveAttribute('aria-disabled')
+  await join.click()
+  await expect(on3).toHaveAttribute('aria-label', 'Lesson on page 1')
+  const notice = page.getByTestId('border-notice')
+  await expect(notice).toContainText('Joined with the lesson above.')
+  await notice.getByRole('button', { name: 'Undo' }).click()
+  await expect(on3).toHaveAttribute('aria-label', 'Lesson on page 3')
+  await expect(page.getByTestId('page-2').getByTestId('region')).toHaveCount(1)
 })
 
 test('the menus close on a click outside them, also outside the book', async ({ page }) => {
@@ -1018,7 +1061,7 @@ test('the menus close on a click outside them, also outside the book', async ({ 
   const outside: [string, () => Promise<void>][] = [
     ['the header', () => page.getByText('/ 4', { exact: true }).click()],
     ['beside the pages', () => page.mouse.click(3, height - 40)],
-    ['another page', () => clickPage(page, 2, 0.5, 0.02)],
+    ['another page', () => clickPage(page, 2, 0.03, 0.5)],
     ['Escape', () => page.keyboard.press('Escape')],
   ]
   for (const [where, click] of outside) {

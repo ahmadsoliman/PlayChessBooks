@@ -66,12 +66,12 @@ class BoardView(Camel):
     board_box: tuple[float, float, float, float] | None = None  # fractions: x0, y0, x1, y1
 
 
-# At most a few thousand runs: a dense page has about 2000 words.
+# A dense page has about 2000 words, and a long lesson has up to 20 parts.
 LAYER_ITEMS = TypeAdapter(list[LayerItem])
-MAX_ITEMS = 5000
+MAX_ITEMS = 20_000
 MAX_ACTIVE_JOBS = 1  # queued or running reads per account
-# A lesson and up to 5 more parts (frontend MAX_PARTS = 6).
-MAX_CONTINUATIONS = 5
+# A lesson has at most 20 parts, the first one included (frontend lib/parts.ts MAX_PARTS).
+MAX_CONTINUATIONS = 19
 # A coach request: 12 positions, 8 pieces of book text and a lesson's text at most.
 MAX_COACH_BYTES = 96 * 1024
 
@@ -101,6 +101,8 @@ class RegionView(Camel):
     kind: Literal["lesson", "position"]
     score: float
     continues: bool
+    # A title over several columns, which the boxes start under.
+    title: Fractions | None = None
 
 
 class TextRunView(Camel):
@@ -356,7 +358,9 @@ async def extract(
         return data
     # Where the text goes on: the next column or page, or more photos (text only).
     if len(continuations or []) > MAX_CONTINUATIONS:
-        return _error(400, "BAD_REQUEST", "A lesson can go on over at most 5 more parts.")
+        return _error(
+            400, "BAD_REQUEST", f"A lesson can go on over at most {MAX_CONTINUATIONS} more parts."
+        )
     more: list[bytes] = []
     for part in continuations or []:
         limit = services.settings.max_upload_mb * 1024 * 1024
@@ -403,9 +407,10 @@ async def extract(
     return JobCreated(job_id=job.id)
 
 
-# Page text sent back to be read again: a page's worth, with room for the user's fixes.
-MAX_REREAD_CHARS = 20_000
-MAX_REREAD_PARAGRAPHS = 200
+# Page text sent back to be read again: that of a lesson with 20 parts, with room for the user's
+# fixes.
+MAX_REREAD_CHARS = 100_000
+MAX_REREAD_PARAGRAPHS = 1000
 
 
 class RereadRequest(Camel):
@@ -507,6 +512,7 @@ async def regions(
                 kind=r.kind,
                 score=r.score,
                 continues=r.continues,
+                title=frac(r.title) if r.title else None,
             )
             for r in found.regions
         ],

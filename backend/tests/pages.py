@@ -28,7 +28,8 @@ def book_page(
 ) -> tuple[Image.Image, list[TextItem], list[tuple[int, int, int, int]]]:
     """A page of columns, each a list of pieces: ("text", a line), ("lines", how many lines of
     notes), ("title", a centred line after a blank one), ("board", a FEN), ("to", a height).
-    `across`: a title over all columns at a height. Returns the page, its text and its boards."""
+    `across`: a title over all columns at a height, one line or more.
+    Returns the page, its text and its boards."""
     n = len(columns)
     col_w = (W - 2 * MARGIN - (n - 1) * GUTTER) // n
     page = Image.new("RGB", (W, H), "white")
@@ -77,6 +78,8 @@ def book_page(
             else:
                 y = int(arg)
     if across:
-        y, text = across
-        line(text, y, (W - CHAR * len(text)) // 2, CHAR * len(text))
+        y, title = across
+        for text in title.split("\n"):
+            line(text, y, (W - CHAR * len(text)) // 2, CHAR * len(text))
+            y += STEP
     return page, items, boards

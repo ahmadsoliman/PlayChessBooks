@@ -11,6 +11,7 @@ import {
   diagramTop,
   hasOldScans,
   joinAbove,
+  joinWithAbove,
   keepFile,
   lessonCount,
   nextRegion,
@@ -863,7 +864,10 @@ export function BookViewer({ initial }: { initial: Book }) {
                 onDraw={onDraw}
                 onAdjust={onAdjust}
                 onRetry={finder.retry}
-                canJoin={(r) => joinAbove(book, r) !== null}
+                whyNoJoin={(r) => {
+                  const join = joinWithAbove(book, r)
+                  return 'why' in join ? join.why : null
+                }}
                 onStart={(at, canvas) => void onStart(p, at, canvas)}
                 onPage={(spot) => void onPage(spot)}
               />
