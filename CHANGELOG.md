@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **No boards in blocks of text:** the board finder's look at a smaller copy of a page took two
+  blocks of text in an old German book for boards. A board only that look finds now has to look
+  more like a board.
 - **Old English notation:** pages that print moves as `P-K4`, `Kt x B ch` or Staunton's
   `R. to K. B's 6th (ch.)` become normal lessons, with the moves in today's notation. The app
   tells from the page which notation it is in, so pages in today's notation read as before. A
