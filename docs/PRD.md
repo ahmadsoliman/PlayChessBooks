@@ -925,6 +925,8 @@ The first time a reader opens the PDF view (§24.2) or Study mode (§10), a shor
 - **The page under it waits:** the tour is a modal `<dialog>`, so clicks, Escape and the lesson's keys don't reach the page. Focus is on **Next**, and a screen reader hears each step.
 - **One more tour:** its id and steps in `frontend/src/content/tours.ts` (every word is there, for translation), `data-tour="name"` on what the steps point at, and `<Tour id ready />` on the screen.
 
+Pictures of every step: [screenshots/tour](screenshots/tour).
+
 ### 26.1 What each screen can do, and where a new reader learns it
 
 | PDF view | Where |
