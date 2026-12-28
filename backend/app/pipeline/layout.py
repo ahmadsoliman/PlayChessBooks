@@ -71,6 +71,8 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
         small_blur = cv2.GaussianBlur(small, (5, 5), 0)
         _, small_binary = cv2.threshold(small_blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
         for b in _hits_in(small, small_binary, min_area):
+            if b.score < SMALLER_MIN_SCORE:
+                continue
             quad = (b.quad / scale).astype(np.float32)
             x0, y0 = np.floor(quad.min(axis=0)).astype(int)
             x1, y1 = np.ceil(quad.max(axis=0)).astype(int)
@@ -94,6 +96,9 @@ def find_boards(gray: NDArray[np.uint8], min_area: float = PHOTO_MIN_AREA) -> li
 # Pixels on the short side from which the image is also searched smaller, at these scales.
 LARGE_IMAGE = 600
 SMALLER = (2 / 3, 1 / 2)
+# A block of text at half size can pass the checker test (two such were found on 396 pages of
+# old books, both scoring under 0.25); the boards only the smaller copies find score over 0.5.
+SMALLER_MIN_SCORE = 0.3
 
 
 def _hits_in(gray: NDArray[np.uint8], binary: NDArray[Any], min_area: float) -> list[BoardHit]:

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **No boards in blocks of text:** the board finder's look at a smaller copy of a page took two
+  blocks of text in an old German book for boards. A board only that look finds now has to look
+  more like a board.
 - **A tour of the PDF view and of Study mode** opens the first time each is on screen: five cards on
   a book's pages (borders, their menu, a missed lesson, finding your way, what is under *Book* and
   *?*) and six in a lesson (guessing, the text, the moves, the study options, Play, Explore and the
