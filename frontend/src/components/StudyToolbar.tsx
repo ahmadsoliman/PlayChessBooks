@@ -10,6 +10,7 @@ export function StudyToolbar({ open }: { open: boolean }) {
   return (
     <div
       id="study-options"
+      data-tour="study-options"
       className={`border-b border-line-soft bg-sunken lg:block lg:bg-transparent ${open ? '' : 'hidden'}`}
     >
       <ToolbarItems />

@@ -59,6 +59,12 @@ import {
 } from '../../lib/titles'
 import { Link } from '../TopBar'
 import { ThemeToggle } from '../ThemeToggle'
+import { HelpButton } from '../HelpButton'
+import { ShortcutsSheet } from '../ShortcutsSheet'
+import { Tour } from '../tour/Tour'
+import { findSeen } from '../../lib/tour'
+import { useShortcutsSheet } from '../../store/shortcutsSheet'
+import { useTour } from '../../store/tourStore'
 import './book.css'
 import { BookmarkList, BookmarkToggle, BookmarksMenu } from './Bookmarks'
 import { PageView, type RegionAction } from './PageView'
@@ -94,6 +100,21 @@ const placeOf = (page: number, line: TextLine) => ({
   x: line.x0 + 0.005,
   y: Math.max(0, line.y0 - 0.004),
 })
+
+/** The tour's step about a border's menu shows the menu, as a click on the border opens it. */
+function openMenuForTour() {
+  const border = findSeen('border')
+  if (!border || findSeen('border-menu')) return
+  const { left, top, right, bottom } = border.area
+  border.el.querySelector('button')?.dispatchEvent(
+    new MouseEvent('click', {
+      bubbles: true,
+      detail: 1, // a click, not a key press
+      clientX: left + Math.min(48, (right - left) / 2),
+      clientY: top + Math.min(48, (bottom - top) / 2),
+    }),
+  )
+}
 
 /** What the reader just changed about the borders, under the header, with a way back. */
 interface Notice {
@@ -218,6 +239,19 @@ export function BookViewer({ initial }: { initial: Book }) {
     }, 400)
     return () => clearTimeout(t)
   }, [current, book.id])
+
+  // "?" opens the help sheet, as on the lesson screen.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '?' || e.metaKey || e.ctrlKey || e.altKey) return
+      if (useTour.getState().running) return
+      if ((e.target as Element | null)?.matches?.('input, select, textarea, dialog *')) return
+      e.preventDefault()
+      useShortcutsSheet.getState().setOpen(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const bookmarks = book.bookmarks ?? []
   const toggleBookmark = (page: number) => {
@@ -542,6 +576,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             {book.title}
           </h1>
           <form
+            data-tour="page-number"
             className="flex items-center gap-1 text-sm"
             onSubmit={(e) => {
               e.preventDefault()
@@ -597,6 +632,7 @@ export function BookViewer({ initial }: { initial: Book }) {
           <button
             className={`${QUIET} ${drawing ? '!bg-marker !text-on-marker' : ''}`}
             aria-pressed={drawing}
+            data-tour="draw"
             onClick={() => {
               setDrawing(!drawing)
               setExtending(null)
@@ -609,6 +645,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             <button
               className={QUIET}
               aria-expanded={menu === 'book'}
+              data-tour="book-menu"
               onClick={() => setMenu(menu === 'book' ? null : 'book')}
             >
               Book ▾
@@ -665,6 +702,7 @@ export function BookViewer({ initial }: { initial: Book }) {
               </div>
             )}
           </div>
+          <HelpButton label="Help (?)" />
           <ThemeToggle />
         </div>
         {!drawing &&
@@ -756,6 +794,7 @@ export function BookViewer({ initial }: { initial: Book }) {
       <div className="flex gap-4 px-3 py-4 sm:px-5">
         <nav
           aria-label="Bookmarks and pages with lessons"
+          data-tour="lesson-pages"
           className="sticky top-16 hidden max-h-[calc(100dvh-5rem)] w-40 shrink-0 overflow-y-auto lg:block"
         >
           {bookmarks.length > 0 && (
@@ -848,6 +887,24 @@ export function BookViewer({ initial }: { initial: Book }) {
           Cutting out the lesson…
         </div>
       )}
+      <ShortcutsSheet screen="book" />
+      <Tour
+        id="book"
+        // Not on the way to the next lesson, nor over something the reader has started.
+        ready={
+          aspect !== null &&
+          (waiting === null || finder.status[waiting] === 'failed') &&
+          !selected &&
+          !menu &&
+          !drawing &&
+          !extending &&
+          !busy
+        }
+        onStep={(step) => {
+          if (step === 'fix') openMenuForTour()
+          else setSelected(null)
+        }}
+      />
     </div>
   )
 }

@@ -12,7 +12,6 @@ import { ShortcutsSheet } from './ShortcutsSheet'
 import { MovePreview } from './MovePreview'
 import { FixMoveBar } from './FixMoveBar'
 import { applyFix } from '../store/fixes'
-import { useShortcutsSheet } from '../store/shortcutsSheet'
 import { useSaveUserMoves } from '../hooks/useSaveUserMoves'
 import { useUrlSync } from '../hooks/useUrlSync'
 import { useAuth } from '../lib/auth'
@@ -47,6 +46,8 @@ import { useCoach } from '../store/coachStore'
 import { openPaywall, useLocks } from '../lib/paywall'
 import { LockBadge } from './billing/LockBadge'
 import { ThemeToggle } from './ThemeToggle'
+import { Tour } from './tour/Tour'
+import { HelpButton } from './HelpButton'
 
 const MODES: { id: Mode; label: string; disabled?: boolean }[] = [
   { id: 'study', label: 'Study' },
@@ -239,6 +240,7 @@ export function LessonScreen() {
           <nav
             role="tablist"
             aria-label="Mode"
+            data-tour="modes"
             className="relative order-last grid w-full rounded-full border border-line bg-sunken p-1 sm:order-none sm:ml-auto sm:w-[27rem]"
             style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}
           >
@@ -286,6 +288,7 @@ export function LessonScreen() {
               aria-label={coachLocked ? 'AI coach (comes with the plan)' : 'AI coach'}
               title="Ask the AI coach about this position"
               data-testid="coach-button"
+              data-tour="coach"
               className="relative flex h-10 items-center gap-1 rounded-full px-2.5 text-sm sm:h-9 font-semibold text-ink-soft hover:bg-hover hover:text-ink aria-pressed:bg-marker aria-pressed:text-on-marker"
             >
               <span aria-hidden="true">✦</span>
@@ -293,20 +296,7 @@ export function LessonScreen() {
               {coachLocked && <LockBadge className="top-0.5 right-0" />}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => useShortcutsSheet.getState().setOpen(true)}
-            aria-label="Shortcuts and sound (?)"
-            title="Shortcuts and sound (?)"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-base font-semibold sm:h-9 sm:w-9 text-ink-soft hover:bg-hover hover:text-ink"
-          >
-            <span
-              aria-hidden="true"
-              className="flex h-6 w-6 items-center justify-center rounded-full border-[1.5px] border-current text-sm leading-none"
-            >
-              ?
-            </span>
-          </button>
+          <HelpButton label="Shortcuts and sound (?)" />
           <ThemeToggle className="sm:h-9 sm:w-9" />
         </div>
       </header>
@@ -326,7 +316,10 @@ export function LessonScreen() {
               }`}
             >
               <EvalBar orientation={s.orientation} fen={fen} result={result} />
-              <div className="min-w-0 flex-1 rounded-md shadow-lift lg:aspect-square lg:h-full lg:flex-none">
+              <div
+                data-tour="board"
+                className="min-w-0 flex-1 rounded-md shadow-lift lg:aspect-square lg:h-full lg:flex-none"
+              >
                 <Board
                   fen={fen}
                   orientation={s.orientation}
@@ -365,6 +358,7 @@ export function LessonScreen() {
                 className="flex items-center gap-1 px-4 py-2"
                 aria-expanded={optionsOpen}
                 aria-controls="study-options"
+                data-tour="study-options-button"
                 onClick={() => setOptionsOpen((v) => !v)}
               >
                 <span
@@ -399,7 +393,12 @@ export function LessonScreen() {
         </section>
       </main>
       <LiveRegion />
-      <ShortcutsSheet />
+      {/* The tour is about Study: from Play or Explore it goes there first. */}
+      <ShortcutsSheet
+        screen="lesson"
+        onTour={positionOnly || studyLocked ? null : () => selectMode('study')}
+      />
+      <Tour id="study" ready={s.mode === 'study' && !studyLocked && (!signedIn || locks.ready)} />
       <MovePreview orientation={s.orientation} />
     </div>
   )

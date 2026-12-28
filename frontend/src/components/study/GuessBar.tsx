@@ -46,6 +46,7 @@ export function GuessBar() {
         }`}
         role="status"
         data-testid="guess-bar"
+        data-tour="guess"
       >
         <span className="min-w-0 flex-1 text-sm leading-snug">
           {miss ? (

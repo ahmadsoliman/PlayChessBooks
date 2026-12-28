@@ -2,6 +2,7 @@
 import { useLayoutEffect } from 'react'
 import { useEngine } from '../store/engineStore'
 import { useShortcutsSheet } from '../store/shortcutsSheet'
+import { useTour } from '../store/tourStore'
 import { useLesson } from '../store/lessonStore'
 import { usePlay } from '../store/playStore'
 
@@ -14,7 +15,7 @@ export function useKeyboard() {
       if (t && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName))) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const sheet = useShortcutsSheet.getState()
-      if (sheet.open) return
+      if (sheet.open || useTour.getState().running) return
       if (e.key === '?') {
         e.preventDefault()
         return sheet.setOpen(true)

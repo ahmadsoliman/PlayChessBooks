@@ -266,6 +266,7 @@ export function PageView(p: Props) {
               <Fragment key={`${r.id}-${i}`}>
                 <div
                   data-region={mine && i === 0 ? r.id : undefined}
+                  data-tour="border"
                   className="absolute"
                   style={{ left: pct(x0), top: pct(y0), width: pct(x1 - x0), height: pct(y1 - y0) }}
                 >

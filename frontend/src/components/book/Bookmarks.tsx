@@ -36,6 +36,7 @@ export function BookmarkToggle({
     <button
       type="button"
       aria-pressed={on}
+      data-tour="bookmark"
       aria-label={`Bookmark page ${page}`}
       title={on ? `Remove the bookmark on page ${page}` : `Bookmark page ${page}`}
       onClick={onToggle}
@@ -122,6 +123,7 @@ export function BookmarksMenu({
         type="button"
         aria-expanded={open}
         aria-haspopup="true"
+        data-tour="bookmarks"
         onClick={() => onOpen(!open)}
         className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
       >

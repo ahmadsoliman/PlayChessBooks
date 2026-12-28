@@ -44,6 +44,7 @@ export function StudyPanel() {
       <div
         className="flex-1 overflow-y-auto px-4 pb-6 font-book text-[1.02rem] sm:px-5"
         data-testid="study-text"
+        data-tour="study-text"
       >
         <KeyMoments />
         <LastMoveLine />

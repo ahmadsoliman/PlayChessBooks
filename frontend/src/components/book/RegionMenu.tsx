@@ -4,6 +4,7 @@
 // the page itself, so it scrolls with the text it belongs to.
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { menuHeight, placeMenu, type Area } from '../../lib/placeMenu'
+import { TOUR_DIALOG } from '../tour/Tour'
 
 /** Which border's menu is open, and where: a point on the page, in page fractions. */
 export interface MenuSpot {
@@ -47,8 +48,9 @@ export function RegionMenu({ spot, label, width, area, onSave, onClose, children
   useEffect(() => {
     const away = (e: PointerEvent) => {
       const at = e.target instanceof Element ? e.target : document.body
-      // A press on a page is the page's: it closes the menu, or moves it to another border.
-      if (menu.current?.contains(at) || at.closest(`[${PAGE_LAYER}]`)) return
+      // A press on a page is the page's: it closes the menu, or moves it to another border. The
+      // tour shows a menu, and closes it too.
+      if (menu.current?.contains(at) || at.closest(`[${PAGE_LAYER}], [${TOUR_DIALOG}]`)) return
       // A border that is being adjusted stays so until it is saved or cancelled.
       if (!on.current.onSave) on.current.onClose()
     }
@@ -105,6 +107,7 @@ export function RegionMenu({ spot, label, width, area, onSave, onClose, children
       ref={menu}
       role="dialog"
       aria-label={label}
+      data-tour="border-menu"
       className="absolute z-20 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lift"
     >
       {children}
