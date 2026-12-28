@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Cloudflare Workers with static assets: serves the built app (dist/) with no Worker code.
+// Cloudflare Workers with static assets: serves the built app (dist/). The Worker's code
+// (src/worker/site.ts) runs only for an address with no file.
 // Used by Cloudflare's Git integration (Workers Builds) and by `npx wrangler deploy` from
 // this folder. See docs/deploy.md, step 6. dist/_headers (written by the build) sets the
 // security and cache headers.
 {
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "playchessbooks",
+  "main": "./src/worker/site.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist/",
+    "binding": "ASSETS",
     // Unknown paths such as /library or /book/123 get index.html; the app routes them.
+    // A missing script file must not: the Worker answers it with 404.
     "not_found_handling": "single-page-application"
   },
   // The site's own domain (docs/deploy.md, step 8). Cloudflare creates its DNS record.

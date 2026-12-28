@@ -2,7 +2,10 @@
 // When the code for a screen fails to load (a dropped connection, or a release that replaced
 // the file), the page reloads once instead of staying blank. A note in sessionStorage keeps it
 // to one reload: if the code fails again soon after, the error is shown and reported as usual.
+// Before it reloads, wrong saved copies of the files are thrown away (lib/repairFiles.ts).
 // Only after startChunkReload (main.tsx, in production builds).
+
+import { repairFiles } from './repairFiles'
 
 const KEY = 'pcb:chunk-reload'
 /** A failure this soon after the last reload doesn't reload again. */
@@ -18,9 +21,10 @@ let leavingTimer: ReturnType<typeof setTimeout> | undefined
 /** How long to wait before reloading, so a navigation that cancelled the load is seen first. */
 const RELOAD_DELAY_MS = 100
 
-/** The messages browsers and Vite give when a script file of the app can't be fetched. A file
- * that a newer release replaced comes back as the home page (Cloudflare answers a missing file
- * with index.html), which Safari reports as "'text/html' is not a valid JavaScript MIME type". */
+/** The messages browsers and Vite give when a script file of the app can't be fetched. Some
+ * browsers still hold the home page under a script's name (missing files were answered with it
+ * before src/worker/site.ts), which Safari reports as "'text/html' is not a valid JavaScript
+ * MIME type". */
 const CHUNK_LOAD =
   /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS for|is not a valid JavaScript MIME type/i
 
@@ -92,7 +96,8 @@ export function reloadForChunkError(error: unknown): boolean {
     return false
   }
   reloading = true
-  setTimeout(() => {
+  const repaired = repairFiles(messageOf(error))
+  const reload = () => {
     if (leaving) return
     try {
       sessionStorage.setItem(KEY, String(Date.now()))
@@ -102,6 +107,10 @@ export function reloadForChunkError(error: unknown): boolean {
       return
     }
     window.location.reload()
+  }
+  setTimeout(() => {
+    if (repaired) void repaired.then(reload)
+    else reload()
   }, RELOAD_DELAY_MS)
   return true
 }

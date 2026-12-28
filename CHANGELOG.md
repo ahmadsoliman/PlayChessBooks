@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Opening the site during a release** could leave some pages broken in that browser ("Something
+  went wrong on this page."), also after a reload: a script file that wasn't there yet was answered
+  with the home page, and the browser kept that for a year. A missing script file now gets a 404
+  that nothing keeps, and a browser that still holds a wrong copy replaces it by itself the next
+  time a page fails to load.
+
 - **A tour of the PDF view and of Study mode** opens the first time each is on screen: five cards on
   a book's pages (borders, their menu, a missed lesson, finding your way, what is under *Book* and
   *?*) and six in a lesson (guessing, the text, the moves, the study options, Play, Explore and the
