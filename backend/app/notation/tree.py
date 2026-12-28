@@ -26,6 +26,7 @@ from typing import Literal
 import chess
 import chess.pgn
 
+from app.notation import descriptive
 from app.notation.last_move import LastMove, find_last_move
 from app.notation.tokens import Token, is_gap, tokenize
 from app.pipeline.errors import PipelineError
@@ -206,7 +207,7 @@ class TreeBuilder:
             i += 1
         if i >= len(tokens) or tokens[i].kind != "SAN":
             return tokens
-        if not resolve_lookalikes(self.board0.copy(), [tokens[i].text]):
+        if not resolve_lookalikes(self.board0.copy(), [tokens[i].san]):
             return tokens
         number, black = self._label_of(0)
         return [*tokens[:i], Token("NUMBER", "", number=number, black=black), *tokens[i:]]
@@ -229,7 +230,7 @@ class TreeBuilder:
                 and tokens[i + 1].kind == "SAN"
                 and t.number is not None
                 and self._depth_for(t.number, t.black) == 0
-                and resolve_lookalikes(self.board0.copy(), [tokens[i + 1].text])
+                and resolve_lookalikes(self.board0.copy(), [tokens[i + 1].san])
             ):
                 return para
         return len(tokens)
@@ -353,22 +354,23 @@ class TreeBuilder:
         # A reader that prints no king anywhere, and a "bishop" move that only a king can
         # make, writes every king as a bishop. Then a bishop move that a king could also make
         # is more likely a king move: legality alone can't tell them apart.
-        printed = [t.text for t in sans]
+        printed = [t.san for t in sans]
         moves = resolve_lookalikes(self.board0.copy(), printed)
         board = self.board0.copy()
         for text, move in zip(printed, moves, strict=False):
             if text[0] == "B" and board.piece_type_at(move.from_square) == chess.KING:
                 self.kings_as_bishops = not any(
-                    t.kind == "SAN" and t.text[0] == "K" for t in self.tokens
+                    t.kind == "SAN" and t.san[0] == "K" for t in self.tokens
                 )
                 break
             board.push(move)
         self._rewrite(self.board0.copy(), sans)
 
     def _rewrite(self, board: chess.Board, sans: list[Token]) -> list[chess.Move]:
-        moves = resolve_lookalikes(board, [t.text for t in sans], self.kings_as_bishops)
+        moves = resolve_lookalikes(board, [t.san for t in sans], self.kings_as_bishops)
         for t, move in zip(sans, moves, strict=False):
             t.text = board.san(move)
+            t.move = None
             board.push(move)
         return moves
 
@@ -613,7 +615,7 @@ class TreeBuilder:
         main = self.lines[0]
         if self.next_main is None or line.last is not main.last:
             return False
-        if _parse(main.last.board(), self.next_main.text) != move:
+        if _parse(main.last.board(), self.next_main.san) != move:
             return False
         if len(self._run_tokens(tokens, i + 1, depth)) > 1:
             return False
@@ -658,7 +660,7 @@ class TreeBuilder:
             sans = self._run_tokens(tokens, i + 1, depth)
             last = self.lines[0].last
             if len(
-                resolve_lookalikes(last.board(), [t.text for t in sans], self.kings_as_bishops)
+                resolve_lookalikes(last.board(), [t.san for t in sans], self.kings_as_bishops)
             ) == len(sans):
                 anchor = (Line(self.lines[0].nodes), self._rewrite(last.board(), sans)[0])
         elif not (after_break or after_game):
@@ -741,9 +743,10 @@ class TreeBuilder:
             if board.is_check():
                 continue  # the other side can't pass while in check
             board.push(chess.Move.null())
-            moves = resolve_lookalikes(board, [san.text], self.kings_as_bishops)
+            moves = resolve_lookalikes(board, [san.san], self.kings_as_bishops)
             if moves:
                 san.text = board.san(moves[0])
+                san.move = None
                 return Threat(node, moves[0])
         return None
 
@@ -752,7 +755,7 @@ class TreeBuilder:
         if (
             i > 0
             and tokens[i - 1].text.strip() == ","
-            and not resolve_lookalikes(ctx.run.last.board(), [tokens[i].text])
+            and not resolve_lookalikes(ctx.run.last.board(), [tokens[i].san])
         ):
             # "1.e4, Nb5": the comma was a comma in a sentence, not one between moves.
             ctx.text.append(tokens[i].text)
@@ -809,26 +812,23 @@ class TreeBuilder:
         lines = [ln for ln in candidates if depth < len(ln.nodes)]
         # The whole run must be legal; misread piece letters are repaired along the run.
         resolved = [
-            resolve_lookalikes(
-                ln.nodes[depth].board(), [t.text for t in run], self.kings_as_bishops
-            )
+            resolve_lookalikes(ln.nodes[depth].board(), [t.san for t in run], self.kings_as_bishops)
             for ln in lines
         ]
         fits = [k for k, moves in enumerate(resolved) if len(moves) == len(run)]
-        exact = [k for k in fits if _parse(lines[k].nodes[depth].board(), san.text)]
+        exact = [k for k in fits if _parse(lines[k].nodes[depth].board(), san.san)]
         if fits:
             k = (exact or fits)[0]
             moves = self._rewrite(lines[k].nodes[depth].board(), run)
             return Line(lines[k].nodes[: depth + 1]), moves[0]
         for line in lines:
-            try:
-                move = line.nodes[depth].board().parse_san(san.text)
-            except ValueError:
+            move = _parse(line.nodes[depth].board(), san.san)
+            if move is None:
                 continue
             return Line(line.nodes[: depth + 1]), move
         # Only when the move as printed fits nowhere: a misread piece letter.
         for line in lines:
-            repaired = _misread_piece(line.nodes[depth].board(), san.text)
+            repaired = _misread_piece(line.nodes[depth].board(), san.san)
             if repaired is not None:
                 return Line(line.nodes[: depth + 1]), repaired
         return None
@@ -837,11 +837,11 @@ class TreeBuilder:
         parent = line.last
         board = parent.board()
         try:
-            move = board.parse_san(san.text)
+            move = _parse_strict(board, san.san)
         except chess.AmbiguousMoveError as e:
             raise self._illegal(line, san, sentence, "is ambiguous") from e
         except ValueError as e:
-            repaired = _misread_piece(board, san.text)
+            repaired = _misread_piece(board, san.san)
             if repaired is None:
                 raise self._illegal(line, san, sentence, "is not legal") from e
             move = repaired
@@ -947,6 +947,8 @@ _RESOLVE_BUDGET = 50_000  # positions tried by `resolve_lookalikes` before it gi
 
 def _readings(san: str) -> list[str]:
     """The SAN as printed first, then each lookalike reading of its piece letters."""
+    if descriptive.is_descriptive(san):
+        return [san]  # its readings are the moves it can mean (`_candidates`)
     if san[0] in "KQRBN" and not LOOKALIKES_ON.get():
         return [san]
     if san[0] in "KQRBNX":
@@ -975,10 +977,22 @@ def _readings(san: str) -> list[str]:
 
 
 def _parse(board: chess.Board, san: str) -> chess.Move | None:
+    """The move `san` names; for a descriptive move, the likeliest of those it can mean."""
     try:
-        return board.parse_san(san)
+        return _parse_strict(board, san)
     except ValueError:
         return None
+
+
+def _parse_strict(board: chess.Board, san: str) -> chess.Move:
+    """`board.parse_san`, also for a descriptive move (the likeliest reading: the moves after
+    it settle the rest, see `resolve_lookalikes`)."""
+    if descriptive.is_descriptive(san):
+        found = descriptive.moves(board, san)
+        if not found:
+            raise chess.IllegalMoveError(f"illegal move: {san!r} in {board.fen()}")
+        return found[0]
+    return board.parse_san(san)
 
 
 def _keep_checks(board: chess.Board, san: str, moves: list[chess.Move]) -> list[chess.Move]:
@@ -997,6 +1011,10 @@ def _candidates(
     board: chess.Board, san: str, kings_as_bishops: bool
 ) -> tuple[chess.Move | None, list[chess.Move]]:
     """The move as printed (if legal) and the legal lookalike readings, in the order to try."""
+    if descriptive.is_descriptive(san):
+        # Every move it can mean, the likeliest first; the search tries them in that order.
+        found = descriptive.moves(board, san)
+        return (found[0], found[1:]) if found else (None, [])
     readings = _readings(san)
     printed = _parse(board, readings[0]) if readings and readings[0] == san else None
     others: list[chess.Move] = []

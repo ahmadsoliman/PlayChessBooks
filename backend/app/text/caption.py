@@ -8,6 +8,7 @@ aside while the main line is looked for and then put back as the lesson's introd
 
 import re
 
+from app.notation.descriptive import notation_of
 from app.notation.tokens import tokenize
 from app.pipeline.side import Side
 from app.text.normalized import NormalizedText, Run
@@ -44,7 +45,7 @@ def take_caption(doc: NormalizedText) -> tuple[Side | None, list[Run]]:
     n = caption_length(parts)
     if not n:
         return None, []
-    head = NormalizedText(doc.paragraphs[:n])
+    head = NormalizedText(doc.paragraphs[:n], notation=notation_of(doc))
     if len({t.bold for t in tokenize(head) if t.kind != "PARA" and t.text.strip()}) > 1 and any(
         t.bold and t.kind == "SAN" for t in tokenize(head)
     ):

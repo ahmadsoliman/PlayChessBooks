@@ -6,6 +6,7 @@ from typing import Literal
 
 import chess
 
+from app.notation.descriptive import parse_move
 from app.pipeline.errors import PipelineError
 
 Side = Literal["w", "b"]
@@ -32,7 +33,8 @@ def side_from_first_move(first_move: str | None) -> Side | None:
     """A first move written as "1...Nf3" (or "..Nf3", "…Nf3") means Black moves first."""
     if not first_move:
         return None
-    if re.match(r"^\s*(\d+\s*)?(\.\.\.?|…)", first_move):
+    # "19. ...... QxKt": old books print a row of dots.
+    if re.match(r"^\s*(\d+\s*)?(\.?\s*(\.\s*){2,}|…)", first_move):
         return "b"
     if re.match(r"^\s*\d+\s*\.?\s*[A-Za-z]", first_move):
         return "w"
@@ -43,11 +45,7 @@ def _legal_for(placement: str, side: Side, san: str | None) -> bool:
     if not san:
         return False
     board = chess.Board(f"{placement} {side} - - 0 1")
-    try:
-        board.parse_san(san)
-        return True
-    except ValueError:
-        return False
+    return parse_move(board, san) is not None
 
 
 def side_to_move(
