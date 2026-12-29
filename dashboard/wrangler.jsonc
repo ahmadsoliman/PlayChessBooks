@@ -19,6 +19,8 @@
       "database_id": "eacfd14b-d032-4feb-b393-8fcf5881bdea"
     }
   ],
+  // The alert emails (README.md, "Alert emails").
+  "send_email": [{ "name": "EMAIL" }],
   "observability": { "enabled": true },
   "vars": {
     "SITE_URL": "https://playchessbooks.site/",
@@ -34,6 +36,7 @@
   // Secrets, set in the Cloudflare dashboard or with `npx wrangler secret put` (README.md):
   //   SUPABASE_SECRET_KEY, PADDLE_API_KEY, CF_API_TOKEN, GCP_SA_KEY   the data sources
   //   ACCESS_TEAM_DOMAIN, ACCESS_AUD, ADMIN_EMAILS                    who may open the page
-  // The last three are secrets too so that your email and Access settings stay out of this
+  //   ALERT_FROM                                                      the alert emails' sender
+  // The last four are secrets too so that your email and Access settings stay out of this
   // public repository.
 }

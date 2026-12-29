@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     cors_origin_regex: str | None = None
     # GET /api/v1/metrics needs `Authorization: Bearer <token>`; unset = no metrics endpoint.
     metrics_token: SecretStr | None = None
+    # Hand the app's log lines to the Worker in front at POST /internal/logs (app/logbuffer.py).
+    # Only for Cloudflare (api/), whose Worker passes on nothing outside /api/v1. Anywhere else
+    # the path would be open to everyone.
+    log_drain: bool = False
     # The AI coach (docs/ai-coach.md): explains moves and positions with Gemini, from facts
     # the app computed; no free-text chat. Off until COACH_ENABLED=true; needs GEMINI_API_KEY
     # (paid tier).

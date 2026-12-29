@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { copyOldFiles } from './copy'
 import type { Env } from './env'
 import { handle } from './handle'
-import { Server, type Container, type Notes } from './server'
+import { Server, type Container, type Line, type Notes } from './server'
 
 export class Backend extends DurableObject<Env> {
   private server: Server
@@ -24,6 +24,10 @@ export class Backend extends DurableObject<Env> {
     return this.server.running
   }
 
+  logs(): Promise<Line[]> {
+    return this.server.logs()
+  }
+
   override fetch(req: Request): Promise<Response> {
     return this.server.fetch(req)
   }
@@ -35,10 +39,11 @@ const backend = (env: Env) =>
   env.BACKEND.jurisdiction('eu').getByName('backend') as unknown as {
     fetch(req: Request): Promise<Response>
     awake(): Promise<boolean>
+    logs(): Promise<Line[]>
   }
 
 export default {
-  fetch: (req, env) => handle(req, env, backend(env)),
+  fetch: (req, env, ctx) => handle(req, env, backend(env), (work) => ctx.waitUntil(work)),
   async scheduled(_event, env) {
     const report = await copyOldFiles(env)
     if (report) console.log(`BOOK_COPY ${JSON.stringify(report)}`)

@@ -283,23 +283,24 @@ function render(m) {
   const db = m.db.ok ? m.db.data : null
   const pd = m.paddle.ok ? m.paddle.data : null
   const cf = m.cloudflare.ok ? m.cloudflare.data : null
-  const gc = m.gcp.ok ? m.gcp.data : null
+  // The backend, on Cloudflare and before that on Google Cloud: always there, see m.server.problems.
+  const be = m.server
   const up = m.uptime.ok ? m.uptime.data : null
-  const days = (db?.daily || cf?.daily || gc?.daily || pd?.daily || []).map((d) => d.day)
+  const days = (db?.daily || cf?.daily || be.daily).map((d) => d.day)
 
   // ---- Right now ----
   const now = section('Right now')
   const last = up?.last || {}
   const siteNow = last.site ? (last.site.ok ? statusText('ok', 'Up') : statusText('bad', 'Down')) : '–'
-  // From Google Cloud's own numbers: a check of the API would wake its server and be billed.
-  const g1 = gc?.daily?.at(-1)
-  const apiNow = !g1 ? '–' : g1.s5xx ? statusText('warn', `${n(g1.s5xx)} failed`) : g1.requests ? statusText('ok', 'Answering') : 'No requests'
-  const errsToday = g1 ? g1.errors + g1.s5xx : null
+  // From its own requests: a check of the API would wake its server and be billed.
+  const g1 = be.daily.at(-1)
+  const apiNow = g1.s5xx ? statusText('warn', `${n(g1.s5xx)} failed`) : g1.requests ? statusText('ok', 'Answering') : 'No requests'
+  const errsToday = g1.errors + g1.s5xx
   tiles(now, [
     ['Website', siteNow, last.site ? `${n(last.site.ms)} ms · checked ${when(last.site.at)}` : 'No check yet'],
-    ['API', apiNow, g1 ? `${n(g1.requests)} requests today` : 'From Google Cloud'],
-    ['Server errors today', errsToday == null ? '–' : errsToday ? statusText(errsToday > 5 ? 'bad' : 'warn', n(errsToday)) : statusText('ok', '0'), 'Logged errors and HTTP 5xx'],
-    ['Browser errors today', g1 ? (g1.browserErrors ? statusText('warn', n(g1.browserErrors)) : statusText('ok', '0')) : '–', 'Reports from readers\u2019 browsers'],
+    ['API', apiNow, `${n(g1.requests)} requests today`],
+    ['Server errors today', errsToday ? statusText(errsToday > 5 ? 'bad' : 'warn', n(errsToday)) : statusText('ok', '0'), 'Logged errors and HTTP 5xx'],
+    ['Browser errors today', g1.browserErrors ? statusText('warn', n(g1.browserErrors)) : statusText('ok', '0'), 'Reports from readers\u2019 browsers'],
     ['Failed payments', pd ? (pd.revenue.pastDue ? statusText('bad', n(pd.revenue.pastDue)) : statusText('ok', '0')) : '–', `In the last ${m.days} days`],
     ['Failed webhooks', pd && pd.failedWebhooks != null ? (pd.failedWebhooks ? statusText('bad', n(pd.failedWebhooks)) : statusText('ok', '0')) : '–', 'Paddle → Supabase deliveries'],
   ])
@@ -443,14 +444,14 @@ function render(m) {
   }
 
   // ---- Reliability ----
-  const rel = section('Uptime and errors', 'Uptime comes from this dashboard\u2019s own checks of the website, every 5 minutes. The API\u2019s numbers come from Google Cloud: checking it would wake its server, which is billed.')
-  const apiAll = gc ? sum(gc.daily, 'requests') : 0
-  const apiOk = apiAll ? 1 - sum(gc.daily, 's5xx') / apiAll : null
+  const rel = section('Uptime and errors', 'Uptime comes from this dashboard\u2019s own checks of the website, every 5 minutes. The API\u2019s numbers are counted as its requests come in, since checking it would wake its server, which is billed. Until December 29, 2026 it ran on Google Cloud.')
+  const apiAll = sum(be.daily, 'requests')
+  const apiOk = apiAll ? 1 - sum(be.daily, 's5xx') / apiAll : null
   if (!up) missing(rel, 'Uptime', m.uptime, 'Create the D1 database (README, step 2).')
   else {
     tiles(rel, [
       [`Website uptime, ${m.days} days`, pctv(up.site.pct), `${n(up.site.checks)} checks`],
-      [`API requests answered, ${m.days} days`, pctv(apiOk), gc ? `${n(apiAll)} requests` : 'From Google Cloud'],
+      [`API requests answered, ${m.days} days`, pctv(apiOk), `${n(apiAll)} requests`],
       ['Website response', up.site.daily.at(-1).ms == null ? '–' : `${n(up.site.daily.at(-1).ms)} ms`, 'Average today'],
       ['Failed checks', n(up.failures.length), up.failures[0] ? `Last: ${up.failures[0].target}, ${when(up.failures[0].at)}` : 'None'],
     ])
@@ -468,27 +469,27 @@ function render(m) {
       c3.insertAdjacentHTML('beforeend', `<table class="list"><tbody>${up.failures.map((f) => `<tr><td>${esc(when(f.at))}</td><td>${esc(f.target)} · ${f.status == null ? 'no answer' : `HTTP ${f.status}`}</td></tr>`).join('')}</tbody></table>`)
     }
   }
-  if (!gc) missing(rel, 'Google Cloud', m.gcp, 'Add a <code>GCP_SA_KEY</code> secret for a read-only service account (README, step 3).')
-  else {
+  {
     const g = grid(rel)
     const c1 = card(g, 'Backend requests per day')
+    for (const p of be.problems) noteOn(c1, `Some numbers are missing: ${esc(p)}`)
     chart(c1, days, [
-      { name: 'Requests', kind: 'bar', color: '--s1', values: gc.daily.map((d) => d.requests) },
-      { name: 'Server errors (5xx)', kind: 'bar', color: '--s2', values: gc.daily.map((d) => d.s5xx) },
+      { name: 'Requests', kind: 'bar', color: '--s1', values: be.daily.map((d) => d.requests) },
+      { name: 'Server errors (5xx)', kind: 'bar', color: '--s2', values: be.daily.map((d) => d.s5xx) },
     ])
     const c2 = card(g, 'Backend response time (95th percentile)')
-    chart(c2, days, [{ name: 'p95', kind: 'line', color: '--s4', values: gc.daily.map((d) => d.p95ms) }], { fmt: (v) => (v == null ? '–' : `${n(v)} ms`) })
+    chart(c2, days, [{ name: 'p95', kind: 'line', color: '--s4', values: be.daily.map((d) => d.p95ms) }], { fmt: (v) => (v == null ? '–' : `${n(v)} ms`) })
     const c3 = card(g, 'Errors and warnings in the logs')
     chart(c3, days, [
-      { name: 'Errors', kind: 'line', color: '--s2', values: gc.daily.map((d) => d.errors) },
-      { name: 'Warnings', kind: 'line', color: '--s1', values: gc.daily.map((d) => d.warnings) },
-      { name: 'Browser errors', kind: 'line', color: '--s3', values: gc.daily.map((d) => d.browserErrors) },
+      { name: 'Errors', kind: 'line', color: '--s2', values: be.daily.map((d) => d.errors) },
+      { name: 'Warnings', kind: 'line', color: '--s1', values: be.daily.map((d) => d.warnings) },
+      { name: 'Browser errors', kind: 'line', color: '--s3', values: be.daily.map((d) => d.browserErrors) },
     ])
-    if (gc.logsTruncated) noteOn(c3, 'More than 3,000 lines: older days are incomplete.')
+    if (be.logsTruncated) noteOn(c3, 'More than 3,000 lines: older days are incomplete.')
     const c4 = card(g, 'Latest errors')
-    if (!gc.latestErrors.length) c4.append(el('div', 'empty', 'None in this period.'))
-    else c4.insertAdjacentHTML('beforeend', `<table class="list"><tbody>${gc.latestErrors.map((e) => `<tr><td>${esc(when(e.at))}</td><td>${e.kind === 'browser' ? 'Browser · ' : ''}<code>${esc(e.text)}</code></td></tr>`).join('')}</tbody></table>`)
-    noteOn(c4, 'Full logs: Google Cloud Console, Logs Explorer.')
+    if (!be.latestErrors.length) c4.append(el('div', 'empty', 'None in this period.'))
+    else c4.insertAdjacentHTML('beforeend', `<table class="list"><tbody>${be.latestErrors.map((e) => `<tr><td>${esc(when(e.at))}</td><td>${e.kind === 'browser' ? 'Browser · ' : ''}<code>${esc(e.text)}</code></td></tr>`).join('')}</tbody></table>`)
+    noteOn(c4, 'Full logs: Cloudflare dashboard, Workers &amp; Pages, playchessbooks-api, Observability. Kept for 7 days. Before December 29, 2026: Google Cloud Console, Logs Explorer.')
   }
   if (cf && cf.serverErrors24h.length) {
     const c = card(grid(rel), 'Cloudflare 5xx answers, last 24 hours')
@@ -496,7 +497,7 @@ function render(m) {
   }
 
   // ---- AI and cost ----
-  const ai = section('AI reading and Google Cloud usage', 'Pages read by the AI readers come from the database; calls to Google APIs and Cloud Run time from Google Cloud.')
+  const ai = section('AI reading and server time', 'Pages read by the AI readers come from the database, calls to Google APIs from Google Cloud, and server time from the two hosts.')
   const g = grid(ai)
   if (db) {
     tiles(ai, [
@@ -514,13 +515,13 @@ function render(m) {
     bars(c2, Object.entries(db.ai.by_reader).sort((a, b) => b[1] - a[1]))
     noteOn(c2, 'Includes fallback and cross-check reads, so it can be higher than pages read.')
   }
-  if (gc) {
-    const c3 = card(g, 'Calls to Google APIs')
-    bars(c3, gc.apiCalls)
-    const c4 = card(g, 'Cloud Run billed time per day')
-    chart(c4, days, [{ name: 'Billed instance time', kind: 'bar', color: '--s4', values: gc.daily.map((d) => d.billableSec / 60) }], { fmt: (v) => (v == null ? '–' : `${n1(v)} min`) })
-    noteOn(c4, 'Cloud Run charges for this time. For your exact spend, see Billing in the Google Cloud Console.')
-  }
+  if (m.apiCalls) bars(card(g, 'Calls to Google APIs'), m.apiCalls)
+  const c4 = card(g, 'Server time per day')
+  chart(c4, days, [
+    { name: 'Cloudflare', kind: 'bar', color: '--s1', values: be.daily.map((d) => d.containerSec / 60) },
+    { name: 'Google Cloud Run', kind: 'bar', color: '--s4', values: be.daily.map((d) => d.cloudRunSec / 60) },
+  ], { fmt: (v) => (v == null ? '–' : `${n1(v)} min`) })
+  noteOn(c4, 'Both charge for this time. For your exact spend, see Billing at each.')
 }
 
 for (const b of document.querySelectorAll('.seg button')) {

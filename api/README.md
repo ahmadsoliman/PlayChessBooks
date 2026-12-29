@@ -141,6 +141,19 @@ The plan is $5 a month. At the use of December 2026 the container adds about $1.
 the server's logs), and the book files fit in R2's free 10 GB. A
 check of `/api/v1/health` doesn't start the container.
 
+## Errors and logs
+
+Everything is in the dashboard under *Workers & Pages > playchessbooks-api > Observability*, for 7
+days. Container output doesn't show up there by itself (none did on December 29, 2026), so the
+backend keeps its log lines in memory (`LOG_DRAIN`, `backend/app/logbuffer.py`) and the Worker
+collects and logs them after each request. Search for `ERROR app.`, `CLIENT_ERROR` or
+`BACKEND_FAILED` (the container didn't start or answer). Lines written after the last request before
+the container sleeps are lost.
+
+The metrics dashboard counts them and emails about errors:
+[dashboard/README.md](../dashboard/README.md), "Alert emails". It has to be deployed before this
+Worker, which names it in `tail_consumers`.
+
 ## Working on it
 
 ```sh

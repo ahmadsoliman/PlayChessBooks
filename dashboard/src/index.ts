@@ -4,13 +4,16 @@
 //   GET /api/metrics?days the numbers, as JSON (7 to 90 days)
 // Every request needs a valid Cloudflare Access token for an allowed email; otherwise 403.
 import { checkAccess } from './access'
+import { sendAlerts } from './alerts'
 import { part, type Env } from './env'
 import { page } from './page'
 import { cloudflareStats } from './sources/cloudflare'
 import { gcpStats } from './sources/gcp'
 import { paddleStats } from './sources/paddle'
+import { forget, record, serverStats, together, type Trace } from './sources/server'
 import { supabaseStats } from './sources/supabase'
 import { onCron, uptimeStats } from './sources/uptime'
+import { lastDays } from './util'
 
 const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
@@ -30,14 +33,21 @@ const memo = new Map<number, { at: number; body: string }>()
 const FRESH_MS = 120_000
 
 export async function metrics(env: Env, days: number) {
-  const [db, paddle, cloudflare, gcp, uptime] = await Promise.all([
+  const [db, paddle, cloudflare, gcp, own, uptime] = await Promise.all([
     part('Supabase', [env.SUPABASE_SECRET_KEY], () => supabaseStats(env, days)),
     part('Paddle', [env.PADDLE_API_KEY], () => paddleStats(env, days)),
     part('Cloudflare', [env.CF_API_TOKEN], () => cloudflareStats(env, days)),
     part('Google Cloud', [env.GCP_SA_KEY], () => gcpStats(env, days)),
+    part('The backend’s numbers', [env.DB], () => serverStats(env, days)),
     part('Uptime', [env.DB], () => uptimeStats(env, days)),
   ])
-  return { generatedAt: new Date().toISOString(), days, db, paddle, cloudflare, gcp, uptime }
+  const google = gcp.ok ? gcp.data : null
+  const server = {
+    ...together(lastDays(days), own.ok ? own.data : null, google),
+    // Shown on the page: without one of the two, the numbers are too low.
+    problems: [own.ok ? own.data.problem : own.error, gcp.ok || gcp.setup ? null : gcp.error].filter((p) => p !== null),
+  }
+  return { generatedAt: new Date().toISOString(), days, db, paddle, cloudflare, server, apiCalls: google?.apiCalls ?? null, uptime }
 }
 
 export default {
@@ -65,6 +75,14 @@ export default {
   },
 
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(onCron(env, new Date(event.scheduledTime)))
+    const at = new Date(event.scheduledTime)
+    ctx.waitUntil(onCron(env, at))
+    ctx.waitUntil(sendAlerts(env, at))
+    if (at.getUTCHours() === 3 && at.getUTCMinutes() < 5) ctx.waitUntil(forget(env, at))
+  },
+
+  /** Every run of the API's Worker (sources/server.ts). */
+  async tail(traces: TraceItem[], env: Env) {
+    await record(env, traces as unknown as Trace[])
   },
 } satisfies ExportedHandler<Env>

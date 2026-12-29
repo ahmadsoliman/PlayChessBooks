@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Error emails and the dashboard's server numbers come from Cloudflare**, where the API runs now;
+  they still read Google Cloud. The backend's own log lines didn't reach Cloudflare's log at all, so
+  its Worker now collects them after each request and logs them itself. The dashboard's Worker gets
+  every run of the API's Worker, keeps the counts, and emails about failed requests, backend errors,
+  browser errors and reached daily limits: at most every 30 or 60 minutes each, with everything new
+  since the last one. The days on Cloud Run stay in the charts. Setup is in dashboard/README.md.
 - **The database is backed up every day** to a private bucket on Google Cloud: the last 3 days, and
   one copy a week for 4 weeks. Each backup is first restored into an empty database and compared
   with the live one, table by table. How to set it up and how to restore is in docs/deploy.md;

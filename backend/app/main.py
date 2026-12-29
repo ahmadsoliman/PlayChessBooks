@@ -13,7 +13,10 @@ from fastapi.responses import JSONResponse
 from app.api.deps import Services, default_services
 from app.api.routes import router
 from app.auth import AuthError
+from app.logbuffer import LogBuffer
 from app.settings import get_settings
+
+_FORMAT = logging.Formatter("%(levelname)s %(name)s: %(message)s")
 
 
 def _log_to_stderr() -> None:
@@ -21,10 +24,22 @@ def _log_to_stderr() -> None:
     app_log = logging.getLogger("app")
     if not app_log.handlers:
         handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+        handler.setFormatter(_FORMAT)
         app_log.addHandler(handler)
         app_log.setLevel(logging.INFO)
         app_log.propagate = False
+
+
+def _add_log_drain(app: FastAPI) -> None:
+    """POST /internal/logs answers with the log lines since the last call (settings.log_drain)."""
+    buffer = LogBuffer()
+    buffer.setFormatter(_FORMAT)
+    for name in ("app", "uvicorn.error"):
+        logging.getLogger(name).addHandler(buffer)
+
+    @app.post("/internal/logs", include_in_schema=False)
+    async def logs() -> list[dict[str, str]]:
+        return buffer.drain()
 
 
 def create_app(services: Services | None = None) -> FastAPI:
@@ -70,6 +85,8 @@ def create_app(services: Services | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(router, prefix="/api/v1")
+    if settings.log_drain:
+        _add_log_drain(app)
     return app
 
 

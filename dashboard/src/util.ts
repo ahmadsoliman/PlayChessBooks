@@ -13,6 +13,16 @@ export const cleanPath = (p: string) =>
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
     .replace(/\/\d{3,}(?=\/|$)/g, '/:n')
 
+export type Kind = 'browser' | 'limit' | 'paywall' | 'warning' | 'error'
+
+/** What a log line of the backend is about, from the tags it writes (docs/deploy.md, Alerts). */
+export function kindOf(text: string, warning: boolean): Kind {
+  if (text.includes('CLIENT_ERROR')) return 'browser'
+  if (text.includes('DAILY_LIMIT_REACHED')) return 'limit'
+  if (text.includes('READ_NO_ACCESS')) return 'paywall'
+  return warning ? 'warning' : 'error'
+}
+
 /** Adds `n` to `map[key]`. */
 export function bump(map: Record<string, number>, key: string, n = 1) {
   map[key] = (map[key] ?? 0) + n

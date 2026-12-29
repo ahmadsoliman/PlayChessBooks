@@ -11,6 +11,7 @@ export const SIZE = 'standard-1'
 export const IDLE_MS = 5 * 60_000
 const START_LIMIT_MS = 90_000
 const STOP_LIMIT_MS = 10_000
+const LOGS_LIMIT_MS = 3_000
 const SIGTERM = 15
 
 /** The Worker's variables and secrets that the backend gets (backend/app/settings.py). */
@@ -25,7 +26,8 @@ export const SETTINGS = [
 ] as const
 
 export function settingsFor(env: Record<string, unknown>): Record<string, string> {
-  const out: Record<string, string> = { PORT: String(PORT) }
+  // LOG_DRAIN: the backend keeps its log lines for logs() below.
+  const out: Record<string, string> = { PORT: String(PORT), LOG_DRAIN: 'true' }
   for (const name of SETTINGS) if (typeof env[name] === 'string' && env[name]) out[name] = env[name]
   return out
 }
@@ -51,11 +53,19 @@ export interface Notes {
   put(key: string, value: string): Promise<void>
 }
 
+/** One line of the backend's log (backend/app/logbuffer.py). */
+export interface Line {
+  level: string
+  text: string
+}
+
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export class Server {
   private ready: Promise<void> | null = null
   private up = false
+  /** Lines of a container that was stopped, until logs() hands them out. */
+  private kept: Line[] = []
 
   constructor(
     private container: Container,
@@ -80,7 +90,26 @@ export class Server {
     return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('')
   }
 
+  /** What the backend logged since the last call. Never starts a sleeping container. */
+  async logs(): Promise<Line[]> {
+    const lines = this.kept.splice(0)
+    return this.up && this.container.running ? [...lines, ...(await this.collect())] : lines
+  }
+
+  private async collect(): Promise<Line[]> {
+    try {
+      const ask = new Request('http://backend/internal/logs', { method: 'POST', signal: AbortSignal.timeout(LOGS_LIMIT_MS) })
+      const r = await this.container.getTcpPort(PORT).fetch(ask)
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return (await r.json()) as Line[]
+    } catch (e) {
+      // It stopped in between, and its last lines are lost.
+      return [{ level: 'WARNING', text: `LOGS_FAILED ${String(e)}` }]
+    }
+  }
+
   private async stop() {
+    this.kept.push(...(await this.collect()))
     this.container.signal(SIGTERM)
     for (let t = 0; this.container.running && t < STOP_LIMIT_MS; t += this.waitMs) await pause(this.waitMs)
     if (this.container.running) await this.container.destroy()
@@ -92,6 +121,7 @@ export class Server {
     // any deploy; the app sends those pages again.
     if (this.container.running && (await this.notes.get('release')) !== release) await this.stop()
     const fresh = !this.container.running
+    const t0 = Date.now()
     if (fresh) {
       await this.notes.put('release', release)
       this.container.start({
@@ -102,7 +132,6 @@ export class Server {
       })
     }
     await this.container.setInactivityTimeout(IDLE_MS)
-    const t0 = Date.now()
     for (;;) {
       try {
         const r = await this.container.getTcpPort(PORT).fetch('http://backend/api/v1/health')

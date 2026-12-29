@@ -5,7 +5,7 @@ import { copyOldFiles } from '../src/copy'
 import { handle, type BackendStub } from '../src/handle'
 import { ANA, BOB, SECRET, SITE, envWith, fakeR2, fakeSupabase, pdf, token, workersStreams } from './fakes'
 
-const noBackend: BackendStub = { fetch: () => Promise.reject(new Error('not used')), awake: async () => false }
+const noBackend: BackendStub = { fetch: () => Promise.reject(new Error('not used')), awake: async () => false, logs: async () => [] }
 let r2: ReturnType<typeof fakeR2>
 let old: ReturnType<typeof fakeSupabase>
 
@@ -20,7 +20,7 @@ async function call(method: string, path: string, who: string | null, body?: Uin
   const headers: Record<string, string> = { Origin: SITE, ...extra }
   if (who) headers.Authorization = `Bearer ${who}`
   if (body) Object.assign(headers, { 'Content-Type': 'application/pdf', 'Content-Length': String(body.length), ...extra })
-  return handle(new Request(`https://api.test${path}`, { method, headers, body }), env, noBackend)
+  return handle(new Request(`https://api.test${path}`, { method, headers, body }), env, noBackend, () => {})
 }
 
 describe('book files', () => {

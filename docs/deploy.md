@@ -579,6 +579,12 @@ If a step fails:
 
 ## Alerts
 
+**playchessbooks.site runs its API on Cloudflare** since December 29, 2026, so its error emails come
+from the metrics dashboard ([dashboard/README.md](../dashboard/README.md), "Alert emails") and its
+logs are in Cloudflare ([api/README.md](../api/README.md), "Errors and logs"). Of the alerts below,
+only *Website is down* still says something there; the others watch Cloud Run, which gets no
+requests while the site uses Cloudflare.
+
 `deploy/monitoring.sh` sets up email alerts in Google Cloud Monitoring. Run it once on your Mac:
 
 ```sh

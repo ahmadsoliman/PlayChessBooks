@@ -2,13 +2,29 @@
 import { allowedOrigin, preflight, withCors } from './cors'
 import { hasBooks, problem, type Env } from './env'
 import { books } from './files'
+import type { Line } from './server'
 
 export interface BackendStub {
   fetch(req: Request): Promise<Response>
   awake(): Promise<boolean>
+  logs(): Promise<Line[]>
 }
 
-export async function handle(req: Request, env: Env, backend: BackendStub): Promise<Response> {
+/** Logs what the backend logged since the last request. A container's own output doesn't reach
+ * Workers Logs (none of it did on Dec 29, 2026), so its errors would go unseen. From here they reach
+ * Workers Logs, the dashboard and its alert emails (dashboard/src/sources/server.ts). */
+export async function passOnLogs(backend: BackendStub): Promise<void> {
+  for (const { level, text } of await backend.logs()) {
+    if (level === 'ERROR' || level === 'CRITICAL') console.error(text)
+    else if (level === 'WARNING') console.warn(text)
+    else console.log(text)
+  }
+}
+
+/** `later` finishes work after the answer has gone out (ctx.waitUntil). */
+export async function handle(
+  req: Request, env: Env, backend: BackendStub, later: (work: Promise<unknown>) => void,
+): Promise<Response> {
   const { pathname } = new URL(req.url)
   const origin = allowedOrigin(req, env)
   if (req.method === 'OPTIONS') return preflight(origin)
@@ -18,6 +34,7 @@ export async function handle(req: Request, env: Env, backend: BackendStub): Prom
     if (pathname === '/api/v1/health' && req.method === 'GET' && !(await backend.awake()))
       return withCors(Response.json({ status: 'ok', asleep: true }, { headers: { 'Cache-Control': 'no-store' } }), origin)
     const res = await backend.fetch(req)
+    later(passOnLogs(backend))
     // The backend sets its own CORS headers; an answer it never saw (503) needs one.
     return res.headers.has('Access-Control-Allow-Origin') ? res : withCors(res, origin)
   }
