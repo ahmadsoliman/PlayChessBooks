@@ -103,7 +103,7 @@ async function mockApi(page: Page, { page2Lesson = false, longLesson = false } =
     seen.extract = route.request().postData() ?? ''
     return route.fulfill({ status: 202, json: { jobId: 'job1' } })
   })
-  await page.route('**/api/v1/jobs/job1', (route) =>
+  await page.route('**/api/v1/jobs/job1*', (route) =>
     route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'from-pdf' } } }),
   )
   return seen
@@ -461,15 +461,15 @@ test('a border without a board: a notice, then the text read from the starting p
   expect(seen.extract).toBe('') // nothing is read before the choice
 
   // Cancelling the reading comes back to the choice, not to another look for a board.
-  await page.route('**/api/v1/jobs/job1', (route) =>
+  await page.route('**/api/v1/jobs/job1*', (route) =>
     route.fulfill({ json: { status: 'running', step: 'text' } }),
   )
   const start = page.getByRole('button', { name: 'Read from the starting position' })
   await start.click()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('alert')).toContainText('We couldn’t find a board in this selection')
-  await page.unroute('**/api/v1/jobs/job1')
-  await page.route('**/api/v1/jobs/job1', (route) =>
+  await page.unroute('**/api/v1/jobs/job1*')
+  await page.route('**/api/v1/jobs/job1*', (route) =>
     route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'from-pdf' } } }),
   )
 

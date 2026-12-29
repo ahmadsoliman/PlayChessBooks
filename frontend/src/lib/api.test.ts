@@ -22,6 +22,35 @@ describe('waitForJob', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
+  it('asks again at once after news, with the step it shows', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(ok({ status: 'running', step: 'layout' }))
+      .mockResolvedValueOnce(ok({ status: 'running', step: 'text' }))
+      .mockResolvedValueOnce(ok({ status: 'done' }))
+    vi.stubGlobal('fetch', fetchMock)
+    // A pause after either answer would last a minute and fail the test.
+    const job = await waitForJob('j1', () => {}, undefined, 60_000)
+    expect(job.status).toBe('done')
+    expect(fetchMock.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual([
+      'j1',
+      'j1?step=layout',
+      'j1?step=text',
+    ])
+  })
+
+  it('stops at once when it is cancelled while the server holds the answer', async () => {
+    const held = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))
+      })
+    vi.stubGlobal('fetch', vi.fn(held))
+    const cancel = new AbortController()
+    const waiting = waitForJob('j1', () => {}, cancel.signal, 60_000)
+    setTimeout(() => cancel.abort(), 10)
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   it('gives up when the server stays unreachable past the grace time', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     await expect(waitForJob('j1', () => {}, undefined, 1, 20)).rejects.toMatchObject({
