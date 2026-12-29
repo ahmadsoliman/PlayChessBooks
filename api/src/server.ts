@@ -4,8 +4,9 @@
 import { problem } from './env'
 
 export const PORT = 8080
-/** 1 vCPU and 2 GiB, as on Cloud Run. The disk holds the image. */
-export const SIZE = { vcpu: 1, memoryMib: 2048, diskMb: 6000 }
+/** Cloudflare's instance type: ½ vCPU, 4 GiB, 8 GB of disk. The next one up, standard-2, has 1 vCPU
+ * (as Cloud Run had) and 6 GiB. CI times both on test pages (container-size). */
+export const SIZE = 'standard-1'
 /** How long it stays up after the last request. Billed while up. */
 export const IDLE_MS = 5 * 60_000
 const START_LIMIT_MS = 90_000

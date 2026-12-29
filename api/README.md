@@ -16,7 +16,9 @@ the website keeps using Cloud Run and Supabase Storage until its two build varia
 ## How it works
 
 - **One container.** Page readings live in the backend's memory, so every request goes to the
-  same container: 1 vCPU, 2 GiB, in the EU (`src/server.ts`). It starts with the first request
+  same container: Cloudflare's `standard-1` type (½ vCPU, 4 GiB), in the EU. To change the size,
+  change `SIZE` in `src/server.ts` and deploy; the next one up is `standard-2` (1 vCPU, 6 GiB).
+  It starts with the first request
   and stops 5 minutes after the last one. A health check and a browser's preflight request are
   answered by the Worker and never start it.
 - **A deploy or a changed secret** replaces the container at the next request. A page that is
@@ -133,7 +135,7 @@ Pages already open keep using Cloud Run and Supabase, which still work. Leave
 
 ## Costs
 
-The plan is $5 a month. At the use of December 2026 the container adds about $0.60 (an estimate from
+The plan is $5 a month. At the use of December 2026 the container adds about $1.40 (an estimate from
 the server's logs), and the book files fit in R2's free 10 GB. The dashboard's hourly API check no
 longer matters once it calls this address, since it doesn't start the container.
 
