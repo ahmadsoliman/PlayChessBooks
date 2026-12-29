@@ -5,7 +5,10 @@ import { copyOldFiles } from '../src/copy'
 import { handle, type BackendStub } from '../src/handle'
 import { ANA, BOB, SECRET, SITE, envWith, fakeR2, fakeSupabase, pdf, token, workersStreams } from './fakes'
 
-const noBackend: BackendStub = { fetch: () => Promise.reject(new Error('not used')), awake: async () => false, logs: async () => [] }
+const noBackend: BackendStub = {
+  fetch: () => Promise.reject(new Error('not used')), awake: async () => false,
+  wake: async () => {}, logs: async () => [],
+}
 let r2: ReturnType<typeof fakeR2>
 let old: ReturnType<typeof fakeSupabase>
 

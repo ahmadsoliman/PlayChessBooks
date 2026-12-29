@@ -23,7 +23,7 @@ the website keeps using Cloud Run and Supabase Storage until its two build varia
   answered by the Worker and never start it.
 - **A start takes 10 to 20 seconds**, nearly all of it Cloudflare's: it has to get the image to a
   machine and run it; the backend itself is ready about 2 seconds later (measured on December 29,
-  2026, with an image of 480 MB, compressed). So the app asks for the start early, with
+  2026, with an image of 480 MB, compressed; it is 340 MB now). So the app asks for the start early, with
   `GET /api/v1/health?wake=1`, when a signed-in reader opens a book, picks or draws a border, or
   goes to add a photo (`frontend/src/lib/wake.ts`). The Worker answers at once and starts the
   container meanwhile, and the backend loads its board model as soon as it is up

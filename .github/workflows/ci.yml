@@ -154,7 +154,8 @@ jobs:
         run: |
           t0=$(date +%s%N)
           docker run -d --name api --cpus=${{ matrix.cpus }} --memory=${{ matrix.memory }} -p 8080:8080 \
-            -e PORT=8080 -e AUTH_REQUIRED=false -e PAID_READ_BUDGET=memory pcb-backend
+            -e PORT=8080 -e AUTH_REQUIRED=false -e PAID_READ_BUDGET=memory -e PRELOAD_BOARD_MODEL=true \
+            pcb-backend
           until curl -fs http://localhost:8080/api/v1/health >/dev/null; do
             [ $(( ($(date +%s%N) - t0) / 1000000000 )) -lt 90 ] || { docker logs api; exit 1; }
             sleep 0.2
@@ -168,6 +169,7 @@ jobs:
                 -F image=@{} "http://localhost:8080/api/v1/$path"
             done
           done | tee answers.txt
+          echo "First board: $(grep -m1 '^board' answers.txt)"
           sort -k1,2 -k4n answers.txt | awk '
             { k = $1 " " $2; if (k != last && n) show(); last = k; t[++n] = $4 }
             function show() { printf "%s: %d pages, median %.2f s, slowest %.2f s\n", last, n, t[int((n + 1) / 2)], t[n]; n = 0 }
