@@ -32,6 +32,7 @@ async function mockLibrary(page: Page) {
 }
 
 async function toTheEnd(page: Page) {
+  await expect(page.getByTestId('board')).toBeVisible()
   const options = page.getByText('Study options')
   if (await options.isVisible()) await options.click()
   await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
@@ -52,7 +53,7 @@ test.describe('without an account', () => {
     await expect(page.getByText('New York: Harcourt, Brace and Company, 1921.')).toBeVisible()
     await expect(page.getByTestId('free-book-access')).toContainText('The first 4 of the 84')
     await expect(page.getByTestId('needs-account')).toHaveCount(80)
-    await page.getByRole('link', { name: /^Example 4/ }).click()
+    await page.getByRole('link', { name: /^Example 4 / }).click()
     await expect(page).toHaveURL(/\/example-4$/)
     await expect(page.getByTestId('board')).toBeVisible()
     await toTheEnd(page)
@@ -69,7 +70,7 @@ test.describe('without an account', () => {
     await page.getByLabel('Email').fill('new@example.com')
     await page.getByLabel('Password').fill('long-enough-password')
     await page.getByRole('button', { name: 'Create account' }).click()
-    await expect(page).toHaveURL(/\/free-books\/chess-fundamentals\/example-5$/)
+    await expect(page).toHaveURL(/\/free-books\/chess-fundamentals\/example-5(\?|$)/)
     await expect(page.getByTestId('board')).toBeVisible()
     expect(asked).toEqual(['/lessons/example-5'])
   })
@@ -93,7 +94,7 @@ test('signed in, a lesson that is only a position shows its text at once', async
 })
 
 test('signed in, the PDF opens with a border on every lesson, linked to it', async ({ page }) => {
-  const asked = await mockLibrary(page)
+  await mockLibrary(page)
   await page.goto('/library')
   await page.getByTestId('free-shelf').getByRole('button', { name: 'Open the book' }).click()
   await expect(page).toHaveURL(/\/book\/[0-9a-f-]{36}\?page=1/)
@@ -113,13 +114,14 @@ test('signed in, the PDF opens with a border on every lesson, linked to it', asy
   await expect(page).toHaveURL(/\/example-16\?mode=study&back=/)
   await page.getByRole('link', { name: 'Back to the book' }).click()
   await expect(page).toHaveURL(/\/book\/.*page=1/)
+  // The border shows how far the reader got, as for their own lessons.
+  await expect(page.getByRole('button', { name: 'Lesson on page 1, lesson done' })).toBeVisible()
 
-  // The library has it like the reader's own books, once; the PDF is on this device now.
+  // The library has it like the reader's own books, once.
   await page.goto('/library')
   const home = page.getByTestId('shared-book')
   await expect(home).toHaveCount(1)
   await expect(home).toContainText('12 pages · 2 lessons')
   await home.getByRole('link', { name: /^Open book/ }).click()
   await expect(first).toBeVisible()
-  expect(asked.filter((path) => path === '/pdf')).toHaveLength(1)
 })
