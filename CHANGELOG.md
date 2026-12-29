@@ -7,6 +7,15 @@
   readable from Supabase while they are copied, and every copy is checked. Setting
   `VITE_API_BASE` and the new `VITE_BOOK_FILES_URL` switches the website over; the privacy page
   follows them. Steps and the way back are in api/README.md.
+- **The dashboard no longer wakes the server.** Its hourly check of the API started a sleeping
+  Cloud Run server, which Google then bills for up to 15 idle minutes. The API's numbers on the
+  page come from Google Cloud now; the website is still checked every 5 minutes.
+- **The server is billed only while it works.** The backend runs with request-based billing on
+  Cloud Run, so the idle minutes after a visit cost nothing. For that, `GET /jobs/{id}` now stays
+  open until a page's reading has news (at most 40 seconds) instead of answering at once, and the
+  app asks again without a pause, so a finished lesson also shows up to a second sooner. A reading
+  that nobody waits for, on a phone with its screen off, stands still and goes on when the app is
+  back; that time doesn't count towards its limit. How to switch back is in docs/deploy.md.
 
 - **Borders under a title over two columns:** a game whose title takes four lines or so (*Game 2*,
   the players, the place, the opening) got one wide border around both columns, since the title's

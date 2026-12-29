@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The dashboard's own uptime checks. A cron trigger checks the website every 5 minutes and the
-// API's /health once an hour (each API check wakes Cloud Run, which is billed while it runs),
-// and keeps 90 days of results in D1.
+// The dashboard's own uptime checks. A cron trigger checks the website every 5 minutes and keeps
+// 90 days of results in D1. The API is never called from here: each call wakes a sleeping Cloud
+// Run server, which is then billed for up to 15 idle minutes. Its requests and errors come from
+// Google Cloud's own numbers (gcp.ts).
 import type { Env } from '../env'
 import { dayOf, lastDays } from '../util'
 
-export async function check(env: Env, target: 'site' | 'api', url: string) {
+export async function check(env: Env, target: 'site', url: string) {
   const t0 = Date.now()
   let status: number | null = null
   try {
@@ -24,7 +25,6 @@ export async function check(env: Env, target: 'site' | 'api', url: string) {
 
 export async function onCron(env: Env, at: Date) {
   const jobs = [check(env, 'site', env.SITE_URL)]
-  if (at.getUTCMinutes() < 5 && env.API_HEALTH_URL) jobs.push(check(env, 'api', env.API_HEALTH_URL))
   if (at.getUTCHours() === 3 && at.getUTCMinutes() < 5) {
     jobs.push(env.DB.prepare('delete from checks where at < ?').bind(Math.floor(at.getTime() / 1000) - 90 * 86400).run().then(() => undefined))
   }
@@ -44,16 +44,16 @@ export async function uptimeStats(env: Env, days: number) {
   const [perDay, last, downs] = await Promise.all([
     env.DB.prepare(
       `select target, date(at, 'unixepoch') as day, count(*) as n, sum(ok) as up, round(avg(case when ok = 1 then ms end)) as avg_ms
-       from checks where at >= ? group by target, day`,
+       from checks where target = 'site' and at >= ? group by target, day`,
     )
       .bind(since)
       .all<Row>(),
-    env.DB.prepare('select target, max(at) as at, ok, status, ms from checks group by target').all<{ target: string; at: number; ok: number; status: number | null; ms: number }>(),
-    env.DB.prepare('select target, at, status from checks where ok = 0 and at >= ? order by at desc limit 20').bind(since).all<{ target: string; at: number; status: number | null }>(),
+    env.DB.prepare(`select target, max(at) as at, ok, status, ms from checks where target = 'site' group by target`).all<{ target: string; at: number; ok: number; status: number | null; ms: number }>(),
+    env.DB.prepare(`select target, at, status from checks where target = 'site' and ok = 0 and at >= ? order by at desc limit 20`).bind(since).all<{ target: string; at: number; status: number | null }>(),
   ])
   const days_ = lastDays(days)
   const out: Record<string, { daily: Array<{ day: string; pct: number | null; ms: number | null }>; pct: number | null; checks: number }> = {}
-  for (const target of ['site', 'api']) {
+  for (const target of ['site']) {
     const rows = perDay.results.filter((r) => r.target === target)
     const n = rows.reduce((s, r) => s + r.n, 0)
     const up = rows.reduce((s, r) => s + r.up, 0)

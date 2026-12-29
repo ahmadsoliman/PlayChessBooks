@@ -45,7 +45,7 @@ The product requirements are in [PRD.md](PRD.md) (sections are cited as "PRD §n
      POST /extract (image + FEN + PDF text) ─────► job: text → notation → move tree
             │                                       → arrows → Lesson JSON + PGN
             ▼
-     GET /jobs/{id} (polling) ◄────────────────────
+     GET /jobs/{id} (kept open) ◄──────────────────
             │
             ▼
      Lesson saved to Supabase → Study / Explore / Play
@@ -137,9 +137,10 @@ reading-board ──boardRead──► review ──readText──► working �
      ([lib/positionOnly.ts](../frontend/src/lib/positionOnly.ts)).
    - **Turn into a lesson** sends `POST /extract` with the image, the confirmed `startFen`,
      any `continuations` (a PDF region's other parts, or photos added in the review with
-     **The lesson goes on: add a photo**) and, for PDFs, the region's text layer. The browser polls `GET /jobs/{id}`, retrying
-     through short network drops (`pollJob` in [lib/api.ts](../frontend/src/lib/api.ts)),
-     and shows the job's current step: layout → board → text → tree.
+     **The lesson goes on: add a photo**) and, for PDFs, the region's text layer. The browser
+     asks `GET /jobs/{id}`, which stays open until there is news (on Cloud Run the open request
+     keeps the reading going), retries through short network drops (`waitForJob` in
+     [lib/api.ts](../frontend/src/lib/api.ts)), and shows the job's current step: layout → board → text → tree.
 5. **Save and open.** The lesson is saved to the user's library and opens in Study.
    If some moves could not be read (`readingNotes`), it opens first in the **move review**
    (`/lesson/:id/review`, [components/review/](../frontend/src/components/review/)): the

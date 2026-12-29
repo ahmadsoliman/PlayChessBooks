@@ -136,8 +136,8 @@ Pages already open keep using Cloud Run and Supabase, which still work. Leave
 ## Costs
 
 The plan is $5 a month. At the use of December 2026 the container adds about $1.40 (an estimate from
-the server's logs), and the book files fit in R2's free 10 GB. The dashboard's hourly API check no
-longer matters once it calls this address, since it doesn't start the container.
+the server's logs), and the book files fit in R2's free 10 GB. A
+check of `/api/v1/health` doesn't start the container.
 
 ## Working on it
 

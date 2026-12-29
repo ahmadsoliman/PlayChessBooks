@@ -8,8 +8,9 @@
 #   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<number>/locations/global/workloadIdentityPools/github/providers/playchessbooks
 #   GCP_DEPLOY_SERVICE_ACCOUNT      pcb-deployer@<project>.iam.gserviceaccount.com
 #
-# The deploy only swaps the image. Settings, secrets and scaling flags stay as they were set by
-# the manual `gcloud run deploy` in docs/deploy.md step 5.
+# The deploy swaps the image and sets request-based billing (--cpu-throttling), which needs this
+# release's GET /jobs/{id}. Other settings, secrets and scaling flags stay as they were set by the
+# manual `gcloud run deploy` in docs/deploy.md step 5.
 name: Deploy backend
 on:
   push:
@@ -85,6 +86,7 @@ jobs:
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --region="$REGION" \
             --image="$IMAGE:${GITHUB_SHA}" \
+            --cpu-throttling \
             --quiet
 
       - name: Health check

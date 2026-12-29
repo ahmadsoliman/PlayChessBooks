@@ -2,7 +2,6 @@
 export interface Env {
   DB: D1Database
   SITE_URL: string
-  API_HEALTH_URL: string
   SUPABASE_URL: string
   SUPABASE_SECRET_KEY?: string
   PADDLE_ENV: string
