@@ -1,0 +1,19 @@
+name: Pooler address check
+on:
+  push:
+    branches: [tmp/pooler-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No password is used: a made-up role shows which address knows the project.
+      - run: |
+          for i in 0 1 2; do
+            h=aws-$i-eu-west-1.pooler.supabase.com
+            echo "== $h"
+            PGPASSWORD=none PGCONNECT_TIMEOUT=10 psql "host=$h port=5432 dbname=postgres user=nobody.zozuecpvrtxhiucodnah sslmode=verify-full sslrootcert=deploy/db-backup/supabase-ca.crt" -c 'select 1' 2>&1 || true
+          done
