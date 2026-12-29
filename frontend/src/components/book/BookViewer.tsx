@@ -64,6 +64,7 @@ import { HelpButton } from '../HelpButton'
 import { ShortcutsSheet } from '../ShortcutsSheet'
 import { Tour } from '../tour/Tour'
 import { findSeen } from '../../lib/tour'
+import { wakeServer } from '../../lib/wake'
 import { useShortcutsSheet } from '../../store/shortcutsSheet'
 import { useTour } from '../../store/tourStore'
 import './book.css'
@@ -163,6 +164,10 @@ export function BookViewer({ initial }: { initial: Book }) {
     .filter(([, st]) => st === 'finding')
     .map(([p]) => Number(p))
     .sort((a, b) => a - b)
+
+  // A lesson may be made soon: when the book opens, and again when a border is picked or drawn.
+  const picking = !!selected || drawing
+  useEffect(() => void wakeServer(), [picking])
 
   // How far the reader got in each of the book's lessons, for the marks on the pages. The
   // viewer opens again when the reader comes back from a lesson, so reading once is enough.

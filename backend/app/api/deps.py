@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from threading import Lock
 from typing import Annotated
 
 import httpx
@@ -122,10 +123,12 @@ class Services:
 
 def default_services(settings: Settings) -> Services:
     board: BoardModelReader | None = None
+    loading = Lock()  # the first board can come while the model is preloaded (app/main.py)
 
     def readers() -> Readers:
         nonlocal board
-        board = board or BoardModelReader(settings.board_model_path)  # loaded on first use
+        with loading:
+            board = board or BoardModelReader(settings.board_model_path)  # loaded on first use
         text, fallback = build_readers(settings)
         return Readers(board, text, fallback, settings.text_cross_check)
 

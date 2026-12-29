@@ -7,6 +7,7 @@ import type { Line } from './server'
 export interface BackendStub {
   fetch(req: Request): Promise<Response>
   awake(): Promise<boolean>
+  wake(): Promise<void>
   logs(): Promise<Line[]>
 }
 
@@ -25,14 +26,18 @@ export async function passOnLogs(backend: BackendStub): Promise<void> {
 export async function handle(
   req: Request, env: Env, backend: BackendStub, later: (work: Promise<unknown>) => void,
 ): Promise<Response> {
-  const { pathname } = new URL(req.url)
+  const { pathname, searchParams } = new URL(req.url)
   const origin = allowedOrigin(req, env)
   if (req.method === 'OPTIONS') return preflight(origin)
 
   if (pathname.startsWith('/api/v1/')) {
     // A health check must not start a sleeping container: that would be billed. Asleep is healthy.
-    if (pathname === '/api/v1/health' && req.method === 'GET' && !(await backend.awake()))
+    // The app asks with ?wake=1 when its reader is about to need the server (frontend/src/lib/wake.ts):
+    // a start takes 10 to 20 seconds, and this one is answered at once.
+    if (pathname === '/api/v1/health' && req.method === 'GET' && !(await backend.awake())) {
+      if (searchParams.get('wake') === '1') later(backend.wake())
       return withCors(Response.json({ status: 'ok', asleep: true }, { headers: { 'Cache-Control': 'no-store' } }), origin)
+    }
     const res = await backend.fetch(req)
     later(passOnLogs(backend))
     // The backend sets its own CORS headers; an answer it never saw (503) needs one.

@@ -68,6 +68,15 @@ describe('the backend’s container', () => {
     expect(f.log.filter((l) => l.startsWith('start'))).toHaveLength(2)
   })
 
+  it('shares an early start with the request that comes meanwhile', async () => {
+    const f = fakeContainer({ healthyAfter: 2 })
+    const s = new Server(f.c, notes(), {}, 1)
+    const [, r] = await Promise.all([s.wake(), s.fetch(ask())])
+    expect(r.status).toBe(200)
+    await s.wake()
+    expect(f.log.filter((l) => l.startsWith('start'))).toHaveLength(1)
+  })
+
   it('keeps a running container when the Durable Object restarts, and replaces it after a deploy', async () => {
     const f = fakeContainer()
     const n = notes()
@@ -83,7 +92,7 @@ describe('the backend’s container', () => {
 
   it('gives the backend its settings and nothing else, and keeps no key in storage', async () => {
     const env = { GEMINI_API_KEY: 'g-key', SUPABASE_SECRET_KEY: 'never', LEGACY_FILES: 'true', BOOKS: {}, METRICS_TOKEN: '' }
-    expect(settingsFor(env)).toEqual({ PORT: '8080', LOG_DRAIN: 'true', GEMINI_API_KEY: 'g-key' })
+    expect(settingsFor(env)).toEqual({ PORT: '8080', LOG_DRAIN: 'true', PRELOAD_BOARD_MODEL: 'true', GEMINI_API_KEY: 'g-key' })
     const n = notes()
     await new Server(fakeContainer().c, n, env, 1).fetch(ask())
     expect([...n.m.values()].join()).not.toContain('g-key')
@@ -130,6 +139,7 @@ describe('the Worker', () => {
     const got: string[] = []
     const b: BackendStub = {
       awake: async () => awake,
+      wake: async () => void got.push('wake'),
       logs: async () => [
         { level: 'ERROR', text: 'ERROR app.jobs: job 1 failed' },
         { level: 'WARNING', text: 'WARNING app: slow' },
@@ -156,6 +166,18 @@ describe('the Worker', () => {
     expect(got).toEqual([])
     const on = stub(true)
     await send('/api/v1/health', on.b)
+    expect(on.got).toEqual(['/api/v1/health'])
+  })
+
+  it('starts a sleeping container early when the app asks, and answers at once', async () => {
+    const { b, got } = stub(false)
+    const r = await send('/api/v1/health?wake=1', b)
+    expect(await r.json()).toEqual({ status: 'ok', asleep: true })
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe(SITE)
+    expect(got).toEqual(['wake'])
+    // Awake: the request reaches the container, which then stays up a little longer.
+    const on = stub(true)
+    await send('/api/v1/health?wake=1', on.b)
     expect(on.got).toEqual(['/api/v1/health'])
   })
 

@@ -48,6 +48,7 @@ describe('readTrace', () => {
   it('leaves out bots and preflights', () => {
     expect(readTrace(trace({ path: '/wp-login.php', status: 404 })).hit).toBeNull()
     expect(readTrace(trace({ method: 'OPTIONS' })).hit).toBeNull()
+    expect(readTrace(trace({ method: 'GET', path: '/api/v1/health', status: 200, wallTime: 15_000 })).hit).toBeNull()
   })
   it('names a failed request without its ids and query', () => {
     const id = '11111111-1111-4111-8111-111111111111'

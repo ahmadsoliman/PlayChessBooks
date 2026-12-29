@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The first page after a quiet spell no longer waits for the server to start**, most of the time.
+  The server on Cloudflare sleeps after 5 quiet minutes and takes 10 to 20 seconds to come back. The
+  app now asks for it as soon as a book is opened, a border is picked or a photo is about to be
+  added, so it starts while the reader is still choosing. The board model is loaded at the start,
+  not at the first board, and the server's image no longer holds every Python package twice.
 - **Error emails and the dashboard's server numbers come from Cloudflare**, where the API runs now;
   they still read Google Cloud. The backend's own log lines didn't reach Cloudflare's log at all, so
   its Worker now collects them after each request and logs them itself. The dashboard's Worker gets
