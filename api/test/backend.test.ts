@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { handle, type BackendStub } from '../src/handle'
 import { Server, settingsFor, type Container } from '../src/server'
+import { copyOldFiles } from '../src/copy'
 import { SITE, envWith, fakeR2 } from './fakes'
 
 function fakeContainer(over: { image?: string; healthyAfter?: number; dies?: boolean } = {}) {
@@ -129,6 +130,18 @@ describe('the Worker', () => {
     expect(await allowed('https://evil.example')).toBeNull()
     expect(await allowed('https://pr1-playchessbooks.me.workers.dev.evil.example')).toBeNull()
     expect((await send('/files/v1/books', b, 'OPTIONS', 'https://evil.example')).status).toBe(403)
+  })
+
+  it('runs the backend without a bucket, and says that files are not kept yet', async () => {
+    const { b, got } = stub(true)
+    const without = envWith(undefined as unknown as R2Bucket, { SUPABASE_SECRET_KEY: 'sb_secret_test' })
+    const send = (path: string) => handle(new Request(`https://api.test${path}`, { headers: { Origin: SITE } }), without, b)
+    await send('/api/v1/styles')
+    expect(got).toEqual(['/api/v1/styles'])
+    const files = await send('/files/v1/books')
+    expect(files.status).toBe(503)
+    expect(files.headers.get('Access-Control-Allow-Origin')).toBe(SITE)
+    expect(await copyOldFiles(without)).toBeNull()
   })
 
   it('sends nothing else to the container', async () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The API on Cloudflare (README.md): a Worker that runs the Python backend in one container and
 // keeps readers' book files in R2. It answers at api.playchessbooks.site. Needs the Workers Paid
-// plan and R2. Keys are Worker secrets (`npx wrangler secret put NAME`), never in this file.
+// plan, and R2 for the files. Keys are Worker secrets (`npx wrangler secret put NAME`), never in this file.
 {
   "name": "playchessbooks-api",
   "main": "src/index.ts",
@@ -30,8 +30,9 @@
   ],
   "durable_objects": { "bindings": [{ "name": "BACKEND", "class_name": "Backend" }] },
   "exports": { "Backend": { "type": "durable-object", "storage": "sqlite" } },
-  // Kept in the EU: create the bucket with --jurisdiction eu (README.md, step 2).
-  "r2_buckets": [{ "binding": "BOOKS", "bucket_name": "playchessbooks-book-files", "jurisdiction": "eu" }],
+  // Readers' book files. A deploy fails while the bucket doesn't exist, so uncomment this once R2 is
+  // on and the bucket is made with --jurisdiction eu (README.md, step 2). Until then /files answers 503.
+  // "r2_buckets": [{ "binding": "BOOKS", "bucket_name": "playchessbooks-book-files", "jurisdiction": "eu" }],
   // Copies old book files from Supabase while SUPABASE_SECRET_KEY is set; does nothing without it.
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {

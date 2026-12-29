@@ -11,6 +11,9 @@ export interface Env {
   CORS_ORIGIN_REGEX?: string
 }
 
+/** False until the R2 bucket is made and bound in wrangler.jsonc (README.md, step 2). */
+export const hasBooks = (env: Env) => Boolean((env as Partial<Env>).BOOKS)
+
 /** An answer in the shape of the backend's errors, which the app already understands. */
 export function problem(status: number, code: string, message: string): Response {
   return Response.json({ error: { code, message, detail: {} } }, { status, headers: { 'Cache-Control': 'no-store' } })

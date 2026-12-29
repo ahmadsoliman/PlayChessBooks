@@ -44,7 +44,9 @@ cd api && npm ci
 npx wrangler r2 bucket create playchessbooks-book-files --jurisdiction eu
 ```
 
-`--jurisdiction eu` can't be added later. Leave the bucket private.
+`--jurisdiction eu` can't be added later. Leave the bucket private. Then uncomment `r2_buckets` in
+`wrangler.jsonc`: a deploy fails while the bucket doesn't exist. The backend also runs without it, so
+steps 3 to 5 can come first; `/files` answers 503 until then.
 
 ### 3. Deploys from GitHub
 

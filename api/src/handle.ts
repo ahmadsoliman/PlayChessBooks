@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { allowedOrigin, preflight, withCors } from './cors'
-import { problem, type Env } from './env'
+import { hasBooks, problem, type Env } from './env'
 import { books } from './files'
 
 export interface BackendStub {
@@ -23,6 +23,7 @@ export async function handle(req: Request, env: Env, backend: BackendStub): Prom
   }
 
   if (pathname.startsWith('/files/v1/')) {
+    if (!hasBooks(env)) return withCors(problem(503, 'UNAVAILABLE', 'Book files are not kept here yet.'), origin)
     try {
       return withCors(await books(req, env), origin)
     } catch (e) {

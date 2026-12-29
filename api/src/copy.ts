@@ -8,7 +8,7 @@
 // deleted and tried again on the next run. The log line BOOK_COPY says how many files there are and
 // how many are left. `goneFromSupabase` are copies whose original was deleted since, by an app from
 // before the switch: they are only named, for a person to look at, never deleted from here.
-import type { Env } from './env'
+import { hasBooks, type Env } from './env'
 import { LegacyFiles, type Listed } from './legacy'
 
 const FILES_PER_RUN = 4
@@ -58,7 +58,7 @@ async function copyOne(env: Env, from: LegacyFiles, key: string, file: Listed): 
 }
 
 export async function copyOldFiles(env: Env, perRun = FILES_PER_RUN): Promise<CopyReport | null> {
-  if (!env.SUPABASE_SECRET_KEY) return null
+  if (!env.SUPABASE_SECRET_KEY || !hasBooks(env)) return null
   const from = new LegacyFiles(env, env.SUPABASE_SECRET_KEY, true)
   const report: CopyReport = { total: 0, inR2: 0, copied: 0, failed: [], left: 0, goneFromSupabase: [] }
   const originals = new Set<string>()
