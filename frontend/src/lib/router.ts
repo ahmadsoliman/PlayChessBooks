@@ -34,6 +34,10 @@ export type Route =
   | { name: 'books' }
   | { name: 'chessBook'; slug: string }
   | { name: 'bestBooks'; slug: string }
+  // Free books (src/content/freeBooks.ts): the shelf, a book's contents, one of its lessons.
+  | { name: 'freeBooks' }
+  | { name: 'freeBook'; slug: string }
+  | { name: 'freeLesson'; slug: string; lesson: string }
   | { name: 'quiz' }
   | { name: 'quizResult'; slug: string }
   | { name: 'privacy' }
@@ -41,7 +45,7 @@ export type Route =
   | { name: 'refunds' }
   | { name: 'sharedGroup' }
 
-const CONTENT: [RegExp, (slug: string) => Route][] = [
+const CONTENT: [RegExp, (slug: string, item: string) => Route][] = [
   [/^\/games\/?$/, () => ({ name: 'games' })],
   [/^\/games\/([a-z0-9-]+)\/play\/?$/, (slug) => ({ name: 'gamePlay', slug })],
   [/^\/games\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'game', slug })],
@@ -50,6 +54,12 @@ const CONTENT: [RegExp, (slug: string) => Route][] = [
   [/^\/chess-books\/?$/, () => ({ name: 'books' })],
   [/^\/chess-books\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'chessBook', slug })],
   [/^\/best-chess-books\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'bestBooks', slug })],
+  [/^\/free-books\/?$/, () => ({ name: 'freeBooks' })],
+  [/^\/free-books\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'freeBook', slug })],
+  [
+    /^\/free-books\/([a-z0-9-]+)\/([a-z0-9-]+)\/?$/,
+    (slug, lesson) => ({ name: 'freeLesson', slug, lesson }),
+  ],
   [/^\/quiz\/?$/, () => ({ name: 'quiz' })],
   [/^\/quiz\/([a-z0-9-]+)\/?$/, (slug) => ({ name: 'quizResult', slug })],
 ]
@@ -64,6 +74,9 @@ const CONTENT_ROUTES = new Set([
   'books',
   'chessBook',
   'bestBooks',
+  'freeBooks',
+  'freeBook',
+  'freeLesson',
   'quiz',
   'quizResult',
 ])
@@ -71,7 +84,7 @@ const CONTENT_ROUTES = new Set([
 export function parseRoute(path: string): Route {
   for (const [re, make] of CONTENT) {
     const c = path.match(re)
-    if (c) return make(c[1] ?? '')
+    if (c) return make(c[1] ?? '', c[2] ?? '')
   }
   const rv = path.match(/^\/lesson\/([^/]+)\/review\/?$/)
   if (rv) return { name: 'movesReview', id: decodeURIComponent(rv[1]) }

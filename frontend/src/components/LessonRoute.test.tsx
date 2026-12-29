@@ -7,6 +7,7 @@ import { localRepo } from '../lib/localRepo'
 import { setRepo } from '../lib/repo'
 import { useLesson } from '../store/lessonStore'
 import { LessonRoute } from './LessonRoute'
+import FREE from '../../public/free-books/chess-fundamentals/example-1.json?raw'
 
 vi.mock('./LessonScreen', () => ({ LessonScreen: () => <p>The lesson</p> }))
 vi.mock('./MiniBoard', () => ({ MiniBoard: () => null }))
@@ -45,6 +46,36 @@ describe('LessonRoute, signed out', () => {
   it('says that a lesson is not in the library', async () => {
     show('some-lesson')
     expect(await screen.findByText('This lesson is not in your library.')).toBeTruthy()
+  })
+})
+
+describe('LessonRoute, a free book', () => {
+  const page = '<!doctype html>'
+  const serve = (body: string, type: string) =>
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response(body, { headers: { 'content-type': type } })),
+    )
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens a lesson of the book', async () => {
+    serve(FREE, 'application/json')
+    show('free-chess-fundamentals/example-1')
+    expect(await screen.findByText('The lesson')).toBeTruthy()
+    expect(useLesson.getState().lesson?.id).toBe('free-chess-fundamentals/example-1')
+  })
+
+  it('leads to the book when there is no such lesson, and to the shelf without the book', async () => {
+    serve(page, 'text/html')
+    show('free-chess-fundamentals/no-such-lesson')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Chess Fundamentals' }),
+    ).toBeTruthy()
+    cleanup()
+    show('free-no-such-book/example-1')
+    expect(await screen.findByText('We couldn’t find that book.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See them all' }).getAttribute('href')).toBe(
+      '/free-books',
+    )
   })
 })
 

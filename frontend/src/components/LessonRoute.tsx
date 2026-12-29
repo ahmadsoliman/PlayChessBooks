@@ -7,6 +7,7 @@ import { decodeShare, SHARED_ID } from '../lib/share'
 import { Chess } from 'chess.js'
 import { boardOnlyLesson, getLesson } from '../lib/library'
 import { GAME_LESSON_PREFIX } from '../content/gameLesson'
+import { freeLessonPlace, isFreeLesson, loadFreeLesson } from '../lib/freeLessons'
 import { isMemoryLesson, memoryLesson, setUnsaved, UNSAVED_ID } from '../lib/unsaved'
 import { INITIAL_FEN } from '../lib/position'
 import { loadUserMoves } from '../hooks/useSaveUserMoves'
@@ -45,7 +46,7 @@ export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }
   useEffect(() => {
     let live = true
     void (async () => {
-      const inMemory = memoryLesson(id)
+      const inMemory = isFreeLesson(id) ? await loadFreeLesson(id) : memoryLesson(id)
       // A game we don't have (/games/undefined/play) is in nobody's library either, and the
       // game pages are open to people who aren't signed in and have none.
       const lesson =
@@ -87,6 +88,8 @@ export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }
   // The game's own page says that it can't be found and links to the games there are.
   if (state === 'missing' && id.startsWith(GAME_LESSON_PREFIX))
     return <ContentRoute route={{ name: 'game', slug: id.slice(GAME_LESSON_PREFIX.length) }} />
+  if (state === 'missing' && isFreeLesson(id))
+    return <ContentRoute route={{ name: 'freeBook', slug: freeLessonPlace(id).book }} />
   if (state === 'missing')
     return (
       <div className="min-h-dvh bg-canvas p-8 text-center text-ink">

@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The order of the lessons, the chapters' own text, and where the book comes from.
+# Built into the site's pages by scripts/build_free_books.py (see ../README.md).
+slug = "chess-fundamentals"
+title = "Chess Fundamentals"
+author = "José Raúl Capablanca"
+credit = "José Raúl Capablanca, Chess Fundamentals. New York: Harcourt, Brace and Company, 1921."
+year = 1921
+source_name = "Internet Archive, scan of the 1921 edition"
+source_url = "https://archive.org/details/chessfundamental00capa"
+summary = "The world champion’s own course for beginners and club players: simple mates, Pawn endings, the first rules of the opening, attack, and 14 of his tournament games with his notes."
+left_out = [
+  "Examples 32, 63 and 64 show boards without Kings, so they can’t be opened as lessons: the text of Example 32 is at the end of Example 31, and the other two are on this page.",
+]
+
+[[chapters]]
+title = "First principles: endings, middle-game and openings"
+label = "Chapter I"
+text = ["The first thing a student should do, is to familiarise himself with the power of the pieces. This can best be done by learning how to accomplish quickly some of the simple mates."]
+
+[[chapters.sections]]
+title = "1. Some simple mates"
+lessons = ["example-1", "example-2", "example-3", "example-4"]
+
+[[chapters.sections]]
+title = "2. Pawn promotion"
+lessons = ["example-5", "example-6"]
+
+[[chapters.sections]]
+title = "3. Pawn endings"
+lessons = ["example-7", "example-8", "example-9", "example-10"]
+
+[[chapters.sections]]
+title = "4. Some winning positions in the middle-game"
+lessons = ["example-11", "example-12", "example-13", "example-14", "example-15", "example-16"]
+
+[[chapters.sections]]
+title = "5. Relative value of the pieces"
+text = [
+  "Before going on to the general principles of the openings, it is advisable to give the student an idea of the proper relative value of the pieces. There is no complete and accurate table for all of them, and the only thing to do is to compare the pieces separately.",
+  "For all general theoretical purposes the Bishop and the Knight have to be considered as of the same value, though it is my opinion that the Bishop will prove the more valuable piece in most cases; and it is well known that two Bishops are almost always better than two Knights.",
+  "The Bishop will be stronger against Pawns than the Knight, and in combination with Pawns will also be stronger against the Rook than the Knight will be.",
+  "A Bishop and a Rook are also stronger than a Knight and a Rook, but a Queen and a Knight may be stronger than a Queen and a Bishop.",
+  "A Bishop will often be worth more than three Pawns, but a Knight very seldom so, and may even not be worth so much.",
+  "A Rook will be worth a Knight and two Pawns, or a Bishop and two Pawns, but, as said before, the Bishop will be a better piece against the Rook.",
+  "Two Rooks are slightly stronger than a Queen. They are slightly weaker than two Knights and a Bishop, and a little more so than two Bishops and a Knight. The power of the Knight decreases as the pieces are changed off. The power of the Rook, on the contrary, increases.",
+  "The King, a purely defensive piece throughout the middle-game, becomes an offensive piece once all the pieces are off the board, and sometimes even when there are one or two minor pieces left. The handling of the King becomes of paramount importance once the end-game stage is reached.",
+]
+
+[[chapters.sections]]
+title = "6. General strategy of the opening"
+lessons = ["example-17"]
+
+[[chapters.sections]]
+title = "7. Control of the centre"
+lessons = ["example-18", "example-19"]
+
+[[chapters.sections]]
+title = "8. Traps"
+lessons = ["example-20", "example-21"]
+
+[[chapters]]
+title = "Further principles in end-game play"
+label = "Chapter II"
+text = ["We shall now go back to the endings in search of a few more principles, then again to the middle-game, and finally to the openings once more, so that the advance may not only be gradual but homogeneous. In this way the foundation on which we expect to build the structure will be firm and solid."]
+
+[[chapters.sections]]
+title = "9. A cardinal principle"
+lessons = ["example-22"]
+
+[[chapters.sections]]
+title = "10. A classical ending"
+lessons = ["example-23"]
+
+[[chapters.sections]]
+title = "11. Obtaining a passed Pawn"
+lessons = ["example-24", "example-24-black"]
+
+[[chapters.sections]]
+title = "12. How to find out which Pawn will be first to Queen"
+lessons = ["example-25"]
+
+[[chapters.sections]]
+title = "13. The opposition"
+lessons = ["example-26", "example-27", "example-28"]
+
+[[chapters.sections]]
+title = "14. The relative value of Knight and Bishop"
+lessons = ["example-29", "example-30", "example-31", "example-33", "example-34", "example-35", "example-36", "example-37", "example-38"]
+
+[[chapters.sections]]
+title = "15. How to mate with a Knight and a Bishop"
+lessons = ["example-39"]
+
+[[chapters.sections]]
+title = "16. Queen against Rook"
+lessons = ["example-40", "example-41", "example-42"]
+
+[[chapters]]
+title = "Planning a win in middle-game play"
+label = "Chapter III"
+text = ["I shall now give a few winning positions taken from my own games. I have selected those that I believe can be considered as types, i.e. positions that may easily occur again in a somewhat similar form. A knowledge of such positions is of great help; in fact, one cannot know too many. It often may help the player to find, with little effort, the right move, which he might not be able to find at all without such knowledge."]
+
+[[chapters.sections]]
+title = "17. Attacking without the aid of Knights"
+lessons = ["example-43", "example-44", "example-45"]
+
+[[chapters.sections]]
+title = "18. Attacking with Knights as a prominent force"
+lessons = ["example-46", "example-47"]
+
+[[chapters.sections]]
+title = "19. Winning by indirect attack"
+lessons = ["example-48", "example-49"]
+
+[[chapters]]
+title = "General theory"
+label = "Chapter IV"
+text = ["Before we revert to the technique of the openings it will be advisable to dwell a little on general theory, so that the openings in their relation to the rest of the game may be better understood."]
+
+[[chapters.sections]]
+title = "20. The initiative"
+text = [
+  "As the pieces are set on the board both sides have the same position and the same amount of material. White, however, has the move, and the move in this case means the initiative, and the initiative, other things being equal, is an advantage. Now this advantage must be kept as long as possible, and should only be given up if some other advantage, material or positional, is obtained in its place. White, according to the principles already laid down, develops his pieces as fast as possible, but in so doing he also tries to hinder his opponent’s development, by applying pressure wherever possible. He tries first of all to control the centre, and failing this to obtain some positional advantage that will make it possible for him to keep on harassing the enemy. He only relinquishes the initiative when he gets for it some material advantage under such favourable conditions as to make him feel assured that he will, in turn, be able to withstand his adversary’s thrust; and finally, through his superiority of material, once more resume the initiative, which alone can give him the victory.",
+  "This last assertion is self-evident, since, in order to win the game, the opposing King must be driven to a position where he is attacked without having any way of escape. Once the pieces have been properly developed the resulting positions may vary in character. It may be that a direct attack against the King is in order; or that it is a case of improving a position already advantageous; or, finally, that some material can be gained at the cost of relinquishing the initiative for a more or less prolonged period.",
+]
+
+[[chapters.sections]]
+title = "21. Direct attacks en masse"
+lessons = ["example-50", "example-51"]
+
+[[chapters.sections]]
+title = "22. The force of the threatened attack"
+lessons = ["example-52"]
+
+[[chapters.sections]]
+title = "23. Relinquishing the initiative"
+lessons = ["example-53"]
+
+[[chapters.sections]]
+title = "24. Cutting off pieces from the scene of action"
+lessons = ["example-54"]
+
+[[chapters.sections]]
+title = "25. A player’s motives criticised in a specimen game"
+lessons = ["example-55"]
+
+[[chapters]]
+title = "End-game strategy"
+label = "Chapter V"
+text = [
+  "We must now revert once more to the endings. Their importance will have become evident to the student who has taken the trouble to study my game with Janowski (Example 53). After an uneventful opening—a Ruy Lopez—in one of its normal variations, my opponent suddenly made things interesting by offering the exchange; an offer which, of course, I accepted. Then followed a very hard, arduous struggle, in which I had to defend myself against a very dangerous attack made possible by the excellent manoeuvring of my adversary. Finally, there came the time when I could give back the material and change off most of the pieces, and come to an ending in which I clearly had the advantage. But yet the ending itself was not as simple as it at first appeared, and finally—perhaps through one weak move on my part—it became a very difficult matter to find a win. Had I been a weak end-game player the game would probably have ended in a draw, and all my previous efforts would have been in vain.",
+  "Unfortunately, that is very often the case among the large majority of players; they are weak in the endings; a failing from which masters of the first rank are at times not free. Incidentally, I might call attention to the fact that all the world’s champions of the last sixty years have been exceedingly strong in the endings: Morphy, Steinitz, and Dr. Lasker had no superiors in this department of the game while they held their titles.",
+]
+
+[[chapters.sections]]
+title = "26. The sudden attack from a different side"
+lessons = ["example-56", "example-57"]
+
+[[chapters.sections]]
+title = "27. The danger of a safe position"
+lessons = ["example-58"]
+
+[[chapters.sections]]
+title = "28. Endings with one Rook and Pawns"
+lessons = ["example-59", "example-59-a", "example-59-b"]
+
+[[chapters.sections]]
+title = "29. A difficult ending: two Rooks and Pawns"
+lessons = ["example-60", "example-61"]
+
+[[chapters.sections]]
+title = "30. Rook, Bishop and Pawns v. Rook, Knight and Pawns"
+lessons = ["example-62"]
+
+[[chapters]]
+title = "Further openings and middle-games"
+label = "Chapter VI"
+
+[[chapters.sections]]
+title = "31. Some salient points about Pawns"
+text = [
+  "Before going back to the discussion of openings and middle-game positions, it might be well to bear in mind a few facts concerning Pawn positions which will no doubt help to understand certain moves, and sometimes even the object of certain variations in the openings, and of some manoeuvres in the middle-games.",
+]
+
+[[chapters.sections.boards]]
+label = "Example 63"
+fen = "8/2p2p1p/p3p1p1/1p1pP3/1P1P4/1P6/P4PPP/8"
+text = [
+  "In the position of the diagram we have an exceedingly bad Pawn formation on Black’s side. Black’s Queen’s Bishop’s Pawn is altogether backward, and White could by means of the open file concentrate his forces against that weak point. There is also the square c5, which is controlled by White, and from where a White piece once established could not be dislodged. In order to get rid of it, Black would have to exchange it, which is not always an easy matter, and often when possible not at all convenient. The same holds true with regard to Black’s King’s Pawn, King’s Bishop’s Pawn and King’s Knight’s Pawn, which create what is called a “hole” at f6. Such Pawn formations invariably lead to disaster, and consequently must be avoided.",
+]
+
+[[chapters.sections.boards]]
+label = "Example 64"
+fen = "8/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/8"
+text = [
+  "In this position we might say that the White centre Pawns have the attacking position, while the Black centre Pawns have the defensive position. Such a formation of Pawn occurs in the French Defence. In such positions White most often attempts, by means of f4 and f5, to obtain a crushing attack against Black’s King, which is generally Castled on the King’s side. To prevent that, and also to assume the initiative or obtain material advantage, Black makes a counter-demonstration by c5, followed by cxd4 (when White defends the Pawn by c3), and the concentrating of Black’s pieces against the White Pawn at d4. This in substance might be said to be a determined attack against White’s centre in order to paralyse the direct attack of White against Black’s King. It must be remembered that at the beginning of the book it was stated that control of the centre was an essential condition to a successful attack against the King.",
+  "In an abstract way we may say that two or more Pawns are strongest when they are in the same rank next to one another. Thus the centre Pawns are strongest in themselves, so to speak, when placed at e4 and d4 respectively, hence the question of advancing either the one or the other to the fifth rank is one that must be most carefully considered. The advance of either Pawn often determines the course the game will follow.",
+  "Another thing to be considered is the matter of one or more passed Pawns when they are isolated either singly or in pairs. We might say that a passed Pawn is either very weak or very strong, and that its weakness or strength, whichever happens to be in the case to be considered, increases as it advances, and is at the same time in direct relation to the number of pieces on the board. In this last respect it might be generally said that a passed Pawn increases in strength as the number of pieces on the board diminishes.",
+  "Having all this clear in mind we will now revert to the openings and middle-game. We will analyse games carefully from beginning to end according to general principles. I shall, whenever possible, use my own games, not because they will better illustrate the point, but because, knowing them thoroughly, I shall be able to explain them more authoritatively than the games of others.",
+]
+
+[[chapters.sections]]
+title = "32. Some possible developments from a Ruy Lopez"
+lessons = ["example-65", "example-65-a", "example-65-b", "example-66", "example-66-black", "example-67"]
+
+[[chapters]]
+title = "Capablanca’s own games, lost and won"
+label = "Part II"
+
+[[chapters.sections]]
+title = "Fourteen illustrative games"
+lessons = ["game-1", "game-2", "game-3", "game-4", "game-5", "game-6", "game-7", "game-8", "game-9", "game-10", "game-11", "game-12", "game-13", "game-14"]

@@ -41,11 +41,15 @@ export function usePaywall(): PaywallReason | null {
   )
 }
 
-/** Lessons that are never in the library (the sample, famous games, an unsaved board, a share
- * link): open to everyone, Study mode included. Same ids as lib/unsaved.ts, written out so this
+/** Lessons that are never in the library (the sample, famous games, the free books' lessons, an
+ * unsaved board, a share link): open to everyone, Study mode included. Same ids as lib/unsaved.ts, written out so this
  * file doesn't load the lessons. */
 const openLesson = (id: string) =>
-  id === 'sample' || id === 'unsaved' || id === 'shared' || id.startsWith('game-')
+  id === 'sample' ||
+  id === 'unsaved' ||
+  id === 'shared' ||
+  id.startsWith('game-') ||
+  id.startsWith('free-')
 
 export interface Locks {
   /** The account's access, once known (null signed out, loading, or with billing off). */

@@ -46,6 +46,7 @@ import {
 import { groupPgn, pgnFileName } from '../../lib/export'
 import { collectionUrl } from '../../lib/share'
 import { copyText } from '../../lib/clipboard'
+import { SHELF } from '../landing/contentLinks'
 import { SiteFooter } from '../SiteFooter'
 import { Link, TopBar } from '../TopBar'
 import { BookHome } from './BookHome'
@@ -410,6 +411,8 @@ export function LibraryScreen() {
           />
         ))}
 
+        {!query && <FreeShelf />}
+
         <footer className="mt-10 border-t border-line pt-4 text-sm text-ink-soft">
           <p>
             {inBrowser
@@ -446,6 +449,35 @@ export function LibraryScreen() {
       </main>
       <SiteFooter />
     </div>
+  )
+}
+
+/** Books anyone may read here (/free-books), beside the reader's own. */
+function FreeShelf() {
+  return (
+    <section aria-labelledby="free-shelf" className="mt-10" data-testid="free-shelf">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 id="free-shelf" className="font-book text-xl font-semibold">
+          Free books
+        </h2>
+        <p className="text-sm text-ink-soft">They don’t use up your free lessons.</p>
+      </div>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {SHELF.map(([slug, title, author, lessons]) => (
+          <li key={slug}>
+            <Link
+              to={`/free-books/${slug}`}
+              className="block rounded-xl border border-line bg-surface px-4 py-3 hover:border-line-strong hover:bg-hover"
+            >
+              <span className="block font-semibold">{title}</span>
+              <span className="block text-sm text-ink-soft">
+                {author} · {lessons} lessons
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

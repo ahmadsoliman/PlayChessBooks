@@ -8,6 +8,7 @@ const LINKS: { to: string; label: string }[] = [
   { to: '/games', label: 'Famous games' },
   { to: '/openings', label: 'Openings' },
   { to: '/chess-books', label: 'Chess books' },
+  { to: '/free-books', label: 'Free books' },
   { to: '/quiz', label: 'Book quiz' },
   { to: '/pricing', label: 'Pricing' },
   { to: '/about', label: 'About' },

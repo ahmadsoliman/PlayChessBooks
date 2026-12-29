@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The first free book: Capablanca's Chess Fundamentals (1921), the whole book as 84 lessons** at
+  `/free-books`, open without an account and not counted against the free lessons. The words are
+  the author's; the moves are in today's notation. Every move is checked as legal, and every board
+  against the diagrams of the 1921 edition. Links lead there from the landing page, the library,
+  the footer and the book's own page, and each lesson ends with the next one. A book is written as
+  text files in `backend/books/` and built with `scripts/build_free_books.py`; its README says
+  which books may be there.
 - **Error emails and the dashboard's server numbers come from Cloudflare**, where the API runs now;
   they still read Google Cloud. The backend's own log lines didn't reach Cloudflare's log at all, so
   its Worker now collects them after each request and logs them itself. The dashboard's Worker gets

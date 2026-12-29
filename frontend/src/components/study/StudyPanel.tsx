@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import { useLesson } from '../../store/lessonStore'
 import type { MoveNode } from '../../types/lesson'
 import { mainBlocks } from '../../lib/blocks'
+import { isFreeLesson } from '../../lib/freeLessons'
 import { introLines, leadIn } from '../../lib/intro'
 import { sideLineShown } from '../../lib/sideLines'
 import { CommentBlocks, LastMoveLine, MoveChip, VariationParagraph } from './BookText'
@@ -34,7 +35,9 @@ export function StudyPanel() {
   const blocks = useMemo(() => mainBlocks(tree.mainLine, tree.parent, isShown), [tree, isShown])
 
   const visible = (n: MoveNode) => revealAll || (tree.mainIndex.get(n.id) ?? 0) <= revealedMain
-  const introVisible = revealAll || introShown || revealedMain > 0
+  // A free book's position with no moves has nothing to guess before its text.
+  const textOnly = isFreeLesson(lesson.id) && tree.mainLine.length === 1
+  const introVisible = revealAll || introShown || revealedMain > 0 || textOnly
   const hiddenCount =
     tree.mainLine.length - 1 - (revealAll ? tree.mainLine.length - 1 : revealedMain)
 

@@ -166,6 +166,10 @@ function Screen({ route }: { route: Route }) {
   if (route.name === 'account') return <AccountScreen />
   if (route.name === 'pricing') return <PricingScreen />
   if (route.name === 'gamePlay') return <LessonRoute key={route.slug} id={`game-${route.slug}`} />
+  if (route.name === 'freeLesson') {
+    const id = `free-${route.slug}/${route.lesson}`
+    return <LessonRoute key={id} id={id} mode="study" />
+  }
   if (
     route.name === 'games' ||
     route.name === 'game' ||
@@ -174,6 +178,8 @@ function Screen({ route }: { route: Route }) {
     route.name === 'books' ||
     route.name === 'chessBook' ||
     route.name === 'bestBooks' ||
+    route.name === 'freeBooks' ||
+    route.name === 'freeBook' ||
     route.name === 'quiz' ||
     route.name === 'quizResult'
   )
@@ -195,6 +201,7 @@ function Screen({ route }: { route: Route }) {
 /** A new screen (and its entry animation) per page; lessons and content pages per item. */
 function screenKey(route: Route): string {
   if (route.name === 'lesson') return `lesson:${route.id}`
+  if (route.name === 'freeLesson') return `freeLesson:${route.slug}/${route.lesson}`
   if ('slug' in route) return `${route.name}:${route.slug}`
   return route.name
 }

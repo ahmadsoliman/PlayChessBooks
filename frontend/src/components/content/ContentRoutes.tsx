@@ -12,6 +12,7 @@ import {
   OpeningPage,
   OpeningsIndexPage,
 } from './ContentPages'
+import { FreeBookPage, FreeBooksPage } from './FreeBookPages'
 import { HeaderSlot } from './headerSlot'
 import { QuizPage, QuizResultPage } from './QuizPages'
 
@@ -31,6 +32,10 @@ export function ContentPage({ route }: { route: Route }) {
       return <BookPage slug={route.slug} />
     case 'bestBooks':
       return <BestBooksPage slug={route.slug} />
+    case 'freeBooks':
+      return <FreeBooksPage />
+    case 'freeBook':
+      return <FreeBookPage slug={route.slug} />
     case 'quiz':
       return <QuizPage />
     case 'quizResult':

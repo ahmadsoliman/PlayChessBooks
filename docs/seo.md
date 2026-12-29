@@ -9,9 +9,9 @@ The domain property `playchessbooks.site` is verified by DNS, which covers every
 (http, https, www).
 
 1. **Submit the sitemap.** Search Console → Indexing → Sitemaps → enter `sitemap.xml` → Submit.
-   It lists every public page (about 36) and is rebuilt on every deploy, so submit it once.
+   It lists every public page (about 40) and is rebuilt on every deploy, so submit it once.
 2. **Ask for the main pages first.** URL inspection (search bar at the top) → paste the address →
-   "Request indexing". Do it for `/`, `/games`, `/openings`, `/chess-books`, `/quiz`,
+   "Request indexing". Do it for `/`, `/games`, `/openings`, `/chess-books`, `/free-books`, `/quiz`,
    `/pricing`. The rest come through the sitemap. There is a daily quota of about 10.
 3. **Check what Google sees.** In URL inspection, "Test live URL" → "View tested page" shows the
    HTML and a screenshot. The page text should be there, and the "User-declared canonical"

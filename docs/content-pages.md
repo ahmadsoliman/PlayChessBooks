@@ -8,6 +8,8 @@ Pages anyone can open without an account, meant to be found in search and shared
 | `/games/<slug>/play`                                                   | The game as a lesson: Study, Guess the move, Explore, Play. Kept in memory, nothing saved. Ends with "Do this with your own chess books" and "Start your free week" when signed out                     |
 | `/openings`, `/openings/<slug>`                                        | An opening's ideas and tips, and a famous game that shows it                                                                                                                                            |
 | `/chess-books`, `/chess-books/<slug>`                                  | Classic chess books described in our own words: what they teach, who they suit                                                                                                                          |
+| `/free-books`, `/free-books/<book>`                                    | Whole books whose copyright has ended: the shelf, and a book's contents with its credit, edition and source                                                                                              |
+| `/free-books/<book>/<lesson>`                                          | One position or game of such a book as a lesson, in the author's words. No account, not counted against the free lessons, kept in memory. Its canonical link is the book's page                           |
 | `/best-chess-books/<slug>`                                             | Lists: `beginners`, `club-players`, `attacking-chess`                                                                                                                                                   |
 | `/quiz`, `/quiz/<slug>`                                                | "Which classic chess book fits your style?" and a shareable result page per book                                                                                                                        |
 | `/yt`, `/yt/<video>`, `/yt/<video>/<game>`                             | Short links for YouTube descriptions (`public/_redirects`); the bare `/yt` opens the free sample lesson (`/sample`). They add `utm_source=youtube&utm_medium=video&utm_campaign=<video>`. Sign-up saves the UTM tags as `signup_source` (docs/accounts.md)         |
@@ -16,13 +18,26 @@ Pages anyone can open without an account, meant to be found in search and shared
 ## Content rules
 
 All content lives in `frontend/src/content/` (`games.ts`, `openings.ts`, `books.ts`, `quiz.ts`).
-Every word is our own. Games are public-domain moves; never copy a book's notes, text,
-diagrams or covers, and never show a book's pages. `src/content/content.test.ts` checks that
+Every word is our own, except in the free books below. Games are public-domain moves; never copy
+a copyrighted book's notes, text, diagrams or covers, and never show a book's pages. `src/content/content.test.ts` checks that
 every game is legal and ends as written, that notes fit the moves, and that every link between
 pages points at something that exists.
 
 To add a game: add it to `GAMES` (moves in SAN, notes by ply, `keyPly` for the share picture),
 then run `npm run share-images` and commit the new picture.
+
+## Free books
+
+A book may be here with its own text and diagrams once its rights are confirmed at the source: free
+in the United States, the European Union and Egypt, with every author, translator and editor
+checked. `backend/books/README.md` has the rule, the list and how a lesson is written. The book's
+page must credit the author, the edition and the source, and say what we changed.
+
+`backend/scripts/build_free_books.py` makes `public/free-books/<book>/<lesson>.json` (fetched when
+a lesson is opened) and `src/content/freeBooks/<book>.json` (the contents) from
+`backend/books/<book>/`; don't edit those by hand. To add a book: write its folder, run the script,
+import the contents in `src/content/freeBooks.ts` and add it to `SHELF` in
+`src/components/landing/contentLinks.ts`. `freeBooks.test.ts` plays every move of every lesson.
 
 ## Prerendered HTML
 

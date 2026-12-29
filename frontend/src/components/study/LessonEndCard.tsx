@@ -8,32 +8,63 @@ import { analyse, type CoachRequest } from '../../lib/coach'
 import { lessonText, missedMoves } from '../../lib/lessonSummary'
 import { atLessonEnd, guessScore, retryTargets, useLesson } from '../../store/lessonStore'
 import { usePlay } from '../../store/playStore'
+import type { FreeBook, FreeLesson } from '../../content/freeBooks'
 import type { Lesson } from '../../types/lesson'
 import { CoachCard } from '../coach/CoachCard'
 import { FREE_LESSONS } from '../../lib/billing'
 import { useCoachOn } from '../../hooks/useCoachOn'
 import { useAuth } from '../../lib/auth'
+import { freeLessonPath, freeLessonPlace, isFreeLesson } from '../../lib/freeLessons'
 import { isPublicLesson } from '../../lib/unsaved'
 import { findBook, nextRegion } from '../../lib/books'
 import { openPaywall } from '../../lib/paywall'
 import { useLessonCost } from '../../hooks/useLessonCost'
 import { LessonCostMark } from '../billing/LessonCost'
 
+/** A free book's position with text and no moves: there is no last move to reach. */
+const atTextOnly = (s: ReturnType<typeof useLesson.getState>) =>
+  s.mode === 'study' &&
+  !s.temp &&
+  !!s.lesson &&
+  isFreeLesson(s.lesson.id) &&
+  s.tree?.mainLine.length === 1
+
+/** A free lesson's book, and the lesson after it; null for any other lesson. */
+function useFreePlace(id: string) {
+  const [place, setPlace] = useState<{ book: FreeBook; next: FreeLesson | null } | null>(null)
+  useEffect(() => {
+    if (!isFreeLesson(id)) return
+    let live = true
+    void import('../../content/freeBooks')
+      .then(({ freeBookBySlug, nextFreeLesson }) => {
+        const book = freeBookBySlug(freeLessonPlace(id).book)
+        if (live && book) setPlace({ book, next: nextFreeLesson(id) })
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [id])
+  return place
+}
+
 /**
  * At the end of the main line in Study: the Guess the move score, then what to do next (play
- * the final position out against the computer, go on to the next lesson, or start again).
+ * the final position out against the computer, go on to the next lesson, or start again). A free
+ * book's position that has text and no moves shows it at once.
  */
 export function LessonEndCard() {
-  const atEnd = useLesson((s) => atLessonEnd(s) && !s.retry)
+  const atEnd = useLesson((s) => (atLessonEnd(s) && !s.retry) || atTextOnly(s))
   const lesson = useLesson((s) => s.lesson)!
   const log = useLesson((s) => s.guessLog)
   const guessing = useLesson((s) => s.guess.enabled)
   const [next, setNext] = useState<Lesson | null>(null)
+  const free = useFreePlace(atEnd ? lesson.id : '')
   // A lesson from a PDF book goes on with the next lesson on the book's pages, made into a
   // lesson if it isn't one yet (the book viewer finds it and opens its board review).
   const book = lesson.source.book
   useEffect(() => {
-    if (!atEnd || book) return
+    if (!atEnd || book || isFreeLesson(lesson.id)) return
     let live = true
     // Lessons open from memory (the sample, a share link) have no library around them.
     void Promise.resolve()
@@ -105,7 +136,11 @@ export function LessonEndCard() {
       className="flex flex-col gap-2 border-t border-green-300 bg-green-50 px-4 py-3 text-sm"
     >
       <p>
-        <strong>End of the lesson.</strong>{' '}
+        {tree.mainLine.length > 1 ? (
+          <strong>End of the lesson.</strong>
+        ) : (
+          <strong>Now try it on the board.</strong>
+        )}{' '}
         {guessing && score.asked > 0 && (
           <span data-testid="lesson-score">
             You found {score.found} of {score.asked} move{score.asked === 1 ? '' : 's'} on the first
@@ -130,6 +165,16 @@ export function LessonEndCard() {
           >
             Next lesson in the book →
             <LessonCostMark cost={cost} tone="onPrimary" />
+          </button>
+        )}
+        {free?.next && (
+          <button
+            onClick={() => navigate(freeLessonPath(free.book.slug, free.next!.slug))}
+            className="flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
+          >
+            <span className="shrink-0">Next lesson:</span>
+            <span className="truncate font-semibold">{free.next.label}</span>
+            <span aria-hidden="true">→</span>
           </button>
         )}
         {next && !book && (
@@ -167,6 +212,12 @@ export function LessonEndCard() {
           ↺ Start over
         </button>
       </div>
+      {free && (
+        <p className="text-ink-soft" data-testid="free-book-credit">
+          From {free.book.title} by {free.book.author} ({free.book.year}). The words are the
+          author’s, with the moves in today’s notation.
+        </p>
+      )}
       {coachOn && (
         <CoachCard label="Summarize this lesson" build={summary} testid="coach-summary" />
       )}
