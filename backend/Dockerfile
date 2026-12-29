@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 WORKDIR /app
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+# UV_NO_CACHE: uv's cache would stay in the image as a second copy of every package, and a bigger
+# image takes longer to start on a host that has to fetch it first (api/README.md).
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_NO_CACHE=1
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app

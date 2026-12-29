@@ -24,6 +24,10 @@ export class Backend extends DurableObject<Env> {
     return this.server.running
   }
 
+  wake(): Promise<void> {
+    return this.server.wake()
+  }
+
   logs(): Promise<Line[]> {
     return this.server.logs()
   }
@@ -39,6 +43,7 @@ const backend = (env: Env) =>
   env.BACKEND.jurisdiction('eu').getByName('backend') as unknown as {
     fetch(req: Request): Promise<Response>
     awake(): Promise<boolean>
+    wake(): Promise<void>
     logs(): Promise<Line[]>
   }
 

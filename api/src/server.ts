@@ -26,8 +26,9 @@ export const SETTINGS = [
 ] as const
 
 export function settingsFor(env: Record<string, unknown>): Record<string, string> {
-  // LOG_DRAIN: the backend keeps its log lines for logs() below.
-  const out: Record<string, string> = { PORT: String(PORT), LOG_DRAIN: 'true' }
+  // LOG_DRAIN: the backend keeps its log lines for logs() below. PRELOAD_BOARD_MODEL: it loads the
+  // board model as it starts, which is often before the first board (wake()).
+  const out: Record<string, string> = { PORT: String(PORT), LOG_DRAIN: 'true', PRELOAD_BOARD_MODEL: 'true' }
   for (const name of SETTINGS) if (typeof env[name] === 'string' && env[name]) out[name] = env[name]
   return out
 }
@@ -164,6 +165,15 @@ export class Server {
       },
     )
     return this.ready
+  }
+
+  /** Starts it ahead of the first request that needs it. */
+  async wake(): Promise<void> {
+    try {
+      await this.started()
+    } catch (e) {
+      console.error(`BACKEND_FAILED wake: ${String(e)}`)
+    }
   }
 
   async fetch(req: Request): Promise<Response> {

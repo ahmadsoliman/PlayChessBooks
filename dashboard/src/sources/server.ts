@@ -51,8 +51,9 @@ export function readTrace(t: Trace): { hit: Hit | null; events: Event[] } {
   const req = t.event?.request
   if (req && t.executionModel !== 'durableObject' && req.method !== 'OPTIONS') {
     const path = new URL(req.url).pathname
-    // Anything else is a bot looking for weak spots; it gets 404.
-    if (path.startsWith('/api/') || path.startsWith('/files/')) {
+    // Anything else is a bot looking for weak spots; it gets 404. The app's early call that wakes the
+    // server isn't a request anyone waits for, and it would count the whole start as its time.
+    if ((path.startsWith('/api/') && path !== '/api/v1/health') || path.startsWith('/files/')) {
       const status = t.event?.response?.status ?? (FINE.has(t.outcome) ? 0 : 500)
       hit = { day: dayOf(at), status, ms: t.wallTime ?? 0 }
       if (status >= 500) events.push({ at, kind: 'failed', text: `${status} ${req.method} ${cleanPath(path)}` })

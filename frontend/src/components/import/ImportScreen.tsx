@@ -14,6 +14,7 @@ import {
   selectedAfterRemove,
 } from '../../lib/parts'
 import { navigate } from '../../lib/router'
+import { wakeServer } from '../../lib/wake'
 import type { Group } from '../../types/lesson'
 import { Link, TopBar } from '../TopBar'
 import { BUTTON } from './ImportFlow'
@@ -53,6 +54,7 @@ export function ImportScreen() {
   const { over, dropProps, onInputChange } = useFileDrop(add, { accept: isImage, multiple: true })
 
   useEffect(() => {
+    void wakeServer()
     void listGroups().then(setGroups)
   }, [])
   // Previews still shown when the page goes away; the one handed to the review page is not.
