@@ -89,6 +89,9 @@ test('a free book opens without an account and goes from lesson to lesson', asyn
   await page.getByRole('button', { name: /^Next lesson: Example 16/ }).click()
   await expect(page).toHaveURL(/\/free-books\/chess-fundamentals\/example-16$/)
   await expect(page.getByTestId('free-book-credit')).toHaveCount(0)
+  // Back in the book, the lesson is in view, not the top of the page.
+  await page.getByRole('link', { name: 'Back to the book' }).click()
+  await expect(page.getByRole('link', { name: /^Example 16/ })).toBeInViewport()
 })
 
 test('a free lesson that is only a position shows its text at once', async ({ page }) => {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The free books: the shelf, and a book's contents with a link to each of its lessons. Rendered
 // in the browser and, at build time, to static HTML (src/prerender.tsx).
+import { useEffect } from 'react'
 import {
   FREE_BOOKS,
   freeBookBySlug,
@@ -95,6 +96,10 @@ function Section({ book, section }: { book: FreeBook; section: FreeSection }) {
 
 export function FreeBookPage({ slug }: { slug: string }) {
   const book = freeBookBySlug(slug)
+  // Back from a lesson: to its place in the list, not to the top of a long page.
+  useEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'center' })
+  }, [])
   if (!book) return <Missing what="book" back="/free-books" />
   const lessons = freeBookLessons(book)
   return (
