@@ -17,6 +17,8 @@
 export interface CspOptions {
   /** VITE_API_BASE: the API's address when it isn't on this site. */
   apiBase?: string
+  /** VITE_BOOK_FILES_URL: where readers' PDFs are kept, when it isn't Supabase. */
+  bookFilesUrl?: string
   /** VITE_SUPABASE_URL: the project. Without it, any Supabase project (a build for tests). */
   supabaseUrl?: string
   /** VITE_TURNSTILE_SITE_KEY is set: allow Cloudflare Turnstile's script and frame. */
@@ -30,8 +32,16 @@ const PADDLE = 'https://*.paddle.com'
 const INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com'
 const INSIGHTS = 'https://cloudflareinsights.com'
 
-export function cspFor({ apiBase, supabaseUrl, turnstile, paddle }: CspOptions = {}): string {
+export function cspFor({
+  apiBase,
+  bookFilesUrl,
+  supabaseUrl,
+  turnstile,
+  paddle,
+}: CspOptions = {}): string {
   const origin = (u?: string) => (u ? ` ${new URL(u).origin}` : '')
+  const api = origin(apiBase)
+  const files = origin(bookFilesUrl)
   const supabase = supabaseUrl ? origin(supabaseUrl) : ' https://*.supabase.co'
   const pad = paddle ? ` ${PADDLE}` : ''
   const frames = [turnstile && TURNSTILE, paddle && PADDLE].filter(Boolean).join(' ')
@@ -42,7 +52,7 @@ export function cspFor({ apiBase, supabaseUrl, turnstile, paddle }: CspOptions =
     `style-src 'self' 'unsafe-inline'${pad}`,
     `img-src 'self' data: blob:${pad}`,
     "font-src 'self' data:",
-    `connect-src 'self' ${INSIGHTS}${origin(apiBase)}${supabase}${pad}`,
+    `connect-src 'self' ${INSIGHTS}${api}${files === api ? '' : files}${supabase}${pad}`,
     ...(frames ? [`frame-src ${frames}`] : []),
     "manifest-src 'self'",
     "object-src 'none'",
@@ -56,6 +66,7 @@ export function cspFor({ apiBase, supabaseUrl, turnstile, paddle }: CspOptions =
 export function cspOptions(env: Record<string, string | undefined>): CspOptions {
   return {
     apiBase: env.VITE_API_BASE || undefined,
+    bookFilesUrl: env.VITE_BOOK_FILES_URL || undefined,
     supabaseUrl: env.VITE_SUPABASE_URL || undefined,
     turnstile: Boolean(env.VITE_TURNSTILE_SITE_KEY),
     paddle: Boolean(env.VITE_PADDLE_CLIENT_TOKEN),

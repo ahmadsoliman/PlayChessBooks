@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Supabase Storage uploads and downloads that say how far they got. supabase-js uses fetch,
 // which can't report upload progress, so these use XMLHttpRequest against the same Storage
-// API (POST /object/{bucket}/{path}, GET /object/authenticated/{bucket}/{path}).
+// API (POST /object/{bucket}/{path}, GET /object/authenticated/{bucket}/{path}). `transfer` does
+// the same for any address (bookFiles.ts).
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Progress } from './repo'
 
@@ -101,5 +102,31 @@ export async function downloadWithProgress(
     }
     xhr.onerror = () => resolve(undefined)
     xhr.send()
+  })
+}
+
+/** One request with its progress, as a whole answer. Rejects when the connection is lost. */
+export function transfer(
+  method: 'GET' | 'PUT',
+  url: string,
+  headers: Record<string, string>,
+  { body, onProgress }: { body?: Blob; onProgress?: Progress } = {},
+): Promise<{ status: number; blob: Blob }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(method, url)
+    xhr.responseType = 'blob'
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v)
+    const report = (e: ProgressEvent) => {
+      if (e.lengthComputable && e.total) onProgress?.(e.loaded / e.total)
+    }
+    if (body) xhr.upload.onprogress = report
+    else xhr.onprogress = report
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) onProgress?.(1)
+      resolve({ status: xhr.status, blob: (xhr.response as Blob | null) ?? new Blob() })
+    }
+    xhr.onerror = () => reject(new StorageError('The connection was lost.', 0))
+    xhr.send(body)
   })
 }

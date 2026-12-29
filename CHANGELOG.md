@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The API and readers' PDFs can run on Cloudflare** (`api/`, off until it is switched on): a Worker
+  that runs the backend in one container, and keeps the PDFs in a private R2 bucket. Old PDFs stay
+  readable from Supabase while they are copied, and every copy is checked. Setting
+  `VITE_API_BASE` and the new `VITE_BOOK_FILES_URL` switches the website over; the privacy page
+  follows them. Steps and the way back are in api/README.md.
+
 - **Borders under a title over two columns:** a game whose title takes four lines or so (*Game 2*,
   the players, the place, the opening) got one wide border around both columns, since the title's
   lines crossed the gap between them. It now gets a border for each column, left then right, that

@@ -10,6 +10,8 @@ This guide puts PlayChessBooks online with no server to look after:
 | Accounts and libraries | Supabase (already set up) | free tier |
 | Image storage | Google Artifact Registry | 0.5 GB free, then about $0.10 per GB a month |
 
+The backend can also run on Cloudflare, with readers' PDFs in R2: [api/README.md](../api/README.md).
+
 Do the steps in order. Each command is meant to be pasted into a terminal on your Mac, in the
 repository folder (`cd ~/dev/claude/PlayChessBooks`), on the `main` branch after this guide's PR
 is merged.

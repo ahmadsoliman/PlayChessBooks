@@ -8,13 +8,19 @@ import { FREE_LESSONS, REFUND_DAYS, SAVED_PDFS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '27 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
 const OPERATOR =
   (import.meta.env.VITE_LEGAL_NAME as string | undefined) || 'the operator of this website'
 const ADDRESS = (import.meta.env.VITE_LEGAL_ADDRESS as string | undefined) || undefined
+/** Where the server and the kept PDFs are, from the build's own addresses (api/README.md), so this
+ * page changes with the switch and not before. */
+const CLOUDFLARE_SERVER = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').startsWith(
+  'https://api.',
+)
+const CLOUDFLARE_FILES = Boolean(import.meta.env.VITE_BOOK_FILES_URL)
+const UPDATED = CLOUDFLARE_SERVER || CLOUDFLARE_FILES ? '29 December 2026' : '27 December 2026'
 const PADDLE_TERMS = 'https://www.paddle.com/legal/checkout-buyer-terms'
 const PADDLE_PRIVACY = 'https://www.paddle.com/legal/privacy'
 
@@ -93,8 +99,8 @@ export function PrivacyScreen() {
           <li>
             Your library: lessons, groups, books (pages scanned, borders, bookmarks), reading
             positions, and the PDFs you choose to keep (the latest {SAVED_PDFS}). Stored in Supabase
-            (Ireland, EU). Only you can open them. Why: it is the service you signed up for
-            (contract).
+            (Ireland, EU){CLOUDFLARE_FILES && ', the PDFs in Cloudflare R2 (EU)'}. Only you can open
+            them. Why: it is the service you signed up for (contract).
           </li>
           <li>
             How many pages your account had read and move explanations it asked for, so the limits
@@ -136,8 +142,9 @@ export function PrivacyScreen() {
       </Section>
       <Section title="Pages you send to be read">
         <p>
-          A photo or PDF page you import is sent to our server on Google Cloud (Belgium, EU), read,
-          and deleted straight away. It is never saved there. To read the text, the page is sent to:
+          A photo or PDF page you import is sent to our server on{' '}
+          {CLOUDFLARE_SERVER ? 'Cloudflare (EU)' : 'Google Cloud (Belgium, EU)'}, read, and deleted
+          straight away. It is never saved there. To read the text, the page is sent to:
         </p>
         <ul>
           <li>
@@ -168,11 +175,14 @@ export function PrivacyScreen() {
           <li>Supabase: accounts and your library (EU).</li>
           <li>Paddle: payments, tax and receipts, as above.</li>
           <li>Google: sign-in, only if you choose Continue with Google.</li>
-          <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
+          {!CLOUDFLARE_SERVER && (
+            <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
+          )}
           <li>
-            Cloudflare: serves the website and keeps standard request logs. Its Web Analytics counts
-            page loads, the page and site you came from, your country, device and browser, and how
-            fast the page loaded, without cookies and without identifying you.
+            Cloudflare: serves the website{CLOUDFLARE_SERVER && ', reads pages (EU)'}
+            {CLOUDFLARE_FILES && ', keeps your PDFs (EU)'} and keeps standard request logs. Its Web
+            Analytics counts page loads, the page and site you came from, your country, device and
+            browser, and how fast the page loaded, without cookies and without identifying you.
           </li>
           <li>Google Gemini and LlamaIndex: reading page text and move explanations, as above.</li>
           <li>Our email provider, for account emails and the free-week reminder.</li>
@@ -222,9 +232,9 @@ export function PrivacyScreen() {
       </Section>
       <Section title="Security">
         <p>
-          Everything travels encrypted, each account can only reach its own data (checked by the
-          database itself), and passwords are stored hashed. The app's code, including what it sends
-          where, is public on <a href={SOURCE}>GitHub</a>.
+          Everything travels encrypted, each account can only reach its own data (checked on our
+          side at every request), and passwords are stored hashed. The app's code, including what it
+          sends where, is public on <a href={SOURCE}>GitHub</a>.
         </p>
       </Section>
       <Section title="Changes">
