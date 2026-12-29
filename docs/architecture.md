@@ -251,7 +251,31 @@ processing; no model is involved.
 `split_page` handles a single lesson image (a photo or a region crop). It warps the largest
 board to a straight 768 px square for the board model. The side marker is the area beside
 the top 45% of the board. The text is everything below the board, plus the part above it
-when that is more than 15% of the image.
+when that is more than 15% of the image, without the letters and numbers printed around the
+board (5.1a).
+
+### 5.1a The letters and numbers around a board
+
+Code: [pipeline/labels.py](../backend/app/pipeline/labels.py) for the diagram a lesson starts
+from, [lib/boardLabels.ts](../frontend/src/lib/boardLabels.ts) for the diagrams inside a game,
+which the browser paints white in `cropRegion`. Both follow the same rules; keep them in step.
+
+A wider white margin would take text with it, because text often stands closer to a board than
+its labels are wide. So the labels are found, by where they stand and not by reading them:
+
+1. The print around the board is split into connected pieces, up to 1.3 squares away.
+2. On each side, a row of labels is a piece near the middle of at least 6 of the 8 squares, all
+   on one straight line, each at most 0.75 of a square large, with next to nothing between them.
+   A line of text has letters there. Left and right, there may also be no word that runs on from
+   them: then they are the last letters of lines of text.
+3. Those pieces go, and nothing else. Where one of the 8 isn't a piece of its own (it touches the
+   frame or a letter), the place where it must be goes.
+
+A photo is first straightened with the board's corners. When a label or a line of text nearly
+touches the frame, the board's outline can take it in; the inside of the frame (server) or the
+first unbroken line from outside (browser) then gives the board. Around a board that the browser
+takes off, 0.4% of the page's height goes too, for the rest of the frame, but not a letter that
+reaches in. `labelRuns` leaves the same labels out of a PDF's own text.
 
 ### 5.2 Columns: `find_columns`
 

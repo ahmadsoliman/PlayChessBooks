@@ -11,8 +11,8 @@ from PIL import Image
 
 from app.pipeline.errors import PipelineError
 from app.pipeline.image import to_gray
-
-Quad = NDArray[np.float32]  # 4x2, ordered top-left, top-right, bottom-right, bottom-left
+from app.pipeline.labels import without_labels
+from app.pipeline.quad import Quad, checker_score, order_corners, warp
 
 
 @dataclass
@@ -22,16 +22,6 @@ class Layout:
     side_marker: Image.Image | None
     text: Image.Image | None
     board_box: tuple[int, int, int, int]  # x0, y0, x1, y1 in page pixels
-
-
-def order_corners(pts: NDArray[np.float32]) -> Quad:
-    pts = pts.reshape(4, 2).astype(np.float32)
-    s = pts.sum(axis=1)
-    d = np.diff(pts, axis=1).ravel()
-    return np.array(
-        [pts[np.argmin(s)], pts[np.argmin(d)], pts[np.argmax(s)], pts[np.argmax(d)]],
-        dtype=np.float32,
-    )
 
 
 @dataclass(eq=False)  # compared by identity: a numpy field can't be compared with ==
@@ -167,32 +157,6 @@ def find_board(gray: NDArray[np.uint8]) -> Quad:
     return max(hits, key=lambda b: b.area).quad
 
 
-def warp(gray_or_rgb: NDArray[np.uint8], quad: Quad, size: int) -> NDArray[np.uint8]:
-    dst = np.array([[0, 0], [size - 1, 0], [size - 1, size - 1], [0, size - 1]], np.float32)
-    m = cv2.getPerspectiveTransform(quad, dst)
-    return np.asarray(cv2.warpPerspective(gray_or_rgb, m, (size, size)), dtype=np.uint8)
-
-
-def checker_score(board: NDArray[np.uint8]) -> float:
-    """How well square darkness alternates like a chessboard (0 = not at all, 1 = perfectly).
-
-    Uses the darkness of each square's border ring, which pieces rarely cover.
-    """
-    n = board.shape[0] // 8
-    dark = np.zeros((8, 8))
-    for r in range(8):
-        for f in range(8):
-            sq = board[r * n : (r + 1) * n, f * n : (f + 1) * n].astype(float)
-            ring = np.concatenate(
-                [sq[2:5, 2:-2].ravel(), sq[-5:-2, 2:-2].ravel(), sq[2:-2, 2:5].ravel()]
-            )
-            dark[r, f] = 255 - ring.mean()
-    pattern = np.indices((8, 8)).sum(axis=0) % 2  # 1 = dark square (a8 is light)
-    if dark.std() < 1e-6:
-        return 0.0
-    return float(abs(np.corrcoef(dark.ravel(), pattern.ravel())[0, 1]))
-
-
 def split_page(img: Image.Image) -> Layout:
     rgb = np.asarray(img.convert("RGB"))
     gray = to_gray(img)
@@ -214,11 +178,13 @@ def split_page(img: Image.Image) -> Layout:
     side_marker = img.crop(marker_box) if marker_box else None
 
     # Text: the part of the page below the diagram (caption included), and above it if large.
+    # The letters and numbers around the diagram aren't text.
+    page = without_labels(img, quad)
     parts = []
     if h - y1 > 0.05 * h:
-        parts.append(img.crop((0, y1, w, h)))
+        parts.append(page.crop((0, y1, w, h)))
     if y0 > 0.15 * h:
-        parts.insert(0, img.crop((0, 0, w, y0)))
+        parts.insert(0, page.crop((0, 0, w, y0)))
     text = stack(parts) if parts else None
     return Layout(quad, board, side_marker, text, (int(x0), int(y0), int(x1), int(y1)))
 

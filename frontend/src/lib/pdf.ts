@@ -3,6 +3,7 @@
 // device: only a page image (to find lessons) and a lesson crop (to read it) are sent.
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PageBox, PageText, TextRun } from './api'
+import { eraseBoard, labelRuns } from './boardLabels'
 import { lineTop } from './titles'
 
 type PdfJs = typeof import('pdfjs-dist')
@@ -128,8 +129,9 @@ export interface RegionPart {
 /**
  * The region cut out at reading resolution (PRD §24.4): one image per part, so text that
  * goes on in the next column or on the next page is read at full size, not shrunk into one
- * tall stack (docs/split-lessons.md). The first image holds the diagram. `blank`: boxes left
- * white, such as the diagrams inside a game that is read from move 1.
+ * tall stack (docs/split-lessons.md). The first image holds the diagram. `blank`: boards left
+ * white with the letters and numbers around them, such as the diagrams inside a game that is
+ * read from move 1.
  */
 export async function cropRegion(
   doc: PDFDocumentProxy,
@@ -148,6 +150,20 @@ export async function cropRegion(
   return out
 }
 
+/** Take the board at `box` (page fractions) off a page, with the letters and numbers around it. */
+function whiteOut(paint: CanvasRenderingContext2D, [bx0, by0, bx1, by1]: PageBox) {
+  const { width: w, height: h } = paint.canvas
+  // The board with room for the labels around it.
+  const [mx, my] = [((bx1 - bx0) * w * 1.5) / 8, ((by1 - by0) * h * 1.5) / 8]
+  const [left, top] = [Math.max(0, Math.floor(bx0 * w - mx)), Math.max(0, Math.floor(by0 * h - my))]
+  const across = Math.min(w, Math.ceil(bx1 * w + mx)) - left
+  const down = Math.min(h, Math.ceil(by1 * h + my)) - top
+  if (across <= 0 || down <= 0) return
+  const part = paint.getImageData(left, top, across, down)
+  eraseBoard(part, [bx0 * w - left, by0 * h - top, bx1 * w - left, by1 * h - top], 0.004 * h)
+  paint.putImageData(part, left, top)
+}
+
 /** One box of a page at about `maxSide` px wide, at most ~300 dpi, long side ≤ `maxSide`. */
 async function cropPart(
   doc: PDFDocumentProxy,
@@ -161,19 +177,8 @@ async function cropPart(
   const [x0, y0, x1, y1] = part.box
   const scale = Math.min(maxSide / ((x1 - x0) * base.width), 300 / 72)
   const full = await pageCanvas(page, Math.max(base.width, base.height) * scale)
-  const paint = full.getContext('2d')
-  if (paint && white.length) {
-    paint.fillStyle = 'white'
-    for (const [bx0, by0, bx1, by1] of white) {
-      const pad = 0.004 * full.height
-      paint.fillRect(
-        bx0 * full.width - pad,
-        by0 * full.height - pad,
-        (bx1 - bx0) * full.width + 2 * pad,
-        (by1 - by0) * full.height + 2 * pad,
-      )
-    }
-  }
+  const paint = full.getContext('2d', { willReadFrequently: white.length > 0 })
+  if (paint) for (const box of white) whiteOut(paint, box)
   const sx = x0 * full.width
   const sy = y0 * full.height
   const w = Math.max(1, Math.round((x1 - x0) * full.width))
@@ -283,8 +288,8 @@ export async function pageTextLayer(page: PDFPageProxy, fonts = true): Promise<P
 /**
  * The region's own text for reading (PRD §24.5): runs inside its parts, without what sits
  * beside or above the bottom of the diagram (label, side marker), in PDF points so x and y
- * share one unit. `boardBox` is null for a border the user drew. `blank`: boxes whose text is
- * left out (the letters and numbers around a diagram inside the game).
+ * share one unit. `boardBox` is null for a border the user drew. `blank`: diagrams inside the
+ * game, whose text is left out, with the letters and numbers printed around them.
  */
 export function regionText(
   pages: Map<number, PageTextLayer>,
@@ -297,9 +302,11 @@ export function regionText(
     const layer = pages.get(part.page)
     if (!layer) return
     const { width: w, height: h } = layer
+    const boards = blank.filter((b) => b.page === part.page).map((b) => b.box)
+    const labels = boards.map((box) => labelRuns(layer.runs, box))
     for (const r of layer.runs) {
       if (!inside(r, part.box)) continue
-      if (blank.some((b) => b.page === part.page && inside(r, b.box))) continue
+      if (boards.some((box) => inside(r, box)) || labels.some((l) => l.has(r))) continue
       if (i === 0 && boardBox && centre(r)[1] < boardBox[3]) continue
       out.push({
         text: r.text,
