@@ -2,6 +2,7 @@
 // PDF books in the library (PRD §24.6). A book is a group of lessons plus what was found on
 // its pages; the PDF itself is saved only if the user keeps it.
 import type { FoundRegion, PageBox, PageTextRun } from './api'
+import { isFreeLesson } from './freeLessons'
 import { repo, type Progress } from './repo'
 import { createGroup } from './library'
 import { MAX_PARTS } from './parts'
@@ -76,6 +77,9 @@ export interface Book {
   lessons: Record<string, string>
   /** Pages the reader bookmarked, in page order. Books opened before bookmarks have none. */
   bookmarks?: number[]
+  /** One of the site's free books, by its slug: its PDF is the server's (lib/freeLibrary.ts), and
+   * its lessons are the free ones. */
+  shared?: string
 }
 
 export interface BookFile {
@@ -547,6 +551,14 @@ function regionAbove(book: Book, region: BookRegion): BookRegion | null {
   return best?.region ?? null
 }
 
+/** The lessons that came with one of the site's free books, in the book's order, with the border
+ * each is behind. */
+export const sharedLessons = (book: Book): { id: string; region: BookRegion }[] =>
+  Object.values(book.drawn)
+    .flat()
+    .filter((r) => isFreeLesson(book.lessons[r.id] ?? ''))
+    .map((region) => ({ id: book.lessons[region.id], region }))
+
 /** Pages whose lessons are known, and how many each has. */
 export function lessonCount(book: Book, page: number): number | null {
   return book.pages[page] ? regionsOnPage(book, page).length : null
@@ -742,7 +754,10 @@ export function nextRegion(
 ): { region: BookRegion } | { wait: number } | null {
   const from = Number(/^p(\d+)-/.exec(regionId)?.[1] ?? 0)
   if (!from) return null
-  const last = Math.min(book.pageCount, from + NEXT_LESSON_PAGES)
+  // Counted from where the lesson ends: a long game fills many pages.
+  const own = regionsOnPage(book, from).find((r) => r.id === regionId)
+  const end = Math.max(from, ...(own?.parts.map((p) => p.page) ?? []))
+  const last = Math.min(book.pageCount, end + NEXT_LESSON_PAGES)
   for (let page = from; page <= last; page++) {
     if (!scanned(page)) return { wait: page }
     const list = lessonsInReadingOrder(book, page)

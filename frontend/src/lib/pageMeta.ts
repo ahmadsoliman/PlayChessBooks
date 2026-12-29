@@ -92,6 +92,12 @@ export function routeHead(route: Route, path: string): Head | null {
   // A famous game opened to play: the game's own page is the one to list.
   if (route.name === 'gamePlay')
     return { title: `Play through the game | ${SITE_NAME}`, path: `/games/${route.slug}` }
+  // The same for a lesson of a free book: the book's contents page is the one to list.
+  if (route.name === 'freeLesson')
+    return {
+      title: `A lesson from a free chess book | ${SITE_NAME}`,
+      path: `/free-books/${route.slug}`,
+    }
   const name = PRIVATE[route.name]
   if (name) return { title: `${name} | ${SITE_NAME}`, noindex: true }
   return null

@@ -164,11 +164,13 @@ export function PageView(p: Props) {
     const [x, y] = at(e)
     setSketch([sketch[0], sketch[1], x, y])
   }
-  const drawEnd = () => {
+  // The end is where the pointer let go: while the page is busy, `sketch` can miss the last moves.
+  const drawEnd = (e: ReactPointerEvent) => {
     if (!sketch) return
-    const b = norm(sketch)
+    const [x, y] = at(e)
+    const b = norm([sketch[0], sketch[1], x, y])
     setSketch(null)
-    if (b[2] - b[0] > 0.05 && b[3] - b[1] > 0.05) p.onDraw(page, b, { x: sketch[2], y: sketch[3] })
+    if (b[2] - b[0] > 0.05 && b[3] - b[1] > 0.05) p.onDraw(page, b, { x, y })
   }
 
   // Opening a border's menu, where the reader clicked or tapped it.

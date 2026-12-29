@@ -6,6 +6,7 @@ One Worker, `playchessbooks-api`, at `api.playchessbooks.site`:
 | --- | --- |
 | `/api/v1/*` | The Python backend (`backend/`), in one Cloudflare Container |
 | `/files/v1/books` | Readers' kept PDFs, in the private R2 bucket `playchessbooks-book-files` |
+| `/files/v1/library/<book>` | The site's free books, for signed-in readers: lessons, text, borders and the scan |
 
 Sign-in, the library and the billing data stay in Supabase. Nothing in Supabase changes.
 
@@ -35,6 +36,12 @@ the website keeps using Cloud Run and Supabase Storage until its two build varia
   reader reaches only their own files. The limits are those of the Supabase bucket: PDF, 50 MB, 10
   files. With `LEGACY_FILES` on, a file that isn't in R2 yet is read from Supabase, and a deleted
   file is deleted in both.
+- **Free books.** The lessons and texts are part of the Worker (`library/`, made by
+  `backend/scripts/build_free_books.py`). The scans are in the same bucket, under `library/`. Every
+  5 minutes the Worker looks whether one is missing and fetches it from its source; R2 refuses it
+  unless its SHA-256 is the one in the book's file. The log says `LIBRARY_SCAN … is kept`, or why
+  not. Until then the app says that the PDF isn't there yet. Nothing here is answered without a
+  signed-in reader's token.
 
 ## Going live
 

@@ -50,6 +50,7 @@ const FOOTER: [string, string][] = [
   ['/games', 'Famous games'],
   ['/openings', 'Openings'],
   ['/chess-books', 'Classic chess books'],
+  ['/free-books', 'Free chess books'],
   ['/quiz', 'Which book fits you?'],
   ['/pricing', 'Pricing'],
   ['/about', 'About'],

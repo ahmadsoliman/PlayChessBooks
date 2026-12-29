@@ -3,6 +3,7 @@
 // the app and for the static HTML, sitemap and link previews the build writes
 // (src/prerender.tsx).
 import { BOOK_LISTS, BOOKS, bookBySlug } from './books'
+import { FREE_BOOKS, freeBookBySlug, freeBookLessons } from './freeBooks'
 import { GAMES, gameBySlug } from './games'
 import { OPENINGS, openingBySlug } from './openings'
 
@@ -56,6 +57,18 @@ export function bookMeta(slug: string): PageMeta | null {
   )
 }
 
+export function freeBookMeta(slug: string): PageMeta | null {
+  const b = freeBookBySlug(slug)
+  return (
+    b && {
+      path: `/free-books/${b.slug}`,
+      title: `${b.title} on a board, free lessons | ${SITE}`,
+      description: `${b.author}’s ${b.title} (${b.year}) as ${freeBookLessons(b).length} lessons you play through move by move, with the author’s own words. The first ${b.free.length} are open to everyone, the rest with a free account.`,
+      image: bookBySlug(b.slug) ? `/share/book-${b.slug}.png` : DEFAULT_IMAGE,
+    }
+  )
+}
+
 export function listMeta(slug: string): PageMeta | null {
   const l = BOOK_LISTS.find((x) => x.slug === slug) ?? null
   return (
@@ -80,7 +93,7 @@ export function quizResultMeta(slug: string): PageMeta | null {
   )
 }
 
-export const INDEX_META: Record<'games' | 'openings' | 'books' | 'quiz', PageMeta> = {
+export const INDEX_META: Record<'games' | 'openings' | 'books' | 'freeBooks' | 'quiz', PageMeta> = {
   games: {
     path: '/games',
     title: `Famous chess games to play through | ${SITE}`,
@@ -102,6 +115,13 @@ export const INDEX_META: Record<'games' | 'openings' | 'books' | 'quiz', PageMet
       'Short guides to the chess books strong players keep recommending: what each one teaches and whether it fits you.',
     image: DEFAULT_IMAGE,
   },
+  freeBooks: {
+    path: '/free-books',
+    title: `Free classic chess books to play through | ${SITE}`,
+    description:
+      'Whole chess books whose copyright has ended, as lessons on a real board: the author’s words, every variation, and Guess the move. Start without an account.',
+    image: DEFAULT_IMAGE,
+  },
   quiz: {
     path: '/quiz',
     title: `Which classic chess book fits your style? | ${SITE}`,
@@ -120,6 +140,8 @@ export function allContentMeta(): PageMeta[] {
     INDEX_META.books,
     ...BOOKS.map((b) => bookMeta(b.slug)!),
     ...BOOK_LISTS.map((l) => listMeta(l.slug)!),
+    INDEX_META.freeBooks,
+    ...FREE_BOOKS.map((b) => freeBookMeta(b.slug)!),
     INDEX_META.quiz,
     ...BOOKS.map((b) => quizResultMeta(b.slug)!),
   ]

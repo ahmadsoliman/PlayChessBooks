@@ -5,6 +5,7 @@ import '@lichess-org/chessground/assets/chessground.base.css'
 import '@lichess-org/chessground/assets/chessground.cburnett.css'
 import '../../styles/board.css'
 import { BOOK_LISTS, BOOKS, bookBySlug, type Book, type BookList } from '../../content/books'
+import { freeBookBySlug, freeBookLessons } from '../../content/freeBooks'
 import { gameFens } from '../../content/gameLesson'
 import { GAMES, gameBySlug, numbered, type FamousGame } from '../../content/games'
 import { OPENINGS, openingBySlug, type Opening } from '../../content/openings'
@@ -19,7 +20,7 @@ const LEVEL: Record<string, string> = {
   advanced: 'Advanced',
 }
 
-function Board({ fen, label }: { fen: string; label: string }) {
+export function Board({ fen, label }: { fen: string; label: string }) {
   return (
     <figure className="mx-auto w-full max-w-[22rem]">
       <div className="overflow-hidden rounded-xl shadow-lift" role="img" aria-label={label}>
@@ -31,7 +32,15 @@ function Board({ fen, label }: { fen: string; label: string }) {
 }
 
 /** The page title block with breadcrumbs. */
-function Title({ trail, title, lead }: { trail: [string, string][]; title: string; lead: string }) {
+export function Title({
+  trail,
+  title,
+  lead,
+}: {
+  trail: [string, string][]
+  title: string
+  lead: string
+}) {
   return (
     <header>
       <Crumbs trail={trail} />
@@ -256,6 +265,9 @@ export function BooksIndexPage() {
         <Link to="/quiz" className={PRIMARY}>
           Which book fits your style?
         </Link>
+        <Link to="/free-books" className={SECONDARY}>
+          Free books to play through
+        </Link>
         {BOOK_LISTS.map((l) => (
           <Link key={l.slug} to={`/best-chess-books/${l.slug}`} className={SECONDARY}>
             {l.title.replace('The best classic ', 'Best ')}
@@ -276,6 +288,7 @@ export function BookPage({ slug }: { slug: string }) {
   const book = bookBySlug(slug)
   if (!book) return <Missing what="book" back="/chess-books" />
   const game = gameBySlug(book.game)
+  const free = freeBookBySlug(book.slug)
   return (
     <ContentShell head={bookMeta(book.slug)!}>
       <Title
@@ -301,15 +314,33 @@ export function BookPage({ slug }: { slug: string }) {
           <h2 className="pt-4 font-book text-2xl font-semibold text-ink">Who it is for</h2>
           <p>{book.forWho}</p>
         </div>
-        <aside className="rounded-2xl border border-line bg-surface p-5">
-          <h2 className="font-book text-lg font-semibold">Own a copy?</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Photograph its pages or open your PDF in PlayChessBooks, and every diagram becomes a
-            board you can play on, with the author’s moves and variations. Free to start, no card.
-          </p>
-          <Link to="/signup?next=%2Flibrary" className={`${PRIMARY} mt-4 w-full`}>
-            Start free
-          </Link>
+        <aside className="space-y-6 rounded-2xl border border-line bg-surface p-5">
+          {free && (
+            <div>
+              <h2 className="font-book text-lg font-semibold">Read it here, free</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Its copyright has ended, so the whole book is here as {freeBookLessons(free).length}{' '}
+                lessons on a board. The first {free.free.length} are open to everyone, the rest with
+                a free account.
+              </p>
+              <Link to={`/free-books/${free.slug}`} className={`${PRIMARY} mt-4 w-full`}>
+                Open the book
+              </Link>
+            </div>
+          )}
+          <div>
+            <h2 className="font-book text-lg font-semibold">Own a copy?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Photograph its pages or open your PDF in PlayChessBooks, and every diagram becomes a
+              board you can play on, with the author’s moves and variations. Free to start, no card.
+            </p>
+            <Link
+              to="/signup?next=%2Flibrary"
+              className={`${free ? SECONDARY : PRIMARY} mt-4 w-full`}
+            >
+              Start free
+            </Link>
+          </div>
         </aside>
       </div>
       {game && (
@@ -364,7 +395,7 @@ export function BestBooksPage({ slug }: { slug: string }) {
   )
 }
 
-function Missing({ what, back }: { what: string; back: string }) {
+export function Missing({ what, back }: { what: string; back: string }) {
   return (
     <ContentShell head={{ title: 'Not found | PlayChessBooks', noindex: true }}>
       <p className="text-lg">We couldn’t find that {what}.</p>

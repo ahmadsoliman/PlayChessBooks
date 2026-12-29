@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The first free book: Capablanca's Chess Fundamentals (1921), the whole book as 84 lessons** at
+  `/free-books`. The first four are open to everyone; the rest need an account but no subscription,
+  and none counts against the free lessons. Signed-in readers also open the book's own PDF, with a
+  border on every lesson that leads to it, and it stays in their library like one of their books.
+  The API answers the locked lessons and the PDF only to signed-in readers. The words are the
+  author's; the moves are in today's notation. Every move is checked as legal, and every board
+  against the diagrams of the 1921 edition. Links lead there from the landing page, the library,
+  the footer and the book's own page, and each lesson ends with the next one. A book is written as
+  text files in `backend/books/` and built with `scripts/build_free_books.py`; its README says
+  which books may be there.
+- **A border drawn quickly in a PDF book is no longer lost.** While the page was still busy, letting
+  go could count as no border at all, or as a smaller one.
 - **The first page after a quiet spell no longer waits for the server to start**, most of the time.
   The server on Cloudflare sleeps after 5 quiet minutes and takes 10 to 20 seconds to come back. The
   app now asks for it as soon as a book is opened, a border is picked or a photo is about to be

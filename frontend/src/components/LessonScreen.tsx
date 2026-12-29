@@ -20,6 +20,7 @@ import { resultShapes } from '../lib/resultMarks'
 import { moveNag } from '../lib/nag'
 import { isLoadedPgn, isPositionOnly } from '../lib/positionOnly'
 import { lessonBack } from '../lib/lessonPath'
+import { freeLessonPlace, isFreeLesson } from '../lib/freeLessons'
 import { isMemoryLesson } from '../lib/unsaved'
 import { endOfLine, node } from '../lib/tree'
 import { currentFen, introHidden, useLesson, type Mode } from '../store/lessonStore'
@@ -210,6 +211,15 @@ export function LessonScreen() {
             >
               <span aria-hidden="true">←</span>
               <span className="hidden sm:inline">Set up</span>
+            </Link>
+          ) : isFreeLesson(lesson.id) ? (
+            <Link
+              to={`/free-books/${freeLessonPlace(lesson.id).book}#${freeLessonPlace(lesson.id).lesson}`}
+              aria-label="Back to the book"
+              className={BACK}
+            >
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">Book</span>
             </Link>
           ) : lesson.id.startsWith('game-') ? (
             <Link to={`/games/${lesson.id.slice(5)}`} aria-label="About this game" className={BACK}>

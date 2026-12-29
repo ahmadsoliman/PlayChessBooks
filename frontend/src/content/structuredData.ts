@@ -6,6 +6,7 @@
 import { PRICES } from '../lib/billing'
 import { SITE_NAME, SITE_PAGES } from '../lib/pageMeta'
 import { BOOK_LISTS, bookBySlug } from './books'
+import { freeBookBySlug, freeBookLessons, isOpenLesson } from './freeBooks'
 import { gameBySlug } from './games'
 import { INDEX_META } from './meta'
 import { openingBySlug } from './openings'
@@ -36,6 +37,7 @@ const SECTIONS: Record<string, [string, string]> = {
   openings: [INDEX_META.openings.path, 'Openings'],
   'chess-books': [INDEX_META.books.path, 'Classic chess books'],
   'best-chess-books': [INDEX_META.books.path, 'Classic chess books'],
+  'free-books': [INDEX_META.freeBooks.path, 'Free chess books'],
   quiz: [INDEX_META.quiz.path, 'Quiz'],
 }
 
@@ -128,6 +130,26 @@ export function contentData(site: string, path: string, title: string): Json[] {
           position: i + 1,
           url: `${site}/chess-books/${s}`,
           name: bookBySlug(s)?.title,
+        })),
+      })
+  } else if (section === 'free-books') {
+    const b = freeBookBySlug(slug)
+    if (b)
+      out.push({
+        '@context': 'https://schema.org',
+        '@type': 'Book',
+        name: b.title,
+        url: `${site}${path}`,
+        description: b.summary,
+        author: { '@type': 'Person', name: b.author },
+        datePublished: String(b.year),
+        isAccessibleForFree: false,
+        isBasedOn: b.source_url,
+        hasPart: freeBookLessons(b).map((l) => ({
+          '@type': 'Chapter',
+          name: `${l.label}: ${l.title}`,
+          isAccessibleForFree: isOpenLesson(b, l.slug),
+          url: `${site}${path}/${l.slug}`,
         })),
       })
   } else if (section === 'games') {

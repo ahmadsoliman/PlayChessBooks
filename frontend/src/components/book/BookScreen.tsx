@@ -15,6 +15,7 @@ import {
 } from '../../lib/books'
 import { SAVED_PDFS } from '../../lib/billing'
 import { MAX_BOOK_FILE } from '../../lib/cloudRepo'
+import { libraryPdf } from '../../lib/freeLibrary'
 import { openPdf, PasswordNeeded } from '../../lib/pdf'
 import { navigate } from '../../lib/router'
 import { Link, TopBar } from '../TopBar'
@@ -39,7 +40,7 @@ async function openFile(
     throw new Error(`This PDF is larger than ${MAX_PDF_MB} MB.`)
   onPhase?.('open')
   const open = await openPdf(file, file.name, password)
-  if (expect && expect.fingerprint !== open.fingerprint)
+  if (expect && !expect.shared && expect.fingerprint !== open.fingerprint)
     throw new Error(`This is not “${expect.title}”. Choose the same PDF as before.`)
   onPhase?.('library', `${open.pageCount} ${open.pageCount === 1 ? 'page' : 'pages'}`)
   const book =
@@ -242,6 +243,9 @@ export function BookScreen({ id }: { id: string | null }) {
   const [ready, setReady] = useState(() => Boolean(id && openBooks.has(id)))
   // The book says its PDF is kept, but it could not be loaded from the account.
   const [keptMissing, setKeptMissing] = useState(false)
+  // One of the site's free books, whose PDF did not come from the server; `tries` asks again.
+  const [failed, setFailed] = useState<string | null>(null)
+  const [tries, setTries] = useState(0)
   // Loading the kept PDF from the account: which step, and how far the download got.
   // `here`: the PDF came from this device, so there was no download step.
   const [fetching, setFetching] = useState<{ phase: Phase; share?: number; here?: boolean } | null>(
@@ -262,14 +266,23 @@ export function BookScreen({ id }: { id: string | null }) {
       // nor kept ask for the file.
       const here = await deviceCopy(id)
       if (!live) return
-      if (!here && !b.keepFile) return
+      if (!here && !b.keepFile && !b.shared) return
       let file = here
       if (!file) {
         setFetching({ phase: 'download' })
-        file = await bookFile(id, (share) => {
+        const onProgress = (share: number) => {
           if (live) setFetching({ phase: 'download', share })
-        })
+        }
+        try {
+          file = b.shared ? await libraryPdf(b.shared, onProgress) : await bookFile(id, onProgress)
+        } catch (e) {
+          if (!live) return
+          setFetching(null)
+          return setFailed(e instanceof Error ? e.message : 'This book can’t be loaded right now.')
+        }
         if (!live) return
+        // (The account's own copy is put on the device by the library, lib/offlineRepo.ts.)
+        if (b.shared) void saveDeviceCopy(id, file!)
         if (!file) {
           setFetching(null)
           return setKeptMissing(true)
@@ -285,7 +298,8 @@ export function BookScreen({ id }: { id: string | null }) {
         if (live) setReady(true)
       } catch {
         // fall through to asking for the file
-        if (live) setKeptMissing(b.keepFile)
+        if (live && b.shared) setFailed('This PDF could not be opened.')
+        else if (live) setKeptMissing(b.keepFile)
       } finally {
         if (live) setFetching(null)
       }
@@ -293,7 +307,7 @@ export function BookScreen({ id }: { id: string | null }) {
     return () => {
       live = false
     }
-  }, [id])
+  }, [id, tries])
 
   if (!id)
     return (
@@ -334,7 +348,9 @@ export function BookScreen({ id }: { id: string | null }) {
                   : [
                       {
                         id: 'download',
-                        label: 'Getting the PDF from your account',
+                        label: book.shared
+                          ? 'Getting the PDF'
+                          : 'Getting the PDF from your account',
                         share: fetching.share,
                         detail: book.fileSize
                           ? fetching.share !== undefined
@@ -351,6 +367,28 @@ export function BookScreen({ id }: { id: string | null }) {
         </main>
       </div>
     )
+  if (!ready && book.shared)
+    return failed ? (
+      <div className="min-h-dvh bg-canvas p-8 text-center text-ink">
+        <p role="alert" className="text-lg">
+          {failed}
+        </p>
+        <button
+          className="mt-4 rounded-full bg-primary px-4 py-2 font-semibold text-on-primary"
+          onClick={() => {
+            setFailed(null)
+            setTries((n) => n + 1)
+          }}
+        >
+          Try again
+        </button>
+        <p className="mt-4">
+          <Link to={`/free-books/${book.shared}`} className="underline">
+            Go to its lessons
+          </Link>
+        </p>
+      </div>
+    ) : null
   if (!ready)
     return (
       <div className="min-h-dvh bg-canvas text-ink">

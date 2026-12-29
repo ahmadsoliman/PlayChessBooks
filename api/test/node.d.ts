@@ -5,5 +5,5 @@ declare module 'node:crypto' {
     update(data: Uint8Array): Hash
     digest(): Uint8Array<ArrayBuffer>
   }
-  export function createHash(name: 'md5'): Hash
+  export function createHash(name: 'md5' | 'sha256'): Hash
 }

@@ -19,7 +19,7 @@ import { openPaywall } from '../../lib/paywall'
 import { SiteFooter } from '../SiteFooter'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
-import { LANDING_GAMES, LANDING_LISTS } from './contentLinks'
+import { LANDING_GAMES, LANDING_LISTS, SHELF } from './contentLinks'
 
 // The feature demos are below the fold and bring the rules engine (the editor demo checks
 // positions), so they load after the first screen.
@@ -328,7 +328,17 @@ export function LandingScreen() {
           <p className="mt-4 max-w-prose leading-relaxed text-ink-soft">
             Not sure which book to open? Start here, then bring your own copy and play through it.
           </p>
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {SHELF.map(([slug, title, author, lessons]) => (
+            <Link key={slug} to={`/free-books/${slug}`} className={`${CARD} mt-8`}>
+              <h3 className="font-book text-xl font-semibold">{title}, the whole book, free</h3>
+              <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
+                {author}’s classic, now out of copyright, as {lessons} lessons you play through on a
+                board. Try the first ones now; a free account opens the rest.
+              </p>
+              <span className="mt-4 inline-block font-semibold text-ink">Open the book →</span>
+            </Link>
+          ))}
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
             <Link to="/quiz" className={CARD}>
               <h3 className="font-book text-xl font-semibold">Which classic fits your style?</h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-soft">

@@ -28,6 +28,7 @@ interface Stored {
   data: Uint8Array<ArrayBuffer>
   meta: Record<string, string>
 }
+export const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
 const md5 = (d: Uint8Array) => createHash('md5').update(d).digest()
 
 export function fakeR2() {
@@ -39,10 +40,11 @@ export function fakeR2() {
     checksums: { md5: new Uint8Array(md5(f.data)).buffer },
   })
   const bucket = {
-    async put(key: string, body: ReadableStream | ArrayBuffer, o: { customMetadata: Record<string, string> }) {
+    async put(key: string, body: ReadableStream | ArrayBuffer, o: { customMetadata?: Record<string, string>; sha256?: string }) {
       const data = new Uint8Array(await new Response(body).arrayBuffer())
       if (state.corrupt) data[0] ^= 1
-      files.set(key, { data, meta: o.customMetadata })
+      if (o.sha256 && o.sha256 !== hex(createHash('sha256').update(data).digest())) throw new Error('put: the SHA-256 does not match')
+      files.set(key, { data, meta: o.customMetadata ?? {} })
       return info(key, files.get(key)!)
     },
     async get(key: string) {

@@ -1,0 +1,739 @@
+{
+  "slug": "chess-fundamentals",
+  "title": "Chess Fundamentals",
+  "author": "José Raúl Capablanca",
+  "credit": "José Raúl Capablanca, Chess Fundamentals. New York: Harcourt, Brace and Company, 1921.",
+  "year": 1921,
+  "source_name": "Internet Archive, scan of the 1921 edition",
+  "source_url": "https://archive.org/details/chessfundamental00capa",
+  "summary": "The world champion’s own course for beginners and club players: simple mates, Pawn endings, the first rules of the opening, attack, and 14 of his tournament games with his notes.",
+  "left_out": [
+    "Examples 32, 63 and 64 show boards without Kings, so they can’t be opened as lessons: the text of Example 32 is at the end of Example 31, and the other two are on this page."
+  ],
+  "free": [
+    "example-1",
+    "example-2",
+    "example-3",
+    "example-4"
+  ],
+  "chapters": [
+    {
+      "title": "First principles: endings, middle-game and openings",
+      "label": "Chapter I",
+      "text": [
+        "The first thing a student should do, is to familiarise himself with the power of the pieces. This can best be done by learning how to accomplish quickly some of the simple mates."
+      ],
+      "sections": [
+        {
+          "title": "1. Some simple mates",
+          "lessons": [
+            {
+              "slug": "example-1",
+              "label": "Example 1",
+              "title": "Rook and King against King, from the edge",
+              "moves": 10
+            },
+            {
+              "slug": "example-2",
+              "label": "Example 2",
+              "title": "Rook and King against King, from the centre",
+              "moves": 11
+            },
+            {
+              "slug": "example-3",
+              "label": "Example 3",
+              "title": "Two Bishops and King against King",
+              "moves": 14
+            },
+            {
+              "slug": "example-4",
+              "label": "Example 4",
+              "title": "Queen and King against King",
+              "moves": 8
+            }
+          ]
+        },
+        {
+          "title": "2. Pawn promotion",
+          "lessons": [
+            {
+              "slug": "example-5",
+              "label": "Example 5",
+              "title": "King and Pawn: how Black draws",
+              "moves": 11
+            },
+            {
+              "slug": "example-6",
+              "label": "Example 6",
+              "title": "King and Pawn: the King in front wins",
+              "moves": 9
+            }
+          ]
+        },
+        {
+          "title": "3. Pawn endings",
+          "lessons": [
+            {
+              "slug": "example-7",
+              "label": "Example 7",
+              "title": "Two Pawns against one",
+              "moves": 7
+            },
+            {
+              "slug": "example-8",
+              "label": "Example 8",
+              "title": "Two Pawns against one: a long win",
+              "moves": 18
+            },
+            {
+              "slug": "example-9",
+              "label": "Example 9",
+              "title": "Three Pawns against two",
+              "moves": 6
+            },
+            {
+              "slug": "example-10",
+              "label": "Example 10",
+              "title": "Three Pawns against two, on both wings",
+              "moves": 7
+            }
+          ]
+        },
+        {
+          "title": "4. Some winning positions in the middle-game",
+          "lessons": [
+            {
+              "slug": "example-11",
+              "label": "Example 11",
+              "title": "Mate on the Rook file",
+              "moves": 3
+            },
+            {
+              "slug": "example-12",
+              "label": "Example 12",
+              "title": "The weakened King’s side",
+              "moves": 4
+            },
+            {
+              "slug": "example-13",
+              "label": "Example 13",
+              "title": "The long diagonal",
+              "moves": 3
+            },
+            {
+              "slug": "example-14",
+              "label": "Example 14",
+              "title": "The long diagonal, a harder case",
+              "moves": 4
+            },
+            {
+              "slug": "example-15",
+              "label": "Example 15",
+              "title": "The Bishop sacrifice on h7",
+              "moves": 3
+            },
+            {
+              "slug": "example-16",
+              "label": "Example 16",
+              "title": "The Bishop sacrifice, in a complicated position",
+              "moves": 10
+            }
+          ]
+        },
+        {
+          "title": "5. Relative value of the pieces",
+          "lessons": [],
+          "locked": true
+        },
+        {
+          "title": "6. General strategy of the opening",
+          "lessons": [
+            {
+              "slug": "example-17",
+              "label": "Example 17",
+              "title": "Seven moves of development",
+              "moves": 7
+            }
+          ]
+        },
+        {
+          "title": "7. Control of the centre",
+          "lessons": [
+            {
+              "slug": "example-18",
+              "label": "Example 18",
+              "title": "A timid defence",
+              "moves": 9
+            },
+            {
+              "slug": "example-19",
+              "label": "Example 19",
+              "title": "A Bishop out too soon",
+              "moves": 8
+            }
+          ]
+        },
+        {
+          "title": "8. Traps",
+          "lessons": [
+            {
+              "slug": "example-20",
+              "label": "Example 20",
+              "title": "A Queen given up for mate",
+              "moves": 4
+            },
+            {
+              "slug": "example-21",
+              "label": "Example 21",
+              "title": "A Pawn won with a trap",
+              "moves": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Further principles in end-game play",
+      "label": "Chapter II",
+      "sections": [
+        {
+          "title": "9. A cardinal principle",
+          "lessons": [
+            {
+              "slug": "example-22",
+              "label": "Example 22",
+              "title": "One Pawn that holds two",
+              "moves": 8
+            }
+          ]
+        },
+        {
+          "title": "10. A classical ending",
+          "lessons": [
+            {
+              "slug": "example-23",
+              "label": "Example 23",
+              "title": "Two Pawns against one on the same wing",
+              "moves": 13
+            }
+          ]
+        },
+        {
+          "title": "11. Obtaining a passed Pawn",
+          "lessons": [
+            {
+              "slug": "example-24",
+              "label": "Example 24",
+              "title": "The Pawn breakthrough",
+              "moves": 3
+            },
+            {
+              "slug": "example-24-black",
+              "label": "Example 24, Black to move",
+              "title": "A draw instead of a win",
+              "moves": 3
+            }
+          ]
+        },
+        {
+          "title": "12. How to find out which Pawn will be first to Queen",
+          "lessons": [
+            {
+              "slug": "example-25",
+              "label": "Example 25",
+              "title": "Which Pawn is first to Queen",
+              "moves": 6
+            }
+          ]
+        },
+        {
+          "title": "13. The opposition",
+          "lessons": [
+            {
+              "slug": "example-26",
+              "label": "Example 26",
+              "title": "The opposition",
+              "moves": 1
+            },
+            {
+              "slug": "example-27",
+              "label": "Example 27",
+              "title": "Winning by the opposition",
+              "moves": 5
+            },
+            {
+              "slug": "example-28",
+              "label": "Example 28",
+              "title": "Drawing by the opposition",
+              "moves": 6
+            }
+          ]
+        },
+        {
+          "title": "14. The relative value of Knight and Bishop",
+          "lessons": [
+            {
+              "slug": "example-29",
+              "label": "Example 29",
+              "title": "Two Knights against a Pawn",
+              "moves": 5
+            },
+            {
+              "slug": "example-30",
+              "label": "Example 30",
+              "title": "The wrong Bishop",
+              "moves": 0
+            },
+            {
+              "slug": "example-31",
+              "label": "Example 31",
+              "title": "Knight against a Rook’s Pawn",
+              "moves": 6
+            },
+            {
+              "slug": "example-33",
+              "label": "Example 33",
+              "title": "A blocked position: the Knight is better",
+              "moves": 0
+            },
+            {
+              "slug": "example-34",
+              "label": "Example 34",
+              "title": "Bishop or Knight, Pawns on one side",
+              "moves": 0
+            },
+            {
+              "slug": "example-35",
+              "label": "Example 35",
+              "title": "Bishop or Knight, Pawns on both sides",
+              "moves": 0
+            },
+            {
+              "slug": "example-36",
+              "label": "Example 36",
+              "title": "The Bishop with unbalanced Pawns",
+              "moves": 0
+            },
+            {
+              "slug": "example-37",
+              "label": "Example 37",
+              "title": "The Bishop with passed Pawns",
+              "moves": 0
+            },
+            {
+              "slug": "example-38",
+              "label": "Example 38",
+              "title": "The Bishop with a clear advantage",
+              "moves": 0
+            }
+          ]
+        },
+        {
+          "title": "15. How to mate with a Knight and a Bishop",
+          "lessons": [
+            {
+              "slug": "example-39",
+              "label": "Example 39",
+              "title": "Mate with a Knight and a Bishop",
+              "moves": 29
+            }
+          ]
+        },
+        {
+          "title": "16. Queen against Rook",
+          "lessons": [
+            {
+              "slug": "example-40",
+              "label": "Example 40",
+              "title": "Queen against Rook: the key position",
+              "moves": 8
+            },
+            {
+              "slug": "example-41",
+              "label": "Example 41",
+              "title": "Queen against Rook: the Rook far away",
+              "moves": 0
+            },
+            {
+              "slug": "example-42",
+              "label": "Example 42",
+              "title": "Queen against Rook: a harder position",
+              "moves": 8
+            }
+          ]
+        }
+      ],
+      "locked": true
+    },
+    {
+      "title": "Planning a win in middle-game play",
+      "label": "Chapter III",
+      "sections": [
+        {
+          "title": "17. Attacking without the aid of Knights",
+          "lessons": [
+            {
+              "slug": "example-43",
+              "label": "Example 43",
+              "title": "A mating attack, a Knight and a Pawn behind",
+              "moves": 4
+            },
+            {
+              "slug": "example-44",
+              "label": "Example 44",
+              "title": "Mate in three with the Rook",
+              "moves": 2
+            },
+            {
+              "slug": "example-45",
+              "label": "Example 45",
+              "title": "Winning material against an open King",
+              "moves": 8
+            }
+          ]
+        },
+        {
+          "title": "18. Attacking with Knights as a prominent force",
+          "lessons": [
+            {
+              "slug": "example-46",
+              "label": "Example 46",
+              "title": "A Knight joins the attack",
+              "moves": 1
+            },
+            {
+              "slug": "example-47",
+              "label": "Example 47",
+              "title": "The typical sacrifice on h7",
+              "moves": 4
+            }
+          ]
+        },
+        {
+          "title": "19. Winning by indirect attack",
+          "lessons": [
+            {
+              "slug": "example-48",
+              "label": "Example 48",
+              "title": "Winning a Pawn by pressure",
+              "moves": 9
+            },
+            {
+              "slug": "example-49",
+              "label": "Example 49",
+              "title": "A quiet move that wins a Pawn",
+              "moves": 5
+            }
+          ]
+        }
+      ],
+      "locked": true
+    },
+    {
+      "title": "General theory",
+      "label": "Chapter IV",
+      "sections": [
+        {
+          "title": "20. The initiative",
+          "lessons": [],
+          "locked": true
+        },
+        {
+          "title": "21. Direct attacks en masse",
+          "lessons": [
+            {
+              "slug": "example-50",
+              "label": "Example 50",
+              "title": "A successful attack on the King",
+              "moves": 17
+            },
+            {
+              "slug": "example-51",
+              "label": "Example 51",
+              "title": "The brilliancy prize game, St. Petersburg 1914",
+              "moves": 10
+            }
+          ]
+        },
+        {
+          "title": "22. The force of the threatened attack",
+          "lessons": [
+            {
+              "slug": "example-52",
+              "label": "Example 52",
+              "title": "Capablanca v. Blanco, Havana 1913",
+              "moves": 33
+            }
+          ]
+        },
+        {
+          "title": "23. Relinquishing the initiative",
+          "lessons": [
+            {
+              "slug": "example-53",
+              "label": "Example 53",
+              "title": "Capablanca v. Janowski, Havana 1913",
+              "moves": 52
+            }
+          ]
+        },
+        {
+          "title": "24. Cutting off pieces from the scene of action",
+          "lessons": [
+            {
+              "slug": "example-54",
+              "label": "Example 54",
+              "title": "Winter v. Capablanca, Hastings 1919",
+              "moves": 29
+            }
+          ]
+        },
+        {
+          "title": "25. A player’s motives criticised in a specimen game",
+          "lessons": [
+            {
+              "slug": "example-55",
+              "label": "Example 55",
+              "title": "Alexander v. Thomas, London 1920",
+              "moves": 44
+            }
+          ]
+        }
+      ],
+      "locked": true
+    },
+    {
+      "title": "End-game strategy",
+      "label": "Chapter V",
+      "sections": [
+        {
+          "title": "26. The sudden attack from a different side",
+          "lessons": [
+            {
+              "slug": "example-56",
+              "label": "Example 56",
+              "title": "Two Rooks that shift the attack",
+              "moves": 10
+            },
+            {
+              "slug": "example-57",
+              "label": "Example 57",
+              "title": "Capablanca v. Kupchick: active Rooks",
+              "moves": 50
+            }
+          ]
+        },
+        {
+          "title": "27. The danger of a safe position",
+          "lessons": [
+            {
+              "slug": "example-58",
+              "label": "Example 58",
+              "title": "Marshall v. Kupchick: a safe position lost",
+              "moves": 10
+            }
+          ]
+        },
+        {
+          "title": "28. Endings with one Rook and Pawns",
+          "lessons": [
+            {
+              "slug": "example-59",
+              "label": "Example 59",
+              "title": "Marshall v. Rosenthal: one Rook each",
+              "moves": 3
+            },
+            {
+              "slug": "example-59-a",
+              "label": "Example 59, line (a)",
+              "title": "The first wrong move",
+              "moves": 5
+            },
+            {
+              "slug": "example-59-b",
+              "label": "Example 59, line (b)",
+              "title": "The second wrong move",
+              "moves": 9
+            }
+          ]
+        },
+        {
+          "title": "29. A difficult ending: two Rooks and Pawns",
+          "lessons": [
+            {
+              "slug": "example-60",
+              "label": "Example 60",
+              "title": "Capablanca v. Kreymborg: two Rooks each",
+              "moves": 28
+            },
+            {
+              "slug": "example-61",
+              "label": "Example 61",
+              "title": "Capablanca v. Janowski: the passed Pawn",
+              "moves": 28
+            }
+          ]
+        },
+        {
+          "title": "30. Rook, Bishop and Pawns v. Rook, Knight and Pawns",
+          "lessons": [
+            {
+              "slug": "example-62",
+              "label": "Example 62",
+              "title": "Marshall v. Lasker: Bishop against Knight",
+              "moves": 32
+            }
+          ]
+        }
+      ],
+      "locked": true
+    },
+    {
+      "title": "Further openings and middle-games",
+      "label": "Chapter VI",
+      "sections": [
+        {
+          "title": "31. Some salient points about Pawns",
+          "lessons": [],
+          "locked": true
+        },
+        {
+          "title": "32. Some possible developments from a Ruy Lopez",
+          "lessons": [
+            {
+              "slug": "example-65",
+              "label": "Example 65",
+              "title": "From a Ruy Lopez to a backward Pawn",
+              "moves": 14
+            },
+            {
+              "slug": "example-65-a",
+              "label": "Example 65, second position",
+              "title": "The backward Pawn",
+              "moves": 0
+            },
+            {
+              "slug": "example-65-b",
+              "label": "Example 65, third position",
+              "title": "Black’s pieces are tied down",
+              "moves": 0
+            },
+            {
+              "slug": "example-66",
+              "label": "Example 66",
+              "title": "Breaking through",
+              "moves": 11
+            },
+            {
+              "slug": "example-66-black",
+              "label": "Example 66, Black to move",
+              "title": "Waiting does not help",
+              "moves": 1
+            },
+            {
+              "slug": "example-67",
+              "label": "Example 67",
+              "title": "Janowski v. Kupchick, Havana 1913",
+              "moves": 38
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Capablanca’s own games, lost and won",
+      "label": "Part II",
+      "sections": [
+        {
+          "title": "Fourteen illustrative games",
+          "lessons": [
+            {
+              "slug": "game-1",
+              "label": "Game 1",
+              "title": "Marshall v. Capablanca, match 1909",
+              "moves": 25
+            },
+            {
+              "slug": "game-2",
+              "label": "Game 2",
+              "title": "Rubinstein v. Capablanca, San Sebastian 1911",
+              "moves": 42
+            },
+            {
+              "slug": "game-3",
+              "label": "Game 3",
+              "title": "Janowski v. Capablanca, Havana 1913",
+              "moves": 36
+            },
+            {
+              "slug": "game-4",
+              "label": "Game 4",
+              "title": "Capablanca v. Snosko-Borovski, St. Petersburg 1913",
+              "moves": 40
+            },
+            {
+              "slug": "game-5",
+              "label": "Game 5",
+              "title": "Lasker v. Capablanca, St. Petersburg 1914",
+              "moves": 42
+            },
+            {
+              "slug": "game-6",
+              "label": "Game 6",
+              "title": "Chajes v. Capablanca, New York 1916",
+              "moves": 60
+            },
+            {
+              "slug": "game-7",
+              "label": "Game 7",
+              "title": "Capablanca v. Burn, San Sebastian 1911",
+              "moves": 46
+            },
+            {
+              "slug": "game-8",
+              "label": "Game 8",
+              "title": "Mieses v. Capablanca, Berlin 1913",
+              "moves": 44
+            },
+            {
+              "slug": "game-9",
+              "label": "Game 9",
+              "title": "Capablanca v. Teichmann, Berlin 1913",
+              "moves": 38
+            },
+            {
+              "slug": "game-10",
+              "label": "Game 10",
+              "title": "Capablanca v. Marshall, St. Petersburg 1914",
+              "moves": 61
+            },
+            {
+              "slug": "game-11",
+              "label": "Game 11",
+              "title": "Capablanca v. Janowski, St. Petersburg 1914",
+              "moves": 31
+            },
+            {
+              "slug": "game-12",
+              "label": "Game 12",
+              "title": "Capablanca v. Chajes, New York 1918",
+              "moves": 45
+            },
+            {
+              "slug": "game-13",
+              "label": "Game 13",
+              "title": "Morrison v. Capablanca, New York 1918",
+              "moves": 41
+            },
+            {
+              "slug": "game-14",
+              "label": "Game 14",
+              "title": "Marshall v. Capablanca, New York 1918",
+              "moves": 39
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

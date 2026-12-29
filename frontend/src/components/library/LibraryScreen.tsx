@@ -31,7 +31,7 @@ import { localLibrary, moveLocalLibrary, type LocalLibrary } from '../../lib/loc
 import { repo } from '../../lib/repo'
 import { onNoAccess } from '../../lib/paywall'
 import { isIosBrowserTab, keepStorage } from '../../lib/storage'
-import { listBooks, type Book } from '../../lib/books'
+import { listBooks, sharedLessons, type Book } from '../../lib/books'
 import { bookPath } from '../../lib/importSource'
 import type { Group, Lesson } from '../../types/lesson'
 import {
@@ -46,9 +46,12 @@ import {
 import { groupPgn, pgnFileName } from '../../lib/export'
 import { collectionUrl } from '../../lib/share'
 import { copyText } from '../../lib/clipboard'
+import { SHELF } from '../landing/contentLinks'
 import { SiteFooter } from '../SiteFooter'
 import { Link, TopBar } from '../TopBar'
+import { OpenPdfButton } from '../content/OpenPdfButton'
 import { BookHome } from './BookHome'
+import { SharedBookHome } from './SharedBookHome'
 import { PlanBanner } from '../billing/PlanBanner'
 import { RepeatTrialNotice } from '../billing/RepeatTrialNotice'
 import { LessonCard } from './LessonCard'
@@ -410,6 +413,8 @@ export function LibraryScreen() {
           />
         ))}
 
+        {!query && <FreeShelf />}
+
         <footer className="mt-10 border-t border-line pt-4 text-sm text-ink-soft">
           <p>
             {inBrowser
@@ -446,6 +451,36 @@ export function LibraryScreen() {
       </main>
       <SiteFooter />
     </div>
+  )
+}
+
+/** The site's free books (/free-books), beside the reader's own. */
+function FreeShelf() {
+  return (
+    <section aria-labelledby="free-shelf" className="mt-10" data-testid="free-shelf">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 id="free-shelf" className="font-book text-xl font-semibold">
+          Free books
+        </h2>
+        <p className="text-sm text-ink-soft">They don’t use up your free lessons.</p>
+      </div>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {SHELF.map(([slug, title, author, lessons]) => (
+          <li key={slug} className="rounded-xl border border-line bg-surface px-4 py-3">
+            <p className="font-semibold">{title}</p>
+            <p className="text-sm text-ink-soft">
+              {author} · {lessons} lessons
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <OpenPdfButton slug={slug} className={BUTTON} label="Open the book" />
+              <Link to={`/free-books/${slug}`} className={BUTTON}>
+                See the lessons
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -587,7 +622,7 @@ function GroupSection({
           >
             {title}{' '}
             <span className="ml-1 rounded-full bg-hover px-2 py-0.5 align-middle font-sans text-xs font-semibold text-ink-soft">
-              {lessons.length}
+              {lessons.length + (book?.shared ? sharedLessons(book).length : 0)}
             </span>
           </h2>
         )}
@@ -686,10 +721,11 @@ function GroupSection({
           </div>
         )}
       </div>
-      {open && book && (
+      {open && book && !book.shared && (
         <BookHome book={book} lessons={lessons} progress={progress} hideDone={hideDone} />
       )}
-      {!open ? null : lessons.length === 0 ? (
+      {open && book?.shared && <SharedBookHome book={book} progress={progress} />}
+      {!open || (book?.shared && !lessons.length) ? null : lessons.length === 0 ? (
         <p className="text-sm text-ink-faint">
           {book
             ? 'No lessons yet. Open the book and pick one.'

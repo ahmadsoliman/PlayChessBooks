@@ -2,6 +2,7 @@
 import { allowedOrigin, preflight, withCors } from './cors'
 import { hasBooks, problem, type Env } from './env'
 import { books } from './files'
+import { BASE as LIBRARY, library } from './library'
 import type { Line } from './server'
 
 export interface BackendStub {
@@ -45,9 +46,10 @@ export async function handle(
   }
 
   if (pathname.startsWith('/files/v1/')) {
-    if (!hasBooks(env)) return withCors(problem(503, 'UNAVAILABLE', 'Book files are not kept here yet.'), origin)
+    const inLibrary = pathname.startsWith(LIBRARY)
+    if (!inLibrary && !hasBooks(env)) return withCors(problem(503, 'UNAVAILABLE', 'Book files are not kept here yet.'), origin)
     try {
-      return withCors(await books(req, env), origin)
+      return withCors(await (inLibrary ? library : books)(req, env), origin)
     } catch (e) {
       console.error(`FILES_FAILED ${req.method}: ${String(e)}`)
       return withCors(problem(502, 'UNAVAILABLE', 'The book files are not available right now. Please try again.'), origin)
