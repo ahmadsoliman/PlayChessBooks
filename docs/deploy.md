@@ -161,7 +161,7 @@ gcloud run deploy "$SERVICE" \
   --service-account="pcb-backend@${PROJECT_ID}.iam.gserviceaccount.com" \
   --allow-unauthenticated \
   --cpu=1 --memory=2Gi \
-  --no-cpu-throttling \
+  --cpu-throttling \
   --min-instances=0 --max-instances=1 \
   --concurrency=40 --timeout=300 \
   --env-vars-file=deploy/cloudrun.env.yaml \
@@ -172,11 +172,14 @@ Why these flags:
 
 - `--max-instances=1`: reading jobs live in the server's memory, so every request must reach
   the same instance.
-- `--no-cpu-throttling` (instance-based billing): a page is read in the background after
-  `POST /extract` answers; without it Cloud Run would freeze the CPU between requests.
-  Billing runs while the instance is up, including up to about 15 idle minutes after the last
-  request. The free tier (240,000 vCPU-seconds, 450,000 GiB-seconds a month) covers about 60
-  hours of that.
+- `--cpu-throttling` (request-based billing): only the seconds in which a request is open are
+  billed, not the up to 15 idle minutes after the last one. The free tier (180,000
+  vCPU-seconds, 360,000 GiB-seconds and 2 million requests a month) covers about 50 hours of
+  open requests. Between requests the CPU is taken away. A page is read in the background after
+  `POST /extract` answers, so `GET /jobs/{id}` stays open while the page is read; that open
+  request keeps the reading going, also for an app from an older release that is still open. If
+  nobody is waiting (a closed tab, a phone with its screen off), the reading stands still and
+  goes on with the next request.
 - `--min-instances=0`: nothing runs, and nothing is billed, when nobody uses the app. The first
   request after a pause waits a few seconds for the instance to start.
 - `--allow-unauthenticated`: the browser calls the API directly. The API itself still refuses
@@ -479,13 +482,30 @@ A deploy restarts the instance: a page being read at that moment fails and the u
 
 ---
 
+## Going back to instance-based billing
+
+If page readings stop half way or time out after the change to request-based billing, switch the
+running service back. It takes about a minute, and the current code works either way:
+
+```sh
+gcloud run services update playchessbooks-api --region=europe-west1 --no-cpu-throttling
+```
+
+Or in the console: **Cloud Run** > **playchessbooks-api** > **Edit & deploy new revision** >
+**Billing** > **Instance-based**. Then change `--cpu-throttling` to `--no-cpu-throttling` in
+`.github/workflows/deploy-backend.yml` too, or the next backend deploy switches it on again.
+**Do this before going back to a backend from before this change**: that one needs
+instance-based billing.
+
+---
+
 ## Automatic backend deploys (GitHub Actions)
 
 `.github/workflows/deploy-backend.yml` runs on every push to `main` that changes `backend/`
 (and from **Actions** > **Deploy backend** > **Run workflow**). It runs the backend tests,
 builds the image with the board model inside, pushes it to the registry, points the
-Cloud Run service at it and checks `/api/v1/health`. It only changes the image: settings,
-secrets and scaling flags stay as step 5 set them, so `deploy/cloudrun.env.yaml` stays on your
+Cloud Run service at it, sets request-based billing (`--cpu-throttling`, step 5) and checks
+`/api/v1/health`. Other settings, secrets and scaling flags stay as step 5 set them, so `deploy/cloudrun.env.yaml` stays on your
 Mac and settings changes are still made with step 5's command.
 
 GitHub signs in to Google with **Workload Identity Federation**: Google trusts GitHub's

@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""In-memory extraction jobs (PRD §16). Results live 10 minutes and never contain images."""
+"""In-memory extraction jobs (PRD §16). Results live 10 minutes and never contain images.
+
+Cloud Run gives the server a CPU only while it answers a request (request-based billing,
+docs/deploy.md). A job runs after `POST /extract` has answered, so `GET /jobs/{id}` stays open
+while the job works (`JobStore.wait_for_change`): that open request is what keeps it going."""
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import time
@@ -21,6 +26,12 @@ log = logging.getLogger(__name__)
 
 RESULT_TTL_S = 600
 FILE_TTL_S = 600
+# How long one GET /jobs/{id} stays open without news. Under the 60 seconds after which Safari
+# gives up on a request, and long enough for the slowest step of nearly every page.
+HOLD_S = 40.0
+# How often an open GET looks at its job, and how often a job's time limit is checked.
+LOOK_S = 0.1
+TICK_S = 1.0
 
 Status = Literal["queued", "running", "done", "error"]
 Runner = Callable[[bytes, Callable[[Step], None]], Awaitable[Analysis]]
@@ -92,6 +103,42 @@ class JobStore:
         self.purge()
         return self.jobs.get(job_id)
 
+    async def wait_for_change(
+        self, job: Job, seen: str | None = None, hold_s: float = HOLD_S
+    ) -> None:
+        """Return when the job ends, when its status or step changes, or after `hold_s` seconds.
+        `seen` is the step the client already shows: a job that is past it returns at once."""
+        if seen is not None and job.step != seen:
+            return
+        before = (job.status, job.step)
+        until = time.monotonic() + hold_s
+        while (
+            job.finished is None and (job.status, job.step) == before and time.monotonic() < until
+        ):
+            await asyncio.sleep(LOOK_S)
+
+    async def _within_limit(self, work: Awaitable[Analysis]) -> Analysis:
+        """Run `work` for at most `timeout_s` seconds of the time the server was running.
+
+        When nobody waits for the job (a phone with its screen off), Cloud Run takes the CPU away
+        and the job stands still until the next request. That pause is one long tick here and
+        counts as a short one, so the job goes on where it was instead of timing out."""
+        task = asyncio.ensure_future(work)
+        used, last = 0.0, time.monotonic()
+        try:
+            while used < self.timeout_s:
+                await asyncio.wait({task}, timeout=min(TICK_S, self.timeout_s - used))
+                if task.done():
+                    return task.result()
+                now = time.monotonic()
+                used, last = used + min(now - last, 2 * TICK_S), now
+            raise TimeoutError
+        finally:
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+
     async def _run(self, job: Job, path: Path, runner: Runner) -> None:
         try:
             async with self.slots:
@@ -106,7 +153,7 @@ class JobStore:
                         METRICS.observe("pcb_step_seconds", now - job.step_started, step=job.step)
                     job.step, job.step_started = step, now
 
-                job.analysis = await asyncio.wait_for(runner(data, progress), self.timeout_s)
+                job.analysis = await self._within_limit(runner(data, progress))
                 job.status = "done"
         except PipelineError as e:
             job.status = "error"

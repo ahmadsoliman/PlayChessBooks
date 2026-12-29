@@ -22,8 +22,6 @@
   "observability": { "enabled": true },
   "vars": {
     "SITE_URL": "https://playchessbooks.site/",
-    // Checked once an hour only: each check wakes the Cloud Run instance (docs/deploy.md, Alerts).
-    "API_HEALTH_URL": "https://playchessbooks-api-5vptribv2q-ew.a.run.app/api/v1/health",
     "SUPABASE_URL": "https://zozuecpvrtxhiucodnah.supabase.co",
     "PADDLE_ENV": "production",
     "CF_ACCOUNT_ID": "d3a55f4ef0338dda2a1caba17e2959cd",

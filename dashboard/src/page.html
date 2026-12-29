@@ -291,12 +291,13 @@ function render(m) {
   const now = section('Right now')
   const last = up?.last || {}
   const siteNow = last.site ? (last.site.ok ? statusText('ok', 'Up') : statusText('bad', 'Down')) : '–'
-  const apiNow = last.api ? (last.api.ok ? statusText('ok', 'Up') : statusText('bad', 'Down')) : '–'
+  // From Google Cloud's own numbers: a check of the API would wake its server and be billed.
   const g1 = gc?.daily?.at(-1)
+  const apiNow = !g1 ? '–' : g1.s5xx ? statusText('warn', `${n(g1.s5xx)} failed`) : g1.requests ? statusText('ok', 'Answering') : 'No requests'
   const errsToday = g1 ? g1.errors + g1.s5xx : null
   tiles(now, [
     ['Website', siteNow, last.site ? `${n(last.site.ms)} ms · checked ${when(last.site.at)}` : 'No check yet'],
-    ['API', apiNow, last.api ? `${n(last.api.ms)} ms · checked ${when(last.api.at)}` : 'Checked hourly'],
+    ['API', apiNow, g1 ? `${n(g1.requests)} requests today` : 'From Google Cloud'],
     ['Server errors today', errsToday == null ? '–' : errsToday ? statusText(errsToday > 5 ? 'bad' : 'warn', n(errsToday)) : statusText('ok', '0'), 'Logged errors and HTTP 5xx'],
     ['Browser errors today', g1 ? (g1.browserErrors ? statusText('warn', n(g1.browserErrors)) : statusText('ok', '0')) : '–', 'Reports from readers\u2019 browsers'],
     ['Failed payments', pd ? (pd.revenue.pastDue ? statusText('bad', n(pd.revenue.pastDue)) : statusText('ok', '0')) : '–', `In the last ${m.days} days`],
@@ -442,25 +443,25 @@ function render(m) {
   }
 
   // ---- Reliability ----
-  const rel = section('Uptime and errors', 'Uptime comes from this dashboard\u2019s own checks: the website every 5 minutes, the API once an hour.')
+  const rel = section('Uptime and errors', 'Uptime comes from this dashboard\u2019s own checks of the website, every 5 minutes. The API\u2019s numbers come from Google Cloud: checking it would wake its server, which is billed.')
+  const apiAll = gc ? sum(gc.daily, 'requests') : 0
+  const apiOk = apiAll ? 1 - sum(gc.daily, 's5xx') / apiAll : null
   if (!up) missing(rel, 'Uptime', m.uptime, 'Create the D1 database (README, step 2).')
   else {
     tiles(rel, [
       [`Website uptime, ${m.days} days`, pctv(up.site.pct), `${n(up.site.checks)} checks`],
-      [`API uptime, ${m.days} days`, pctv(up.api.pct), `${n(up.api.checks)} checks`],
+      [`API requests answered, ${m.days} days`, pctv(apiOk), gc ? `${n(apiAll)} requests` : 'From Google Cloud'],
       ['Website response', up.site.daily.at(-1).ms == null ? '–' : `${n(up.site.daily.at(-1).ms)} ms`, 'Average today'],
       ['Failed checks', n(up.failures.length), up.failures[0] ? `Last: ${up.failures[0].target}, ${when(up.failures[0].at)}` : 'None'],
     ])
     const g = grid(rel)
-    const c1 = card(g, 'Uptime per day')
+    const c1 = card(g, 'Website uptime per day')
     chart(c1, days, [
       { name: 'Website', kind: 'line', color: '--s1', values: up.site.daily.map((d) => (d.pct == null ? null : 100 * d.pct)) },
-      { name: 'API', kind: 'line', color: '--s2', values: up.api.daily.map((d) => (d.pct == null ? null : 100 * d.pct)) },
     ], { max: 100, fmt: (v) => (v == null ? '–' : `${n1(v)}%`) })
-    const c2 = card(g, 'Response time')
+    const c2 = card(g, 'Website response time')
     chart(c2, days, [
       { name: 'Website', kind: 'line', color: '--s1', values: up.site.daily.map((d) => d.ms) },
-      { name: 'API', kind: 'line', color: '--s2', values: up.api.daily.map((d) => d.ms) },
     ], { fmt: (v) => (v == null ? '–' : `${n(v)} ms`) })
     if (up.failures.length) {
       const c3 = card(g, 'Recent failed checks')
