@@ -13,6 +13,16 @@ left_out = [
   "Examples 32, 63 and 64 show boards without Kings, so they can’t be opened as lessons: the text of Example 32 is at the end of Example 31, and the other two are on this page.",
 ]
 
+# Open to everyone. The rest, and the scan, are for signed-in readers (../README.md).
+free = ["example-1", "example-2", "example-3", "example-4"]
+
+# The scan that signed-in readers open, with a border on every lesson (borders.json).
+[pdf]
+url = "https://archive.org/download/chessfundamental00capa/chessfundamental00capa.pdf"
+sha256 = "8523df9a1d6b808f5279e48a3d6c2a876c53166377785811a4f7a83b33a0d3d0"
+bytes = 11982047
+pages = 266
+
 [[chapters]]
 title = "First principles: endings, middle-game and openings"
 label = "Chapter I"

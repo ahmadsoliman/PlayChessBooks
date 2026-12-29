@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // api.playchessbooks.site (README.md): /api/v1/* goes to the Python backend in its container,
-// /files/v1/* are readers' book files in R2.
+// /files/v1/* are readers' book files in R2 and the site's own free books.
 import { DurableObject } from 'cloudflare:workers'
 import { copyOldFiles } from './copy'
 import type { Env } from './env'
 import { handle } from './handle'
+import { keepScans } from './library'
 import { Server, type Container, type Line, type Notes } from './server'
 
 export class Backend extends DurableObject<Env> {
@@ -50,6 +51,7 @@ const backend = (env: Env) =>
 export default {
   fetch: (req, env, ctx) => handle(req, env, backend(env), (work) => ctx.waitUntil(work)),
   async scheduled(_event, env) {
+    await keepScans(env)
     const report = await copyOldFiles(env)
     if (report) console.log(`BOOK_COPY ${JSON.stringify(report)}`)
   },

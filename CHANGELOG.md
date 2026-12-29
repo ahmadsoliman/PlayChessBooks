@@ -3,8 +3,11 @@
 ## Unreleased
 
 - **The first free book: Capablanca's Chess Fundamentals (1921), the whole book as 84 lessons** at
-  `/free-books`, open without an account and not counted against the free lessons. The words are
-  the author's; the moves are in today's notation. Every move is checked as legal, and every board
+  `/free-books`. The first four are open to everyone; the rest need an account but no subscription,
+  and none counts against the free lessons. Signed-in readers also open the book's own PDF, with a
+  border on every lesson that leads to it, and it stays in their library like one of their books.
+  The API answers the locked lessons and the PDF only to signed-in readers. The words are the
+  author's; the moves are in today's notation. Every move is checked as legal, and every board
   against the diagrams of the 1921 edition. Links lead there from the landing page, the library,
   the footer and the book's own page, and each lesson ends with the next one. A book is written as
   text files in `backend/books/` and built with `scripts/build_free_books.py`; its README says

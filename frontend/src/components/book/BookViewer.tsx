@@ -167,7 +167,11 @@ export function BookViewer({ initial }: { initial: Book }) {
 
   // A lesson may be made soon: when the book opens, and again when a border is picked or drawn.
   const picking = !!selected || drawing
-  useEffect(() => void wakeServer(), [picking])
+  // The site's own books have all their lessons, so only a border needs the server.
+  const reads = picking || !initial.shared
+  useEffect(() => {
+    if (reads) void wakeServer()
+  }, [picking, reads])
 
   // How far the reader got in each of the book's lessons, for the marks on the pages. The
   // viewer opens again when the reader comes back from a lesson, so reading once is enough.
@@ -663,24 +667,34 @@ export function BookViewer({ initial }: { initial: Book }) {
                 ref={keepInView}
                 className="absolute right-0 z-40 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-surface p-3 text-sm shadow-lift"
               >
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={book.keepFile}
-                    onChange={(e) => void onKeep(e.target.checked)}
-                    className="mt-1"
-                  />
-                  <span>
-                    Keep this PDF in your account ({sizeMb} MB), so it opens on any device without
-                    choosing it again. The PDFs of your latest {SAVED_PDFS} books are saved.
-                  </span>
-                </label>
+                {book.shared ? (
+                  <p>
+                    One of our free books. It opens on any device you sign in on, and it isn’t one
+                    of the {SAVED_PDFS} PDFs your account saves.{' '}
+                    <Link to={`/free-books/${book.shared}`} className="underline">
+                      All its lessons
+                    </Link>
+                  </p>
+                ) : (
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={book.keepFile}
+                      onChange={(e) => void onKeep(e.target.checked)}
+                      className="mt-1"
+                    />
+                    <span>
+                      Keep this PDF in your account ({sizeMb} MB), so it opens on any device without
+                      choosing it again. The PDFs of your latest {SAVED_PDFS} books are saved.
+                    </span>
+                  </label>
+                )}
                 {keepError && (
                   <p role="alert" className="mt-2 text-red-800">
                     {keepError}
                   </p>
                 )}
-                {hasOldScans(book) && (
+                {!book.shared && hasOldScans(book) && (
                   <div className="mt-3">
                     <button
                       className="font-medium underline underline-offset-2"
@@ -703,7 +717,9 @@ export function BookViewer({ initial }: { initial: Book }) {
                     })
                   }}
                 >
-                  Remove this book (its lessons stay)
+                  {book.shared
+                    ? 'Remove this book from your library'
+                    : 'Remove this book (its lessons stay)'}
                 </button>
               </div>
             )}

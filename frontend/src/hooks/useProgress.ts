@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef } from 'react'
 import { markFinished, markStarted } from '../lib/progress'
+import { getAuth } from '../lib/auth'
+import { isFreeLesson } from '../lib/freeLessons'
 import { isMemoryLesson } from '../lib/unsaved'
 import { atLessonEnd, guessScore, useLesson } from '../store/lessonStore'
+
+/** Saved lessons, and the free books' ones for a signed-in reader. */
+const keepsProgress = (id: string) =>
+  !isMemoryLesson(id) || (isFreeLesson(id) && getAuth().status === 'signedIn')
 
 /**
  * Keep a saved lesson's progress: started at the first move, finished (with the Guess the
@@ -26,14 +32,14 @@ export function useProgress() {
   }, [lessonId])
 
   useEffect(() => {
-    if (!lessonId || isMemoryLesson(lessonId) || !currentId || currentId === rootId) return
+    if (!lessonId || !keepsProgress(lessonId) || !currentId || currentId === rootId) return
     if (started.current === lessonId) return
     started.current = lessonId
     void markStarted(lessonId).catch(() => undefined)
   }, [lessonId, currentId, rootId])
 
   useEffect(() => {
-    if (!atEnd || finished.current || !lessonId || isMemoryLesson(lessonId)) return
+    if (!atEnd || finished.current || !lessonId || !keepsProgress(lessonId)) return
     finished.current = true
     const s = useLesson.getState()
     const score = s.guess.enabled ? guessScore(s.guessLog) : null

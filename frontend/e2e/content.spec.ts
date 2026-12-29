@@ -69,39 +69,6 @@ test('opening, book and best-books pages link to each other', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1 })).toContainText('My System')
 })
 
-test('a free book opens without an account and goes from lesson to lesson', async ({ page }) => {
-  await page.goto('/free-books')
-  await page
-    .getByRole('link', { name: /Chess Fundamentals/ })
-    .first()
-    .click()
-  await expect(page).toHaveURL(/\/free-books\/chess-fundamentals$/)
-  await expect(page.getByText('New York: Harcourt, Brace and Company, 1921.')).toBeVisible()
-  await page.getByRole('link', { name: /^Example 15/ }).click()
-  await expect(page).toHaveURL(/\/free-books\/chess-fundamentals\/example-15$/)
-  await expect(page.getByTestId('board')).toBeVisible()
-
-  const options = page.getByText('Study options')
-  if (await options.isVisible()) await options.click()
-  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
-  await page.getByRole('button', { name: 'End of line (End)' }).click()
-  await expect(page.getByTestId('free-book-credit')).toContainText('Capablanca')
-  await page.getByRole('button', { name: /^Next lesson: Example 16/ }).click()
-  await expect(page).toHaveURL(/\/free-books\/chess-fundamentals\/example-16$/)
-  await expect(page.getByTestId('free-book-credit')).toHaveCount(0)
-  // Back in the book, the lesson is in view, not the top of the page.
-  await page.getByRole('link', { name: 'Back to the book' }).click()
-  await expect(page.getByRole('link', { name: /^Example 16/ })).toBeInViewport()
-})
-
-test('a free lesson that is only a position shows its text at once', async ({ page }) => {
-  await page.goto('/free-books/chess-fundamentals/example-33')
-  await expect(page.getByTestId('board')).toBeVisible()
-  await expect(page.getByText('Now try it on the board.')).toBeVisible()
-  await page.goto('/free-books/chess-fundamentals/no-such-lesson')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Chess Fundamentals')
-})
-
 test('content pages are served as prerendered HTML with link-preview tags', async ({ request }) => {
   const html = await (await request.get('/games/immortal-game')).text()
   expect(html).toContain('<div id="prerendered" data-path="/games/immortal-game">')

@@ -8,6 +8,7 @@ import { Chess } from 'chess.js'
 import { boardOnlyLesson, getLesson } from '../lib/library'
 import { GAME_LESSON_PREFIX } from '../content/gameLesson'
 import { freeLessonPlace, isFreeLesson, loadFreeLesson } from '../lib/freeLessons'
+import { useAuth } from '../lib/auth'
 import { isMemoryLesson, memoryLesson, setUnsaved, UNSAVED_ID } from '../lib/unsaved'
 import { INITIAL_FEN } from '../lib/position'
 import { loadUserMoves } from '../hooks/useSaveUserMoves'
@@ -17,6 +18,9 @@ import { node } from '../lib/tree'
 import { LessonScreen } from './LessonScreen'
 import { Link } from './TopBar'
 
+const FreeLessonStop = lazy(() =>
+  import('./content/FreeLessonStop').then((m) => ({ default: m.FreeLessonStop })),
+)
 const ContentRoute = lazy(() =>
   import('./content/ContentRoutes').then((m) => ({ default: m.ContentRoute })),
 )
@@ -42,11 +46,20 @@ export function BoardRoute({ mode }: { mode: 'explore' | 'play' }) {
 }
 
 export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }) {
-  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'locked' | 'failed'>(
+    'loading',
+  )
+  // A free book's lesson that needs an account opens as soon as there is one.
+  const auth = useAuth().status
+  const [tries, setTries] = useState(0)
+  const again = state === 'locked' && auth === 'signedIn'
   useEffect(() => {
     let live = true
     void (async () => {
-      const inMemory = isFreeLesson(id) ? await loadFreeLesson(id) : memoryLesson(id)
+      const free = isFreeLesson(id) ? await loadFreeLesson(id) : null
+      if (!live) return
+      if (free === 'locked' || free === 'failed') return setState(free)
+      const inMemory = free ?? memoryLesson(id)
       // A game we don't have (/games/undefined/play) is in nobody's library either, and the
       // game pages are open to people who aren't signed in and have none.
       const lesson =
@@ -84,12 +97,23 @@ export function LessonRoute({ id, mode: forceMode }: { id: string; mode?: Mode }
       live = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+  }, [id, tries, again])
   // The game's own page says that it can't be found and links to the games there are.
   if (state === 'missing' && id.startsWith(GAME_LESSON_PREFIX))
     return <ContentRoute route={{ name: 'game', slug: id.slice(GAME_LESSON_PREFIX.length) }} />
   if (state === 'missing' && isFreeLesson(id))
     return <ContentRoute route={{ name: 'freeBook', slug: freeLessonPlace(id).book }} />
+  if (state === 'locked' || state === 'failed')
+    return (
+      <FreeLessonStop
+        id={id}
+        why={state}
+        onRetry={() => {
+          setState('loading')
+          setTries((n) => n + 1)
+        }}
+      />
+    )
   if (state === 'missing')
     return (
       <div className="min-h-dvh bg-canvas p-8 text-center text-ink">

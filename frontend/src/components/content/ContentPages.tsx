@@ -320,7 +320,8 @@ export function BookPage({ slug }: { slug: string }) {
               <h2 className="font-book text-lg font-semibold">Read it here, free</h2>
               <p className="mt-2 text-sm leading-relaxed text-ink-soft">
                 Its copyright has ended, so the whole book is here as {freeBookLessons(free).length}{' '}
-                lessons on a board. No account needed.
+                lessons on a board. The first {free.free.length} are open to everyone, the rest with
+                a free account.
               </p>
               <Link to={`/free-books/${free.slug}`} className={`${PRIMARY} mt-4 w-full`}>
                 Open the book

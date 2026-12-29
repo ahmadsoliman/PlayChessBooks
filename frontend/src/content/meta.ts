@@ -62,8 +62,8 @@ export function freeBookMeta(slug: string): PageMeta | null {
   return (
     b && {
       path: `/free-books/${b.slug}`,
-      title: `${b.title}, the whole book on a board, free | ${SITE}`,
-      description: `${b.author}’s ${b.title} (${b.year}) as ${freeBookLessons(b).length} lessons you play through move by move, with the author’s own words. Free, no account needed.`,
+      title: `${b.title} on a board, free lessons | ${SITE}`,
+      description: `${b.author}’s ${b.title} (${b.year}) as ${freeBookLessons(b).length} lessons you play through move by move, with the author’s own words. The first ${b.free.length} are open to everyone, the rest with a free account.`,
       image: bookBySlug(b.slug) ? `/share/book-${b.slug}.png` : DEFAULT_IMAGE,
     }
   )
@@ -119,7 +119,7 @@ export const INDEX_META: Record<'games' | 'openings' | 'books' | 'freeBooks' | '
     path: '/free-books',
     title: `Free classic chess books to play through | ${SITE}`,
     description:
-      'Whole chess books whose copyright has ended, as lessons on a real board: the author’s words, every variation, and Guess the move. No account needed.',
+      'Whole chess books whose copyright has ended, as lessons on a real board: the author’s words, every variation, and Guess the move. Start without an account.',
     image: DEFAULT_IMAGE,
   },
   quiz: {

@@ -3,6 +3,8 @@
 // opened from a book's page carries that page in `?back=`, so a reload, the browser's own Back
 // and the move review keep it.
 
+import { freeLessonPath, freeLessonPlace, isFreeLesson } from './freeLessons'
+
 /** A "back" link target that is safe to put in the URL: a path in this app. */
 export function safeBack(back: string | null | undefined): string | null {
   return back && back.startsWith('/') && !back.startsWith('//') ? back : null
@@ -26,5 +28,9 @@ export function lessonPath(
   const to = safeBack(back)
   if (to) q.set('back', to)
   const query = q.toString()
-  return `/lesson/${encodeURIComponent(id)}${review ? '/review' : ''}${query ? `?${query}` : ''}`
+  const place = freeLessonPlace(id)
+  const path = isFreeLesson(id)
+    ? freeLessonPath(place.book, place.lesson)
+    : `/lesson/${encodeURIComponent(id)}${review ? '/review' : ''}`
+  return `${path}${query ? `?${query}` : ''}`
 }

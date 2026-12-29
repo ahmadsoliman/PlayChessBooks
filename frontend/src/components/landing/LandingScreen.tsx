@@ -333,7 +333,7 @@ export function LandingScreen() {
               <h3 className="font-book text-xl font-semibold">{title}, the whole book, free</h3>
               <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
                 {author}’s classic, now out of copyright, as {lessons} lessons you play through on a
-                board. No account needed.
+                board. Try the first ones now; a free account opens the rest.
               </p>
               <span className="mt-4 inline-block font-semibold text-ink">Open the book →</span>
             </Link>

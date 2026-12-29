@@ -6,15 +6,19 @@
 Each book is a folder with book.toml (its order and its credit) and one text file per lesson;
 books/README.md says how a lesson is written. The same code that reads a photographed page
 reads these, and nothing is written unless every move is legal and every diagram the book
-prints is a position of its lesson. Writes, for the frontend:
+prints is a position of its lesson. Writes:
 
-- public/free-books/<book>/<lesson>.json, one lesson each, fetched when it is opened
-- src/content/freeBooks/<book>.json, the contents page
+- frontend/public/free-books/<book>/<lesson>.json, the lessons open to everyone (`free` in
+  book.toml), fetched when one is opened
+- frontend/src/content/freeBooks/<book>.json, the contents page, without the text of the rest
+- api/library/<book>.json: every lesson, all the text, and where each lesson is on the scan's
+  pages. Only the API has it, and it answers only signed-in readers (api/src/library.ts)
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import sys
@@ -32,7 +36,11 @@ from app.text.normalized import parse_markdown
 
 BACKEND = Path(__file__).resolve().parents[1]
 BOOKS = BACKEND / "books"
-FRONTEND = BACKEND.parent / "frontend"
+REPO = BACKEND.parent
+PUBLIC = Path("frontend/public/free-books")
+CONTENTS = Path("frontend/src/content/freeBooks")
+LIBRARY = Path("api/library")
+MAX_PARTS = 20  # of one border: frontend/src/lib/parts.ts
 # Lessons are remade by every build, so their dates must not change with it.
 CREATED_AT = "2026-12-29T00:00:00+00:00"
 
@@ -179,8 +187,44 @@ def to_json(lesson: Lesson) -> str:
     return text + "\n"
 
 
+def read_borders(folder: Path, book: dict[str, Any], listed: list[str]) -> dict[str, list[Any]]:
+    """Where each lesson is in the scan: [page, left, top, right, bottom], as shares of the page."""
+    borders: dict[str, list[Any]] = json.loads((folder / "borders.json").read_text("utf-8"))
+    if list(borders) != listed:
+        raise BookError(f"{folder.name}: borders.json and book.toml name different lessons")
+    boxes = [(slug, *part) for slug, parts in borders.items() for part in parts]
+    for slug, page, left, top, right, bottom in boxes:
+        if not (
+            1 <= page <= book["pdf"]["pages"] and 0 <= left < right <= 1 and 0 <= top < bottom <= 1
+        ):
+            raise BookError(f"{slug}: a border is not on a page of the scan")
+        for other, page2, left2, top2, right2, bottom2 in boxes:
+            across = left < right2 and left2 < right
+            if other != slug and page == page2 and across and top < bottom2 and top2 < bottom:
+                raise BookError(f"{slug}: its border on page {page} covers {other}")
+    if any(not 1 <= len(parts) <= MAX_PARTS for parts in borders.values()):
+        raise BookError(f"{folder.name}: a lesson needs 1 to {MAX_PARTS} borders")
+    return borders
+
+
+def without_locked_text(contents: dict[str, Any], free: list[str]) -> dict[str, Any]:
+    """The contents page for everyone. A chapter or a section that holds no free lesson keeps its
+    titles, and `locked` says that it has text for signed-in readers."""
+    out = copy.deepcopy(contents)
+    for chapter in out["chapters"]:
+        chapter_free = False
+        for section in chapter["sections"]:
+            section_free = any(lesson["slug"] in free for lesson in section["lessons"])
+            chapter_free = chapter_free or section_free
+            if not section_free and (section.pop("text", []) + section.pop("boards", [])):
+                section["locked"] = True
+        if not chapter_free and chapter.pop("text", []):
+            chapter["locked"] = True
+    return out
+
+
 def build_book(folder: Path) -> dict[Path, str]:
-    """Every file of one book, by where it goes under frontend/."""
+    """Every file of one book, by where it goes in the repository."""
     book = tomllib.loads((folder / "book.toml").read_text("utf-8"))
     sources = {p.stem: read_source(p) for p in sorted((folder / "lessons").glob("*.md"))}
     listed = [
@@ -191,13 +235,20 @@ def build_book(folder: Path) -> dict[Path, str]:
     ]
     if sorted(listed) != sorted(sources):
         raise BookError(f"{folder.name}: book.toml and lessons/ name different lessons")
+    free: list[str] = book["free"]
+    if not free or not set(free) < set(listed):
+        raise BookError(f"{folder.name}: `free` must name some of the lessons, not all")
+    pdf = book.pop("pdf")
+    borders = read_borders(folder, {"pdf": pdf}, listed)
     files: dict[Path, str] = {}
+    lessons: dict[str, str] = {}
     moves: dict[str, int] = {}
     for slug in listed:
-        source = sources[slug]
-        lesson = build(source, book)
-        files[Path("public/free-books") / book["slug"] / f"{slug}.json"] = to_json(lesson)
+        lesson = build(sources[slug], book)
+        lessons[slug] = to_json(lesson)
         moves[slug] = main_line_moves(lesson.root)
+        if slug in free:
+            files[PUBLIC / book["slug"] / f"{slug}.json"] = lessons[slug]
     for chapter in book["chapters"]:
         for section in chapter["sections"]:
             section["lessons"] = [
@@ -209,9 +260,40 @@ def build_book(folder: Path) -> dict[Path, str]:
                 }
                 for slug in section.get("lessons", [])
             ]
-    contents = json.dumps(book, ensure_ascii=False, indent=2) + "\n"
-    files[Path("src/content/freeBooks") / f"{book['slug']}.json"] = contents
+    public = without_locked_text(book, free)
+    files[CONTENTS / f"{book['slug']}.json"] = (
+        json.dumps(public, ensure_ascii=False, indent=2) + "\n"
+    )
+    # A lesson is one string on one line: a change to one shows as one, and the moves of a long game
+    # are nested too deep for some readers of JSON.
+    head = {
+        "pdf": pdf,
+        "book": {**book, "pages": pdf["pages"], "bytes": pdf["bytes"], "borders": borders},
+    }
+    files[LIBRARY / f"{book['slug']}.json"] = (
+        json.dumps(head, ensure_ascii=False)[:-1]
+        + ', "lessons": {\n'
+        + ",\n".join(
+            f"{json.dumps(slug)}: {json.dumps(text.strip(), ensure_ascii=False)}"
+            for slug, text in lessons.items()
+        )
+        + "\n}}\n"
+    )
     return files
+
+
+def stale_files(folder: Path) -> dict[Path, str | None]:
+    """What a build would change: a file's new text, or None for one that must go."""
+    files = build_book(folder)
+    out: dict[Path, str | None] = {
+        name: text
+        for name, text in files.items()
+        if not (REPO / name).exists() or (REPO / name).read_text("utf-8") != text
+    }
+    for old in (REPO / PUBLIC / folder.name).glob("*"):
+        if old.relative_to(REPO) not in files:
+            out[old.relative_to(REPO)] = None
+    return out
 
 
 def main() -> int:
@@ -220,21 +302,15 @@ def main() -> int:
     check = parser.parse_args().check
     stale = 0
     for folder in sorted(p.parent for p in BOOKS.glob("*/book.toml")):
-        files = build_book(folder)
-        for name, text in files.items():
-            path = FRONTEND / name
-            if path.exists() and path.read_text("utf-8") == text:
-                continue
-            stale += 1
-            if not check:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, "utf-8")
-        for old in (FRONTEND / "public/free-books" / folder.name).glob("*.json"):
-            if old.relative_to(FRONTEND) not in files:
-                stale += 1
-                if not check:
-                    old.unlink()
-        print(f"{folder.name}: {len(files) - 1} lessons, {stale} files changed")
+        changes = stale_files(folder)
+        stale += len(changes)
+        for name, text in () if check else changes.items():
+            if text is None:
+                (REPO / name).unlink()
+            else:
+                (REPO / name).parent.mkdir(parents=True, exist_ok=True)
+                (REPO / name).write_text(text, "utf-8")
+        print(f"{folder.name}: {len(changes)} files {'out of date' if check else 'changed'}")
     return 1 if check and stale else 0
 
 

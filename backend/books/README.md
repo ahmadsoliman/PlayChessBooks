@@ -1,20 +1,51 @@
 # Free books
 
-Whole books whose copyright has ended, as lessons that anyone can open at `/free-books`
-(docs/content-pages.md). One folder per book:
+Whole books whose copyright has ended, as lessons at `/free-books` (docs/content-pages.md). One
+folder per book:
 
-- `book.toml`: the book's credit and source, and its chapters and sections in order, with the
-  lessons of each. Text that belongs to no position stands here too.
+- `book.toml`: the book's credit and source, the lessons open to everyone, the scan, and its
+  chapters and sections in order, with the lessons of each. Text that belongs to no position
+  stands here too.
 - `lessons/<slug>.md`: one position or game each, in the author's own words.
+- `borders.json`: where each lesson is on the pages of the scan.
 
 `scripts/build_free_books.py` turns them into lessons with the same code that reads a photographed
-page, and writes the files the site serves. Commit those too:
+page, and writes the files of the site and of its server. Commit those too:
 
     cd backend && uv run python -m scripts.build_free_books
 
 It writes nothing for a book in which a move is illegal or can't be read, a printed diagram is not
-a position of its lesson, or a lesson is missing from the contents. CI fails when the files are
-out of date.
+a position of its lesson, a lesson is missing from the contents, or a lesson has no border on the
+scan. CI fails when the files are out of date.
+
+## What is open, for every book
+
+- **The first lessons are open to everyone:** `free` in `book.toml` names those of the first
+  section with examples (in Chess Fundamentals the four of "1. Some simple mates"). Only these are
+  files of the website.
+- **The rest needs an account, not a subscription.** The other lessons, the text of the other
+  sections and the scan are answered by the API to signed-in readers only (`api/src/library.ts`),
+  and nothing here uses up a free lesson. Signed out, the contents page shows the titles with a
+  lock, and a locked lesson asks to sign up.
+- **A signed-in reader opens the book's PDF** like one of their own: it goes in their library, with
+  a border on every lesson and the lesson behind it.
+- The lock is on the site and its server. This repository is public, and so are the texts in it.
+
+## Adding a book
+
+1. Check its rights (below), and write its lessons and `book.toml`.
+2. Name the open lessons in `free`.
+3. Put the scan's address, SHA-256, size and number of pages under `[pdf]`: the edition the text was
+   checked with. The API fetches it once, checks it against the SHA-256 and keeps it in its private
+   bucket.
+4. Measure the borders on that scan and write `borders.json`: for each lesson, its parts in reading
+   order as `[page, left, top, right, bottom]`, in shares of the page, 20 at most. A lesson starts at
+   its heading, or at the diagram that stands above it, or at the section's heading when it is the
+   section's first; it goes on until the next one starts. The running head stays out. Look at every
+   page with its borders drawn on it.
+5. Run the script. Add the book to `src/content/freeBooks.ts` and `SHELF` in
+   `src/components/landing/contentLinks.ts` (frontend), and to `LIBRARY` in `api/src/library.ts`
+   with its line in `api/src/library.json.d.ts`.
 
 ## Which books may be here
 

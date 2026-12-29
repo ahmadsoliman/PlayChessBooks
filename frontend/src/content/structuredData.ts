@@ -6,7 +6,7 @@
 import { PRICES } from '../lib/billing'
 import { SITE_NAME, SITE_PAGES } from '../lib/pageMeta'
 import { BOOK_LISTS, bookBySlug } from './books'
-import { freeBookBySlug, freeBookLessons } from './freeBooks'
+import { freeBookBySlug, freeBookLessons, isOpenLesson } from './freeBooks'
 import { gameBySlug } from './games'
 import { INDEX_META } from './meta'
 import { openingBySlug } from './openings'
@@ -143,11 +143,12 @@ export function contentData(site: string, path: string, title: string): Json[] {
         description: b.summary,
         author: { '@type': 'Person', name: b.author },
         datePublished: String(b.year),
-        isAccessibleForFree: true,
+        isAccessibleForFree: false,
         isBasedOn: b.source_url,
         hasPart: freeBookLessons(b).map((l) => ({
           '@type': 'Chapter',
           name: `${l.label}: ${l.title}`,
+          isAccessibleForFree: isOpenLesson(b, l.slug),
           url: `${site}${path}/${l.slug}`,
         })),
       })

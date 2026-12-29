@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { LandingScreen } from './components/landing/LandingScreen'
 import { OfflineNotice } from './components/OfflineNotice'
-import { resetLinkProblem, useAuth } from './lib/auth'
+import { resetLinkProblem, safeNext, useAuth } from './lib/auth'
 import { BILLING_ENABLED } from './lib/billing'
 import { setHead } from './lib/head'
 import { routeHead } from './lib/pageMeta'
@@ -85,9 +85,10 @@ export default function App() {
   const route = useRoute()
   const auth = useAuth()
   const signedIn = auth.status === 'signedIn'
-  // Signed in on /login (or /signup): go on to the library.
+  // Signed in on /login (or /signup): go on to `?next=`, else the library.
   useEffect(() => {
-    if (signedIn && route.name === 'login') navigate('/library', true)
+    if (signedIn && route.name === 'login')
+      navigate(safeNext(new URLSearchParams(window.location.search).get('next')), true)
   }, [signedIn, route.name])
 
   // Title, description, canonical link and robots rule for this screen (content pages set

@@ -29,6 +29,15 @@ const atTextOnly = (s: ReturnType<typeof useLesson.getState>) =>
   isFreeLesson(s.lesson.id) &&
   s.tree?.mainLine.length === 1
 
+/** Opened from the book's pages: on to the next border on them, as in the reader's own books. */
+function nextInPdf(back: string | null): string | null {
+  const url = back && new URL(back, window.location.origin)
+  const region = url && url.pathname.startsWith('/book/') && url.searchParams.get('region')
+  if (!region) return null
+  const q = new URLSearchParams({ page: url.searchParams.get('page') ?? '', after: region })
+  return `${url.pathname}?${q}`
+}
+
 /** A free lesson's book, and the lesson after it; null for any other lesson. */
 function useFreePlace(id: string) {
   const [place, setPlace] = useState<{ book: FreeBook; next: FreeLesson | null } | null>(null)
@@ -169,7 +178,9 @@ export function LessonEndCard() {
         )}
         {free?.next && (
           <button
-            onClick={() => navigate(freeLessonPath(free.book.slug, free.next!.slug))}
+            onClick={() =>
+              navigate(nextInPdf(lessonBack()) ?? freeLessonPath(free.book.slug, free.next!.slug))
+            }
             className="flex min-w-0 max-w-full items-baseline gap-1 rounded-full bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover"
           >
             <span className="shrink-0">Next lesson:</span>
