@@ -30,9 +30,9 @@
   ],
   "durable_objects": { "bindings": [{ "name": "BACKEND", "class_name": "Backend" }] },
   "exports": { "Backend": { "type": "durable-object", "storage": "sqlite" } },
-  // Readers' book files. A deploy fails while the bucket doesn't exist, so uncomment this once R2 is
-  // on and the bucket is made with --jurisdiction eu (README.md, step 2). Until then /files answers 503.
-  // "r2_buckets": [{ "binding": "BOOKS", "bucket_name": "playchessbooks-book-files", "jurisdiction": "eu" }],
+  // Readers' book files, private and kept in the EU (README.md, step 2). A deploy fails if the bucket
+  // doesn't exist.
+  "r2_buckets": [{ "binding": "BOOKS", "bucket_name": "playchessbooks-book-files", "jurisdiction": "eu" }],
   // Copies old book files from Supabase while SUPABASE_SECRET_KEY is set; does nothing without it.
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
