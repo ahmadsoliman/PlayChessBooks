@@ -25,7 +25,7 @@ States. Type from a scan of the original edition, not from a modern one: a later
 algebraic version or new diagrams can have a copyright of their own. Credit the author, the
 edition and the source in `book.toml`; the book's page shows them.
 
-| Book               | Edition typed from                    | Who wrote it                                            | Source                                                                 |
+| Book               | Edition checked with                  | Who wrote it                                            | Source                                                                 |
 | ------------------ | ------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Chess Fundamentals | New York: Harcourt, Brace & Co., 1921 | José Raúl Capablanca (d. 1942); no translator or editor | [Internet Archive](https://archive.org/details/chessfundamental00capa) |
 

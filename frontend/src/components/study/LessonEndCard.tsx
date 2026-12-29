@@ -204,41 +204,62 @@ export function LessonEndCard() {
             Retry {retries.length} mistake{retries.length === 1 ? '' : 's'}
           </button>
         )}
-        <button
-          onClick={useLesson.getState().restart}
-          className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium hover:bg-hover"
-          title="Back to the start of the lesson, with the text hidden again"
-        >
-          ↺ Start over
-        </button>
+        {tree.mainLine.length > 1 && (
+          <button
+            onClick={useLesson.getState().restart}
+            className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium hover:bg-hover"
+            title="Back to the start of the lesson, with the text hidden again"
+          >
+            ↺ Start over
+          </button>
+        )}
       </div>
-      {free && (
-        <p className="text-ink-soft" data-testid="free-book-credit">
-          From {free.book.title} by {free.book.author} ({free.book.year}). The words are the
-          author’s, with the moves in today’s notation.
-        </p>
-      )}
       {coachOn && (
         <CoachCard label="Summarize this lesson" build={summary} testid="coach-summary" />
       )}
-      {!signedIn && isPublicLesson(lesson.id) && (
-        <div
-          data-testid="own-books-offer"
-          className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2.5"
-        >
-          <span className="min-w-0 flex-1 basis-60">
-            <strong>Do this with your own chess books.</strong> A free account opens your PDFs,
-            analyzes any position and turns {FREE_LESSONS} pages into lessons like this one. No card
-            needed.
-          </span>
-          <button
-            onClick={() => navigate('/signup?next=%2Flibrary')}
-            className="rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-primary-hover"
-          >
-            Create a free account
-          </button>
-        </div>
-      )}
+      {!signedIn && isPublicLesson(lesson.id) && !isFreeLesson(lesson.id) && <OwnBooksOffer />}
+    </div>
+  )
+}
+
+/** For a visitor without an account who has played a public lesson through. */
+function OwnBooksOffer() {
+  return (
+    <div
+      data-testid="own-books-offer"
+      className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2.5"
+    >
+      <span className="min-w-0 flex-1 basis-60">
+        <strong>Do this with your own chess books.</strong> A free account opens your PDFs, analyzes
+        any position and turns {FREE_LESSONS} pages into lessons like this one. No card needed.
+      </span>
+      <button
+        onClick={() => navigate('/signup?next=%2Flibrary')}
+        className="rounded-full bg-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-primary-hover"
+      >
+        Create a free account
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Under the last words of a free book's lesson: whose words they are, and the offer. In the text
+ * and not in the card, which on a phone would leave no room to read.
+ */
+export function FreeBookNote() {
+  const lesson = useLesson((s) => s.lesson)!
+  const atEnd = useLesson((s) => (atLessonEnd(s) && !s.retry) || atTextOnly(s))
+  const free = useFreePlace(atEnd ? lesson.id : '')
+  const auth = useAuth().status
+  if (!atEnd || !free) return null
+  return (
+    <div className="mt-6 space-y-3 border-t border-line-soft pt-3 font-sans text-sm">
+      <p className="text-ink-soft" data-testid="free-book-credit">
+        From {free.book.title} by {free.book.author} ({free.book.year}). The words are the author’s,
+        with the moves in today’s notation.
+      </p>
+      {auth === 'signedOut' && <OwnBooksOffer />}
     </div>
   )
 }

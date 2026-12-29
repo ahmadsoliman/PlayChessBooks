@@ -10,7 +10,7 @@ import { CommentBlocks, LastMoveLine, MoveChip, VariationParagraph } from './Boo
 import { Breadcrumb } from './Breadcrumb'
 import { GuessBar } from './GuessBar'
 import { KeyMoments } from './KeyMoments'
-import { LessonEndCard } from './LessonEndCard'
+import { FreeBookNote, LessonEndCard } from './LessonEndCard'
 import { NavCard } from './NavCard'
 import { RetryBar } from './RetryBar'
 
@@ -121,6 +121,7 @@ export function StudyPanel() {
         {lesson.headers.Result && (revealAll || revealedMain >= tree.mainLine.length - 1) && (
           <p className="mt-2 font-bold">{lesson.headers.Result}</p>
         )}
+        {isFreeLesson(lesson.id) && <FreeBookNote />}
       </div>
       <RetryBar />
       <GuessBar />
