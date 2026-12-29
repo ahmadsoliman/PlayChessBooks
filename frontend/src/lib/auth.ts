@@ -592,8 +592,8 @@ function stillBills(s: { status: string; cancel_at_period_end: boolean }): boole
 }
 
 /** Deletes the account and everything in it: first the kept PDFs (files can only be removed
- * through Storage), then the account itself with its library rows (`delete_my_account`,
- * supabase/migrations). Signs out at the end. */
+ * where they are kept, lib/bookFiles.ts), then the account itself with its library rows
+ * (`delete_my_account`, supabase/migrations). Signs out at the end. */
 export async function deleteAccount(): Promise<void> {
   if (authMode === 'fake') {
     localStorage.removeItem(FAKE_KEY)
@@ -610,15 +610,9 @@ export async function deleteAccount(): Promise<void> {
   const { data: repeats } = await sb.from('repeat_trials').select('status, cancel_at_period_end')
   if ([...(subs ?? []), ...(repeats ?? [])].some(stillBills))
     throw new Error(friendlyError('SUBSCRIPTION_ACTIVE: '))
-  for (;;) {
-    const { data: files, error } = await sb.storage.from('book-files').list(id, { limit: 100 })
-    if (error) throw new Error(error.message)
-    if (!files?.length) break
-    const { error: removeError } = await sb.storage
-      .from('book-files')
-      .remove(files.map((f) => `${id}/${f.name}`))
-    if (removeError) throw new Error(removeError.message)
-  }
+  const { bookFiles } = await import('./bookFiles')
+  const kept = bookFiles(sb, id)
+  await kept.remove((await kept.list()).map((f) => f.bookId))
   const { error } = await sb.rpc('delete_my_account')
   if (error) throw new Error(friendlyError(error.message))
   // The account is gone on the server; drop this browser's copy and session too.

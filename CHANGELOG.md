@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The API and readers' PDFs can run on Cloudflare** (`api/`, off until it is switched on): a Worker
+  that runs the backend in one container, and keeps the PDFs in a private R2 bucket. Old PDFs stay
+  readable from Supabase while they are copied, and every copy is checked. Setting
+  `VITE_API_BASE` and the new `VITE_BOOK_FILES_URL` switches the website over; the privacy page
+  follows them. Steps and the way back are in api/README.md.
 - **The dashboard no longer wakes the server.** Its hourly check of the API started a sleeping
   Cloud Run server, which Google then bills for up to 15 idle minutes. The API's numbers on the
   page come from Google Cloud now; the website is still checked every 5 minutes.

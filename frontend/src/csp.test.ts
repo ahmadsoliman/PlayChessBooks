@@ -33,6 +33,19 @@ describe('Content-Security-Policy', () => {
     expect(directive(csp, 'frame-src')).toBeUndefined()
   })
 
+  it('allows the book files’ address, once when the API is there too', () => {
+    const connect = (env: Record<string, string>) =>
+      directive(
+        cspFor(cspOptions({ VITE_SUPABASE_URL: 'https://abcdefgh.supabase.co', ...env })),
+        'connect-src',
+      )
+    const files = 'https://api.example.site'
+    expect(connect({ VITE_BOOK_FILES_URL: files, VITE_API_BASE: files })).toBe(
+      "connect-src 'self' https://cloudflareinsights.com https://api.example.site https://abcdefgh.supabase.co",
+    )
+    expect(connect({ VITE_BOOK_FILES_URL: files })).toContain(` ${files} `)
+  })
+
   it('allows Cloudflare Turnstile only when a site key is set', () => {
     const csp = cspFor(cspOptions({ VITE_TURNSTILE_SITE_KEY: '0x4AAA' }))
     expect(directive(csp, 'script-src')).toBe(
