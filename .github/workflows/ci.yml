@@ -141,6 +141,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build backend --build-arg FETCH_BOARD_MODEL=1 --tag pcb-backend
+      # A bigger image takes longer to start on Cloudflare (api/README.md).
+      - name: What fills the image
+        run: |
+          docker image inspect pcb-backend --format 'Image: {{.Size}} bytes'
+          docker run --rm --user 0 --entrypoint sh pcb-backend -c '
+            du -sm /usr /root /app/models /app/.venv
+            du -sm /app/.venv/lib/python3.12/site-packages/* | sort -rn | head -12'
       # Old book pages, as the app sends them: find the diagrams on each page, then read a board.
       # One at a time as one reader does, then four at a time.
       - name: Reads pages
@@ -167,7 +174,6 @@ jobs:
             END { show() }'
           peak=$(docker exec api cat /sys/fs/cgroup/memory.peak)
           echo "Most memory used: $(( peak / 1048576 )) MiB"
-          docker image inspect pcb-backend --format 'Image: {{.Size}} bytes'
           test "$(docker inspect api --format '{{.State.OOMKilled}} {{.State.Running}}')" = "false true"
           ! grep -E " (5[0-9][0-9]|000) " answers.txt
           test "$peak" -lt $(( 1536 * 1048576 ))

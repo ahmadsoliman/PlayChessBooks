@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { isImage, useFileDrop } from '../../hooks/useFileDrop'
 import { ApiError, downscale, ERROR_HELP, readBoard, type BoardRead } from '../../lib/api'
 import { cropImage, FULL, isFull, type Crop } from '../../lib/crop'
+import { wakeServer } from '../../lib/wake'
 import { PhotoCropper } from '../import/PhotoCropper'
 
 const BUTTON =
@@ -49,6 +50,7 @@ export function BoardImageDrop({ onRead }: { onRead: (r: BoardRead) => void }) {
     setError(null)
     setCrop(FULL)
     setPicked(file)
+    void wakeServer()
   }
 
   const read = async () => {

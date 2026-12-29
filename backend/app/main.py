@@ -4,6 +4,7 @@
 import asyncio
 import contextlib
 import logging
+import threading
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
@@ -42,6 +43,15 @@ def _add_log_drain(app: FastAPI) -> None:
         return buffer.drain()
 
 
+def _preload(services: Services) -> None:
+    """Loads the board model and the text reader, so the first page doesn't wait for them."""
+    try:
+        services.readers()
+    except Exception:
+        # The first page tries again, and its reader gets the message.
+        logging.getLogger("app").exception("PRELOAD_FAILED")
+
+
 def create_app(services: Services | None = None) -> FastAPI:
     _log_to_stderr()
     settings = get_settings()
@@ -58,6 +68,8 @@ def create_app(services: Services | None = None) -> FastAPI:
                 svc.jobs.purge()
 
         task = asyncio.create_task(sweeper())
+        if settings.preload_board_model:
+            threading.Thread(target=_preload, args=(svc,), name="preload", daemon=True).start()
         yield
         task.cancel()
 

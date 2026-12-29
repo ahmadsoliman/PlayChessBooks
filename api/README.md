@@ -21,6 +21,14 @@ the website keeps using Cloud Run and Supabase Storage until its two build varia
   It starts with the first request
   and stops 5 minutes after the last one. A health check and a browser's preflight request are
   answered by the Worker and never start it.
+- **A start takes 10 to 20 seconds**, nearly all of it Cloudflare's: it has to get the image to a
+  machine and run it; the backend itself is ready about 2 seconds later (measured on December 29,
+  2026, with an image of 480 MB, compressed). So the app asks for the start early, with
+  `GET /api/v1/health?wake=1`, when a signed-in reader opens a book, picks or draws a border, or
+  goes to add a photo (`frontend/src/lib/wake.ts`). The Worker answers at once and starts the
+  container meanwhile, and the backend loads its board model as soon as it is up
+  (`PRELOAD_BOARD_MODEL`). `BACKEND_STARTED ms=` in the log is the time of each start. A smaller
+  image should start sooner; CI prints its size and what fills it.
 - **A deploy or a changed secret** replaces the container at the next request. A page that is
   being read then is lost and the app sends it again, as with a Cloud Run deploy.
 - **Book files.** The Worker checks the reader's Supabase token and takes the folder from it, so a
@@ -140,6 +148,9 @@ Pages already open keep using Cloud Run and Supabase, which still work. Leave
 The plan is $5 a month. At the use of December 2026 the container adds about $1.40 (an estimate from
 the server's logs), and the book files fit in R2's free 10 GB. A
 check of `/api/v1/health` doesn't start the container.
+
+An early start that nobody uses costs its 5 minutes, about a third of a US cent once the plan's
+included 25 GiB-hours a month (6 hours of this size) are used up.
 
 ## Errors and logs
 
