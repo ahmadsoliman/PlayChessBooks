@@ -16,7 +16,6 @@ from app.auth import AuthError
 from app.logbuffer import LogBuffer
 from app.settings import get_settings
 
-
 _FORMAT = logging.Formatter("%(levelname)s %(name)s: %(message)s")
 
 
