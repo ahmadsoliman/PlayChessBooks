@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The dashboard no longer wakes the server.** Its hourly check of the API started a sleeping
+  Cloud Run server, which Google then bills for up to 15 idle minutes. The API's numbers on the
+  page come from Google Cloud now; the website is still checked every 5 minutes.
+
 - **Borders under a title over two columns:** a game whose title takes four lines or so (*Game 2*,
   the players, the place, the opening) got one wide border around both columns, since the title's
   lines crossed the gap between them. It now gets a border for each column, left then right, that

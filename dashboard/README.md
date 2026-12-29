@@ -11,12 +11,15 @@ It shows aggregates only: no email, name or account id of any reader.
 
 | Section | Numbers | Source |
 | --- | --- | --- |
-| Right now | Website and API up or down, server and browser errors today, failed payments, failed Paddle webhooks | Uptime checks, Google Cloud, Paddle |
+| Right now | Website up or down, API requests and failures today, server and browser errors today, failed payments, failed Paddle webhooks | Uptime checks, Google Cloud, Paddle |
 | Accounts and subscribers | Accounts, new this week, active, on the free week, paying, trial → paid, account → free week, visitor → account, lessons and books; accounts over time, sign-ups and free weeks per day, the funnel (account → lesson → all free lessons used → free week → paying), free lessons used, where sign-ups came from (`utm_source`, `ref` or referring site; all time, last 7 days, by post and by first page), sign-in method | Supabase, through `public.dashboard_stats()` |
 | Revenue | Monthly recurring revenue, what trials would add, earnings after tax and Paddle's fee, tax and fees, subscriptions by status, set to cancel, earnings per day, monthly vs yearly | Paddle API (read only) |
 | Visitors and traffic | Unique visitors, page views, real visits, requests and cache, threats blocked, edge errors, countries, top pages, referrers, devices and browsers, Core Web Vitals | Cloudflare GraphQL Analytics (zone analytics and Web Analytics) |
-| Uptime and errors | Uptime % per day, response times, failed checks; backend requests, 5xx, p95 latency; errors, warnings and browser errors per day; the latest error lines; Cloudflare 5xx paths | The dashboard's own checks (D1), Cloud Monitoring, Cloud Logging |
+| Uptime and errors | The website's uptime % per day, response times and failed checks; backend requests, 5xx, p95 latency; errors, warnings and browser errors per day; the latest error lines; Cloudflare 5xx paths | The dashboard's own checks of the website (D1), Cloud Monitoring, Cloud Logging |
 | AI reading and Google Cloud usage | Pages read (today, this month, most by one reader against the limit), coach questions, pages by reader, calls to Google APIs (Gemini, Vision), Cloud Run billed time | Supabase, Cloud Monitoring |
+
+The dashboard never calls the API itself. Each call would wake a sleeping Cloud Run server, which
+is then billed for up to 15 idle minutes.
 
 Each source loads on its own: one that isn't set up or fails shows a note, and the rest still
 show. The page asks again every 5 minutes; numbers are kept for 2 minutes between requests.
