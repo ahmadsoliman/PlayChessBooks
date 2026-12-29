@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Landing page (PRD §23).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { demosLoaded } from './landingPage.js'
 
 test('landing page explains the app and its calls to action open the app', async ({ page }) => {
   await page.goto('/')
@@ -27,6 +28,7 @@ test('landing page explains the app and its calls to action open the app', async
   await expect(page).toHaveURL(/\/import$/)
 
   await page.goto('/')
+  await demosLoaded(page)
   await page.getByRole('link', { name: 'Play the sample position' }).click()
   await expect(page).toHaveURL(/\/sample\?.*mode=play/)
 
@@ -59,11 +61,6 @@ test('landing page fits a phone screen', async ({ page }) => {
   const width = await page.locator('html').evaluate((el) => el.scrollWidth)
   expect(width).toBeLessThanOrEqual(360)
 })
-
-/** The demos load after the first screen and are taller than the space kept for them, so on a
- * phone everything below moves down. Wait for them before clicking there: a link that moves
- * between press and release gets no click. */
-const demosLoaded = (page: Page) => expect(page.getByTestId('game-demo')).toBeVisible()
 
 test('landing page links the famous games, quiz, books and openings', async ({ page }) => {
   await page.goto('/')

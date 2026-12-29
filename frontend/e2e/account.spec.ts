@@ -2,6 +2,7 @@
 // Google sign-in, the account page, pricing and the free-week offer (stand-in account and plan:
 // VITE_FAKE_AUTH and VITE_BILLING_ENABLED, see playwright.config.ts).
 import { expect, test, type Page } from '@playwright/test'
+import { demosLoaded } from './landingPage.js'
 
 test.describe('signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -37,6 +38,7 @@ test.describe('signed out', () => {
     await expect(page).toHaveURL(/\/signup\?next=%2Flibrary$/)
 
     await page.goto('/')
+    await demosLoaded(page)
     await page.getByRole('link', { name: 'Start your free week' }).click()
     await expect(page).toHaveURL(/\/signup\?next=%2Fpricing$/)
   })
@@ -151,6 +153,7 @@ test('the landing page offers the free week to an account without a plan, not to
   await expect(page.getByRole('link', { name: 'Start your free week' })).toHaveCount(0)
   await noPlan(page)
   await page.goto('/')
+  await demosLoaded(page)
   await page.getByRole('button', { name: 'Start your free week' }).click()
   await expect(page.getByTestId('paywall')).toBeVisible()
   await expect(page.getByTestId('paywall-card-note')).toContainText('Card required')
