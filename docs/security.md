@@ -18,6 +18,7 @@ finding (S1 to S14).
 | Users can delete their account (S8): the app removes their kept PDFs, then `public.delete_my_account()` deletes the user and, by cascade, their library. | `/account`, `frontend/src/lib/auth.ts` `deleteAccount` |
 | CSP allows only this app's Supabase project, the API, and Turnstile when it is on (S11). | `frontend/csp.config.ts` |
 | Privacy policy and terms (S1). | `/privacy`, `/terms`, `frontend/src/components/LegalScreen.tsx` |
+| The daily database backup signs in with a role that can only read and to Google with an account that can only write to one private bucket; its public log holds no row and no count. | `deploy/db-backup/`, `.github/workflows/backup-db.yml` |
 | CI token is read-only; the CLA bot skips only `*[bot]` accounts (S12). | `.github/workflows/` |
 | The backend container runs as an unprivileged user (S13); CI builds and starts the image. | `backend/Dockerfile`, CI job `backend-image` |
 | The board model download is checked against its SHA-256 (S9). | `backend/scripts/fetch_models.py` |

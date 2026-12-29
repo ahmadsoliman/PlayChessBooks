@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The database is backed up every day** to a private bucket on Google Cloud: the last 3 days, and
+  one copy a week for 4 weeks. Each backup is first restored into an empty database and compared
+  with the live one, table by table. How to set it up and how to restore is in docs/deploy.md;
+  `deploy/db-backup/restore.sh` puts a backup back into the same project or a new one. Kept PDFs
+  aren't in it. The privacy policy names the backup and says that it expires within six weeks.
 - **The API and readers' PDFs can run on Cloudflare** (`api/`, off until it is switched on): a Worker
   that runs the backend in one container, and keeps the PDFs in a private R2 bucket. Old PDFs stay
   readable from Supabase while they are copied, and every copy is checked. Setting

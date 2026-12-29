@@ -20,7 +20,7 @@ const CLOUDFLARE_SERVER = ((import.meta.env.VITE_API_BASE as string | undefined)
   'https://api.',
 )
 const CLOUDFLARE_FILES = Boolean(import.meta.env.VITE_BOOK_FILES_URL)
-const UPDATED = CLOUDFLARE_SERVER || CLOUDFLARE_FILES ? '29 December 2026' : '27 December 2026'
+const UPDATED = '29 December 2026'
 const PADDLE_TERMS = 'https://www.paddle.com/legal/checkout-buyer-terms'
 const PADDLE_PRIVACY = 'https://www.paddle.com/legal/privacy'
 
@@ -178,6 +178,7 @@ export function PrivacyScreen() {
           {!CLOUDFLARE_SERVER && (
             <li>Google Cloud Run: reading pages (EU). Google keeps standard request logs.</li>
           )}
+          <li>Google Cloud Storage: a private daily backup of the database, without PDFs (EU).</li>
           <li>
             Cloudflare: serves the website{CLOUDFLARE_SERVER && ', reads pages (EU)'}
             {CLOUDFLARE_FILES && ', keeps your PDFs (EU)'} and keeps standard request logs. Its Web
@@ -202,10 +203,10 @@ export function PrivacyScreen() {
           Your account and library stay until you delete them. Of the PDFs you keep, the latest{' '}
           {SAVED_PDFS} are saved: when you upload another, the one uploaded longest ago is deleted
           automatically. Its book and lessons stay. Deleting your account deletes them at once;
-          backups expire within days. Payment and tax records are kept by Paddle for as long as tax
-          law requires. Server logs are kept for about 30 days. The hash of your email address, its
-          count of free lessons used and the number of the subscription that was your free week stay
-          after you delete your account, so neither can be used again with a new account.
+          backups expire within six weeks. Payment and tax records are kept by Paddle for as long as
+          tax law requires. Server logs are kept for about 30 days. The hash of your email address,
+          its count of free lessons used and the number of the subscription that was your free week
+          stay after you delete your account, so neither can be used again with a new account.
         </p>
       </Section>
       <Section title="Your rights">
