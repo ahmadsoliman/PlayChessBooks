@@ -121,8 +121,13 @@ export async function startExtract(
   return body.jobId
 }
 
-export async function getJob(id: string): Promise<JobView> {
-  const r = await fetch(`${BASE}/jobs/${id}`, { headers: await authHeaders() })
+/** A job's state. The server answers when there is news, so this can take most of a minute.
+ * `step`: the step already shown, so that a change made in the meantime comes back at once. */
+export async function getJob(id: string, step?: JobStep, signal?: AbortSignal): Promise<JobView> {
+  const r = await fetch(`${BASE}/jobs/${id}${step ? `?step=${step}` : ''}`, {
+    headers: await authHeaders(),
+    signal,
+  })
   if (r.status === 401) throw new ApiError('AUTH_REQUIRED', ERROR_HELP.AUTH_REQUIRED)
   if (r.status === 404) throw new ApiError('NOT_FOUND', 'The result expired. Please try again.')
   if (!r.ok) throw new ApiError('NETWORK', `The server answered ${r.status}.`)
@@ -132,9 +137,13 @@ export async function getJob(id: string): Promise<JobView> {
 /** How long polling keeps retrying when the network or the server fails for a moment. */
 export const POLL_GRACE_MS = 30_000
 
-/** Poll a job until it ends. `signal` cancels it. A failed poll (a network blip on a phone,
- * a proxy restart) is retried with backoff for up to POLL_GRACE_MS; only an expired job or a
- * longer outage ends the wait with an error. */
+/** Ask for a job until it ends. `signal` cancels it.
+ *
+ * Each request stays open until the job has news, and the next one starts at once: on Cloud Run
+ * the server only works while a request is open, so a pause between two would hold up the page.
+ * It waits `intervalMs` only after a quick answer without news (an older server). A failed poll (a
+ * network blip on a phone, a proxy restart) is retried with backoff for up to POLL_GRACE_MS; only
+ * an expired job or a longer outage ends the wait with an error. */
 export async function waitForJob(
   id: string,
   onUpdate: (job: JobView) => void,
@@ -144,14 +153,17 @@ export async function waitForJob(
 ): Promise<JobView> {
   let failingSince: number | null = null
   let delay = intervalMs
+  let last: JobView | null = null
   for (;;) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
     let job: JobView | null = null
+    const asked = Date.now()
     try {
-      job = await getJob(id)
+      job = await getJob(id, last?.step, signal)
       failingSince = null
       delay = intervalMs
     } catch (e) {
+      if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
       if (e instanceof ApiError && (e.code === 'NOT_FOUND' || e.code.startsWith('AUTH_'))) throw e
       const now = Date.now()
       failingSince ??= now
@@ -165,6 +177,9 @@ export async function waitForJob(
     if (job) {
       onUpdate(job)
       if (job.status === 'done' || job.status === 'error') return job
+      const news = job.status !== last?.status || job.step !== last?.step
+      last = job
+      if (news || Date.now() - asked >= intervalMs) continue
     }
     await sleep(delay, signal)
   }

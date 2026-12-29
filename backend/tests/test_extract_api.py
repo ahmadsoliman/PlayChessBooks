@@ -259,6 +259,36 @@ def test_rate_limit(tmp_path: Path) -> None:
     assert codes == [202, 202, 429]
 
 
+def test_an_open_request_waits_for_news(tmp_path: Path) -> None:
+    """On Cloud Run the open request keeps the reading going: it may not answer before there is
+    news, and an app that sends no step gets the same."""
+    slow = StubText("local_ocr", SAMPLE_MD, delay=0.5)
+    client, _ = make_client(tmp_path, Readers(StubBoard(), slow))
+    with client:
+        url = f"/api/v1/jobs/{post(client, page_png()).json()['jobId']}"
+        answers = [client.get(url).json()]
+        while answers[-1]["status"] not in ("done", "error"):
+            assert len(answers) < 10
+            answers.append(client.get(url).json())
+        states = [(a["status"], a.get("step")) for a in answers]
+        assert states[-1][0] == "done"
+        assert len(set(states)) == len(states)  # never the same news twice
+
+
+def test_a_step_the_client_missed_comes_at_once(tmp_path: Path) -> None:
+    slow = StubText("local_ocr", SAMPLE_MD, delay=2)
+    client, services = make_client(tmp_path, Readers(StubBoard(), slow))
+    with client:
+        job_id = post(client, page_png()).json()["jobId"]
+        job = services.jobs.jobs[job_id]
+        while job.step != "text":
+            time.sleep(0.02)
+        t0 = time.monotonic()
+        body = client.get(f"/api/v1/jobs/{job_id}?step=layout").json()
+        assert body["step"] == "text"
+        assert time.monotonic() - t0 < 1
+
+
 def test_unknown_job_is_404(tmp_path: Path) -> None:
     client, _ = make_client(tmp_path, Readers(StubBoard(), StubText("x", SAMPLE_MD)))
     assert client.get("/api/v1/jobs/nope").status_code == 404

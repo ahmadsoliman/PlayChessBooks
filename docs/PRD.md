@@ -538,7 +538,8 @@ Other notes:
 POST /api/v1/extract                 multipart: image, style="figurine-wb"
   → 202 { jobId }
 
-GET  /api/v1/jobs/{jobId}
+GET  /api/v1/jobs/{jobId}?step=text  answers when there is news, or after 40 s; step (optional):
+                                     the step the client already shows
   → { status: "queued"|"running"|"done"|"error",
       step: "layout"|"board"|"text"|"tree",
       lesson?: Lesson, pgn?: string,

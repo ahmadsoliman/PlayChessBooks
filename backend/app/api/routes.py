@@ -452,13 +452,20 @@ async def reread(
 
 
 @router.get("/jobs/{job_id}", response_model=JobView, response_model_exclude_none=True)
-def get_job(
-    job_id: str, services: Annotated[Services, Depends(get_services)], user: CurrentUser
+async def get_job(
+    job_id: str,
+    services: Annotated[Services, Depends(get_services)],
+    user: CurrentUser,
+    step: str | None = None,
 ) -> JobView:
+    """The job's state. The answer waits until there is news (at most HOLD_S seconds): on Cloud
+    Run the open request is what keeps the job running. `step` is the step the client already
+    shows. A client that sends none (the app from before Dec 29, 2026) works too."""
     job = services.jobs.get(job_id)
     # Another account's job looks the same as a missing one.
     if job is None or job.owner != user.id:
         raise HTTPException(404, "Job not found or expired.")
+    await services.jobs.wait_for_change(job, step)
     view = JobView(status=job.status, step=job.step, partial=job.partial)
     if job.analysis:
         view.lesson, view.pgn = job.analysis.lesson, job.analysis.pgn

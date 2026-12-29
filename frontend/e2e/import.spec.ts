@@ -20,7 +20,7 @@ async function mockApi(page: Page, final: object) {
     expect(route.request().postData()).toContain(START_FEN)
     return route.fulfill({ status: 202, json: { jobId: 'job1' } })
   })
-  await page.route('**/api/v1/jobs/job1', (route) =>
+  await page.route('**/api/v1/jobs/job1*', (route) =>
     route.fulfill({ json: polls++ === 0 ? { status: 'running', step: 'board' } : final }),
   )
 }
@@ -194,7 +194,7 @@ test('a lesson that goes on: add a photo of the next page, its text preselected'
     return route.fulfill({ status: 202, json: { jobId: 'job1' } })
   })
   let polls = 0
-  await page.route('**/api/v1/jobs/job1', (route) =>
+  await page.route('**/api/v1/jobs/job1*', (route) =>
     route.fulfill({
       json:
         polls++ === 0
@@ -247,7 +247,7 @@ test('upload several photos at once, put them in order, take one out', async ({ 
     extract = route.request().postData() ?? ''
     return route.fulfill({ status: 202, json: { jobId: 'job1' } })
   })
-  await page.route('**/api/v1/jobs/job1', (route) =>
+  await page.route('**/api/v1/jobs/job1*', (route) =>
     route.fulfill({ json: { status: 'done', lesson: { ...lesson, id: 'three-photos' } } }),
   )
   await page.goto('/import')
