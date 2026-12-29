@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The letters and numbers printed around a diagram (a to h, 1 to 8) no longer end up in a lesson's
+  text.** When a page was read, only the squares of its diagrams were taken off the picture. The
+  labels beside them stayed, whole or cut, and were read as text. They are now taken off on every
+  side, in photos and in PDF books, and the text above, below and beside the diagram stays, also
+  when it nearly touches it. Lessons made before keep their text; making one again from its page
+  reads it without the labels.
 - **The first free book: Capablanca's Chess Fundamentals (1921), the whole book as 84 lessons** at
   `/free-books`. The first four are open to everyone; the rest need an account but no subscription,
   and none counts against the free lessons. Signed-in readers also open the book's own PDF, with a

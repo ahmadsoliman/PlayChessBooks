@@ -823,20 +823,43 @@ test('menus stay on screen on a narrow page', async ({ page }) => {
   await onScreen('Book')
 })
 
+// Where the diagram is on page 1 of the book of games, when it has one (squares of 20 pt).
+const DIAGRAM = { box: [0.36, 0.55, 0.36 + 160 / 595, 0.55 + 160 / 842] }
+
 /** A four-page book of games with a title and no diagram, made here: "Game 1" to "Game 4", each
- * 30% down its page, after the end of the game before it. */
-function gamesPdf(): Buffer {
+ * 30% down its page, after the end of the game before it. `diagram`: one inside "Game 1". */
+function gamesPdf(diagram = false): Buffer {
   const [w, h, size] = [595, 842, 11]
   const note = 'White has more room here and can wait. Black must find a plan before the end.'
   const text = (s: string, x: number, top: number) =>
     `BT /F1 ${size} Tf ${x.toFixed(1)} ${(h - top * h - size).toFixed(1)} Td (${s}) Tj ET\n`
+  /** An empty board with the numbers left of it and the letters under it. */
+  const board = () => {
+    const [x0, y0, x1] = DIAGRAM.box
+    const square = ((x1 - x0) * w) / 8
+    const [left, top] = [x0 * w, h - y0 * h]
+    let s = `${left} ${top - 8 * square} ${8 * square} ${8 * square} re S\n0.6 g\n`
+    for (let r = 0; r < 8; r++)
+      for (let f = 1 - (r % 2); f < 8; f += 2)
+        s += `${left + f * square} ${top - (r + 1) * square} ${square} ${square} re f\n`
+    s += '0 g\n'
+    for (let k = 0; k < 8; k++) {
+      const middle = (k + 0.5) * square
+      s += text(String(8 - k), left - 12, y0 + (middle - size / 2) / h)
+      s += text('abcdefgh'[k], left + middle - 3, y0 + (8 * square + 2) / h)
+    }
+    return s
+  }
   const pages = [1, 2, 3, 4].map((n) => {
     let s = ''
     for (let y = 0.07; y < 0.27; y += 0.02) s += text(note, 80, y)
     s += text(`Game ${n}`, 278, 0.3) + text('Smith - Jones', 262, 0.32)
     s += text('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6', 80, 0.35)
-    for (let y = 0.37; y < 0.88; y += 0.02) s += text(note, 80, y)
-    return s
+    for (let y = 0.37; y < 0.88; y += 0.02) {
+      if (diagram && n === 1 && y > DIAGRAM.box[1] - 0.02 && y < DIAGRAM.box[3] + 0.02) continue
+      s += text(note, 80, y)
+    }
+    return diagram && n === 1 ? s + board() : s
   })
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -862,7 +885,7 @@ function gamesPdf(): Buffer {
 }
 
 /** Opens that book. The server finds the title on page 1 and misses the others. */
-async function openGames(page: Page) {
+async function openGames(page: Page, diagram = false) {
   const seen = await mockApi(page)
   const whole = [0.12, 0.06, 0.88, 0.9]
   const columns = [[0.12, 0.88]]
@@ -877,6 +900,18 @@ async function openGames(page: Page) {
         score: 1,
         continues: true,
       },
+      ...(diagram
+        ? [
+            {
+              id: 'r1',
+              boxes: [[0.12, 0.54, 0.88, 0.9]],
+              boardBox: DIAGRAM.box,
+              kind: 'lesson',
+              score: 1,
+              continues: false,
+            },
+          ]
+        : []),
     ]
     return route.fulfill({
       json: first
@@ -892,7 +927,7 @@ async function openGames(page: Page) {
   await page.goto('/book')
   await page
     .getByLabel('PDF book')
-    .setInputFiles({ name: 'games.pdf', mimeType: 'application/pdf', buffer: gamesPdf() })
+    .setInputFiles({ name: 'games.pdf', mimeType: 'application/pdf', buffer: gamesPdf(diagram) })
   await expect(page.getByRole('button', { name: 'Lesson on page 1' }).first()).toBeVisible()
   await expect(page.getByTestId('finding-status')).toHaveCount(0)
   return { seen, boards: () => boards }
@@ -933,6 +968,59 @@ test('a game without a diagram has its own border and is read from move 1', asyn
   expect(seen.extract).toContain(INITIAL_FEN)
   expect(seen.extract).toContain('Smith - Jones')
   expect(boards()).toBe(0) // there is no board to look for
+})
+
+test('a diagram inside a game is not sent to be read, nor the letters and numbers around it', async ({
+  page,
+}) => {
+  // The picture that is sent, looked at in the browser: WebKit doesn't hand Playwright the bytes.
+  await page.addInitScript(() => {
+    const send = window.fetch
+    window.fetch = async (to, init) => {
+      const image = init?.body instanceof FormData ? init.body.get('image') : null
+      if (String(to).includes('/extract') && image instanceof Blob) {
+        const url = URL.createObjectURL(image)
+        const img = new Image()
+        img.src = url
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(img, 0, 0)
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        const rows = Array.from({ length: canvas.height }, () => 0)
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] < 128) rows[Math.floor(i / 4 / canvas.width)]++
+        Object.assign(window, { sentRows: rows })
+      }
+      return send(to, init)
+    }
+  })
+  const { seen } = await openGames(page, true)
+  await clickPage(page, 1, 0.5, 0.45)
+  await page
+    .getByRole('dialog', { name: 'Lesson' })
+    .getByRole('button', { name: 'Turn into a lesson' })
+    .click()
+  await page.getByRole('button', { name: 'Read from the starting position' }).click()
+  await expect(page).toHaveURL(/\/lesson\/from-pdf/)
+  const rows = await page.evaluate(() => (window as unknown as { sentRows: number[] }).sentRows)
+  // The border goes from 0.296 to 0.9 of the page.
+  const ink = (from: number, to: number) =>
+    rows
+      .slice(
+        Math.round(((from - 0.296) / 0.604) * rows.length),
+        Math.round(((to - 0.296) / 0.604) * rows.length),
+      )
+      .reduce((a, b) => a + b, 0)
+  const [, top, , bottom] = DIAGRAM.box
+  expect(ink(top - 0.004, bottom + 0.02)).toBe(0)
+  expect(ink(0.37, 0.52)).toBeGreaterThan(1000)
+  expect(ink(bottom + 0.03, 0.88)).toBeGreaterThan(1000)
+  // Nor in the text that the PDF itself has.
+  const layer = JSON.parse(/\[\{"text".*?\}\]/s.exec(seen.extract)![0]) as { text: string }[]
+  expect(layer.map((t) => t.text).filter((t) => /^[a-h1-8]$/.test(t))).toEqual([])
 })
 
 test('a reader starts a lesson at a title, then at the titles like it, and joins it again', async ({

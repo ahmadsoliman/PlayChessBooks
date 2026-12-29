@@ -57,6 +57,30 @@ describe('region text', () => {
     ])
   })
 
+  it('leaves out the letters and numbers around such a diagram, not the text beside them', () => {
+    const at = (text: string, x: number, y: number): PageRun => ({
+      ...run(text, x, y),
+      x0: x - 0.01,
+      x1: x + 0.01,
+      y0: y - 0.01,
+      y1: y + 0.01,
+    })
+    const layer: PageTextLayer = {
+      width: 500,
+      height: 800,
+      runs: [
+        at('8 … b5', 0.4, 0.18),
+        ...[...'87654321'].map((c, k) => at(c, 0.28, 0.225 + 0.05 * k)),
+        ...[...'abcdefgh'].map((c, k) => at(c, 0.325 + 0.05 * k, 0.62)),
+        at('9 e4', 0.4, 0.66),
+      ],
+    }
+    const whole = [{ page: 3, box: [0, 0, 1, 1] as [number, number, number, number] }]
+    const board = [{ page: 3, box: [0.3, 0.2, 0.7, 0.6] as [number, number, number, number] }]
+    const text = regionText(new Map([[3, layer]]), whole, null, board)
+    expect(text.map((t) => t.text)).toEqual(['8 … b5', '9 e4'])
+  })
+
   it('a scan has (almost) no text layer', () => {
     expect(looksScanned([run('12', 0, 0)])).toBe(true)
     expect(looksScanned(page3.runs.concat(page3.runs, page3.runs))).toBe(false)
