@@ -2,7 +2,7 @@
 
 A private page for the site's owner that puts the numbers from every service in one place:
 accounts, subscribers and conversions, revenue, visitors, uptime, errors and warnings, AI usage
-and Google Cloud usage. It is its own Cloudflare Worker (`playchessbooks-dashboard`), separate
+and server time. It also emails about errors. It is its own Cloudflare Worker (`playchessbooks-dashboard`), separate
 from the website, and it changes nothing on the site.
 
 It shows aggregates only: no email, name or account id of any reader.
@@ -11,15 +11,18 @@ It shows aggregates only: no email, name or account id of any reader.
 
 | Section | Numbers | Source |
 | --- | --- | --- |
-| Right now | Website up or down, API requests and failures today, server and browser errors today, failed payments, failed Paddle webhooks | Uptime checks, Google Cloud, Paddle |
+| Right now | Website up or down, API requests and failures today, server and browser errors today, failed payments, failed Paddle webhooks | Uptime checks, the API's Worker, Paddle |
 | Accounts and subscribers | Accounts, new this week, active, on the free week, paying, trial → paid, account → free week, visitor → account, lessons and books; accounts over time, sign-ups and free weeks per day, the funnel (account → lesson → all free lessons used → free week → paying), free lessons used, where sign-ups came from (`utm_source`, `ref` or referring site; all time, last 7 days, by post and by first page), sign-in method | Supabase, through `public.dashboard_stats()` |
 | Revenue | Monthly recurring revenue, what trials would add, earnings after tax and Paddle's fee, tax and fees, subscriptions by status, set to cancel, earnings per day, monthly vs yearly | Paddle API (read only) |
 | Visitors and traffic | Unique visitors, page views, real visits, requests and cache, threats blocked, edge errors, countries, top pages, referrers, devices and browsers, Core Web Vitals | Cloudflare GraphQL Analytics (zone analytics and Web Analytics) |
-| Uptime and errors | The website's uptime % per day, response times and failed checks; backend requests, 5xx, p95 latency; errors, warnings and browser errors per day; the latest error lines; Cloudflare 5xx paths | The dashboard's own checks of the website (D1), Cloud Monitoring, Cloud Logging |
-| AI reading and Google Cloud usage | Pages read (today, this month, most by one reader against the limit), coach questions, pages by reader, calls to Google APIs (Gemini, Vision), Cloud Run billed time | Supabase, Cloud Monitoring |
+| Uptime and errors | The website's uptime % per day, response times and failed checks; backend requests, 5xx, p95 latency; errors, warnings and browser errors per day; the latest error lines; Cloudflare 5xx paths | The dashboard's own checks of the website (D1), the API's Worker (D1, below); for the days on Cloud Run, Cloud Monitoring and Cloud Logging |
+| AI reading and server time | Pages read (today, this month, most by one reader against the limit), coach questions, pages by reader, calls to Google APIs (Gemini, Vision), how long the servers ran | Supabase, Cloud Monitoring, Cloudflare's container metrics |
 
-The dashboard never calls the API itself. Each call would wake a sleeping Cloud Run server, which
-is then billed for up to 15 idle minutes.
+The dashboard never calls the API itself: each call would wake its sleeping container, which is
+billed until it sleeps again. Instead, Cloudflare sends this Worker a trace of every run of the API's
+Worker (`tail_consumers` in `api/wrangler.jsonc`). From those it counts requests, failures and
+response times, and keeps the errors and warnings that the backend logged (`src/sources/server.ts`).
+Counts are kept for 90 days, log lines for 30.
 
 Each source loads on its own: one that isn't set up or fails shows a note, and the rest still
 show. The page asks again every 5 minutes; numbers are kept for 2 minutes between requests.
@@ -62,7 +65,8 @@ Already made for playchessbooks.site (its id is in `wrangler.jsonc`). For a new 
 npx wrangler d1 create pcb-dashboard
 ```
 
-Copy the `database_id` it prints into `wrangler.jsonc`, then create the table:
+Copy the `database_id` it prints into `wrangler.jsonc`, then create the tables. Run this again
+whenever `schema.sql` has a new one; it changes nothing that is there:
 
 ```sh
 npx wrangler d1 execute pcb-dashboard --remote --file schema.sql
@@ -118,6 +122,39 @@ Access emails you, and the page loads.
 
 Want it at `stats.playchessbooks.site`? Add it as a custom domain on the Worker, add the
 same hostname to the Access application, and set `workers_dev` to false.
+
+### 5. Alert emails
+
+You get an email when something new failed, at most this often:
+
+| What | At most one email every |
+| --- | --- |
+| Failed requests: the API answered HTTP 5xx | 30 minutes |
+| Backend errors: a reading that crashed, a server that didn't start | hour |
+| Browser errors: a reader's browser sent an error report | hour |
+| A daily AI limit was reached | hour |
+
+The check runs every 5 minutes. An email lists the latest lines of each kind, and what happens before
+the next one may go out is in the next one. "Website is down" still comes from Google
+(docs/deploy.md, "Alerts"): a check from outside Cloudflare also notices when Cloudflare is down.
+
+They go to the first address in `ADMIN_EMAILS`. Nothing is sent until both steps are done:
+
+1. In the Cloudflare dashboard, **Compute > Email Service > Email Routing > Destination addresses**,
+   add that address, then open the link Cloudflare emails you. (No domain needs to be set up there,
+   and the site's own mail stays as it is.)
+2. Add the secret `ALERT_FROM`: `alerts@<your-subdomain>.workers.dev`, with the subdomain from the
+   dashboard's own address. Cloudflare lets a Worker send from there to confirmed addresses, for
+   free.
+
+To see one arrive, add a line by hand and wait up to 5 minutes:
+
+```sh
+npx wrangler d1 execute pcb-dashboard --remote \
+  --command "insert into server_events (at, kind, text) values (unixepoch(), 'error', 'A test of the alert emails')"
+```
+
+The API's Worker names this one as its `tail_consumers`, so this one must be deployed first.
 
 ## Web Analytics
 

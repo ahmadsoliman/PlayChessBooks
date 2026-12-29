@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { handle, type BackendStub } from '../src/handle'
 import { Server, settingsFor, type Container } from '../src/server'
 import { copyOldFiles } from '../src/copy'
@@ -8,6 +8,8 @@ import { SITE, envWith, fakeR2 } from './fakes'
 function fakeContainer(over: { image?: string; healthyAfter?: number; dies?: boolean } = {}) {
   const log: string[] = []
   const seen: Request[] = []
+  /** What the backend has logged and nobody collected yet. */
+  const lines: Array<{ level: string; text: string }> = []
   let running = false
   let asked = 0
   const c = {
@@ -34,16 +36,24 @@ function fakeContainer(over: { image?: string; healthyAfter?: number; dies?: boo
           if (asked++ < (over.healthyAfter ?? 0)) throw new Error('not listening')
           return Response.json({ status: 'ok' })
         }
+        if (new URL(r.url).pathname === '/internal/logs') return Response.json(lines.splice(0))
         seen.push(r)
         return new Response(`${r.method} ${new URL(r.url).pathname}`)
       },
     }),
   }
-  return { c: c as unknown as Container, log, seen, sleep: () => void (running = false), images: c.images }
+  return { c: c as unknown as Container, log, seen, lines, sleep: () => void (running = false), images: c.images }
 }
 function notes() {
   const m = new Map<string, string>()
   return { get: async (k: string) => m.get(k), put: async (k: string, v: string) => void m.set(k, v), m }
+}
+/** What the Worker logs, instead of printing it. */
+function consoleLines() {
+  const said: Array<[string, string]> = []
+  const to = (how: string) => (text: string) => void said.push([how, text])
+  vi.stubGlobal('console', { ...console, log: to('log'), warn: to('warn'), error: to('error') })
+  return said
 }
 const ask = (headers: Record<string, string> = {}) => new Request('https://api.test/api/v1/styles', { headers })
 
@@ -73,7 +83,7 @@ describe('the backend’s container', () => {
 
   it('gives the backend its settings and nothing else, and keeps no key in storage', async () => {
     const env = { GEMINI_API_KEY: 'g-key', SUPABASE_SECRET_KEY: 'never', LEGACY_FILES: 'true', BOOKS: {}, METRICS_TOKEN: '' }
-    expect(settingsFor(env)).toEqual({ PORT: '8080', GEMINI_API_KEY: 'g-key' })
+    expect(settingsFor(env)).toEqual({ PORT: '8080', LOG_DRAIN: 'true', GEMINI_API_KEY: 'g-key' })
     const n = notes()
     await new Server(fakeContainer().c, n, env, 1).fetch(ask())
     expect([...n.m.values()].join()).not.toContain('g-key')
@@ -83,6 +93,26 @@ describe('the backend’s container', () => {
     const f = fakeContainer()
     await new Server(f.c, notes(), {}, 1).fetch(ask({ 'CF-Connecting-IP': '203.0.113.7', 'X-Forwarded-For': '1.1.1.1' }))
     expect(f.seen[0].headers.get('X-Forwarded-For')).toBe('203.0.113.7')
+  })
+
+  it('hands out the backend’s log lines once, also those from before a deploy, and never wakes it', async () => {
+    const f = fakeContainer()
+    const s = new Server(f.c, notes(), {}, 1)
+    const line = (text: string) => ({ level: 'ERROR', text })
+    f.lines.push(line('one'))
+    expect(await s.logs()).toEqual([])
+    expect(f.log).toEqual([])
+    await s.fetch(ask())
+    expect(await s.logs()).toEqual([line('one')])
+    expect(await s.logs()).toEqual([])
+    f.lines.push(line('last words'))
+    f.images.backend = 'image@2'
+    const after = new Server(f.c, notes(), {}, 1)
+    await after.fetch(ask())
+    expect(await after.logs()).toEqual([line('last words')])
+    f.sleep()
+    f.lines.push(line('asleep'))
+    expect(await after.logs()).toEqual([])
   })
 
   it('answers 503 when it cannot start, and tries again on the next request', async () => {
@@ -100,6 +130,11 @@ describe('the Worker', () => {
     const got: string[] = []
     const b: BackendStub = {
       awake: async () => awake,
+      logs: async () => [
+        { level: 'ERROR', text: 'ERROR app.jobs: job 1 failed' },
+        { level: 'WARNING', text: 'WARNING app: slow' },
+        { level: 'INFO', text: 'INFO app.metrics: {}' },
+      ],
       fetch: async (r) => {
         got.push(new URL(r.url).pathname)
         return new Response('from the backend', { status: 503 })
@@ -107,8 +142,10 @@ describe('the Worker', () => {
     }
     return { b, got }
   }
+  const work: Array<Promise<unknown>> = []
+  const later = (w: Promise<unknown>) => void work.push(w)
   const send = (path: string, b: BackendStub, method = 'GET', origin = SITE) =>
-    handle(new Request(`https://api.test${path}`, { method, headers: { Origin: origin } }), env, b)
+    handle(new Request(`https://api.test${path}`, { method, headers: { Origin: origin } }), env, b, later)
 
   it('answers a health check and a preflight without waking the container', async () => {
     const { b, got } = stub(false)
@@ -135,7 +172,7 @@ describe('the Worker', () => {
   it('runs the backend without a bucket, and says that files are not kept yet', async () => {
     const { b, got } = stub(true)
     const without = envWith(undefined as unknown as R2Bucket, { SUPABASE_SECRET_KEY: 'sb_secret_test' })
-    const send = (path: string) => handle(new Request(`https://api.test${path}`, { headers: { Origin: SITE } }), without, b)
+    const send = (path: string) => handle(new Request(`https://api.test${path}`, { headers: { Origin: SITE } }), without, b, later)
     await send('/api/v1/styles')
     expect(got).toEqual(['/api/v1/styles'])
     const files = await send('/files/v1/books')
@@ -144,9 +181,22 @@ describe('the Worker', () => {
     expect(await copyOldFiles(without)).toBeNull()
   })
 
+  it('logs what the backend logged, at its own level', async () => {
+    const said = consoleLines()
+    work.length = 0
+    await send('/api/v1/styles', stub(true).b)
+    await Promise.all(work)
+    vi.unstubAllGlobals()
+    expect(said).toEqual([
+      ['error', 'ERROR app.jobs: job 1 failed'],
+      ['warn', 'WARNING app: slow'],
+      ['log', 'INFO app.metrics: {}'],
+    ])
+  })
+
   it('sends nothing else to the container', async () => {
     const { b, got } = stub(true)
-    for (const p of ['/', '/docs', '/openapi.json', '/api/v1']) expect((await send(p, b)).status).toBe(404)
+    for (const p of ['/', '/internal/logs', '/docs', '/openapi.json', '/api/v1']) expect((await send(p, b)).status).toBe(404)
     expect(got).toEqual([])
   })
 })

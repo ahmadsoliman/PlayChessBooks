@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The backend on Google Cloud Run: requests, server errors, response times, instances, logged
+// The backend on Google Cloud Run, where it ran until Dec 29, 2026 and which stays as the way back
+// (server.ts has the numbers since then): requests, server errors, response times, instances, logged
 // errors and warnings, and how much the Google APIs behind the AI readers were called. Signs in
 // as a service account with Monitoring Viewer and Logs Viewer only (README.md, step 3).
 import type { Env } from '../env'
-import { bump, dayOf, lastDays, top } from '../util'
+import { bump, dayOf, kindOf, lastDays, top } from '../util'
 
 interface SaKey {
   client_email: string
@@ -86,14 +87,7 @@ interface LogEntry {
   jsonPayload?: { message?: string }
 }
 
-/** What a log line is about, from the tags the backend writes (docs/deploy.md, Alerts). */
-export function classify(e: LogEntry): string {
-  const text = e.textPayload ?? e.jsonPayload?.message ?? ''
-  if (text.includes('CLIENT_ERROR')) return 'browser'
-  if (text.includes('DAILY_LIMIT_REACHED')) return 'limit'
-  if (text.includes('READ_NO_ACCESS')) return 'paywall'
-  return e.severity === 'WARNING' ? 'warning' : 'error'
-}
+export const classify = (e: LogEntry) => kindOf(e.textPayload ?? e.jsonPayload?.message ?? '', e.severity === 'WARNING')
 
 async function logs(env: Env, tok: string, days: number) {
   const since = new Date(Date.now() - Math.min(days, 30) * 86400_000).toISOString()

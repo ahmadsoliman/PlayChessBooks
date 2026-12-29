@@ -17,6 +17,9 @@ export interface Env {
   ACCESS_TEAM_DOMAIN: string
   ACCESS_AUD: string
   ADMIN_EMAILS: string
+  /** Sends the alert emails (alerts.ts), from ALERT_FROM to the first of ADMIN_EMAILS. */
+  EMAIL?: { send(message: { from: string; to: string; subject: string; text: string }): Promise<unknown> }
+  ALERT_FROM?: string
 }
 
 /** One data source's answer: its data, or why it is missing. The page shows each on its own. */

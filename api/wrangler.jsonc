@@ -12,6 +12,9 @@
   // Variables set by hand in the Cloudflare dashboard (CORS_ORIGIN_REGEX) stay after a deploy.
   "keep_vars": true,
   "observability": { "enabled": true },
+  // The dashboard counts this Worker's requests and errors and emails about them
+  // (dashboard/README.md, "Alert emails"). It must be deployed first.
+  "tail_consumers": [{ "service": "playchessbooks-dashboard" }],
   // The Durable Object picks the size and starts the container (src/server.ts).
   "containers": [
     {
