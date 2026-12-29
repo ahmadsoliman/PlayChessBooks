@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The signed-in user's library in Supabase (supabase/migrations). Row Level Security lets a
-// user read and write only rows with their own user_id, and only files under their own folder
-// in the private book-files bucket; the user_id filters below are for the indexes, not safety.
+// user read and write only rows with their own user_id; the user_id filters below are for the
+// indexes, not safety. The PDFs they keep are in bookFiles.ts.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Book } from './books'
+import { bookFiles, TooManyFiles } from './bookFiles'
 import { FREE_LESSONS, SAVED_PDFS } from './billing'
 import type { Repo } from './repo'
-import { canTrack, downloadWithProgress, uploadWithProgress } from './storageTransfer'
 import type { Group, Lesson } from '../types/lesson'
 
-export const BOOK_BUCKET = 'book-files'
-/** The bucket's file_size_limit (and Supabase's free-plan upload limit). */
+/** The most a kept PDF may weigh (the bucket's file_size_limit, and MAX_BYTES in api/). */
 export const MAX_BOOK_FILE = 50 * 1024 * 1024
 const PAGE = 1000 // PostgREST answers at most this many rows at once
 
@@ -105,31 +104,19 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
     created_at: b.createdAt,
     data: b,
   })
-  const filePath = (bookId: string) => `${userId}/${encodeURIComponent(bookId)}.pdf`
+  const files = bookFiles(sb, userId)
 
   /** Before a PDF is uploaded: delete the ones uploaded longest ago, so that with the new one
    * the account has at most SAVED_PDFS. Their books and lessons stay in the library, and
    * opening such a book on another device asks for its PDF again. */
   async function makeRoomFor(bookId: string) {
-    const bucket = sb.storage.from(BOOK_BUCKET)
-    const files = check(await bucket.list(userId, { limit: PAGE })) ?? []
-    const uploadedAt = (f: (typeof files)[number]) => f.updated_at ?? f.created_at ?? ''
-    const others = files
-      .filter((f) => f.name.endsWith('.pdf') && `${userId}/${f.name}` !== filePath(bookId))
-      .sort((a, b) => uploadedAt(a).localeCompare(uploadedAt(b)))
-    const old = others.slice(0, Math.max(0, others.length - (SAVED_PDFS - 1)))
+    const others = (await files.list())
+      .filter((f) => f.bookId !== bookId)
+      .sort((x, y) => x.uploadedAt.localeCompare(y.uploadedAt))
+    const old = others.slice(0, Math.max(0, others.length - (SAVED_PDFS - 1))).map((f) => f.bookId)
     if (!old.length) return
-    check(await bucket.remove(old.map((f) => `${userId}/${f.name}`)))
-    check(
-      await sb
-        .from('books')
-        .update({ has_file: false })
-        .eq('user_id', userId)
-        .in(
-          'id',
-          old.map((f) => decodeURIComponent(f.name.slice(0, -'.pdf'.length))),
-        ),
-    )
+    await files.remove(old)
+    check(await sb.from('books').update({ has_file: false }).eq('user_id', userId).in('id', old))
   }
 
   async function all<T>(
@@ -272,15 +259,10 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
       }),
     async deleteBook(id) {
       const b = await getBook(id)
-      if (b?.keepFile) check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
+      if (b?.keepFile) await files.remove([id])
       check(await sb.from('books').delete().eq('user_id', userId).eq('id', id))
     },
-    async getBookFile(id, onProgress) {
-      if (onProgress && canTrack())
-        return downloadWithProgress(sb, BOOK_BUCKET, filePath(id), onProgress)
-      const res = await sb.storage.from(BOOK_BUCKET).download(filePath(id))
-      return res.error ? undefined : res.data
-    },
+    getBookFile: (id, onProgress) => files.get(id, onProgress),
     async setBookFile(id, file, onProgress) {
       if (file) {
         if (file.size > MAX_BOOK_FILE) {
@@ -289,24 +271,15 @@ export function cloudRepo(sb: SupabaseClient, userId: string): Repo {
         await makeRoomFor(id)
         const pdf =
           file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
-        const res =
-          onProgress && canTrack()
-            ? await uploadWithProgress(sb, BOOK_BUCKET, filePath(id), pdf, onProgress).then(
-                () => ({ data: null, error: null }),
-                (e: Error) => ({ data: null, error: { message: e.message } }),
+        await files.put(id, pdf, onProgress).catch((e: unknown) => {
+          throw e instanceof TooManyFiles
+            ? new Error(
+                'The PDF could not be saved in your account. The book and its lessons are in your library.',
               )
-            : await sb.storage
-                .from(BOOK_BUCKET)
-                .upload(filePath(id), pdf, { upsert: true, contentType: 'application/pdf' })
-        // The bucket's policy counts the account's PDFs too (private.limits).
-        if (res.error && /row-level security|unauthorized/i.test(res.error.message)) {
-          throw new Error(
-            'The PDF could not be saved in your account. The book and its lessons are in your library.',
-          )
-        }
-        check(res)
+            : e
+        })
       } else {
-        check(await sb.storage.from(BOOK_BUCKET).remove([filePath(id)]))
+        await files.remove([id])
       }
       check(
         await sb

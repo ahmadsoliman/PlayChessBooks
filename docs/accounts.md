@@ -49,6 +49,7 @@ token>` of a signed-in user (`backend/app/auth.py`):
 | `AUTH_REQUIRED` | backend | `true` (default). `false` only for local development without Supabase |
 | `VITE_SUPABASE_URL` | frontend build, `frontend/.env` | same as `SUPABASE_URL` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | frontend build | same publishable key |
+| `VITE_BOOK_FILES_URL` | frontend build | the address of the Worker in `api/`, to keep PDFs in R2; unset: Supabase Storage |
 | `VITE_BILLING_ENABLED` | frontend build | `1` turns on the paid plan: accounts without it get the free tools and 3 free lessons, with lock icons on lessons and the coach that open the free-week window (`frontend/src/lib/billing.ts`, `lib/paywall.ts`). Leave unset until checkout works; self-hosted copies leave it unset |
 | `VITE_PADDLE_ENV`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_PRICE_MONTH`, `VITE_PADDLE_PRICE_YEAR`, `VITE_PADDLE_PRICE_MONTH_NO_TRIAL`, `VITE_PADDLE_PRICE_YEAR_NO_TRIAL` | frontend build | Paddle checkout (docs/billing.md). Public values; the CSP allows `*.paddle.com` only when the token is set |
 
@@ -88,7 +89,8 @@ the app deletes the account's PDFs uploaded longest ago, so at most 10 (`SAVED_P
 `frontend/src/lib/billing.ts`) are saved, and sets their books' `has_file` to false. Such a book
 still opens on a device that has its own copy; elsewhere it asks for the PDF again.
 `book_files_per_user` enforces the same number in the database: raise it before raising
-`SAVED_PDFS`.
+`SAVED_PDFS`. With `VITE_BOOK_FILES_URL` set, the PDFs are in Cloudflare R2 instead, and the Worker
+in [api/](../api/README.md) enforces the number (`MAX_FILES`).
 
 Limits per account, the paid-read counts and account deletion are in
 [security.md](security.md).

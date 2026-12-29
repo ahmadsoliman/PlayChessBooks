@@ -1,0 +1,150 @@
+# The API on Cloudflare
+
+One Worker, `playchessbooks-api`, at `api.playchessbooks.site`:
+
+| Address | What answers |
+| --- | --- |
+| `/api/v1/*` | The Python backend (`backend/`), in one Cloudflare Container |
+| `/files/v1/books` | Readers' kept PDFs, in the private R2 bucket `playchessbooks-book-files` |
+
+Sign-in, the library and the billing data stay in Supabase. Nothing in Supabase changes.
+
+**Nothing here is live until the steps below are done.** Merging this folder deploys nothing, and
+the website keeps using Cloud Run and Supabase Storage until its two build variables are set
+(step 7).
+
+## How it works
+
+- **One container.** Page readings live in the backend's memory, so every request goes to the
+  same container: Cloudflare's `standard-1` type (½ vCPU, 4 GiB), in the EU. To change the size,
+  change `SIZE` in `src/server.ts` and deploy; the next one up is `standard-2` (1 vCPU, 6 GiB).
+  It starts with the first request
+  and stops 5 minutes after the last one. A health check and a browser's preflight request are
+  answered by the Worker and never start it.
+- **A deploy or a changed secret** replaces the container at the next request. A page that is
+  being read then is lost and the app sends it again, as with a Cloud Run deploy.
+- **Book files.** The Worker checks the reader's Supabase token and takes the folder from it, so a
+  reader reaches only their own files. The limits are those of the Supabase bucket: PDF, 50 MB, 10
+  files. With `LEGACY_FILES` on, a file that isn't in R2 yet is read from Supabase, and a deleted
+  file is deleted in both.
+
+## Going live
+
+There is no downtime: both servers and both file stores work side by side until step 8.
+
+### 1. The plan and R2 (only you can do this)
+
+In the Cloudflare dashboard, turn on **Workers Paid** ($5 a month) under *Workers & Pages > Plans*,
+and **R2** under *R2 Object Storage*. R2 has its own free amount (10 GB) and asks for a card.
+
+### 2. The bucket
+
+```sh
+cd api && npm ci
+npx wrangler r2 bucket create playchessbooks-book-files --jurisdiction eu
+```
+
+`--jurisdiction eu` can't be added later. Leave the bucket private. Then uncomment `r2_buckets` in
+`wrangler.jsonc`: a deploy fails while the bucket doesn't exist. The backend also runs without it, so
+steps 3 to 5 can come first; `/files` answers 503 until then.
+
+### 3. Deploys from GitHub
+
+*Workers & Pages > Create > Import a repository*, then this repository, with:
+
+| Setting | Value |
+| --- | --- |
+| Name | `playchessbooks-api` |
+| Production branch | `main` |
+| Builds for non-production branches | off |
+| Root directory | `/` |
+| Build command | `npm ci --prefix api` |
+| Deploy command | `npm run deploy --prefix api` |
+| Watch paths | `api/*`, `backend/*` |
+
+Cloudflare builds the Docker image itself. The first build also creates the address
+`api.playchessbooks.site`. (From a Mac with Docker running: `cd api && npm run deploy`.)
+
+### 4. Keys and settings
+
+Add the keys as secrets (*Settings > Variables and Secrets*, type *Secret*, or
+`npx wrangler secret put NAME`): `GEMINI_API_KEY`, `LLAMA_CLOUD_API_KEY`, `PADDLE_API_KEY`, and
+`METRICS_TOKEN` if Cloud Run has one. They are the ones in Google Secret Manager.
+
+Then compare the settings with the live server. This prints them, and only the names of secrets:
+
+```sh
+gcloud run services describe playchessbooks-api --region=europe-west1 \
+  --format='yaml(spec.template.spec.containers[0].env)'
+```
+
+Any that differ go into `wrangler.jsonc`. To let preview builds of the website use the API, add the
+variable `CORS_ORIGIN_REGEX` in the dashboard, with the value Cloud Run has.
+
+### 5. Try it, with the website unchanged
+
+```sh
+curl https://api.playchessbooks.site/api/v1/health   # {"status":"ok","asleep":true}
+curl https://api.playchessbooks.site/api/v1/styles   # starts the container
+```
+
+Then try a build of the website that uses it, with your own account (needs `CORS_ORIGIN_REGEX`):
+set `VITE_API_BASE` and `VITE_BOOK_FILES_URL` to `https://api.playchessbooks.site`, next to the
+site's other `VITE_` values, and in `frontend/` run `npm run build` and
+`npx wrangler versions upload`. It prints a preview address and changes nothing on the site. Read a
+long PDF page, a photo and a board, ask the coach, open and keep a book. In the container's
+metrics, memory should stay under 1.5 GB (CI checks the same with the test pages).
+
+### 6. Copy the book files
+
+Add the secret `SUPABASE_SECRET_KEY` (Supabase > Project Settings > API Keys > *New secret key*,
+named `copy-book-files`). Every 5 minutes the Worker copies up to 4 files and checks each one: the
+bytes that left Supabase and the bytes in R2 must have the same MD5. It changes nothing in
+Supabase. Wait until the log says that none is left:
+
+```
+BOOK_COPY {"total":20,"inR2":20,"copied":0,"failed":[],"left":0,"goneFromSupabase":[]}
+```
+
+### 7. Switch the website
+
+In the `playchessbooks` Worker's **build** variables, set both to `https://api.playchessbooks.site`:
+
+- `VITE_API_BASE` (now the Cloud Run address)
+- `VITE_BOOK_FILES_URL` (new)
+
+Retry the last build. The privacy page then names Cloudflare for both, and changes its date.
+
+Pages already open keep using Cloud Run and Supabase, which still work. Leave
+`SUPABASE_SECRET_KEY` in place for now: a PDF that such a page saves is copied within minutes.
+
+### 8. After two quiet weeks
+
+1. Look at the last `BOOK_COPY` line: `left` must be 0. Files in `goneFromSupabase` were deleted by
+   an app from before the switch; delete them from R2 by hand.
+2. Set `LEGACY_FILES` to `"false"`, and **delete the secret `SUPABASE_SECRET_KEY`** here and in
+   Supabase.
+3. Only then delete the old files in Supabase and the Cloud Run service, and turn off the
+   *Deploy backend* workflow. This step can't be undone, so keep a copy of the files first.
+
+## Going back
+
+- **The server:** set `VITE_API_BASE` back to the Cloud Run address and retry the build. It takes a
+  few minutes and loses nothing. Cloud Run costs nothing while nobody calls it.
+- **The book files:** keep `VITE_BOOK_FILES_URL`. PDFs saved since the switch are only in R2, so
+  without it those books would ask for their PDF again.
+- **A bad release of this Worker:** *Deployments > Roll back*.
+
+## Costs
+
+The plan is $5 a month. At the use of December 2026 the container adds about $1.40 (an estimate from
+the server's logs), and the book files fit in R2's free 10 GB. A
+check of `/api/v1/health` doesn't start the container.
+
+## Working on it
+
+```sh
+npm run typecheck
+npm test
+npx wrangler deploy --dry-run   # checks the settings, uploads nothing
+```

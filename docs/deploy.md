@@ -10,6 +10,8 @@ This guide puts PlayChessBooks online with no server to look after:
 | Accounts and libraries | Supabase (already set up) | free tier |
 | Image storage | Google Artifact Registry | 0.5 GB free, then about $0.10 per GB a month |
 
+The backend can also run on Cloudflare, with readers' PDFs in R2: [api/README.md](../api/README.md).
+
 Do the steps in order. Each command is meant to be pasted into a terminal on your Mac, in the
 repository folder (`cd ~/dev/claude/PlayChessBooks`), on the `main` branch after this guide's PR
 is merged.
@@ -617,7 +619,7 @@ Cloud Storage bucket in the EU, `playchessbooks-20199-db-backups`.
 | | |
 | --- | --- |
 | **In it** | Accounts with their password hashes (`auth`), libraries and subscriptions (`public`), limits, use and billing events (`private`), the list of applied migrations. |
-| **Not in it** | The kept PDFs (files in Supabase Storage), the project's settings and keys, the Vault secret and the hourly job of the free-week reminder ([billing.md](billing.md)). |
+| **Not in it** | The kept PDFs (files in Supabase Storage or Cloudflare R2), the project's settings and keys, the Vault secret and the hourly job of the free-week reminder ([billing.md](billing.md)). |
 | **Copies** | The last 3 daily ones (`daily.dump`) and the last 4 Sunday ones (`weekly.dump`). A deleted copy can be brought back for 7 more days, so the data of a deleted account is gone after about five weeks; `/privacy` says six. |
 | **Cost** | Google: under a cent a month. Supabase: each run reads the tables once (the run's log says how many bytes) of the free 5 GB a month. |
 
