@@ -610,84 +610,126 @@ after each deploy.
 
 ## Database backups
 
-The Supabase project is on the **free plan**, which keeps no backups you can download. The
-plan is to move to a paid plan, whose daily backups cover this, so the *Back up database*
-workflow (`.github/workflows/backup-db.yml`) is **off**: its daily schedule is commented out
-and it runs only when started by hand. To turn it on, uncomment the `schedule:` lines and do
-the setup below. When on, it dumps the database every day at 02:17 UTC into a private Cloud
-Storage bucket. It saves the accounts (`auth`), the library
-(`public`) and the limits (`private`). The PDFs that users keep are files in Supabase Storage,
-not in the database, so they are not in the dump.
+The Supabase project is on the **free plan**, which keeps no backups. The *Back up database*
+workflow (`.github/workflows/backup-db.yml`) saves one every day at 02:17 UTC in a private Google
+Cloud Storage bucket in the EU, `playchessbooks-20199-db-backups`.
 
-The bucket keeps each backup for 30 days. GitHub signs in as `pcb-backup`, which can only add
-files to this bucket: it can't read, replace or delete a backup, so a leaked token can't wipe
-them.
+| | |
+| --- | --- |
+| **In it** | Accounts with their password hashes (`auth`), libraries and subscriptions (`public`), limits, use and billing events (`private`), the list of applied migrations. |
+| **Not in it** | The kept PDFs (files in Supabase Storage), the project's settings and keys, the Vault secret and the hourly job of the free-week reminder ([billing.md](billing.md)). |
+| **Copies** | The last 3 daily ones (`daily.dump`) and the last 4 Sunday ones (`weekly.dump`). A deleted copy can be brought back for 7 more days, so the data of a deleted account is gone after about five weeks; `/privacy` says six. |
+| **Cost** | Google: under a cent a month. Supabase: each run reads the tables once (the run's log says how many bytes) of the free 5 GB a month. |
+
+Every run restores its dump into an empty database on GitHub's machine and compares each table,
+row by row, with the live one. Only then does it upload. That database is deleted with the
+machine; the live one is only read.
+
+**When something goes wrong.** GitHub emails the owner when a run fails (GitHub > **Settings** >
+**Notifications** > **Actions**), and the copies in the bucket stay: they are deleted when newer
+ones replace them, never by age. An emptied live database counts as a failure too. GitHub can also
+skip a scheduled run, and it turns schedules off after 60 days without a commit; nothing fails then,
+so look at the date of the
+[last run](https://github.com/ahmadsoliman/PlayChessBooks/actions/workflows/backup-db.yml) now and
+then.
+
+**Who can reach what.** The workflow signs in to the database as `pcb_backup`, which can read
+everything and change nothing, and to Google as `pcb-backup`, which can write to this one bucket
+but not read or list it. The repository and its logs are public, so the scripts print table names
+and sizes only.
 
 ### One-time setup (5 minutes, on your Mac)
 
-This reuses the GitHub trust from "Automatic backend deploys" above, so do that first.
+This reuses the GitHub trust from "Automatic backend deploys" above, and needs the migration
+`20261229130000_backup_role.sql` applied.
 
 ```sh
-export PROJECT_ID=playchessbooks-20199
-gcloud config set project "$PROJECT_ID"
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-BUCKET="${PROJECT_ID}-db-backups"
-
-# 1. A private bucket in the EU. Backups are deleted after 30 days.
-gcloud storage buckets create "gs://$BUCKET" --location=europe-west1 \
-  --uniform-bucket-level-access --public-access-prevention
-echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}' > /tmp/lifecycle.json
-gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=/tmp/lifecycle.json
-
-# 2. The account GitHub backs up as: it may only add files to this bucket.
-gcloud iam service-accounts create pcb-backup --display-name="PlayChessBooks DB backups"
-BACKUP="pcb-backup@${PROJECT_ID}.iam.gserviceaccount.com"
-gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
-  --member="serviceAccount:$BACKUP" --role=roles/storage.objectCreator
-gcloud iam service-accounts add-iam-policy-binding "$BACKUP" \
-  --role=roles/iam.workloadIdentityUser \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/1490143751"
-
-# 3. The values for GitHub.
-echo "GCP_BACKUP_SERVICE_ACCOUNT = $BACKUP"
-echo "GCP_BACKUP_BUCKET          = $BUCKET"
+cd ~/dev/claude/PlayChessBooks && git pull
+deploy/db-backup/setup.sh
 ```
 
-Then on GitHub, <https://github.com/ahmadsoliman/PlayChessBooks/settings/variables/actions>:
+It makes the bucket and the Google account, makes a password for `pcb_backup` (you paste one line
+into the Supabase SQL editor), sets the variables and the secret on GitHub, and starts the first
+backup. It is safe to run again, for example to change the password.
 
-1. **Variables** tab: add `GCP_BACKUP_SERVICE_ACCOUNT` and `GCP_BACKUP_BUCKET` with the values
-   printed above. `GCP_PROJECT_ID` and `GCP_WORKLOAD_IDENTITY_PROVIDER` are already there.
-2. **Secrets** tab: add `SUPABASE_DB_URL`. In the Supabase dashboard, click **Connect**, pick
-   **Session pooler** (GitHub's machines have no IPv6, so the direct address doesn't work from
-   there), copy the URI and put the database password in it. If you don't know the password,
-   reset it under **Project Settings > Database**; the app doesn't use it.
-
-Try it: **Actions** > **Back up database** > **Run workflow**. It takes about 2 minutes and
-ends with `Saved gs://.../YYYY/MM/....dump`.
+| Step that fails | Cause and fix |
+| --- | --- |
+| *Dump*: `password authentication failed` | The line from `setup.sh` wasn't run in the SQL editor. Run `setup.sh` again. |
+| *Dump*: `tenant/user ... not found` | Supabase moved the project to another pooler. Copy the host under **Connect** > **Session pooler** and run `POOLER=<host> deploy/db-backup/setup.sh`. |
+| *Dump*: `server version mismatch` | The project runs a newer Postgres. Change the `17` in the workflow and in `backup.sh`. |
+| *Dump*: `doesn't restore`, or tables differ | The log names the table or rule. Run `backup.sh` on your own computer to see the whole message. |
+| *auth*: `Permission 'iam.serviceAccounts.getAccessToken' denied` | A new Google account takes some minutes. Run the workflow again. |
 
 ### Restoring
 
-Download a backup and restore it into a Postgres database, for example a new Supabase project
-(its SQL editor shows the connection string under **Connect**):
+Restoring **replaces** the accounts, libraries and billing tables with the backup's. It takes a
+few minutes. You need `gcloud`, and the Postgres programs:
 
 ```sh
-gcloud storage ls "gs://${PROJECT_ID}-db-backups/**"
-gcloud storage cp "gs://${PROJECT_ID}-db-backups/2026/12/<file>.dump" backup.dump
-pg_restore --list backup.dump | head                       # what is in it
-pg_restore --no-owner --no-privileges --data-only --schema=public \
-  --dbname "$TARGET_DB_URL" backup.dump                    # e.g. only the library tables
+brew install libpq && export PATH="$(brew --prefix libpq)/bin:$PATH"
+cd ~/dev/claude/PlayChessBooks
 ```
 
-Restoring into the live project overwrites newer data, so restore into a new project first and
-copy over only what you need. The table definitions come from `supabase/migrations`, so a new
-project gets them by applying the migrations before the data.
+**1. Pick a copy and download it.** The list shows the size and time of each; the part after `#`
+is its version.
 
-| Step | Cause and fix |
-| --- | --- |
-| *Dump*: `password authentication failed` | The password in `SUPABASE_DB_URL` is wrong, or it is the direct address. Copy the Session pooler URI again. |
-| *Dump*: `server version mismatch` | Supabase moved to a newer Postgres. Change `postgresql-client-17` and the `17` paths in the workflow. |
-| *Upload*: `does not have storage.objects.create` | Re-run the `buckets add-iam-policy-binding` command. |
+```sh
+gcloud storage ls --all-versions --long gs://playchessbooks-20199-db-backups/
+gcloud storage cp "gs://playchessbooks-20199-db-backups/daily.dump#<version>" ~/Downloads/backup.dump
+```
 
+Keep the file out of the repository, and delete it when you are done.
+
+**2a. Into the same project** (rows were deleted or damaged):
+
+```sh
+deploy/db-backup/restore.sh ~/Downloads/backup.dump
+```
+
+It asks for the connection string: Supabase > **Connect** > **Session pooler**, with the database
+password in it (reset it under **Database** > **Settings** if you don't have it; the app doesn't
+use it). It shows what the project holds now, waits for you to type `REPLACE`, saves that state to
+a file first, and then does everything in one transaction: if any part fails, nothing changes.
+Passwords keep working.
+
+What happened after the backup is lost, so afterwards:
+
+- Paddle > **Developer tools** > **Notifications**: replay the events since the backup, so new and
+  cancelled subscriptions are right again. Each event counts only once.
+- Delete again the accounts that were deleted since then. The file with the state before the
+  restore shows which ones are missing there.
+
+If only a few rows are gone, don't replace everything: load the file into a database on your Mac
+(`createdb pcb && pg_restore --no-owner --no-privileges -d pcb ~/Downloads/backup.dump`; errors
+about missing roles don't matter) and copy those rows over.
+
+**2b. Into a new project** (the old one is gone):
+
+1. Create a project in the region *West EU (Ireland)* with Postgres 17. Then add its tables:
+
+   ```sh
+   brew install supabase/tap/supabase
+   supabase login && supabase link --project-ref <new ref> && supabase db push
+   ```
+
+2. Run `restore.sh` as in 2a, with the new project's connection string.
+3. Set by hand what no backup holds: the addresses (step 7), sign-in with Google and the email
+   server and templates ([accounts.md](accounts.md)), the Edge Functions with their secrets, and
+   the reminder's Vault secret and hourly job ([billing.md](billing.md)).
+4. Put the new address and publishable key wherever the old ones are: the site's build variables
+   (step 6), the backend's settings (`SUPABASE_URL`), `.env.example`, and the dashboard. Replace
+   the old project ref in the files that `git grep zozuecpvrtxhiucodnah` lists. Point Paddle's
+   webhook at the new project.
+5. Run `SUPABASE_REF=<new ref> POOLER=<its pooler host> deploy/db-backup/setup.sh`, so the
+   backups go on.
+
+Accounts, passwords, libraries and subscriptions are back; everyone has to sign in again. The PDFs
+that readers kept are not: their books and lessons open, and the PDF has to be uploaded again.
+
+Both ways were tried on 2026-12-29 on local databases with Supabase's own Postgres, sign-in and
+storage versions, filled with made-up accounts.
+
+---
 
 ## Troubleshooting
 

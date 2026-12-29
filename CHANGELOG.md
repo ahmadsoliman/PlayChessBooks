@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The database is backed up every day** to a private bucket on Google Cloud: the last 3 days, and
+  one copy a week for 4 weeks. Each backup is first restored into an empty database and compared
+  with the live one, table by table. How to set it up and how to restore is in docs/deploy.md;
+  `deploy/db-backup/restore.sh` puts a backup back into the same project or a new one. Kept PDFs
+  aren't in it. The privacy policy now says that backups expire within six weeks.
+
 - **The dashboard no longer wakes the server.** Its hourly check of the API started a sleeping
   Cloud Run server, which Google then bills for up to 15 idle minutes. The API's numbers on the
   page come from Google Cloud now; the website is still checked every 5 minutes.

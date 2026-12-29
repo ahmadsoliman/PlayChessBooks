@@ -1,25 +1,31 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Backup of the Supabase database (daily once its schedule is turned on, below) to a private Google Cloud Storage bucket (docs/deploy.md,
-# "Database backups"). The free Supabase plan keeps no backups you can download, so this is the
-# only copy outside Supabase. Signs in to Google with Workload Identity Federation (no key), as a
-# service account that can only add files to that one bucket: it can't read, replace or delete
-# old backups. Does nothing until the variables and the secret below are set.
+# Daily backup of the Supabase database to a private Google Cloud Storage bucket (docs/deploy.md,
+# "Database backups"). The free Supabase plan keeps no backups, so this is the only copy outside
+# Supabase. A dump is uploaded only after it was restored into an empty database on the runner and
+# every table there was the same as in the live one (deploy/db-backup/backup.sh).
 #
-# Repository variables (Settings > Secrets and variables > Actions > Variables):
-#   GCP_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER   the same as for "Deploy backend"
-#   GCP_BACKUP_SERVICE_ACCOUNT    pcb-backup@<project>.iam.gserviceaccount.com
-#   GCP_BACKUP_BUCKET             <project>-db-backups
-# Repository secret (Secrets tab):
-#   SUPABASE_DB_URL               the Session pooler connection string, with the database password
+# When a run fails, GitHub emails the owner and the older copies stay: the bucket deletes copies by
+# count, never by age.
 #
-# The dump never goes anywhere else: no workflow artifact, no log of its contents.
+# Signs in to Google with Workload Identity Federation (no key), as an account that can only write
+# to that one bucket, and to Supabase with a role that can only read. Does nothing until
+# deploy/db-backup/setup.sh has set these:
+#   Variables: GCP_BACKUP_BUCKET, GCP_BACKUP_SERVICE_ACCOUNT (and, as for "Deploy backend",
+#              GCP_PROJECT_ID, GCP_WORKLOAD_IDENTITY_PROVIDER)
+#   Secret:    SUPABASE_DB_URL
+#
+# The dump goes nowhere else: no workflow artifact, no cache, and no row in the log, which is
+# public like the repository.
 name: Back up database
 on:
-  # Off for now: Supabase's paid plan will keep the backups. To turn the daily backup on,
-  # uncomment these two lines (and do the setup in docs/deploy.md, "Database backups").
-  # schedule:
-  #   - cron: '17 2 * * *' # every day at 02:17 UTC
+  schedule:
+    - cron: '17 2 * * *' # every day at 02:17 UTC
   workflow_dispatch:
+    inputs:
+      weekly:
+        description: Save it as the weekly copy too (Sundays do that by themselves)
+        type: boolean
+        default: false
 
 concurrency:
   group: backup-db
@@ -37,43 +43,39 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Install pg_dump 17 (the database runs Postgres 17)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Postgres 17 (the version the live database runs)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y -qq postgresql-client-17
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-17 >/dev/null
           /usr/lib/postgresql/17/bin/pg_dump --version
 
-      - name: Dump the database
+      - name: Dump the database and check that the dump restores
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::error::Add the SUPABASE_DB_URL secret (docs/deploy.md, Database backups)."
-            exit 1
-          fi
-          umask 077
-          # The app's tables, the limits, and the accounts (auth). Kept PDFs are files in
-          # Storage, not in the database, so they aren't in this dump (docs/deploy.md).
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
-            --format=custom --no-owner --no-privileges \
-            --schema=public --schema=private --schema=auth \
-            --file="$RUNNER_TEMP/db.dump"
-          /usr/lib/postgresql/17/bin/pg_restore --list "$RUNNER_TEMP/db.dump" | grep -c "TABLE DATA" \
-            | xargs -I{} echo "Dumped {} tables."
-          echo "NAME=$(date -u +%Y/%m/%Y-%m-%dT%H%MZ).dump" >> "$GITHUB_ENV"
+        run: deploy/db-backup/backup.sh "$RUNNER_TEMP/db.dump"
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           project_id: ${{ vars.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_BACKUP_SERVICE_ACCOUNT }}
-
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+          token_format: access_token
+          create_credentials_file: false
 
       - name: Upload to the private bucket
-        run: |
-          gcloud storage cp "$RUNNER_TEMP/db.dump" "gs://${{ vars.GCP_BACKUP_BUCKET }}/$NAME"
-          rm -f "$RUNNER_TEMP/db.dump"
-          echo "Saved gs://${{ vars.GCP_BACKUP_BUCKET }}/$NAME"
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          BUCKET: ${{ vars.GCP_BACKUP_BUCKET }}
+          WEEKLY: ${{ inputs.weekly }}
+        run: deploy/db-backup/upload.sh "$RUNNER_TEMP/db.dump"
+
+      - name: Delete the file from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/db.dump"

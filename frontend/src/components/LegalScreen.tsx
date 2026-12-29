@@ -8,7 +8,7 @@ import { FREE_LESSONS, REFUND_DAYS, SAVED_PDFS } from '../lib/billing'
 import { Link, TopBar } from './TopBar'
 
 const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
-const UPDATED = '27 December 2026'
+const UPDATED = '29 December 2026'
 /** Where people write about privacy or copyright: VITE_CONTACT_EMAIL, else GitHub issues. */
 const EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined) || undefined
 /** Who runs the site, as Paddle and the privacy law ask: VITE_LEGAL_NAME and VITE_LEGAL_ADDRESS. */
@@ -192,10 +192,10 @@ export function PrivacyScreen() {
           Your account and library stay until you delete them. Of the PDFs you keep, the latest{' '}
           {SAVED_PDFS} are saved: when you upload another, the one uploaded longest ago is deleted
           automatically. Its book and lessons stay. Deleting your account deletes them at once;
-          backups expire within days. Payment and tax records are kept by Paddle for as long as tax
-          law requires. Server logs are kept for about 30 days. The hash of your email address, its
-          count of free lessons used and the number of the subscription that was your free week stay
-          after you delete your account, so neither can be used again with a new account.
+          backups expire within six weeks. Payment and tax records are kept by Paddle for as long as
+          tax law requires. Server logs are kept for about 30 days. The hash of your email address,
+          its count of free lessons used and the number of the subscription that was your free week
+          stay after you delete your account, so neither can be used again with a new account.
         </p>
       </Section>
       <Section title="Your rights">
