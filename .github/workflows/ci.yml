@@ -208,6 +208,6 @@ jobs:
       - run: |
           for f in $(git status --porcelain --untracked-files=all public/share | awk '{print $2}'); do
             echo "BEGIN $(basename "$f")"
-            base64 -w 76 "$f"
+            base64 -w 76 "../$f"
             echo "END $(basename "$f")"
           done
