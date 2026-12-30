@@ -4,17 +4,13 @@
 import { expect, test } from '@playwright/test'
 
 test.use({ storageState: 'e2e/fixtures/signed-out.json' })
-test.skip(({ browserName }) => browserName !== 'chromium', 'Chrome sizes only')
+test.skip(({ isMobile }) => isMobile, 'desktop only')
 
-const PAGES = [
-  '/quiz/bobby-fischer-teaches-chess?a=000000',
-  '/quiz?a=000000',
-  '/games/levitsky-marshall-1912',
-  '/openings/queens-gambit-declined',
-  '/chess-books/think-like-a-grandmaster',
-]
+// The board in a full-page picture came out squeezed on desktop: these are window-sized, with an
+// older page beside a new one.
+const PAGES = ['/games/levitsky-marshall-1912', '/games/opera-game', '/openings/italian-game']
 
-for (const scheme of ['light', 'dark'] as const) {
+for (const scheme of ['light'] as const) {
   test.describe(scheme, () => {
     test.use({ colorScheme: scheme, contextOptions: { reducedMotion: 'reduce' } })
     test(`pictures of the new pages (${scheme})`, async ({ page }, info) => {
@@ -22,7 +18,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.goto(path)
         await expect(page.locator('#prerendered')).toHaveCount(0)
         await page.waitForTimeout(500)
-        const shot = await page.screenshot({ fullPage: true, type: 'jpeg', quality: 60 })
+        const shot = await page.screenshot({ type: 'jpeg', quality: 60 })
         const name = `${info.project.name}-${scheme}-${path.replace(/[^a-z0-9]+/g, '-')}.jpg`
         const b64 = shot.toString('base64')
         let out = `SHOT ${name}\n`
