@@ -139,6 +139,9 @@ test('screens without a lesson', async ({ page }) => {
     '/openings',
     '/chess-books',
     '/quiz',
+    // A result reached through the quiz, with why it fits and what it won't do.
+    '/quiz/bobby-fischer-teaches-chess?a=000000',
+    '/openings/queens-gambit-declined',
     '/pricing',
     '/about',
   ]) {
