@@ -103,7 +103,7 @@ export function GamePage({ slug }: { slug: string }) {
               [`/games/${game.slug}`, game.name],
             ]}
             title={game.name}
-            lead={`${game.white} – ${game.black}, ${game.event}, ${game.year}. ${game.result}`}
+            lead={`${game.white} – ${game.black}, ${game.event}, ${game.year}. ${game.result}${ending(game)}`}
           />
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to={`/games/${game.slug}/play?mode=study`} className={PRIMARY}>
@@ -147,6 +147,7 @@ export function GamePage({ slug }: { slug: string }) {
           <summary className="cursor-pointer font-medium">The whole game</summary>
           <p className="mt-3 font-mono text-sm leading-relaxed text-ink-soft">
             {numbered(game.moves)} {game.result}
+            {ending(game)}
           </p>
         </details>
       </section>
@@ -154,6 +155,13 @@ export function GamePage({ slug }: { slug: string }) {
       <OwnBooksOffer />
     </ContentShell>
   )
+}
+
+/** ", Black resigned" when a game didn't end in mate. */
+function ending(game: FamousGame): string {
+  if (!game.endedBy) return ''
+  const loser = game.result === '1-0' ? 'Black' : 'White'
+  return game.endedBy === 'time' ? `, ${loser} lost on time` : `, ${loser} resigned`
 }
 
 // ---- Openings ------------------------------------------------------------------------------
@@ -228,6 +236,32 @@ export function OpeningPage({ slug }: { slug: string }) {
           </div>
         </section>
       )}
+      {o.books && (
+        <section className="mt-12">
+          <h2 className="font-book text-2xl font-semibold">In the classic books</h2>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+            {o.books.map(({ slug, note }) => {
+              const b = bookBySlug(slug)!
+              const free = freeBookBySlug(slug)
+              return (
+                <li key={slug} className="rounded-2xl border border-line bg-surface p-5">
+                  <Link
+                    to={free ? `/free-books/${free.slug}` : `/chess-books/${b.slug}`}
+                    className="font-book text-xl font-semibold text-link underline"
+                  >
+                    {b.title}
+                  </Link>
+                  <p className="mt-1 text-sm text-ink-soft">{b.author}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-soft">{note}</p>
+                  {free && (
+                    <p className="mt-2 text-sm font-medium">Free to read on PlayChessBooks.</p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       <OwnBooksOffer />
     </ContentShell>
   )
@@ -298,7 +332,7 @@ export function BookPage({ slug }: { slug: string }) {
           [`/chess-books/${book.slug}`, book.title],
         ]}
         title={book.title}
-        lead={`${book.author}, first published ${book.year}. ${book.summary}`}
+        lead={`${book.author}, first published ${book.yearNote ? `${book.yearNote} ` : ''}${book.year}. ${book.summary}`}
       />
       <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="max-w-prose space-y-4 leading-relaxed text-ink-soft">
@@ -313,6 +347,8 @@ export function BookPage({ slug }: { slug: string }) {
           </ul>
           <h2 className="pt-4 font-book text-2xl font-semibold text-ink">Who it is for</h2>
           <p>{book.forWho}</p>
+          <h2 className="pt-4 font-book text-2xl font-semibold text-ink">What it won’t do</h2>
+          <p>{book.notFor}</p>
         </div>
         <aside className="space-y-6 rounded-2xl border border-line bg-surface p-5">
           {free && (

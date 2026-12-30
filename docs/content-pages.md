@@ -11,7 +11,7 @@ Pages anyone can open without an account, meant to be found in search and shared
 | `/free-books`, `/free-books/<book>`                                    | Whole books whose copyright has ended: the shelf, and a book's contents with its credit, edition and source. Signed in, also its PDF                                                                                         |
 | `/free-books/<book>/<lesson>`                                          | One position or game of such a book as a lesson, in the author's words. The first ones open without an account, the rest ask to sign up. Not counted against the free lessons, kept in memory. Its canonical link is the book's page                           |
 | `/best-chess-books/<slug>`                                             | Lists: `beginners`, `club-players`, `attacking-chess`                                                                                                                                                   |
-| `/quiz`, `/quiz/<slug>`                                                | "Which classic chess book fits your style?" and a shareable result page per book                                                                                                                        |
+| `/quiz`, `/quiz/<slug>`                                                | "Which classic chess book fits your style?" and a shareable result page per book. The answers travel as `?a=<one digit per question>`: the result then says why the book fits, and "Change my answers" reopens the quiz with them. The canonical link never has them |
 | `/yt`, `/yt/<video>`, `/yt/<video>/<game>`                             | Short links for YouTube descriptions (`public/_redirects`); the bare `/yt` opens the free sample lesson (`/sample`). They add `utm_source=youtube&utm_medium=video&utm_campaign=<video>`. Sign-up saves the UTM tags as `signup_source` (docs/accounts.md)         |
 | `/tt`, `/ig`, `/th`, `/x` (and `/<post>`, `/<post>/<game>` after each) | Short links for TikTok, Instagram, Threads and X: the bare link is the profile (bio) link, opening the free sample lesson (`/sample`) and adding `utm_source=<platform>&utm_medium=social&utm_campaign=bio`; with a post it adds `utm_campaign=<post>` |
 
@@ -25,7 +25,25 @@ every game is legal and ends as written, that notes fit the moves, and that ever
 pages points at something that exists.
 
 To add a game: add it to `GAMES` (moves in SAN, notes by ply, `keyPly` for the share picture),
-then run `npm run share-images` and commit the new picture.
+then run `npm run share-images` and commit the new picture. A game that ended by resignation or
+on time sets `endedBy`, and its story says so; the others must end in mate. Every game names an
+opening page that names it back. Check each note's claim (what is attacked, pinned, forced or
+mate) on a board or with an engine, and source every date, place and story; where accounts
+differ, say so on the page.
+
+Every book says plainly what it won't do (`notFor`), shown on its page and as a quiz result. An
+opening may name the books on the site that use it (`books`), with a sentence each that the
+book itself backs up.
+
+## The quiz
+
+`src/content/quiz.ts`. The level answer is a gate (only books whose `levels` include it can win;
+"Not sure" lets all through). "What costs you games" and "How you like to learn" carry the most
+points, the other questions break ties. The result lists the answers that gave the book most of
+its points, says when the runner-up scored the same, and shows the next two books with what
+sets each apart (`QUIZ_ANGLE`; `QUIZ_ALSO` when the page is opened without answers).
+`content.test.ts` walks every answer path: every book must win somewhere, and none in a fifth or
+more of them. Adding a book means giving it points, an angle and two books to look at next.
 
 ## Free books
 
