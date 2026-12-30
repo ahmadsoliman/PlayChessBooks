@@ -8,8 +8,17 @@ import { BOOK_LISTS, BOOKS, bookBySlug, listBySlug } from './books'
 import { gameFens, gameLesson, gameLessonById } from './gameLesson'
 import { GAMES, gameBySlug } from './games'
 import { allContentMeta } from './meta'
-import { OPENINGS } from './openings'
-import { QUIZ, quizResult } from './quiz'
+import { OPENINGS, openingBySlug } from './openings'
+import {
+  QUIZ,
+  QUIZ_ALSO,
+  QUIZ_ANGLE,
+  decodeAnswers,
+  encodeAnswers,
+  quizRanking,
+  quizReasons,
+  quizResult,
+} from './quiz'
 
 const ORDER = BOOKS.map((b) => b.slug)
 
@@ -18,7 +27,10 @@ describe('famous games', () => {
     const chess = new Chess()
     const moves = game.moves.split(' ')
     for (const san of moves) chess.move(san)
-    expect(chess.isCheckmate()).toBe(true)
+    // A game that ended by resignation or on time is still going on the board, and says so.
+    if (game.endedBy) expect(chess.isGameOver()).toBe(false)
+    else expect(chess.isCheckmate()).toBe(true)
+    expect(openingBySlug(game.opening), game.slug).not.toBeNull()
     for (const ply of Object.keys(game.notes).map(Number)) {
       expect(ply).toBeGreaterThanOrEqual(1)
       expect(ply).toBeLessThanOrEqual(moves.length)
@@ -44,6 +56,10 @@ describe('openings, books and lists', () => {
       for (const san of o.moves.split(' ')) chess.move(san)
     }
     for (const b of BOOKS) expect(gameBySlug(b.game)).not.toBeNull()
+    for (const o of OPENINGS)
+      for (const { slug } of o.books ?? []) expect(bookBySlug(slug)).not.toBeNull()
+    // Every opening shows a game, and every game names an opening that names it back.
+    for (const o of OPENINGS) expect(gameBySlug(o.game)?.opening, o.slug).toBe(o.slug)
     for (const l of BOOK_LISTS) for (const s of l.books) expect(bookBySlug(s)).not.toBeNull()
   })
 
@@ -66,17 +82,58 @@ describe('quiz', () => {
 
   it('picks the book with the most points, ties going to the first listed', () => {
     expect(quizResult([], ORDER)).toBe(ORDER[0])
-    expect(quizResult([0], ORDER)).toBe('logical-chess-move-by-move')
+    // A beginner who misses tactics and likes to solve positions.
+    expect(quizResult([0, 0, 0, 0, 0, 0], ORDER)).toBe('bobby-fischer-teaches-chess')
+    expect(quizReasons([0, 0, 0, 0, 0, 0], 'bobby-fischer-teaches-chess')).toEqual([
+      'I miss tactics, or get mated',
+      'Solving positions myself',
+      'I know the rules but still lose pieces to simple tricks',
+    ])
   })
 
-  it('every result is reachable from some answers', () => {
-    const seen = new Set<string>()
+  it('only suggests books for the level given', () => {
+    const level = QUIZ.findIndex((q) => q.id === 'level')
+    QUIZ[level].options.forEach((o, i) => {
+      const answers = QUIZ.map(() => 0)
+      answers[level] = i
+      for (const { slug } of quizRanking(answers))
+        if (o.level) expect(bookBySlug(slug)!.levels, slug).toContain(o.level)
+    })
+  })
+
+  it('every book can win, and none wins too often', () => {
+    const wins = new Map<string, number>()
+    let paths = 0
     const walk = (answers: number[]) => {
-      if (answers.length === QUIZ.length) return void seen.add(quizResult(answers, ORDER))
+      if (answers.length === QUIZ.length) {
+        const top = quizResult(answers, ORDER)
+        wins.set(top, (wins.get(top) ?? 0) + 1)
+        return void paths++
+      }
       QUIZ[answers.length].options.forEach((_, i) => walk([...answers, i]))
     }
     walk([])
-    expect([...seen].sort()).toEqual([...ORDER].sort())
+    expect([...wins.keys()].sort()).toEqual([...ORDER].sort())
+    for (const [slug, n] of wins) expect(n / paths, slug).toBeLessThan(0.2)
+  })
+
+  it('reads answers back from an address only when they fit the questions', () => {
+    const answers = QUIZ.map((q) => q.options.length - 1)
+    expect(decodeAnswers(encodeAnswers(answers))).toEqual(answers)
+    expect(decodeAnswers(null)).toBeNull()
+    expect(decodeAnswers('12')).toBeNull()
+    expect(decodeAnswers('9'.repeat(QUIZ.length))).toBeNull()
+  })
+
+  it('describes every book for its result page', () => {
+    for (const slug of ORDER) {
+      expect(QUIZ_ANGLE[slug], slug).toBeTruthy()
+      expect(
+        QUIZ_ALSO[slug].every((s) => s !== slug && bookBySlug(s)),
+        slug,
+      ).toBe(true)
+      expect(bookBySlug(slug)!.notFor.length, slug).toBeGreaterThan(40)
+    }
   })
 })
 

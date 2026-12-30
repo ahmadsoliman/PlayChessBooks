@@ -31,6 +31,12 @@ function breadcrumbs(site: string, trail: [string, string][]): Json {
   }
 }
 
+/** "A, B and C" as schema.org people. */
+function people(names: string): Json | Json[] {
+  const list = names.split(/, | and /).map((name) => ({ '@type': 'Person', name }))
+  return list.length === 1 ? list[0] : list
+}
+
 const HOME: [string, string] = ['/', SITE_NAME]
 const SECTIONS: Record<string, [string, string]> = {
   games: [INDEX_META.games.path, 'Famous games'],
@@ -102,7 +108,8 @@ export function contentData(site: string, path: string, title: string): Json[] {
   if (!slug) return [breadcrumbs(site, [HOME, top])]
   const out: Json[] = [breadcrumbs(site, [HOME, top, [path, short(title)]])]
 
-  if (section === 'chess-books') {
+  if (section === 'chess-books' || section === 'quiz') {
+    // A book page, or the quiz's result page for a book: both are about the book.
     const b = bookBySlug(slug)
     if (b)
       out.push({
@@ -114,7 +121,7 @@ export function contentData(site: string, path: string, title: string): Json[] {
         about: {
           '@type': 'Book',
           name: b.title,
-          author: { '@type': 'Person', name: b.author },
+          author: people(b.author),
           datePublished: b.year,
         },
       })

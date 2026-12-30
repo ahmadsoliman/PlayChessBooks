@@ -14,6 +14,8 @@ export interface FamousGame {
   event: string
   year: number
   result: '1-0' | '0-1' | '1/2-1/2'
+  /** How a game that doesn't end in mate ended; the story says more. Left out: checkmate. */
+  endedBy?: 'resignation' | 'time'
   /** The opening page this game belongs to (src/content/openings.ts). */
   opening: string
   /** One sentence for lists and link previews. */
@@ -188,6 +190,107 @@ export const GAMES: FamousGame[] = [
       35: 'The white king steps aside and uncovers the a1 rook along the first rank: checkmate. Castling long would have mated too.',
     },
     keyPly: 21,
+  },
+  {
+    slug: 'rotlewi-rubinstein-1907',
+    name: 'Rubinstein’s Immortal Game',
+    white: 'Gersz Rotlewi',
+    black: 'Akiba Rubinstein',
+    vs: 'Rotlewi vs Rubinstein',
+    event: 'Łódź',
+    year: 1907,
+    result: '0-1',
+    endedBy: 'resignation',
+    opening: 'queens-gambit-declined',
+    summary:
+      'Rubinstein leaves his queen to be taken, gives up both rooks, and his two bishops finish the job in 25 moves.',
+    story: [
+      'Played in Łódź on 26 December 1907. Hans Kmoch later called it Rubinstein’s Immortal Game, and Garry Kasparov called it Rubinstein’s most famous creation. White’s first name is spelled Gersz, George or Georg in different sources.',
+      'The opening is a quiet Queen’s Gambit with ...c5, the Tarrasch Defence, but White moves the same bishop three times and falls behind. Black’s two bishops end up aimed straight at the white king.',
+      'From move 21 every Black move is a threat or a sacrifice: the queen, then a rook, then the other rook. White resigned after Black’s 25th move, with mate on h2 impossible to stop. Try to find each of Black’s last five moves yourself.',
+    ],
+    moves:
+      'd4 d5 Nf3 e6 e3 c5 c4 Nc6 Nc3 Nf6 dxc5 Bxc5 a3 a6 b4 Bd6 Bb2 O-O Qd2 Qe7 Bd3 dxc4 Bxc4 b5 Bd3 Rd8 Qe2 Bb7 O-O Ne5 Nxe5 Bxe5 f4 Bc7 e4 Rac8 e5 Bb6+ Kh1 Ng4 Be4 Qh4 g3 Rxc3 gxh4 Rd2 Qxd2 Bxe4+ Qg2 Rh3',
+    notes: {
+      6: 'With ...c5 Black hits the centre at once: this is the Tarrasch Defence to the Queen’s Gambit.',
+      11: 'White takes on c5, so Black’s bishop gets a free developing move.',
+      25: 'This bishop has now moved three times. Black uses the time to bring a rook to the d-file.',
+      38: 'With check. This bishop now aims at the white king along the diagonal from b6 to g1.',
+      42: 'The queen threatens mate on h2, together with the knight on g4.',
+      43: 'White stops the mate and attacks the queen.',
+      44: 'Instead of saving the queen, Black takes the knight that guarded e4. The rook on c3 also eyes g3.',
+      46: 'The second rook attacks the white queen, the piece that guards e4 along the e-file.',
+      48: 'With the queen gone from the e-file, the bishop takes on e4 with check on the long diagonal.',
+      49: 'White blocks with the queen, which is now pinned to its own king.',
+      50: 'Mate on h2 can only be delayed, by giving up pieces. White resigned.',
+    },
+    keyPly: 44,
+  },
+  {
+    slug: 'steinitz-von-bardeleben-1895',
+    name: 'Steinitz’s brilliancy at Hastings',
+    white: 'Wilhelm Steinitz',
+    black: 'Curt von Bardeleben',
+    vs: 'Steinitz vs von Bardeleben',
+    event: 'Hastings tournament, round 10',
+    year: 1895,
+    result: '1-0',
+    endedBy: 'time',
+    opening: 'italian-game',
+    summary:
+      'A Giuoco Piano that ends with a white rook checking the black king again and again, because the moment it stops, White is mated.',
+    story: [
+      'Played on 17 August 1895 in round 10 of the great Hastings tournament, which the young American Harry Nelson Pillsbury won, this game was given the tournament’s first brilliancy prize.',
+      'The opening is the Italian Game with c3 and d4. White gives up a pawn to open the centre, keeps the black king from castling, and lands a knight on e6. The famous moment is 22. Rxe7+, a rook that can’t be taken, followed by a string of rook checks.',
+      'Von Bardeleben never resigned: he left the hall and lost on time. Why he left, and what Steinitz showed the spectators afterwards, is told in different ways, and the dramatic versions in some books aren’t backed by reports from the time. Edward Winter’s article on the game sets out what is known.',
+    ],
+    moves:
+      'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 d5 exd5 Nxd5 O-O Be6 Bg5 Be7 Bxd5 Bxd5 Nxd5 Qxd5 Bxe7 Nxe7 Re1 f6 Qe2 Qd7 Rac1 c6 d5 cxd5 Nd4 Kf7 Ne6 Rhc8 Qg4 g6 Ng5+ Ke8 Rxe7+ Kf8 Rf7+ Kg8 Rg7+ Kh8 Rxh7+',
+    notes: {
+      5: 'The Italian Game: the bishop aims at f7, which only the black king defends.',
+      7: 'The Giuoco Piano with c3: White prepares d4 and a big pawn centre.',
+      17: 'White castles and lets the d-pawn stay isolated, trusting quick development.',
+      27: 'The rook pins the knight on e7 to the black king.',
+      36: 'Black unpins the knight by walking the king to f7, but it will not be safe there either.',
+      33: 'A pawn given up to free the d4 square for the knight.',
+      37: 'The knight lands on e6, in the middle of Black’s position.',
+      43: 'The rook can’t be taken: 22...Qxe7 23. Rxc8+ Rxc8 24. Qxc8+ wins a whole rook, and 22...Kxe7 lets the queen and rook hunt the king.',
+      44: 'Black’s queen on d7 is hanging, but 23. Qxd7 loses to 23...Rxc1+ 24. Re1 Rxe1 mate. White has to keep checking.',
+      45: 'Check again. The rook is guarded by the knight on g5.',
+      49: 'Taking the h-pawn opens the h-file for White’s queen. Black left the hall here and lost on time.',
+    },
+    keyPly: 43,
+  },
+  {
+    slug: 'levitsky-marshall-1912',
+    name: 'The Gold Coins Game',
+    white: 'Stepan Levitsky',
+    black: 'Frank Marshall',
+    vs: 'Levitsky vs Marshall',
+    event: 'Breslau, German Chess Federation congress',
+    year: 1912,
+    result: '0-1',
+    endedBy: 'resignation',
+    opening: 'french-defence',
+    summary:
+      'Marshall ends the game by putting his queen where three white pieces can take it, and every capture loses.',
+    story: [
+      'Played at Breslau (today Wrocław) on 20 July 1912, in the masters’ tournament of the German Chess Federation’s congress.',
+      'The game is famous for its last move, 23...Qg3. Marshall said that spectators showered the board with gold coins. Others doubted it: his wife Caroline is reported to have denied even a shower of pennies, and Eric Schiller wrote that people may simply have been paying off their bets.',
+      'Not everyone admires the move itself. Christian Hesse called it the most overrated move in chess history, because 23...Qb4 also wins easily. It is still one of the prettiest finishes to find yourself: stop at move 23 and look for it.',
+    ],
+    moves:
+      'd4 e6 e4 d5 Nc3 c5 Nf3 Nc6 exd5 exd5 Be2 Nf6 O-O Be7 Bg5 O-O dxc5 Be6 Nd4 Bxc5 Nxe6 fxe6 Bg4 Qd6 Bh3 Rae8 Qd2 Bb4 Bxf6 Rxf6 Rad1 Qc5 Qe2 Bxc3 bxc3 Qxc3 Rxd5 Nd4 Qh5 Ref8 Re5 Rh6 Qg5 Rxh3 Rc5 Qg3',
+    notes: {
+      3: 'After 1. d4 e6 2. e4 the game has become a French Defence.',
+      6: 'Marshall’s own line, striking at the centre at once. It is thought dubious today.',
+      22: 'Black takes back towards the centre, and the f-file opens for the black rooks.',
+      38: 'The knight jumps to d4, attacking the queen on e2 and eyeing f3, close to the white king.',
+      44: 'Black takes the bishop. 23. gxh3 would allow 23...Nf3+, hitting the king, queen and rook at once.',
+      45: 'The rook attacks the black queen.',
+      46: 'Three captures, three losses: 24. hxg3 Ne2 mate; 24. fxg3 Ne2+ 25. Kh1 Rxf1 mate; 24. Qxg3 Ne2+ 25. Kh1 Nxg3+ and Black stays a piece up. White resigned.',
+    },
+    keyPly: 45,
   },
 ]
 

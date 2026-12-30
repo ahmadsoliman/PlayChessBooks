@@ -43,18 +43,43 @@ test('a game that does not exist says so and leads to the famous games', async (
   expect(errors).toEqual([])
 })
 
-test('the quiz ends on a result page that can be shared', async ({ page }) => {
+test('the quiz ends on a result page that says why, and the answers can be changed', async ({
+  page,
+}) => {
   await page.goto('/quiz')
   // The quiz buttons only work once the app has replaced the prerendered copy.
   await expect(page.locator('#prerendered')).toHaveCount(0)
+  const first = page.locator('section button').filter({ hasNotText: 'Back' }).first()
   for (let i = 0; i < 6; i++) {
     await expect(page.getByText(`Question ${i + 1} of 6`)).toBeVisible()
-    await page.locator('section button').filter({ hasNotText: 'Back' }).first().click()
+    await first.click()
   }
-  await expect(page).toHaveURL(/\/quiz\/[a-z-]+$/)
+  // The first answer everywhere: a beginner who misses tactics and likes to solve positions.
+  await expect(page).toHaveURL(/\/quiz\/bobby-fischer-teaches-chess\?a=000000$/)
   await expect(page.getByText('Your classic chess book is')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Why it fits you' })).toBeVisible()
+  await expect(page.getByText('“I miss tactics, or get mated”')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What it won’t do' })).toBeVisible()
+  // The address people share and search engines list has no answers in it.
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /\/quiz\/bobby-fischer-teaches-chess$/,
+  )
+
+  await page.getByRole('link', { name: 'Change my answers' }).click()
+  await expect(page).toHaveURL(/\/quiz\?a=000000$/)
+  await expect(page.getByText('Question 1 of 6')).toBeVisible()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await first.click()
+  await page.getByRole('button', { name: '← Back' }).click()
+  await expect(page.getByText('Question 1 of 6')).toBeVisible()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+
+  await page.goto('/quiz/bobby-fischer-teaches-chess')
+  await expect(page.getByText('A quiz result')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Who it suits' })).toBeVisible()
   await page.getByRole('link', { name: 'More about the book' }).click()
-  await expect(page).toHaveURL(/\/chess-books\//)
+  await expect(page).toHaveURL(/\/chess-books\/bobby-fischer-teaches-chess$/)
 })
 
 test('opening, book and best-books pages link to each other', async ({ page }) => {
@@ -67,6 +92,21 @@ test('opening, book and best-books pages link to each other', async ({ page }) =
     .click()
   await expect(page).toHaveURL(/\/chess-books\/my-system$/)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('My System')
+
+  // A new opening leads to its game and to the free book that uses it.
+  await page.goto('/openings/queens-gambit-declined')
+  await expect(page.getByRole('heading', { name: 'In the classic books' })).toBeVisible()
+  const inBooks = page.locator('section', { hasText: 'In the classic books' })
+  await expect(inBooks.getByRole('link', { name: 'Chess Fundamentals' })).toHaveAttribute(
+    'href',
+    '/free-books/chess-fundamentals',
+  )
+  await page
+    .getByRole('link', { name: /Rubinstein’s Immortal Game/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/games\/rotlewi-rubinstein-1907$/)
+  await expect(page.getByText('0-1, White resigned').first()).toBeVisible()
 })
 
 test('content pages are served as prerendered HTML with link-preview tags', async ({ request }) => {
