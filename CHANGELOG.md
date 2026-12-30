@@ -2,23 +2,23 @@
 
 ## Unreleased
 
-- **Ten new public pages and a quiz that explains itself.** Three famous games, each with an
-  opening page: Steinitz against von Bardeleben, Hastings 1895, with the Italian Game; the Gold
-  Coins Game, Levitsky against Marshall, Breslau 1912, with the French Defence; and Rubinstein's
-  Immortal Game, Łódź 1907, with the Queen's Gambit Declined. Four book pages fill the gaps the
-  quiz couldn't answer: Bobby Fischer Teaches Chess for tactics, Silman's Complete Endgame Course
-  for endgames (said plainly to be a modern book), Kotov's Think Like a Grandmaster for
-  calculation, and Capablanca's My Chess Career. Which ones, and why, came from research into what
-  learners play and which books are recommended most; the stories that sources tell differently
-  (the gold coins, how von Bardeleben left) are told as disputed. Every move was replayed and every
-  tactical claim in the notes checked with an engine. The French and Queen's Gambit pages point to the games in Chess
+- **Ten new public pages and a quiz that explains itself.** Three famous games, each with an opening
+  page: Steinitz against von Bardeleben, Hastings 1895, with the Italian Game; the Gold Coins Game,
+  Levitsky against Marshall, Breslau 1912, with the French Defence; and Rubinstein's Immortal Game,
+  Łódź 1907, with the Queen's Gambit Declined. Four book pages fill the gaps the quiz couldn't
+  answer: Bobby Fischer Teaches Chess for tactics, Silman's Complete Endgame Course for endgames
+  (said plainly to be a modern book), Kotov's Think Like a Grandmaster for calculation, and
+  Capablanca's My Chess Career. Which ones, and why, came from research into what learners play and
+  which books are recommended most; the stories that sources tell differently (the gold coins, how
+  von Bardeleben left) are told as disputed. Every move was replayed and every tactical claim in the
+  notes checked with an engine. The French and Queen's Gambit pages point to the games in Chess
   Fundamentals that use them, and every book page now says what the book won't do.
   The quiz now has ten results. Level works as a gate, so a beginner is never sent to an advanced
   book, and "Not sure" is an answer everywhere it matters. The result says which answers chose the
-  book, what it won't do, and two books worth a look with what sets each apart, and says so when
-  the runner-up scored the same. Back keeps your answers, and "Change my answers" reopens the quiz
-  with them filled in. The answers travel in the address (`?a=…`); the shared and listed address
-  of each result stays `/quiz/<book>`, as before.
+  book, what it won't do, and two books worth a look with what sets each apart, and says so when the
+  runner-up scored the same. Back keeps your answers, and "Change my answers" reopens the quiz with
+  them filled in. The answers travel in the address (`?a=…`); the shared and listed address of each
+  result stays `/quiz/<book>`, as before.
 - **The letters and numbers printed around a diagram (a to h, 1 to 8) no longer end up in a lesson's
   text.** When a page was read, only the squares of its diagrams were taken off the picture. The
   labels beside them stayed, whole or cut, and were read as text. They are now taken off on every

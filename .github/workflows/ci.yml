@@ -204,7 +204,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run share-images
-      - uses: actions/upload-artifact@v4
-        with:
-          name: share-pictures
-          path: frontend/public/share/
+      # Prints the new and changed pictures into the log, as base64 between BEGIN and END lines.
+      - run: |
+          for f in $(git status --porcelain --untracked-files=all public/share | awk '{print $2}'); do
+            echo "BEGIN $(basename "$f")"
+            base64 -w 76 "$f"
+            echo "END $(basename "$f")"
+          done

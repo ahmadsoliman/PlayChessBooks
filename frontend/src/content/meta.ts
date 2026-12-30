@@ -50,7 +50,7 @@ export function bookMeta(slug: string): PageMeta | null {
   return (
     b && {
       path: `/chess-books/${b.slug}`,
-      title: `${b.title} by ${b.author} | ${SITE}`,
+      title: fitTitle(`${b.title} by ${b.author} | ${SITE}`, `${b.title}, ${b.year} | ${SITE}`),
       description: b.summary,
       image: `/share/book-${b.slug}.png`,
     }
@@ -86,7 +86,10 @@ export function quizResultMeta(slug: string): PageMeta | null {
   return (
     b && {
       path: `/quiz/${b.slug}`,
-      title: `My classic chess book: ${b.title} | ${SITE}`,
+      title: fitTitle(
+        `My classic chess book: ${b.title} | ${SITE}`,
+        `${b.title}: quiz result | ${SITE}`,
+      ),
       description: `Which classic chess book fits your style? Mine is ${b.title} by ${b.author}. Take the one-minute quiz.`,
       image: `/share/quiz-${b.slug}.png`,
     }
