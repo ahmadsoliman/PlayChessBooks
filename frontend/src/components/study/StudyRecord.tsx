@@ -39,7 +39,12 @@ export function BadgeMedal({
   earned: boolean
   size?: 'sm' | 'md'
 }) {
-  const box = size === 'sm' ? 'h-7 w-7 text-sm' : 'h-11 w-11 text-xl'
+  // The chess pieces draw small in the book font, so they get a size more than numbers and signs.
+  const piece = /[\u2654-\u265f]/.test(mark)
+  const box =
+    size === 'sm'
+      ? `h-7 w-7 ${piece ? 'text-lg' : 'text-sm'}`
+      : `h-11 w-11 ${piece ? 'text-3xl' : 'text-xl'}`
   return (
     <span
       aria-hidden="true"
