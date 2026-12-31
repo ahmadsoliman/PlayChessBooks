@@ -435,13 +435,24 @@ export async function recordRetryDone(now = new Date()): Promise<string[]> {
   return result
 }
 
+/** The goal or hiding. Kept in this browser at once (and shown), so leaving the page right
+ * away loses nothing; the account gets it a moment later, or at the next sync. */
 export async function setStudyPrefs(p: Partial<Omit<StudyPrefs, 'at'>>): Promise<StudyRecord> {
+  const owner = who()
+  const at = new Date().toISOString()
+  const next = (r: StudyRecord): StudyPrefs => ({
+    goal: p.goal ?? goalOf(r),
+    hidden: p.hidden ?? isHidden(r),
+    at,
+  })
+  const local = readLocal(owner)
+  if (local) {
+    local.prefs = next(local)
+    writeLocal(owner, local)
+    listeners.forEach((l) => l(local))
+  }
   const { rec } = await change((r) => {
-    r.prefs = {
-      goal: p.goal ?? goalOf(r),
-      hidden: p.hidden ?? isHidden(r),
-      at: new Date().toISOString(),
-    }
+    r.prefs = next(r)
   })
   return rec
 }

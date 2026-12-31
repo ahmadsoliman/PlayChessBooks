@@ -2,8 +2,6 @@
 import { create } from 'zustand'
 import { getAuth, onAuthChange } from '../lib/auth'
 import {
-  goalOf,
-  isHidden,
   loadStudy,
   onStudyChange,
   setStudyPrefs,
@@ -31,18 +29,6 @@ export const useStudy = create<{
     }
   },
   changePrefs: async (p) => {
-    const rec = get().rec
-    if (rec)
-      set({
-        rec: {
-          ...rec,
-          prefs: {
-            goal: p.goal ?? goalOf(rec),
-            hidden: p.hidden ?? isHidden(rec),
-            at: new Date().toISOString(),
-          },
-        },
-      })
     try {
       await setStudyPrefs(p)
     } catch {

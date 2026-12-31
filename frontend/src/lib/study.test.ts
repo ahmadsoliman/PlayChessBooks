@@ -136,6 +136,14 @@ describe('recording study', () => {
     expect((await loadStudy()).badges['streak-3']).toBe('2026-12-31')
   })
 
+  it('keeps a new goal in this browser at once, before the account has it', async () => {
+    await loadStudy()
+    const saving = setStudyPrefs({ goal: 5 })
+    expect(JSON.parse(localStorage.getItem('pcb-study:u1')!).prefs.goal).toBe(5)
+    await saving
+    expect(cleanRecord(await repo().getSetting('study')).prefs?.goal).toBe(5)
+  })
+
   it('keeps the daily goal and hiding, newest choice first', async () => {
     let rec = await setStudyPrefs({ goal: 3 })
     expect(rec.prefs).toMatchObject({ goal: 3, hidden: false })
