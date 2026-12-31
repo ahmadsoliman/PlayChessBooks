@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { create } from 'zustand'
 import { getAuth, onAuthChange } from '../lib/auth'
-import { loadStudy, onStudyChange, type StudyRecord } from '../lib/study'
+import {
+  goalOf,
+  isHidden,
+  loadStudy,
+  onStudyChange,
+  setStudyPrefs,
+  type StudyPrefs,
+  type StudyRecord,
+} from '../lib/study'
 
 /** The study record on screen (lib/study.ts), and the badges the latest study earned. */
 export const useStudy = create<{
@@ -9,6 +17,8 @@ export const useStudy = create<{
   /** Badges just earned, and the lesson that earned them, for its end card. */
   fresh: { lessonId: string; ids: string[] } | null
   reload: () => Promise<void>
+  /** The goal or hiding: on screen at once, then saved (lib/study.ts). */
+  changePrefs: (p: Partial<Omit<StudyPrefs, 'at'>>) => Promise<void>
   addFresh: (lessonId: string, ids: string[]) => void
 }>()((set, get) => ({
   rec: null,
@@ -18,6 +28,25 @@ export const useStudy = create<{
       set({ rec: await loadStudy() })
     } catch {
       // keep what is on screen
+    }
+  },
+  changePrefs: async (p) => {
+    const rec = get().rec
+    if (rec)
+      set({
+        rec: {
+          ...rec,
+          prefs: {
+            goal: p.goal ?? goalOf(rec),
+            hidden: p.hidden ?? isHidden(rec),
+            at: new Date().toISOString(),
+          },
+        },
+      })
+    try {
+      await setStudyPrefs(p)
+    } catch {
+      await get().reload()
     }
   },
   addFresh: (lessonId, ids) => {

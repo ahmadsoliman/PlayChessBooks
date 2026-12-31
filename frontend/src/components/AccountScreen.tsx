@@ -39,7 +39,8 @@ import { RepeatTrialNotice } from './billing/RepeatTrialNotice'
 import { GoogleMark } from './GoogleButton'
 import { Link, TopBar } from './TopBar'
 import { initials } from '../lib/initials'
-import { clearStudy, GOALS, goalOf, isHidden, setStudyPrefs } from '../lib/study'
+import { clearStudy, GOALS, goalOf, isHidden } from '../lib/study'
+import { useStudy } from '../store/studyStore'
 import { useStudyRecord } from '../hooks/useStudyRecord'
 
 const BUTTON =
@@ -525,7 +526,7 @@ function StudyCard() {
           type="checkbox"
           className="h-4 w-4 accent-current"
           checked={!isHidden(rec)}
-          onChange={(e) => void setStudyPrefs({ hidden: !e.target.checked })}
+          onChange={(e) => void useStudy.getState().changePrefs({ hidden: !e.target.checked })}
         />
         Show streak, daily goal and badges
       </label>
@@ -533,7 +534,7 @@ function StudyCard() {
         Lessons a day
         <select
           value={goal}
-          onChange={(e) => void setStudyPrefs({ goal: Number(e.target.value) })}
+          onChange={(e) => void useStudy.getState().changePrefs({ goal: Number(e.target.value) })}
           className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink"
         >
           {GOALS.map((g) => (

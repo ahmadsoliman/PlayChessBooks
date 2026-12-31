@@ -12,7 +12,6 @@ import {
   isHidden,
   lastDays,
   lessonsOn,
-  setStudyPrefs,
   streakOf,
   type StudyRecord,
 } from '../../lib/study'
@@ -189,7 +188,7 @@ export function StudySettings({
                     name="study-goal"
                     className="sr-only"
                     checked={goal === g}
-                    onChange={() => void setStudyPrefs({ goal: g })}
+                    onChange={() => void useStudy.getState().changePrefs({ goal: g })}
                   />
                   {g || 'No goal'}
                 </label>
@@ -203,7 +202,7 @@ export function StudySettings({
             type="button"
             onClick={() => {
               setOpen(false)
-              void setStudyPrefs({ hidden: true })
+              void useStudy.getState().changePrefs({ hidden: true })
             }}
             className="mt-3 w-full rounded-full border border-line px-3 py-1.5 font-medium hover:bg-hover"
           >
