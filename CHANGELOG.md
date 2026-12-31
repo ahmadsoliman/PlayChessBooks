@@ -14,7 +14,10 @@
   back, or clears the record). The record is one account setting, so it follows you to every
   device; a copy in the browser keeps it working offline and is merged in once the account can be
   reached. Without an account it stays in the browser, shows on a free book's page, and moves into
-  the account at sign-in. The privacy policy names the study record.
+  the account at sign-in. The privacy policy names the study record. A setting holds at most 16 KB,
+  so the record stays small: each lesson is kept as a short key, and days older than 120 days (or
+  more of the oldest, if it is still too big) are folded into totals and the dates of each run of
+  days in a row. Streaks, badges and the goal read the same from them.
 
 - **Ten new public pages and a quiz that explains itself.** Three famous games, each with an opening
   page: Steinitz against von Bardeleben, Hastings 1895, with the Italian Game; the Gold Coins Game,

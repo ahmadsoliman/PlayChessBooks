@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import {
   BADGES,
   badgeById,
-  dayKey,
   GOALS,
   goalOf,
   isHidden,
   lastDays,
   lessonsOn,
   streakOf,
+  studiedToday,
   type StudyRecord,
 } from '../../lib/study'
 import { useStudyRecord } from '../../hooks/useStudyRecord'
@@ -346,8 +346,7 @@ export function StudyEndLine({ lessonId }: { lessonId: string }) {
   if (!rec || isHidden(rec)) return null
   // Until this lesson is in the record (a moment after the end), say nothing rather than a
   // count that is one short.
-  const today = rec.days[dayKey()]
-  if (!today?.lessons.includes(lessonId) && !fresh.length) return null
+  if (!studiedToday(rec, lessonId) && !fresh.length) return null
   const goal = goalOf(rec)
   const done = lessonsOn(rec)
   const s = streakOf(rec)

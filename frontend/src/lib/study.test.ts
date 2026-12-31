@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { repo } from './repo'
 
 // Signed in as "u1" unless a test signs out; the account's setting lives in the browser
@@ -19,7 +19,10 @@ import {
   dayKey,
   dropLocalStudy,
   emptyRecord,
+  KEEP_DAYS,
   lastDays,
+  lessonKey,
+  MAX_RECORD_CHARS,
   lessonsOn,
   loadStudy,
   mergeRecords,
@@ -28,8 +31,16 @@ import {
   setStudyPrefs,
   streakOf,
   totalsOf,
+  trimRecord,
   type StudyRecord,
 } from './study'
+
+// Today is Thursday, Dec 31, 2026 for every test here, so old days fold the same way always.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 31, 12))
+})
+afterAll(() => vi.useRealTimers())
 
 const at = (key: string, hour = 10) => {
   const [y, m, d] = key.split('-').map(Number)
@@ -156,9 +167,9 @@ describe('devices and the account', () => {
   it('saves to the account and to this browser', async () => {
     await recordLessonEnd({ lessonId: 'a' }, at('2026-12-31'))
     const cloud = cleanRecord(await repo().getSetting('study'))
-    expect(cloud.days['2026-12-31'].lessons).toEqual(['a'])
+    expect(cloud.days['2026-12-31'].lessons).toEqual([lessonKey('a')])
     expect(JSON.parse(localStorage.getItem('pcb-study:u1')!).days['2026-12-31'].lessons).toEqual([
-      'a',
+      lessonKey('a'),
     ])
   })
 
@@ -171,7 +182,7 @@ describe('devices and the account', () => {
     get.mockRestore()
     await loadStudy()
     const cloud = cleanRecord(await repo().getSetting('study'))
-    expect(cloud.days['2026-12-31'].lessons).toEqual(['offline'])
+    expect(cloud.days['2026-12-31'].lessons).toEqual([lessonKey('offline')])
   })
 
   it('merges what another device saved in the account', async () => {
@@ -191,7 +202,7 @@ describe('devices and the account', () => {
     expect(localStorage.getItem('pcb-study:guest')).not.toBeNull()
     auth.signedIn = true
     const rec = await loadStudy()
-    expect(rec.days['2026-12-31'].lessons).toEqual(['free-x/example-1'])
+    expect(rec.days['2026-12-31'].lessons).toEqual([lessonKey('free-x/example-1')])
     expect(localStorage.getItem('pcb-study:guest')).toBeNull()
     expect(cleanRecord(await repo().getSetting('study')).badges['first-lesson']).toBe('2026-12-31')
   })
@@ -255,5 +266,75 @@ describe('reading a stored record', () => {
     expect(m.days['2026-12-30'].lessons).toEqual(['z'])
     expect(m.badges['first-lesson']).toBe('2026-12-30')
     expect(m.prefs).toMatchObject({ goal: 5, hidden: true })
+  })
+})
+
+describe('keeping the record small', () => {
+  it('gives each lesson a short key of its own', () => {
+    const ids = Array.from({ length: 2000 }, (_, i) => `free-chess-fundamentals/example-${i}`)
+    const keys = ids.map(lessonKey)
+    expect(new Set(keys).size).toBe(ids.length)
+    expect(keys.every((k) => /^[0-9a-z]{8}$/.test(k))).toBe(true)
+    expect(lessonKey('a6f1c2e0-0000-4000-8000-000000000001')).toBe(
+      lessonKey('a6f1c2e0-0000-4000-8000-000000000001'),
+    )
+  })
+
+  it('folds old days into totals and runs, and reads the same', () => {
+    const today = '2026-12-31'
+    const rec = emptyRecord()
+    // 10 days in a row long ago, then a gap, then the last 3 days.
+    for (let n = 200; n > 190; n--)
+      rec.days[addDays(today, n)] = { lessons: [`old-${n % 4}`], found: 2, retries: 1 }
+    for (let n = 2; n >= 0; n--)
+      rec.days[addDays(today, n)] = { lessons: ['old-0', `new-${n}`], found: 1, retries: 0 }
+    const before = { streak: streakOf(rec, today), totals: totalsOf(rec) }
+    trimRecord(rec, today)
+    expect(Object.keys(rec.days).sort()).toEqual([addDays(today, 2), addDays(today, 1), today])
+    expect(rec.past).toEqual({
+      until: addDays(today, KEEP_DAYS),
+      runs: [[addDays(today, 200), addDays(today, 191)]],
+      // old-1, old-2 and old-3; old-0 is played again in the days kept.
+      lessons: 3,
+      found: 20,
+      retries: 10,
+    })
+    expect(streakOf(rec, today)).toEqual(before.streak)
+    expect(streakOf(rec, today).best).toBe(10)
+    expect(totalsOf(rec)).toEqual(before.totals)
+  })
+
+  it('stays under the limit through years of study, with today and the week whole', () => {
+    let rec = emptyRecord()
+    const today = '2026-12-31'
+    for (let n = 3 * 365; n >= 0; n--) {
+      const key = addDays(today, n)
+      rec.days[key] = {
+        lessons: Array.from({ length: 20 }, (_, i) => lessonKey(`${key}-${i}`)),
+        found: 30,
+        retries: 2,
+      }
+      if (n % 30 === 0) rec = trimRecord(rec, key)
+    }
+    trimRecord(rec, today)
+    expect(JSON.stringify(rec).length).toBeLessThanOrEqual(MAX_RECORD_CHARS)
+    expect(Object.keys(rec.days).length).toBeGreaterThanOrEqual(8)
+    expect(lessonsOn(rec, today)).toBe(20)
+    expect(streakOf(rec, today).current).toBe(3 * 365 + 1)
+    expect(totalsOf(rec).found).toBe(30 * (3 * 365 + 1))
+  })
+
+  it('merges a copy that folded more with one that folded less', () => {
+    const today = '2026-12-31'
+    const full = withDays(addDays(today, 150), addDays(today, 149), addDays(today, 1))
+    const folded = trimRecord(structuredClone(full), today)
+    // Another device still holds the old days whole, and has studied today.
+    const other = structuredClone(full)
+    other.days[today] = { lessons: ['t'], found: 0, retries: 0 }
+    const m = mergeRecords(folded, other)
+    expect(m.past).toEqual(folded.past)
+    expect(Object.keys(m.days).sort()).toEqual([addDays(today, 1), today])
+    expect(totalsOf(m).lessons).toBe(4)
+    expect(streakOf(m, today)).toMatchObject({ current: 2, best: 2 })
   })
 })

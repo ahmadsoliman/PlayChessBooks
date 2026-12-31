@@ -4,11 +4,16 @@
 // holds it, so it follows the reader to every device; a copy in this browser keeps it working
 // offline and is merged back when the account can be reached. Without an account the record
 // stays in this browser only, and moves into the account at the first sign-in.
+//
+// An account setting holds at most 16 KB (supabase/migrations, user_settings_value_size), so the
+// record stays small: lessons are kept as short keys, and days older than KEEP_DAYS (or more,
+// if the record is still too big) are folded into `past`: totals, and the dates as runs of days
+// in a row. Streaks, badges and the goal read the same from that.
 import { getAuth } from './auth'
 import { repo } from './repo'
 
 export interface StudyDay {
-  /** Lessons played to the end that day, each once. */
+  /** Lessons played to the end that day, each once, as short keys (lessonKey). */
   lessons: string[]
   /** Guess the move: moves found on the first try (a lesson counts once a day). */
   found: number
@@ -35,13 +40,45 @@ export interface StudyRecord {
   /** The local date the record was last cleared: a copy that doesn't know of it yet (another
    * device) brings back nothing from that day or before. */
   cleared?: string
+  /** Days folded in, up to and including `until`. */
+  past?: StudyPast
+}
+
+export interface StudyPast {
+  until: string
+  /** Runs of studied days, [first, last], oldest first. */
+  runs: [string, string][]
+  /** Different lessons among the folded days (a lesson played again after folding counts
+   * again). */
+  lessons: number
+  found: number
+  retries: number
 }
 
 export const GOALS = [1, 2, 3, 5] as const
 export const DEFAULT_GOAL = 1
 const KEY = 'study'
 /** A day keeps this many lesson ids at most; more add nothing to a goal or a badge. */
-const MAX_DAY_LESSONS = 40
+const MAX_DAY_LESSONS = 20
+/** Days kept whole; older ones are folded into `past`. */
+export const KEEP_DAYS = 120
+/** Days always kept whole, whatever the size: the week and today's goal read them. */
+const MIN_KEEP_DAYS = 8
+/** The record's JSON stays under this, well within the 16 KB a setting may hold. */
+export const MAX_RECORD_CHARS = 12000
+
+/** A short key for a lesson id (8 letters and digits), so a day's lessons take little room. */
+export function lessonKey(id: string): string {
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (let i = 0; i < id.length; i++) {
+    const c = id.charCodeAt(i)
+    a = Math.imul(a ^ c, 0x01000193)
+    b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 13)
+  }
+  const part = (n: number) => (n >>> 0).toString(36).padStart(7, '0').slice(-4)
+  return part(a) + part(b)
+}
 
 export const emptyRecord = (): StudyRecord => ({ v: 1, days: {}, badges: {} })
 
@@ -63,6 +100,19 @@ export function addDays(key: string, n: number): string {
 
 const studied = (day?: StudyDay) => !!day && (day.lessons.length > 0 || day.retries > 0)
 
+/** Whether `key` was a day of study, kept whole or folded into `past`. */
+function studiedOn(rec: StudyRecord, key: string): boolean {
+  if (studied(rec.days[key])) return true
+  return !!rec.past?.runs.some(([a, b]) => a <= key && key <= b)
+}
+
+/** Every studied date, kept and folded. */
+function studiedDates(rec: StudyRecord): Set<string> {
+  const out = new Set(Object.keys(rec.days).filter((k) => studied(rec.days[k])))
+  for (const [a, b] of rec.past?.runs ?? []) for (let d = a; d <= b; d = addDays(d, -1)) out.add(d)
+  return out
+}
+
 export interface Streak {
   /** Days in a row up to today, or up to yesterday while today has nothing yet. */
   current: number
@@ -71,13 +121,14 @@ export interface Streak {
 }
 
 export function streakOf(rec: StudyRecord, today = dayKey()): Streak {
-  const has = (k: string) => studied(rec.days[k])
+  const dates = studiedDates(rec)
+  const has = (k: string) => dates.has(k)
   const isToday = has(today)
   let current = 0
   for (let k = isToday ? today : addDays(today, 1); has(k); k = addDays(k, 1)) current++
   // The longest run anywhere in the record.
   let best = 0
-  for (const k of Object.keys(rec.days)) {
+  for (const k of dates) {
     if (!has(k) || has(addDays(k, 1))) continue // only from the first day of each run
     let run = 0
     for (let d = k; has(d); d = addDays(d, -1)) run++
@@ -96,7 +147,7 @@ export const isHidden = (rec: StudyRecord) => !!rec.prefs?.hidden
 export function lastDays(rec: StudyRecord, n = 7, today = dayKey()) {
   return Array.from({ length: n }, (_, i) => {
     const key = addDays(today, n - 1 - i)
-    return { key, studied: studied(rec.days[key]) }
+    return { key, studied: studiedOn(rec, key) }
   })
 }
 
@@ -116,7 +167,60 @@ export function totalsOf(rec: StudyRecord): Totals {
     found += day.found
     retries += day.retries
   }
-  return { lessons: ids.size, found, retries }
+  const p = rec.past
+  return {
+    lessons: ids.size + (p?.lessons ?? 0),
+    found: found + (p?.found ?? 0),
+    retries: retries + (p?.retries ?? 0),
+  }
+}
+
+/** Whether this lesson is in today's study (for the end card). */
+export const studiedToday = (rec: StudyRecord, lessonId: string, today = dayKey()) =>
+  !!rec.days[today]?.lessons.includes(lessonKey(lessonId))
+
+// ---- Folding old days ----
+
+/** The runs with `dates` added, joined where they touch, oldest first. */
+const addRuns = (runs: [string, string][], dates: string[]) =>
+  mergeRuns([...runs, ...dates.map((d): [string, string] => [d, d])])
+
+/** Folds the days up to and including `until` into `past`. */
+function foldUntil(rec: StudyRecord, until: string) {
+  const old = Object.keys(rec.days).filter((k) => k <= until)
+  if (!old.length) return
+  const studiedOld = old.filter((k) => studied(rec.days[k]))
+  const kept = new Set(
+    Object.entries(rec.days)
+      .filter(([k]) => k > until)
+      .flatMap(([, d]) => d.lessons),
+  )
+  const ids = new Set<string>()
+  const p: StudyPast = rec.past
+    ? { ...rec.past, runs: [...rec.past.runs] }
+    : { until, runs: [], lessons: 0, found: 0, retries: 0 }
+  for (const k of old) {
+    const d = rec.days[k]
+    d.lessons.forEach((id) => !kept.has(id) && ids.add(id))
+    p.found += d.found
+    p.retries += d.retries
+    delete rec.days[k]
+  }
+  p.lessons += ids.size
+  p.runs = addRuns(p.runs, studiedOld)
+  if (until > p.until) p.until = until
+  rec.past = p
+}
+
+/** Keeps the record small: days older than KEEP_DAYS are folded, then more of the oldest
+ * while it is still too big (never the last MIN_KEEP_DAYS). */
+export function trimRecord(rec: StudyRecord, today = dayKey()): StudyRecord {
+  foldUntil(rec, addDays(today, KEEP_DAYS))
+  const keys = Object.keys(rec.days).sort()
+  const floor = addDays(today, MIN_KEEP_DAYS - 1)
+  while (JSON.stringify(rec).length > MAX_RECORD_CHARS && keys.length && keys[0] < floor)
+    foldUntil(rec, keys.shift()!)
+  return rec
 }
 
 // ---- Badges ----
@@ -256,8 +360,41 @@ export function cleanRecord(v: unknown): StudyRecord {
       hidden: !!p.hidden,
       at: typeof p.at === 'string' ? p.at : '',
     }
-  if (typeof r.cleared === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.cleared))
-    out.cleared = r.cleared
+  if (typeof r.cleared === 'string' && isDay(r.cleared)) out.cleared = r.cleared
+  const past = cleanPast(r.past)
+  if (past) out.past = past
+  return out
+}
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const count = (v: unknown) => (Number.isFinite(v) ? Math.max(0, Math.floor(Number(v))) : 0)
+
+function cleanPast(v: unknown): StudyPast | null {
+  if (!v || typeof v !== 'object') return null
+  const p = v as Partial<StudyPast>
+  if (!isDay(p.until)) return null
+  const runs = (Array.isArray(p.runs) ? p.runs : []).filter(
+    (r): r is [string, string] =>
+      Array.isArray(r) && isDay(r[0]) && isDay(r[1]) && r[0] <= r[1] && r[1] <= p.until!,
+  )
+  return {
+    until: p.until,
+    runs: mergeRuns(runs),
+    lessons: count(p.lessons),
+    found: count(p.found),
+    retries: count(p.retries),
+  }
+}
+
+/** Runs sorted and joined where they overlap or touch. */
+function mergeRuns(runs: [string, string][]): [string, string][] {
+  const out: [string, string][] = []
+  for (const [a, b] of [...runs].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+    const last = out[out.length - 1]
+    if (last && addDays(last[1], -1) >= a) {
+      if (b > last[1]) last[1] = b
+    } else out.push([a, b])
+  }
   return out
 }
 
@@ -270,6 +407,7 @@ function afterClear(rec: StudyRecord, cleared: string | undefined): StudyRecord 
     ...rec,
     days: keep(rec.days, (k) => k),
     badges: keep(rec.badges, (_k, at) => at),
+    past: undefined,
   }
 }
 
@@ -280,7 +418,20 @@ export function mergeRecords(first: StudyRecord, second: StudyRecord): StudyReco
   const a = afterClear(first, cleared)
   const b = afterClear(second, cleared)
   const out: StudyRecord = { ...emptyRecord(), ...(cleared ? { cleared } : {}) }
+  // The folded days of the copy that folded more; its days are in there, so neither copy's
+  // days up to that date come in again.
+  const until = [a.past?.until, b.past?.until].filter(Boolean).sort().pop()
+  const top = [a.past, b.past].filter((p): p is StudyPast => !!p && p.until === until)
+  if (top.length)
+    out.past = {
+      until: until!,
+      runs: mergeRuns(top.flatMap((p) => p.runs)),
+      lessons: Math.max(...top.map((p) => p.lessons)),
+      found: Math.max(...top.map((p) => p.found)),
+      retries: Math.max(...top.map((p) => p.retries)),
+    }
   for (const k of new Set([...Object.keys(a.days), ...Object.keys(b.days)])) {
+    if (until && k <= until) continue
     const x = a.days[k]
     const y = b.days[k]
     out.days[k] =
@@ -357,7 +508,7 @@ async function sync(): Promise<StudyRecord> {
   } catch {
     // offline or signed out meanwhile: keep the browser's copy
   }
-  const rec = cloud ? mergeRecords(local, cloud) : local
+  const rec = trimRecord(cloud ? mergeRecords(local, cloud) : local)
   writeLocal(owner, rec)
   if (guest) dropLocalStudy(GUEST)
   if (cloud && !same(rec, cloud)) await push(rec)
@@ -388,6 +539,7 @@ function change<T>(fn: (rec: StudyRecord) => T): Promise<{ rec: StudyRecord; res
     const owner = who()
     const rec = await sync()
     const result = fn(rec)
+    trimRecord(rec)
     writeLocal(owner, rec)
     if (owner !== GUEST) await push(rec)
     listeners.forEach((l) => l(rec))
@@ -414,8 +566,9 @@ export async function recordLessonEnd(end: LessonEnd, now = new Date()): Promise
   const key = dayKey(now)
   const { result } = await change((rec) => {
     const day = today(rec, key)
-    const first = !day.lessons.includes(end.lessonId)
-    if (first && day.lessons.length < MAX_DAY_LESSONS) day.lessons.push(end.lessonId)
+    const lesson = lessonKey(end.lessonId)
+    const first = !day.lessons.includes(lesson)
+    if (first && day.lessons.length < MAX_DAY_LESSONS) day.lessons.push(lesson)
     const s = end.score
     if (first && s) day.found += s.found
     const given = [...(end.given ?? [])]
@@ -463,6 +616,7 @@ export async function clearStudy(now = new Date()): Promise<StudyRecord> {
   const { rec } = await change((r) => {
     r.days = {}
     r.badges = {}
+    delete r.past
     r.cleared = dayKey(now)
   })
   return rec

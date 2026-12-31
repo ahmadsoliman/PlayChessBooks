@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, dayKey, emptyRecord, type StudyRecord } from '../../lib/study'
+import { addDays, dayKey, emptyRecord, lessonKey, type StudyRecord } from '../../lib/study'
 import { useStudy } from '../../store/studyStore'
 import { StudyEndLine, StudySummary } from './StudyRecord'
 
@@ -16,7 +16,7 @@ function record(): StudyRecord {
     [1, ['b']],
     [0, ['c', 'd']],
   ] as const)
-    rec.days[addDays(today, n)] = { lessons: [...ids], found: 0, retries: 0 }
+    rec.days[addDays(today, n)] = { lessons: ids.map(lessonKey), found: 0, retries: 0 }
   rec.badges['first-lesson'] = addDays(today, 2)
   rec.badges['streak-3'] = today
   rec.prefs = { goal: 3, hidden: false, at: '2026-12-31T00:00:00Z' }
