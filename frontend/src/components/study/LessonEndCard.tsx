@@ -20,6 +20,7 @@ import { findBook, nextRegion } from '../../lib/books'
 import { openPaywall } from '../../lib/paywall'
 import { useLessonCost } from '../../hooks/useLessonCost'
 import { LessonCostMark } from '../billing/LessonCost'
+import { StudyEndLine } from './StudyRecord'
 
 /** A free book's position with text and no moves: there is no last move to reach. */
 const atTextOnly = (s: ReturnType<typeof useLesson.getState>) =>
@@ -157,6 +158,7 @@ export function LessonEndCard() {
           </span>
         )}
       </p>
+      {tree.mainLine.length > 1 && <StudyEndLine lessonId={lesson.id} />}
       <div className="flex flex-wrap gap-2">
         {book && (
           <button

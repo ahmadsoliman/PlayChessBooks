@@ -103,6 +103,14 @@ export function PrivacyScreen() {
             them. Why: it is the service you signed up for (contract).
           </li>
           <li>
+            Your study record: the days you played lessons to the end and which lessons, how many
+            moves you found on the first try, your daily goal and the badges you earned. Stored with
+            your library, with a copy in your browser so it works offline. Without an account it
+            stays in your browser only, and moves into your account when you sign in. You can hide
+            it or clear it in your account settings. Why: to show you your streak, goal and badges
+            (contract).
+          </li>
+          <li>
             How many pages your account had read and move explanations it asked for, so the limits
             work (contract, and our legitimate interest in keeping costs fair).
           </li>
