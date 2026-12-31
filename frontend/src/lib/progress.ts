@@ -45,12 +45,13 @@ export async function markStarted(lessonId: string): Promise<void> {
   })
 }
 
-/** The end of the main line was reached; `score` is the Guess the move result, if any. */
+/** The end of the main line was reached; `score` is the Guess the move result, if any.
+ * Answers every lesson's progress after the change. */
 export async function markFinished(
   lessonId: string,
   score: { found: number; asked: number } | null,
-): Promise<void> {
-  await change((m) => {
+): Promise<ProgressMap> {
+  return change((m) => {
     const old = m[lessonId]
     const scored = score && score.asked > 0 ? score : null
     const best = scored && (!old?.best || ratio(scored) >= ratio(old.best)) ? scored : old?.best

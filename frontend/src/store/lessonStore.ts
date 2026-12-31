@@ -126,6 +126,9 @@ export interface LessonState {
   /** Fixing a move: the board shows the position before it and takes the right move. */
   edit: MoveEdit | null
   retry: RetryState | null
+  /** Rounds of Retry mistakes played to their last move since the app opened (the study
+   * record counts them, lib/study.ts). */
+  retryRounds: number
 
   load: (lesson: Lesson, nodeId?: string) => void
   goTo: (id: string) => void
@@ -200,6 +203,7 @@ const initial = {
   hideSideLines: false,
   edit: null as MoveEdit | null,
   retry: null as RetryState | null,
+  retryRounds: 0,
 }
 
 /** The tree for a mode: Study reads the book alone. */
@@ -676,7 +680,10 @@ export const useLesson = create<LessonState>()((set, get) => {
       const { retry } = get()
       if (!retry) return
       if (retry.at + 1 < retry.targets.length) askRetry(retry, retry.at + 1)
-      else endRetry()
+      else {
+        endRetry()
+        set({ retryRounds: get().retryRounds + 1 })
+      }
     },
 
     stopRetry: endRetry,

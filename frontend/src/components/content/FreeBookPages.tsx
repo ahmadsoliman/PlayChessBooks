@@ -20,6 +20,7 @@ import { LockIcon } from '../billing/LockBadge'
 import { Link } from '../TopBar'
 import { Board, Missing, Title } from './ContentPages'
 import { OpenPdfButton } from './OpenPdfButton'
+import { StudySummary } from '../study/StudyRecord'
 import { CARD, ContentShell, OwnBooksOffer, PRIMARY, SECONDARY } from './ContentShell'
 
 export function FreeBooksPage() {
@@ -201,6 +202,7 @@ export function FreeBookPage({ slug }: { slug: string }) {
           Who the book is for
         </Link>
       </p>
+      <StudySummary quiet className="mt-6" />
 
       <div className="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="space-y-12">

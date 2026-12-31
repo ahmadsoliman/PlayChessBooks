@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **A study streak, a daily goal and badges.** The library opens with how many days in a row you
+  have studied, the last seven days, today's goal (lessons a day: 1, 2, 3, 5 or no goal) and your
+  badges. The end of a lesson says how today is going and shows any badge it just earned. There are
+  11 badges, each for real study: the first lesson, 10 and 50 lessons, every move found on the
+  first try in a lesson of five or more, 100 moves found, a round of Retry mistakes played through,
+  a whole group or a free book's chapter done, a whole free book, and 3, 7 and 30 days in a row.
+  A day is a day of the device's own clock, and counts when a lesson was played to its end (or a
+  round of Retry mistakes). Each lesson counts once a day. Nothing nags: no messages about a lost
+  streak, no emails or notifications, and one click hides it all (Account, Study record, brings it
+  back, or clears the record). The record is one account setting, so it follows you to every
+  device; a copy in the browser keeps it working offline and is merged in once the account can be
+  reached. Without an account it stays in the browser, shows on a free book's page, and moves into
+  the account at sign-in. The privacy policy names the study record.
+
 - **Ten new public pages and a quiz that explains itself.** Three famous games, each with an opening
   page: Steinitz against von Bardeleben, Hastings 1895, with the Italian Game; the Gold Coins Game,
   Levitsky against Marshall, Breslau 1912, with the French Defence; and Rubinstein's Immortal Game,

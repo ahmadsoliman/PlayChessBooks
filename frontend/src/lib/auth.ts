@@ -582,6 +582,8 @@ export async function signOut(): Promise<void> {
  * shared device can't read it. */
 async function dropOfflineCopy() {
   if (!repoUser) return
+  const { dropLocalStudy } = await import('./study')
+  dropLocalStudy(repoUser)
   const { deleteOfflineCopy } = await import('./offlineRepo')
   await deleteOfflineCopy(repoUser)
 }

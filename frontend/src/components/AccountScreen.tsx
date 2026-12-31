@@ -39,6 +39,8 @@ import { RepeatTrialNotice } from './billing/RepeatTrialNotice'
 import { GoogleMark } from './GoogleButton'
 import { Link, TopBar } from './TopBar'
 import { initials } from '../lib/initials'
+import { clearStudy, GOALS, goalOf, isHidden, setStudyPrefs } from '../lib/study'
+import { useStudyRecord } from '../hooks/useStudyRecord'
 
 const BUTTON =
   'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-hover disabled:opacity-60'
@@ -505,6 +507,75 @@ function Preferences() {
   )
 }
 
+/** The streak, daily goal and badges: show or hide them, the goal, and forgetting the record. */
+function StudyCard() {
+  const rec = useStudyRecord()
+  const clear = useAction()
+  const [confirm, setConfirm] = useState(false)
+  if (!rec) return null
+  const goal = goalOf(rec)
+  return (
+    <Card title="Study record" id="study">
+      <p className="text-sm text-ink-soft">
+        Your streak, daily goal and badges count the lessons you play to the end, by the days of
+        this device’s clock. Saved in your account.
+      </p>
+      <label className="flex items-center gap-3">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-current"
+          checked={!isHidden(rec)}
+          onChange={(e) => void setStudyPrefs({ hidden: !e.target.checked })}
+        />
+        Show streak, daily goal and badges
+      </label>
+      <label className="flex items-center gap-3">
+        Lessons a day
+        <select
+          value={goal}
+          onChange={(e) => void setStudyPrefs({ goal: Number(e.target.value) })}
+          className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink"
+        >
+          {GOALS.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+          <option value={0}>No goal</option>
+        </select>
+      </label>
+      <div>
+        {confirm ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm">Forget every study day and badge?</span>
+            <button
+              type="button"
+              className={DANGER}
+              disabled={clear.busy}
+              onClick={() =>
+                void clear.run(async () => {
+                  await clearStudy()
+                  setConfirm(false)
+                }, 'Your study record is cleared.')
+              }
+            >
+              Clear it
+            </button>
+            <button type="button" className={BUTTON} onClick={() => setConfirm(false)}>
+              Keep it
+            </button>
+          </div>
+        ) : (
+          <button type="button" className={BUTTON} onClick={() => setConfirm(true)}>
+            Clear my study record
+          </button>
+        )}
+        <Note note={clear.note} />
+      </div>
+    </Card>
+  )
+}
+
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   const a = document.createElement('a')
@@ -604,6 +675,7 @@ export function AccountScreen() {
             <SignIn account={account} />
             {BILLING_ENABLED && <Plan />}
             <Preferences />
+            <StudyCard />
             <YourData />
           </>
         )}

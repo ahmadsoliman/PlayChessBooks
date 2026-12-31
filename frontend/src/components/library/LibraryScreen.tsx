@@ -58,6 +58,7 @@ import { LessonCard } from './LessonCard'
 import { ProgressBar } from './Progress'
 import { FirstRunTour } from './FirstRunTour'
 import { NewGroupForm } from './NewGroupForm'
+import { StudySummary } from '../study/StudyRecord'
 
 const BUTTON =
   'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap hover:border-line-strong hover:bg-hover'
@@ -258,6 +259,7 @@ export function LibraryScreen() {
             this app to your Home Screen (Share, then Add to Home Screen), or export a backup below.
           </p>
         )}
+        <StudySummary />
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="mr-auto w-full font-book text-3xl font-semibold tracking-tight sm:w-auto">
             Your lessons
