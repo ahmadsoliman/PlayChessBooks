@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { contentData, homeData } from '../content/structuredData'
 import { allContentMeta } from '../content/meta'
+import { PLAN_FEATURES, PLAN_PAGES } from './billing'
 import { routeHead, SITE_PAGES } from './pageMeta'
 import { parseRoute } from './router'
 
@@ -31,6 +32,17 @@ describe('page heads', () => {
     for (const p of [...Object.values(SITE_PAGES), ...allContentMeta()]) {
       expect(p.title.length, p.title).toBeLessThanOrEqual(75)
       expect(p.description.length, p.title).toBeLessThanOrEqual(220)
+    }
+  })
+})
+
+describe('the plan in words', () => {
+  it('names the monthly page limit wherever it describes the plan, and promises no more', () => {
+    const limit = `up to ${PLAN_PAGES} pages a month`
+    const offers = JSON.stringify(homeData('https://example.com', true))
+    for (const text of [PLAN_FEATURES[0], SITE_PAGES.pricing.description, offers]) {
+      expect(text).toContain(limit)
+      expect(text).not.toMatch(/unlimited/i)
     }
   })
 })

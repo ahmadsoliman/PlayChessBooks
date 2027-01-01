@@ -3,7 +3,7 @@
 // legal pages, the sample lesson), and the <head> of every other screen. The content pages
 // (famous games, openings, books, the quiz) have theirs in src/content/meta.ts. Kept apart from
 // the content so the app's main code doesn't load it.
-import { REFUND_DAYS } from './billing'
+import { PLAN_PAGES, REFUND_DAYS } from './billing'
 import type { Head } from './head'
 import type { Route } from './router'
 
@@ -25,8 +25,7 @@ export const SITE_PAGES = {
   pricing: {
     path: '/pricing',
     title: 'Pricing: free to start, one plan for every book | PlayChessBooks',
-    description:
-      'Free with an account: open your chess book PDFs, analyze and play any position against Stockfish, and make 3 lessons. One plan adds unlimited lessons and the AI coach, free for a week.',
+    description: `Free with an account: open your chess book PDFs, analyze and play any position against Stockfish, and make 3 lessons. One plan adds lessons from up to ${PLAN_PAGES} pages a month and the AI coach, free for a week.`,
   },
   about: {
     path: '/about',

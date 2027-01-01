@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The plan's page limit is named everywhere.** The landing page, the pricing page's answer about the
+  free week, and the descriptions for search engines and AI tools promised "unlimited lessons" or
+  "every page of your books". The plan covers up to 300 pages a month, in the free week too, and
+  those places now say so. The limit itself hasn't changed.
+
 - **An `/llms.txt` for AI tools.** A short text file that says what PlayChessBooks is, what is free,
   what the plan costs, and lists the public pages with a line about each. The address showed the
   home page before. The build makes it from the pages' own titles, descriptions and prices, so it

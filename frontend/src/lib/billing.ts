@@ -23,6 +23,9 @@ export const TRIAL_DAYS = 7
 /** Lessons a new account can make without the plan. Keep in step with
  * private.limits('free_lessons_per_account') (supabase/migrations). */
 export const FREE_LESSONS = 3
+/** Pages a month the plan turns into lessons. Keep in step with
+ * private.limits('paid_reads_per_user_per_month') (supabase/migrations). */
+export const PLAN_PAGES = 300
 /** PDFs saved in an account: those of its latest books. Older ones make room by themselves
  * (lib/cloudRepo.ts); their books and lessons stay. Not above
  * private.limits('book_files_per_user') (supabase/migrations). */
@@ -45,7 +48,7 @@ export const FREE_FEATURES: string[] = [
 
 /** What the plan adds. Keep in step with private.limits (supabase/migrations). */
 export const PLAN_FEATURES: string[] = [
-  'Turn photos and PDF pages of your chess books into lessons: up to 300 pages a month',
+  `Turn photos and PDF pages of your chess books into lessons: up to ${PLAN_PAGES} pages a month`,
   'Study every lesson with Guess the move',
   'The AI coach: written explanations of moves and positions, based on the engine’s analysis, up to 40 a day',
   'Everything that is free: PDF books, analysis, play against the computer, set up a position',
