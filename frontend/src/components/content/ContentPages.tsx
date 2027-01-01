@@ -11,6 +11,7 @@ import { GAMES, gameBySlug, numbered, type FamousGame } from '../../content/game
 import { OPENINGS, openingBySlug, type Opening } from '../../content/openings'
 import { INDEX_META, bookMeta, gameMeta, listMeta, openingMeta } from '../../content/meta'
 import { MiniBoard } from '../MiniBoard'
+import { StartFreeLink } from '../StartFreeLink'
 import { Link } from '../TopBar'
 import { CARD, ContentShell, Crumbs, OwnBooksOffer, PRIMARY, SECONDARY } from './ContentShell'
 
@@ -370,12 +371,7 @@ export function BookPage({ slug }: { slug: string }) {
               Photograph its pages or open your PDF in PlayChessBooks, and every diagram becomes a
               board you can play on, with the author’s moves and variations. Free to start, no card.
             </p>
-            <Link
-              to="/signup?next=%2Flibrary"
-              className={`${free ? SECONDARY : PRIMARY} mt-4 w-full`}
-            >
-              Start free
-            </Link>
+            <StartFreeLink className={`${free ? SECONDARY : PRIMARY} mt-4 w-full`} />
           </div>
         </aside>
       </div>

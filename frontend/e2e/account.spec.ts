@@ -154,6 +154,8 @@ test('the landing page offers the free week to an account without a plan, not to
   await noPlan(page)
   await page.goto('/')
   await demosLoaded(page)
+  // The library is there without the plan too, next to the offer.
+  await expect(page.getByRole('link', { name: 'Open Library' })).toHaveCount(2)
   await page.getByRole('button', { name: 'Start your free week' }).click()
   await expect(page.getByTestId('paywall')).toBeVisible()
   await expect(page.getByTestId('paywall-card-note')).toContainText('Card required')
