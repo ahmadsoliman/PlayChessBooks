@@ -91,7 +91,7 @@ export function homeData(site: string, billing: boolean): Json[] {
             price: PRICES.month.toFixed(2),
             priceCurrency: 'USD',
             description:
-              'Unlimited lessons and the AI coach: 7 days free (card required), then a monthly subscription. Cancel before day 7 and pay nothing.',
+              'Lessons from all your books and the AI coach: 7 days free (card required), then a monthly subscription. Cancel before day 7 and pay nothing.',
             url: `${site}${SITE_PAGES.pricing.path}`,
           },
         ],

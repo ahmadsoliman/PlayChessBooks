@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { contentData, homeData } from '../content/structuredData'
 import { allContentMeta } from '../content/meta'
+import { FAIR_USE_NOTE, PLAN_FEATURES } from './billing'
 import { routeHead, SITE_PAGES } from './pageMeta'
 import { parseRoute } from './router'
 
@@ -32,6 +33,15 @@ describe('page heads', () => {
       expect(p.title.length, p.title).toBeLessThanOrEqual(75)
       expect(p.description.length, p.title).toBeLessThanOrEqual(220)
     }
+  })
+})
+
+describe('the plan in words', () => {
+  it('never promises unlimited lessons, and keeps the page limit to the fair use note', () => {
+    const offers = JSON.stringify(homeData('https://example.com', true))
+    for (const text of [...PLAN_FEATURES, SITE_PAGES.pricing.description, offers])
+      expect(text).not.toMatch(/unlimited|pages a month/i)
+    expect(FAIR_USE_NOTE).toContain('300 pages a month')
   })
 })
 

@@ -25,7 +25,7 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: 'How does the free week work?',
-    a: `A card is required: you enter it at checkout, and you get unlimited lessons, Study mode on all of them and the AI coach for ${TRIAL_DAYS} days. We email you two days before the week ends. Cancel before day ${TRIAL_DAYS} and you pay nothing. There is one free week per person: if you come back later, the plan starts with a payment on the day.`,
+    a: `A card is required: you enter it at checkout, and you get the whole plan for ${TRIAL_DAYS} days: new lessons, Study mode on all of them and the AI coach. We email you two days before the week ends. Cancel before day ${TRIAL_DAYS} and you pay nothing. There is one free week per person: if you come back later, the plan starts with a payment on the day.`,
   },
   {
     q: 'How do I cancel?',

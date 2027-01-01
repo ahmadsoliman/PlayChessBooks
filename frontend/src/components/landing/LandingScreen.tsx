@@ -82,7 +82,7 @@ const FREE_LIST = [
   `Turn ${FREE_LESSONS} book pages into lessons, with Study mode`,
 ]
 const PLAN_LIST = [
-  'Turn every page of your books into lessons',
+  'Turn pages from all your books into lessons',
   'Study them all with Guess the move',
   'Ask the AI coach why a move works, or why yours doesn’t',
   'Everything in the free account',
@@ -167,7 +167,7 @@ export function LandingScreen() {
                   lessons.
                 </p>
                 <p className="mt-2 max-w-[34rem] text-sm text-ink-soft" data-testid="landing-price">
-                  Unlimited lessons and the AI coach: {PRICE_LINE} {CARD_NOTE}{' '}
+                  Lessons from all your books and the AI coach: {PRICE_LINE} {CARD_NOTE}{' '}
                   <Link
                     to="/pricing"
                     className="font-semibold text-ink underline underline-offset-2"
