@@ -41,6 +41,8 @@ const QUIET = `font-semibold text-ink underline decoration-marker decoration-[3p
 const CARD =
   'block rounded-2xl border border-line bg-surface p-5 shadow-lift transition-colors hover:border-ink-soft'
 
+const SIGN_UP = `/signup?next=${encodeURIComponent('/library')}`
+
 const priceLine = (local: LocalPrices | null, returning: boolean) =>
   `${returning ? '' : `${TRIAL_DAYS} days free, then `}${price('month', local)} a month or ${price('year', local)} a year.`
 
