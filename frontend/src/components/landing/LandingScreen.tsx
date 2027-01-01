@@ -17,6 +17,7 @@ import {
 } from '../../lib/billing'
 import { openPaywall } from '../../lib/paywall'
 import { SiteFooter } from '../SiteFooter'
+import { StartFreeLink } from '../StartFreeLink'
 import { Link, TopBar } from '../TopBar'
 import { HeroDemo } from './HeroDemo'
 import { LANDING_GAMES, LANDING_LISTS, SHELF } from './contentLinks'
@@ -128,6 +129,9 @@ function Feature({
 
 export function LandingScreen() {
   const offer = useOffer()
+  const signedIn = useAuth().status === 'signedIn'
+  // The first button: "Start free", or "Open Library" for a signed-in reader.
+  const startFirst = signedIn || offer === 'signedOut'
   // Prices only matter with the free-week offer; before Paddle answers, US dollars show.
   const local = useLocalPrices()
   const access = useAccess()
@@ -152,9 +156,7 @@ export function LandingScreen() {
             {offer === 'signedOut' ? (
               <>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <Link to={SIGN_UP} className={PRIMARY}>
-                    Start free
-                  </Link>
+                  <StartFreeLink className={PRIMARY} />
                   <Link to={'/sample'} className={SECONDARY}>
                     Try the sample lesson
                   </Link>
@@ -177,7 +179,8 @@ export function LandingScreen() {
             ) : (
               <>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <Link to={'/sample'} className={PRIMARY}>
+                  {signedIn && <StartFreeLink className={PRIMARY} />}
+                  <Link to={'/sample'} className={signedIn ? SECONDARY : PRIMARY}>
                     Try the sample lesson
                   </Link>
                   <Link to="/book" className={SECONDARY}>
@@ -467,12 +470,8 @@ export function LandingScreen() {
             Open a book and start playing.
           </h2>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            {offer === 'signedOut' && (
-              <Link to={SIGN_UP} className={PRIMARY}>
-                Start free
-              </Link>
-            )}
-            <Link to="/book" className={offer === 'signedOut' ? SECONDARY : PRIMARY}>
+            {startFirst && <StartFreeLink className={PRIMARY} />}
+            <Link to="/book" className={startFirst ? SECONDARY : PRIMARY}>
               Open a PDF book
             </Link>
             <Link to="/import" className={SECONDARY}>

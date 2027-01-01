@@ -13,6 +13,12 @@
   home page before. The build makes it from the pages' own titles, descriptions and prices, so it
   stays in step with them, and every public page names it in its head.
 
+- **Signed in, the public pages open your library.** The "Start free" button at the end of the
+  games, openings, books and free-books pages, and beside each book, stayed the same for a reader
+  with an account. It now says "Open Library" and opens it. The landing page, which hid the button,
+  has "Open Library" in its place, next to the offer of the free week for an account without the
+  plan. The static copy of each page still says "Start free", for visitors and search engines.
+
 - **A public page keeps its text when the app's code fails.** Openings, games, books, quiz pages and
   the site's other public pages come with their text in the HTML. When the app's code didn't load,
   that text gave way after 4 seconds to an empty page or "Something went wrong on this page", which a

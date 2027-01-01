@@ -137,6 +137,44 @@ test('llms.txt is a file of its own, its links open, and every page names it', a
   }
 })
 
+test('the static pages say “Start free”, and a visitor keeps it', async ({ page, request }) => {
+  const html = await (await request.get('/openings/caro-kann')).text()
+  expect(html).toContain('Start free')
+  expect(html).not.toContain('Open Library')
+  await page.goto('/openings/caro-kann')
+  await expect(page.locator('#prerendered')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Library' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Start free' }).click()
+  await expect(page).toHaveURL(/\/signup\?next=%2Flibrary$/)
+})
+
+test.describe('signed in', () => {
+  test.use({ storageState: 'e2e/fixtures/signed-in.json' })
+
+  test('every public page opens the library where a visitor reads “Start free”', async ({
+    page,
+  }) => {
+    for (const [path, buttons] of [
+      ['/', 2],
+      ['/games', 1],
+      ['/games/opera-game', 1],
+      ['/openings', 1],
+      ['/openings/caro-kann', 1],
+      ['/chess-books', 1],
+      ['/chess-books/my-system', 2],
+      ['/best-chess-books/club-players', 1],
+      ['/free-books', 1],
+    ] as const) {
+      await page.goto(path)
+      await expect(page.getByRole('link', { name: 'Open Library' }), path).toHaveCount(buttons)
+      await expect(page.getByRole('link', { name: 'Start free' }), path).toHaveCount(0)
+    }
+    await page.getByRole('link', { name: 'Open Library' }).click()
+    await expect(page).toHaveURL(/\/library$/)
+  })
+})
+
 test('the landing page is prerendered and other addresses never show it', async ({
   page,
   request,

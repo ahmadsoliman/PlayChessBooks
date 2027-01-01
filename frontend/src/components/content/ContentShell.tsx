@@ -6,6 +6,7 @@
 import { useContext, useEffect, type ReactNode } from 'react'
 import { setHead, type Head } from '../../lib/head'
 import { dropStaticCopy } from '../../lib/staticCopy'
+import { StartFreeLink } from '../StartFreeLink'
 import { Link } from '../TopBar'
 import { HeaderSlot } from './headerSlot'
 
@@ -128,9 +129,7 @@ export function OwnBooksOffer() {
         needed.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link to="/signup?next=%2Flibrary" className={PRIMARY}>
-          Start free
-        </Link>
+        <StartFreeLink className={PRIMARY} />
         <Link to="/pricing" className={SECONDARY}>
           What’s free
         </Link>
