@@ -7,6 +7,7 @@ import { BILLING_ENABLED } from './lib/billing'
 import { setHead } from './lib/head'
 import { routeHead } from './lib/pageMeta'
 import { isPublic, navigate, parseRoute, useRoute, type Route } from './lib/router'
+import { dropOtherStaticCopy, dropStaticCopy } from './lib/staticCopy'
 
 // Each screen is its own chunk, so the landing page doesn't load the editor, the lesson
 // screen or the library code.
@@ -98,6 +99,8 @@ export default function App() {
     const head = routeHead(parseRoute(path), path)
     if (head) setHead(head)
   }, [path])
+  // Moved on before the first page was drawn: its static copy must not hide the next one.
+  useLayoutEffect(dropOtherStaticCopy, [path])
 
   let screen = <Screen route={route} />
   if (auth.status === 'recovery') screen = <NewPasswordScreen invited={auth.invited} />
@@ -146,9 +149,10 @@ export default function App() {
 }
 
 /** Removes the build's static copy of the page (scripts/prerender.mjs) once the app's own screen
- * is on show: inside the screen's Suspense, so a screen still loading keeps the copy up. */
+ * is on show: inside the screen's Suspense, so a screen still loading, or whose code fails to load,
+ * keeps the copy up. */
 function PrerenderedDone() {
-  useLayoutEffect(() => document.getElementById('prerendered')?.remove(), [])
+  useLayoutEffect(dropStaticCopy, [])
   return null
 }
 

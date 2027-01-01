@@ -183,6 +183,16 @@ _NOISE = re.compile(
     r"|Object Not Found Matching Id:\d+)"
 )
 
+# Search engines' crawlers open pages in a real browser, which gives up on files as it likes. By
+# name, not by "bot": some readers' phones have it in theirs (CUBOT).
+_CRAWLER = re.compile(
+    r"Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|AdsBot-Google"
+    r"|Mediapartners-Google|bingbot|BingPreview|adidxbot|DuckDuckBot|Applebot|Baiduspider"
+    r"|Yandex\w*Bot|PetalBot|SeznamBot|Sogou \w+ spider|Yeti/"
+    r"|GPTBot|OAI-SearchBot|ClaudeBot|Claude-SearchBot|PerplexityBot",
+    re.IGNORECASE,
+)
+
 
 def _foreign(report: ClientError) -> bool:
     """Errors from browser extensions, bots and browsers, which the app can't fix.
@@ -220,6 +230,18 @@ async def client_errors(
     except ValidationError:
         return Response(status_code=204)
     if _foreign(report):
+        return Response(status_code=204)
+    agent = request.headers.get("user-agent", "")
+    if _CRAWLER.search(agent):
+        # A crawler, not a reader: kept in the log, but not as an error, so no alert counts it.
+        log.info(
+            "CLIENT_CRAWLER kind=%s path=%s release=%s message=%r agent=%r",
+            report.kind,
+            _QUERY.sub("", report.path),
+            report.release,
+            report.message,
+            agent[:300],
+        )
         return Response(status_code=204)
     if report.kind == "reload":
         # Not an error: a page reloaded itself after its code failed to load (frontend
