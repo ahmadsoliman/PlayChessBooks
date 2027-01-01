@@ -3,7 +3,7 @@
 // (scripts/prerender.mjs): who runs the site and what it is on the landing page, breadcrumbs on
 // every content page, the book a book page is about, and the books in each list. Search engines
 // read it to understand the pages; it only states what the page itself shows.
-import { PLAN_PAGES, PRICES } from '../lib/billing'
+import { PRICES } from '../lib/billing'
 import { SITE_NAME, SITE_PAGES } from '../lib/pageMeta'
 import { BOOK_LISTS, bookBySlug } from './books'
 import { freeBookBySlug, freeBookLessons, isOpenLesson } from './freeBooks'
@@ -90,7 +90,8 @@ export function homeData(site: string, billing: boolean): Json[] {
             '@type': 'Offer',
             price: PRICES.month.toFixed(2),
             priceCurrency: 'USD',
-            description: `Lessons from up to ${PLAN_PAGES} pages a month and the AI coach: 7 days free (card required), then a monthly subscription. Cancel before day 7 and pay nothing.`,
+            description:
+              'Lessons from all your books and the AI coach: 7 days free (card required), then a monthly subscription. Cancel before day 7 and pay nothing.',
             url: `${site}${SITE_PAGES.pricing.path}`,
           },
         ],

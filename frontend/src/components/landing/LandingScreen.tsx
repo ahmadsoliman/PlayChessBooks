@@ -6,7 +6,6 @@ import {
   BILLING_ENABLED,
   CARD_NOTE,
   FREE_LESSONS,
-  PLAN_PAGES,
   RETURNING_NOTE,
   startLabel,
   price,
@@ -82,7 +81,7 @@ const FREE_LIST = [
   `Turn ${FREE_LESSONS} book pages into lessons, with Study mode`,
 ]
 const PLAN_LIST = [
-  `Turn pages of your books into lessons: up to ${PLAN_PAGES} a month`,
+  'Turn pages from all your books into lessons',
   'Study them all with Guess the move',
   'Ask the AI coach why a move works, or why yours doesn’t',
   'Everything in the free account',
@@ -166,8 +165,7 @@ export function LandingScreen() {
                   lessons.
                 </p>
                 <p className="mt-2 max-w-[34rem] text-sm text-ink-soft" data-testid="landing-price">
-                  Lessons from up to {PLAN_PAGES} pages a month and the AI coach: {PRICE_LINE}{' '}
-                  {CARD_NOTE}{' '}
+                  Lessons from all your books and the AI coach: {PRICE_LINE} {CARD_NOTE}{' '}
                   <Link
                     to="/pricing"
                     className="font-semibold text-ink underline underline-offset-2"
