@@ -606,7 +606,8 @@ The log alerts send at most one email an hour each. To see what happened, open
 `textPayload:"CLIENT_ERROR"`. A browser report holds the error message, its stack, the page's
 path without its query string, and the release (the commit the website was built from); it
 holds no account and no lesson content. Reports are limited to 30 an hour per IP address and
-600 an hour in total.
+600 an hour in total. Reports from search engines' crawlers are logged as `CLIENT_CRAWLER` instead,
+which no alert counts.
 
 For charts of the same numbers (and accounts, revenue and visitors), see the private metrics
 dashboard in [dashboard/README.md](../dashboard/README.md).
