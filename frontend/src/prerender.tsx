@@ -12,6 +12,7 @@ import { PrivacyScreen, RefundScreen, TermsScreen } from './components/LegalScre
 import { BOOKS } from './content/books'
 import { gameFens, START_FEN as START } from './content/gameLesson'
 import { GAMES, gameBySlug } from './content/games'
+import { llmsTxt } from './content/llmsTxt'
 import { allContentMeta, type PageMeta } from './content/meta'
 import { OPENINGS } from './content/openings'
 import { contentData, homeData } from './content/structuredData'
@@ -62,6 +63,9 @@ export function prerender(site: string): Prerendered[] {
   })
   return [...own, ...content]
 }
+
+/** /llms.txt, with the plan and its prices when the site being built has them. */
+export const llms = (site: string) => llmsTxt(site, BILLING_ENABLED)
 
 /** What each link-preview picture shows (scripts/share-images.mjs). */
 export interface ShareCard {

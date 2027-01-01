@@ -120,6 +120,23 @@ test('content pages are served as prerendered HTML with link-preview tags', asyn
   expect(sitemap).toContain('/chess-books/my-system</loc>')
 })
 
+test('llms.txt is a file of its own, its links open, and every page names it', async ({
+  request,
+}) => {
+  const response = await request.get('/llms.txt')
+  expect(response.headers()['content-type']).toContain('text/plain')
+  const text = await response.text()
+  expect(text).toMatch(/^# PlayChessBooks\n\n> /)
+  // An address with no page gets the landing page, so each page's own address is checked.
+  const links = [...text.matchAll(/^- \[[^\]]+\]\((\S+)\)/gm)].map((m) => m[1])
+  expect(links.length).toBeGreaterThan(30)
+  for (const link of links) {
+    const html = await (await request.get(new URL(link).pathname)).text()
+    expect(html, link).toContain(`<link rel="canonical" href="${link}" />`)
+    expect(html, link).toContain('<link rel="describedby" type="text/markdown" href="/llms.txt" />')
+  }
+})
+
 test('the landing page is prerendered and other addresses never show it', async ({
   page,
   request,

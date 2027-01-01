@@ -80,7 +80,8 @@ good token.
    `src/content/meta.ts` and the app's own public screens in `src/lib/pageMeta.ts` (landing,
    pricing, about, privacy, terms, refunds; the sample lesson gets its head only). Each file has
    its title, description, canonical URL, Open Graph / Twitter tags and schema.org JSON-LD
-   (`src/content/structuredData.ts`). It also writes `dist/sitemap.xml` and `dist/robots.txt`.
+   (`src/content/structuredData.ts`). It also writes `dist/sitemap.xml`, `dist/robots.txt` and
+   `dist/llms.txt`.
    Set `SITE_URL` to build for another domain (default `https://playchessbooks.site`).
 
 Cloudflare static assets serve `dist/games/opera-game.html` for `/games/opera-game`, so search
@@ -106,6 +107,12 @@ prerender step can run again without a new build.
   HTML: a page that only the sitemap names is found late or not at all. `e2e/sitemap.spec.ts`
   follows the links and names the pages it can't reach, so a new page needs a link from another
   one (the quiz's result pages are listed on `/quiz`).
+- `/llms.txt` (https://llmstxt.org) tells AI tools what the site is, what is free, what the plan
+  costs, and lists the public pages. `src/content/llmsTxt.ts` makes it from the pages' own titles,
+  descriptions, features and prices, so a new page or price is in it after the next deploy. Only
+  the quiz's result pages are left out. `llmsTxt.test.ts` fails when a page is missing, for
+  example one in a new section. Each static page names the file with
+  `<link rel="describedby">`. What it can and can't do: `docs/seo.md`.
 - Search Console and Bing Webmaster Tools steps: `docs/seo.md`.
 
 ## Share pictures

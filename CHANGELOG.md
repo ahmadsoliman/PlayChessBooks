@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **An `/llms.txt` for AI tools.** A short text file that says what PlayChessBooks is, what is free,
+  what the plan costs, and lists the public pages with a line about each. The address showed the
+  home page before. The build makes it from the pages' own titles, descriptions and prices, so it
+  stays in step with them, and every public page names it in its head.
+
 - **A study streak, a daily goal and badges.** The library opens with how many days in a row you
   have studied, the last seven days, today's goal (lessons a day: 1, 2, 3, 5 or no goal) and your
   badges. The end of a lesson says how today is going and shows any badge it just earned. There are
