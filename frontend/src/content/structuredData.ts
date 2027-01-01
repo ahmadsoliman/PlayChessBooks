@@ -13,7 +13,7 @@ import { openingBySlug } from './openings'
 
 type Json = Record<string, unknown>
 
-const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
+export const SOURCE = 'https://github.com/ahmadsoliman/PlayChessBooks'
 
 /** The page's name without the " | PlayChessBooks" ending. */
 const short = (title: string) => title.replace(/\s*\|\s*PlayChessBooks$/, '')

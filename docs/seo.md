@@ -34,6 +34,22 @@ The domain property `playchessbooks.site` is verified by DNS, which covers every
 2. Optional: Bing's IndexNow lets a deploy ping Bing about changed pages. Cloudflare can do it
    without code: dashboard → the zone → Caching → Configuration → Crawler Hints → On.
 
+## AI search (ChatGPT, Claude, Perplexity, Google's AI answers)
+
+- **What decides it:** the crawlers being let in, and the pages' text being in the HTML. Both are
+  so: `robots.txt` blocks only the app's private screens, and the public pages are prerendered
+  (`/sample` is the exception: it is a board, with a title and description only). In Cloudflare, the
+  zone → Security → Settings → "AI Crawler and Agent access policies" should say Allow for Search.
+- **`/llms.txt`** is a small extra, not a way to rank. Google says its Search ignores such files
+  (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), and OpenAI's
+  page about its crawlers asks only that `OAI-SearchBot` is allowed
+  (https://developers.openai.com/api/docs/bots). In May 2026, 97% of the files in a study of
+  137,000 sites were not read at all (https://ahrefs.com/blog/llmstxt-study/). Who reads them most
+  among AI tools are agents working for a person, which then get our own short description, prices
+  and links.
+- **Is it read?** Cloudflare → the zone → AI Crawl Control shows which AI crawlers came and what
+  they opened.
+
 ## Off-site: places to be listed
 
 Only moves and our own words in anything posted (no book covers, page photos or copied notes).
