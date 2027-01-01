@@ -87,7 +87,9 @@ good token.
 Cloudflare static assets serve `dist/games/opera-game.html` for `/games/opera-game`, so search
 engines and link previews get the full text without JavaScript. The page sits in
 `<div id="prerendered" data-path="…">` above the empty app root; once the app shows its own
-screen, it removes the copy (and removes it after 4 seconds in any case).
+screen, it removes the copy. If the app's code fails to load or run, the copy of that same address
+stays (or comes back), with a bar that offers to reload the page (`src/lib/staticCopy.ts`,
+`src/components/ErrorBoundary.tsx`), so readers and search engines still get the page's text.
 
 The landing page is written into `dist/index.html`, which Cloudflare also serves for every
 address it has no file for (`/library`, `/lesson/…`). `public/prerender-guard.js` runs right

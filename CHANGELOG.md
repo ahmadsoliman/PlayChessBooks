@@ -7,6 +7,13 @@
   home page before. The build makes it from the pages' own titles, descriptions and prices, so it
   stays in step with them, and every public page names it in its head.
 
+- **A public page keeps its text when the app's code fails.** Openings, games, books, quiz pages and
+  the site's other public pages come with their text in the HTML. When the app's code didn't load,
+  that text gave way after 4 seconds to an empty page or "Something went wrong on this page", which a
+  search engine could keep (Googlebot met it on December 31 and January 1). Now the text stays, or
+  comes back, with a bar at the bottom that offers to reload the page. The app's own screens
+  (`/library`, lessons) show the error screen as before. Error reports from search engines' crawlers
+  are logged as `CLIENT_CRAWLER` (INFO) and no longer count as browser errors or send an alert email.
 - **A study streak, a daily goal and badges.** The library opens with how many days in a row you
   have studied, the last seven days, today's goal (lessons a day: 1, 2, 3, 5 or no goal) and your
   badges. The end of a lesson says how today is going and shows any badge it just earned. There are

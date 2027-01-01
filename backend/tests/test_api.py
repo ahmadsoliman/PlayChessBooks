@@ -106,6 +106,42 @@ def test_client_error_reports_are_limited_and_bad_ones_ignored(caplog) -> None: 
     assert len([m for m in caplog.messages if m.startswith("CLIENT_ERROR")]) == 28
 
 
+def test_client_error_reports_from_search_crawlers_are_not_errors(caplog) -> None:  # type: ignore[no-untyped-def]
+    from app.api.deps import default_services
+    from app.main import create_app
+    from app.settings import get_settings
+
+    c = TestClient(create_app(default_services(get_settings())))
+    chrome = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+    crawlers = [
+        f"Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) {chrome} "
+        "(compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+        f"Mozilla/5.0 {chrome} (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+        "Mozilla/5.0 (compatible; YandexRenderResourcesBot/1.0; +http://yandex.com/bots)",
+    ]
+    readers = [
+        f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) {chrome}",
+        # A phone with "bot" in its name.
+        f"Mozilla/5.0 (Linux; Android 11; CUBOT X30) {chrome}",
+    ]
+    report = {
+        "kind": "react",
+        "message": "Failed to fetch dynamically imported module: "
+        "https://playchessbooks.site/assets/ContentRoutes-BCV2-4yq.js",
+        "path": "/openings/kings-gambit?x=1",
+        "release": "abc",
+    }
+    with caplog.at_level("INFO", logger="app.api.routes"):
+        for agent in crawlers + readers:
+            r = c.post("/api/v1/client-errors", json=report, headers={"User-Agent": agent})
+            assert r.status_code == 204
+    assert len([m for m in caplog.messages if m.startswith("CLIENT_ERROR")]) == len(readers)
+    kept = [r for r in caplog.records if r.getMessage().startswith("CLIENT_CRAWLER")]
+    assert [r.levelname for r in kept] == ["INFO"] * len(crawlers)
+    assert "path=/openings/kings-gambit " in kept[0].getMessage()
+    assert "Googlebot" in kept[0].getMessage()
+
+
 def test_client_reload_report_is_logged_apart_from_errors(caplog) -> None:  # type: ignore[no-untyped-def]
     from app.api.deps import default_services
     from app.main import create_app

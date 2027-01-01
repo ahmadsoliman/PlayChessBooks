@@ -5,6 +5,7 @@
 // browser, a plain header in the build).
 import { useContext, useEffect, type ReactNode } from 'react'
 import { setHead, type Head } from '../../lib/head'
+import { dropStaticCopy } from '../../lib/staticCopy'
 import { Link } from '../TopBar'
 import { HeaderSlot } from './headerSlot'
 
@@ -95,11 +96,6 @@ export function Crumbs({ trail }: { trail: [string, string][] }) {
   )
 }
 
-/** Removes the build's static copy of the page (scripts/prerender.mjs), showing the app. */
-function dropPrerendered() {
-  document.getElementById('prerendered')?.remove()
-}
-
 export function ContentShell({ head, children }: { head: Head; children: ReactNode }) {
   const header = useContext(HeaderSlot) ?? <StaticHeader />
   // In the app, keep the title, description and canonical link in step when moving between pages.
@@ -108,7 +104,7 @@ export function ContentShell({ head, children }: { head: Head; children: ReactNo
     setHead({ title, description, path, noindex })
   }, [title, description, path, noindex])
   // The build's static copy of this page stays on screen until this one is ready.
-  useEffect(dropPrerendered, [])
+  useEffect(dropStaticCopy, [])
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       {header}

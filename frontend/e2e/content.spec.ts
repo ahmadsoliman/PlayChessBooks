@@ -158,3 +158,47 @@ test('the landing page is prerendered and other addresses never show it', async 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/about$/)
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0)
 })
+
+test('a public page keeps its text when the app’s code does not load, and can be reloaded', async ({
+  page,
+}) => {
+  const code = '**/assets/ContentRoutes-*.js'
+  await page.route(code, (route) => route.abort())
+  for (const [path, text] of [
+    ['/openings/kings-gambit', 'King’s Gambit'],
+    ['/quiz/silmans-complete-endgame-course', 'Silman’s Complete Endgame Course'],
+  ]) {
+    await page.goto(path)
+    // The page reloads by itself once (lib/chunkReload), and then offers it.
+    await expect(page.getByText('Part of this page didn’t load')).toBeVisible()
+    // Past the 4 seconds after which the text used to go.
+    await page.waitForTimeout(4500)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(text)
+    await expect(page.getByText('Something went wrong')).toHaveCount(0)
+  }
+  await page.unroute(code)
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.locator('#prerendered')).toHaveCount(0)
+  await expect(page.getByText('Part of this page didn’t load')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+})
+
+test('the landing page’s text comes back when its demos’ code does not load', async ({ page }) => {
+  await page.route('**/assets/FeatureDemos-*.js', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.getByText('Part of this page didn’t load')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Play through your chess books',
+  )
+  await expect(page.getByText('Something went wrong')).toHaveCount(0)
+})
+
+test('an app screen whose code does not load shows the error, never a public page', async ({
+  page,
+}) => {
+  await page.route('**/assets/AuthScreen-*.js', (route) => route.abort())
+  await page.goto('/library')
+  await expect(page.getByRole('alert')).toContainText('Something went wrong')
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+  await expect(page.locator('#prerendered')).toHaveCount(0)
+})
