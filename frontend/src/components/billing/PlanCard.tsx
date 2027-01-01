@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import {
   BILLING_ENABLED,
+  FAIR_USE_NOTE,
   INTERVALS,
   PLAN_FEATURES,
   TRIAL_DAYS,
@@ -99,6 +100,9 @@ export function PlanCard({ access = null }: { access?: Access | null }) {
           </li>
         ))}
       </ul>
+      <p className="mt-4 text-xs text-ink-soft" data-testid="fair-use-note">
+        {FAIR_USE_NOTE}
+      </p>
 
       <div className="mt-8">
         {BILLING_ENABLED ? (

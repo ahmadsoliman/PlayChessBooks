@@ -26,7 +26,7 @@ export const SITE_PAGES = {
     path: '/pricing',
     title: 'Pricing: free to start, one plan for every book | PlayChessBooks',
     description:
-      'Free with an account: open your chess book PDFs, analyze and play any position against Stockfish, and make 3 lessons. One plan adds unlimited lessons and the AI coach, free for a week.',
+      'Free with an account: open your chess book PDFs, analyze and play any position against Stockfish, and make 3 lessons. One plan adds lessons from all your books and the AI coach, free for a week.',
   },
   about: {
     path: '/about',

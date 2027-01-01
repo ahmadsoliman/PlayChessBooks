@@ -3,7 +3,14 @@
 // AI tools that look for it. The build writes it (scripts/prerender.mjs) from the same titles,
 // descriptions, features and prices as the pages, so it can't fall behind them. It holds our own
 // words only, never a book's text.
-import { CARD_NOTE, FREE_FEATURES, PLAN_FEATURES, price, TRIAL_DAYS } from '../lib/billing'
+import {
+  CARD_NOTE,
+  FAIR_USE_NOTE,
+  FREE_FEATURES,
+  PLAN_FEATURES,
+  price,
+  TRIAL_DAYS,
+} from '../lib/billing'
 import { SITE_NAME, SITE_PAGES } from '../lib/pageMeta'
 import { allContentMeta } from './meta'
 import { SOURCE } from './structuredData'
@@ -54,6 +61,7 @@ export function llmsTxt(site: string, billing: boolean): string {
       bullets(FREE_FEATURES),
       `The plan is ${TRIAL_DAYS} days free, then ${price('month')} a month or ${price('year')} a year, tax included. ${CARD_NOTE} One free week per person. It adds:`,
       bullets(PLAN_FEATURES),
+      FAIR_USE_NOTE,
     )
   parts.push(
     'The pages below can be read without JavaScript. The boards, and the sample lesson, need it.',
