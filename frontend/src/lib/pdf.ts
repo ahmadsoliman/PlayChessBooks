@@ -285,11 +285,54 @@ export async function pageTextLayer(page: PDFPageProxy, fonts = true): Promise<P
   return { runs: await pageText(page, fonts), width, height }
 }
 
+// A line of text beside a diagram is at least this wide, as a part of the board's width. Its
+// label and side marker are narrower. The server does the same with a picture (MIN_LINE in
+// backend/app/pipeline/layout.py).
+const MIN_LINE = 0.3
+
+/** Runs in lines, top to bottom. */
+function inLines(runs: PageRun[]): PageRun[][] {
+  const lines: PageRun[][] = []
+  for (const r of [...runs].sort((a, b) => centre(a)[1] - centre(b)[1])) {
+    const last = lines.at(-1)
+    if (last && centre(r)[1] - centre(last[0])[1] < 0.5 * r.size) last.push(r)
+    else lines.push([r])
+  }
+  return lines
+}
+
+/** The text printed left or right of a diagram, where a book has its diagrams in one column and
+ * the text in the next, or text that runs around the diagram: the lines level with the board,
+ * and those that go on below it in the same column. Empty when only the label, the side marker
+ * or the board's own letters and numbers stand there. */
+function textBeside(runs: PageRun[], board: PageBox): Set<PageRun> {
+  const [bx0, by0, bx1, by1] = board
+  const labels = labelRuns(runs, board)
+  const text = runs.filter((r) => r.text.trim() && !labels.has(r))
+  const found = new Set<PageRun>()
+  for (const away of [(r: PageRun) => r.x1 <= bx0, (r: PageRun) => r.x0 >= bx1]) {
+    const level = text.filter((r) => away(r) && centre(r)[1] < by1)
+    const wide = inLines(level.filter((r) => centre(r)[1] >= by0)).some(
+      (line) =>
+        Math.max(...line.map((r) => r.x1)) - Math.min(...line.map((r) => r.x0)) >=
+        MIN_LINE * (bx1 - bx0),
+    )
+    if (!wide) continue
+    for (const r of level) found.add(r)
+    for (const line of inLines(text.filter((r) => centre(r)[1] >= by1))) {
+      if (!line.every(away)) break
+      for (const r of line) found.add(r)
+    }
+  }
+  return found
+}
+
 /**
- * The region's own text for reading (PRD §24.5): runs inside its parts, without what sits
- * beside or above the bottom of the diagram (label, side marker), in PDF points so x and y
- * share one unit. `boardBox` is null for a border the user drew. `blank`: diagrams inside the
- * game, whose text is left out, with the letters and numbers printed around them.
+ * The region's own text for reading (PRD §24.5): runs inside its parts, without the diagram's
+ * label and side marker beside or above it, in PDF points so x and y share one unit. Lines of
+ * text beside the diagram are kept, as a part of their own before the text below it. `boardBox`
+ * is null for a border the user drew. `blank`: diagrams inside the game, whose text is left
+ * out, with the letters and numbers printed around them.
  */
 export function regionText(
   pages: Map<number, PageTextLayer>,
@@ -298,16 +341,19 @@ export function regionText(
   blank: RegionPart[] = [],
 ): TextRun[] {
   const out: TextRun[] = []
+  let first = 0 // 1 when the text beside the diagram is a part of its own
   parts.forEach((part, i) => {
     const layer = pages.get(part.page)
     if (!layer) return
     const { width: w, height: h } = layer
     const boards = blank.filter((b) => b.page === part.page).map((b) => b.box)
     const labels = boards.map((box) => labelRuns(layer.runs, box))
-    for (const r of layer.runs) {
-      if (!inside(r, part.box)) continue
+    const own = layer.runs.filter((r) => inside(r, part.box))
+    const beside = i === 0 && boardBox ? textBeside(own, boardBox) : new Set<PageRun>()
+    if (beside.size) first = 1
+    for (const r of own) {
       if (boards.some((box) => inside(r, box)) || labels.some((l) => l.has(r))) continue
-      if (i === 0 && boardBox && centre(r)[1] < boardBox[3]) continue
+      if (i === 0 && boardBox && centre(r)[1] < boardBox[3] && !beside.has(r)) continue
       out.push({
         text: r.text,
         x0: r.x0 * w,
@@ -317,7 +363,7 @@ export function regionText(
         size: r.size * h,
         bold: r.bold,
         font: r.font,
-        part: i,
+        part: beside.has(r) ? 0 : i + first,
       })
     }
   })

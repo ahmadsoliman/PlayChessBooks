@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Text beside a diagram is read.** In a photo, a screenshot or a PDF border with the diagram on one
+  side and the text on the other, only what stood above or below the diagram was read. The readers got
+  an almost blank strip, and the lesson came out empty or ended with "No moves in bold were found".
+  Lines of text left or right of the diagram now count as the lesson's text, both in the picture that
+  is read and in a PDF's own text. A label such as "25c" and the W or B beside a diagram are still
+  left out. A picture of a board with no text at all is no longer sent to a reader: you get the
+  position straight away, with a note that no text was found.
+
 - **No more "unlimited lessons".** The landing page, the pricing page's answer about the free week,
   and the descriptions for search engines and AI tools promised "unlimited lessons" or "every page of
   your books". They now say "lessons from all your books". The plan's upper limit, 300 pages a month
