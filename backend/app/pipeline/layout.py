@@ -177,16 +177,72 @@ def split_page(img: Image.Image) -> Layout:
         marker_box = (x1, y0, w, y0 + int(0.45 * bh))
     side_marker = img.crop(marker_box) if marker_box else None
 
-    # Text: the part of the page below the diagram (caption included), and above it if large.
     # The letters and numbers around the diagram aren't text.
     page = without_labels(img, quad)
-    parts = []
-    if h - y1 > 0.05 * h:
-        parts.append(page.crop((0, y1, w, h)))
-    if y0 > 0.15 * h:
-        parts.insert(0, page.crop((0, 0, w, y0)))
-    text = stack(parts) if parts else None
+    text: Image.Image | None
+    if text_beside(to_gray(page), (x0, y0, x1, y1)):
+        # Everything but the board, as it is printed: cutting the page at the board's bottom
+        # edge could cut through a line beside it.
+        text = without_board(page, quad)
+    else:
+        # The part of the page below the diagram (caption included), and above it if large.
+        parts = []
+        if h - y1 > 0.05 * h:
+            parts.append(page.crop((0, y1, w, h)))
+        if y0 > 0.15 * h:
+            parts.insert(0, page.crop((0, 0, w, y0)))
+        text = stack(parts) if parts else None
+        if text is not None and not has_print(to_gray(text), (y1 - y0) / 8):
+            text = None  # a reader makes something up for a blank picture, and costs a call
     return Layout(quad, board, side_marker, text, (int(x0), int(y0), int(x1), int(y1)))
+
+
+# A line of text beside a diagram is at least this wide, in squares of the board. The diagram's
+# label and its side marker ("25c" over "B") are narrower.
+MIN_LINE = 2.4
+
+
+def _marks(gray: NDArray[np.uint8], square: float, join: float = 0) -> NDArray[Any]:
+    """Width and height of each connected piece of print; `join` closes gaps along a line.
+    Print is darker than the page around it, which works on a page with a shadow too."""
+    size = (round(square) | 1, round(square) | 1)
+    ink = (gray < 0.82 * cv2.blur(gray, size).astype(np.float32)).astype(np.uint8)
+    if join:
+        row = np.ones((1, max(1, round(join))), np.uint8)
+        ink = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, row).astype(np.uint8)
+    _n, _ids, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    return np.asarray(stats[1:, 2:4])
+
+
+def has_print(gray: NDArray[np.uint8], square: float) -> bool:
+    """Whether anything as tall as a letter is printed here. Specks, and what is left of the
+    diagram's frame, are not. `square` is the size of a square of the board."""
+    return bool((_marks(gray, square)[:, 1] >= max(4, 0.1 * square)).any())
+
+
+def text_beside(gray: NDArray[np.uint8], box: tuple[int, int, int, int]) -> bool:
+    """Whether lines of text stand left or right of the board at `box`, level with it. Books
+    with the diagrams in one column and the text in the next are printed like this."""
+    x0, y0, x1, y1 = box
+    square = (y1 - y0) / 8
+    pad = round(0.1 * square)  # what is left of the frame
+    for side in (gray[y0:y1, : max(0, x0 - pad)], gray[y0:y1, x1 + pad :]):
+        if side.shape[1] < MIN_LINE * square:
+            continue
+        for width, height in _marks(side, square, join=0.5 * square):
+            if width >= MIN_LINE * square and 0.1 * square <= height <= square:
+                return True
+    return False
+
+
+def without_board(img: Image.Image, quad: Quad) -> Image.Image:
+    """The page with the board and its frame painted in the colour of the paper."""
+    rgb = np.array(img.convert("RGB"))
+    hole = np.zeros(rgb.shape[:2], np.uint8)
+    middle = quad.mean(axis=0)
+    cv2.fillConvexPoly(hole, np.round(middle + (quad - middle) * 1.02).astype(np.int32), 1)
+    rgb[hole > 0] = np.median(rgb[hole == 0], axis=0)
+    return Image.fromarray(rgb)
 
 
 def stack(parts: list[Image.Image]) -> Image.Image:

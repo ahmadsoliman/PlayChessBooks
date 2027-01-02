@@ -18,7 +18,7 @@ describe('region text', () => {
     width: 500,
     height: 800,
     runs: [
-      run('39d', 0.05, 0.12), // the label beside the diagram
+      { ...run('39d', 0.05, 0.12), x1: 0.1 }, // the label beside the diagram
       run('Bacrot – Chabanon', 0.3, 0.42, true),
       run('1 Ne2', 0.1, 0.5, true),
       run('Next lesson', 0.1, 0.9),
@@ -79,6 +79,48 @@ describe('region text', () => {
     const board = [{ page: 3, box: [0.3, 0.2, 0.7, 0.6] as [number, number, number, number] }]
     const text = regionText(new Map([[3, layer]]), whole, null, board)
     expect(text.map((t) => t.text)).toEqual(['8 … b5', '9 e4'])
+  })
+
+  it('keeps the text beside the diagram, before the text below it', () => {
+    const at = (text: string, x0: number, x1: number, y: number): PageRun => ({
+      ...run(text, x0, y),
+      x1,
+    })
+    const layer: PageTextLayer = {
+      width: 500,
+      height: 800,
+      runs: [
+        at('Diagram 1', 0.1, 0.2, 0.06), // over the board
+        at('A heading', 0.6, 0.75, 0.06),
+        ...[...'87654321'].map((c, k) => at(c, 0.06, 0.07, 0.11 + 0.0375 * k)),
+        at('1.', 0.5, 0.52, 0.15),
+        at('Nf6+', 0.52, 0.58, 0.15),
+        at('and Black has to take the knight', 0.58, 0.95, 0.15),
+        at('with the queen.', 0.5, 0.65, 0.41), // the same column, a little lower
+        at('The next page shows more.', 0.1, 0.9, 0.5),
+        at('A last line.', 0.5, 0.7, 0.55),
+      ],
+    }
+    const whole = [{ page: 3, box: [0, 0, 1, 1] as [number, number, number, number] }]
+    const more = { page: 4, box: [0, 0, 1, 1] as [number, number, number, number] }
+    const text = regionText(
+      new Map([
+        [3, layer],
+        [4, page4],
+      ]),
+      [...whole, more],
+      [0.1, 0.1, 0.45, 0.4],
+    )
+    expect(text.map((t) => [t.text, t.part])).toEqual([
+      ['A heading', 0],
+      ['1.', 0],
+      ['Nf6+', 0],
+      ['and Black has to take the knight', 0],
+      ['with the queen.', 0],
+      ['The next page shows more.', 1],
+      ['A last line.', 1],
+      ['and wins.', 2],
+    ])
   })
 
   it('a scan has (almost) no text layer', () => {
