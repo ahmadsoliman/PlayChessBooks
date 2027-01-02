@@ -149,12 +149,61 @@ def _drop_nested(hits: list[BoardHit]) -> list[BoardHit]:
     return kept
 
 
+# A board narrower than CLOSER_BELOW px is looked at again at about these widths. The frame is
+# closed over 5 px whatever the size of the image, and on a small board that also joins it to
+# the caption above and the letters below: the outline is then up to a square too tall, and
+# every row of the board is read from the wrong place (docs/benchmarks/board-reading.md).
+CLOSER_BELOW = 512
+CLOSER = (768, 1152)
+# A board cut out right scores about 0.8 or more, one with a caption on it under 0.55.
+GOOD_SCORE = 0.8
+
+
 def find_board(gray: NDArray[np.uint8]) -> Quad:
     """The largest board in the image."""
     hits = find_boards(gray)
-    if not hits:
+    hit = max(hits, key=lambda b: b.area) if hits else None
+    quad = None if hit is None else hit.quad
+    closer = _look_closer(gray, hit)
+    if closer is not None:
+        quad = closer
+    if quad is None:
         raise PipelineError("BOARD_NOT_FOUND", "No chess diagram was found in the image.")
-    return max(hits, key=lambda b: b.area).quad
+    return quad
+
+
+def _look_closer(gray: NDArray[np.uint8], hit: BoardHit | None) -> Quad | None:
+    """The outline of a small board, found on an enlarged copy of the image around `hit` (of
+    the whole image when nothing was found). None when the board or the image is large
+    enough already, or when no copy shows a board that looks better than `hit`."""
+    h, w = gray.shape
+    if hit is None:
+        x0, y0, x1, y1 = 0, 0, w, h
+        width = min(w, h) / 2  # a guess: the diagram and its text
+    else:
+        x0, y0, x1, y1 = hit.box
+        width = x1 - x0
+        margin = round(0.15 * width)
+        x0, y0 = max(0, x0 - margin), max(0, y0 - margin)
+        x1, y1 = min(w, x1 + margin), min(h, y1 + margin)
+    if width >= CLOSER_BELOW:
+        return None
+    found: Quad | None = None
+    score = 0.0 if hit is None else hit.score
+    for closer in CLOSER:
+        scale = closer / width
+        size = (round((x1 - x0) * scale), round((y1 - y0) * scale))
+        large = cv2.resize(gray[y0:y1, x0:x1], size, interpolation=cv2.INTER_CUBIC)
+        hits = find_boards(large.astype(np.uint8))
+        best = max(hits, key=lambda b: b.area) if hits else None
+        if best is None or best.score < score:
+            continue
+        # The middle of a pixel is at a whole number in both images.
+        corner = np.array([x0, y0], np.float32)
+        found, score = np.asarray((best.quad + 0.5) / scale - 0.5 + corner, np.float32), best.score
+        if score >= GOOD_SCORE:
+            break
+    return found
 
 
 def split_page(img: Image.Image) -> Layout:

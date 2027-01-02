@@ -103,6 +103,54 @@ test('a reading error explains itself and can open the board in Explore', async 
   await expect(page).toHaveURL(/\/lesson\/[0-9a-f-]{36}/)
 })
 
+/** Upload a photo whose board the server answers with an error. */
+async function uploadUnreadable(page: Page, status: number, code: string, message: string) {
+  await page.route('**/api/v1/board', (route) =>
+    route.fulfill({ status, json: { error: { code, message, detail: {} } } }),
+  )
+  await page.goto('/import')
+  await page.getByLabel('Page image').setInputFiles({
+    name: 'page.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not really a png'),
+  })
+  await page.getByRole('button', { name: 'Read the page' }).click()
+}
+
+const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+for (const [code, message] of [
+  ['BOARD_INVALID', "The diagram doesn't look like a legal position: White has 2 kings"],
+  ['BOARD_NOT_FOUND', 'No chess diagram was found in the image.'],
+])
+  test(`a photo whose board can’t be read opens the editor, with a note (${code})`, async ({
+    page,
+  }) => {
+    await mockApi(page, { status: 'done', lesson: { ...lesson, id: 'by-hand' } })
+    await uploadUnreadable(page, 422, code, message)
+    const setUp = page.getByRole('region', { name: 'Set up the board' })
+    await expect(setUp.getByRole('alert')).toContainText('We couldn’t read the board')
+    await expect(setUp.getByRole('alert')).toContainText('set it up by hand')
+    await expect(setUp.getByLabel('FEN')).toHaveValue(INITIAL_FEN)
+    // The text is read from the position set up by hand.
+    await setUp.getByLabel('FEN').fill(START_FEN)
+    await setUp.getByRole('button', { name: 'Looks right, read the text' }).click()
+    await expect(page).toHaveURL(/\/lesson\/by-hand/)
+  })
+
+test('an error that isn’t about the board can be tried again, or the board set up', async ({
+  page,
+}) => {
+  await uploadUnreadable(page, 429, 'RATE_LIMITED', 'Too many pages for now.')
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('Too many pages for now.')
+  await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await alert.getByRole('button', { name: 'Set up the board by hand' }).click()
+  const setUp = page.getByRole('region', { name: 'Set up the board' })
+  await expect(setUp.getByLabel('FEN')).toHaveValue(INITIAL_FEN)
+  await expect(setUp.getByRole('alert')).toHaveCount(0)
+})
+
 test('the review shows only the board part of the photo, or the whole photo', async ({ page }) => {
   await page.route('**/api/v1/board', (route) =>
     route.fulfill({
