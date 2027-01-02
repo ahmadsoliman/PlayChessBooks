@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **"Show side lines" at the end of a lesson.** With "Hide side lines" on, it was easy to forget that
+  the author gave more lines than the text shows. The end of lesson banner now has a button that
+  brings them back, the same as unticking the box. It shows only while the lesson has lines hidden.
+
 - **Small diagrams are read right.** On a whole page at screen size, a diagram is only about 220
   pixels wide. There the board's outline also took in the caption above it and the letters below it,
   so every row was read from the wrong place, and the answer could be as odd as "White has 2 kings".

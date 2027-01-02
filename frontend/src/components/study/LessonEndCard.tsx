@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { listLessons } from '../../lib/library'
 import { lessonBack, lessonPath } from '../../lib/lessonPath'
 import { nextLesson } from '../../lib/nextLesson'
+import { anyLineHidden } from '../../lib/sideLines'
 import { navigate } from '../../lib/router'
 import { analyse, type CoachRequest } from '../../lib/coach'
 import { lessonText, missedMoves } from '../../lib/lessonSummary'
@@ -68,6 +69,8 @@ export function LessonEndCard() {
   const lesson = useLesson((s) => s.lesson)!
   const log = useLesson((s) => s.guessLog)
   const guessing = useLesson((s) => s.guess.enabled)
+  // A reminder that the author gives more than what is on the screen.
+  const linesHidden = useLesson((s) => atEnd && anyLineHidden(s))
   const [next, setNext] = useState<Lesson | null>(null)
   const free = useFreePlace(atEnd ? lesson.id : '')
   // A lesson from a PDF book goes on with the next lesson on the book's pages, made into a
@@ -198,6 +201,15 @@ export function LessonEndCard() {
             <span className="shrink-0">Next lesson:</span>
             <span className="truncate font-semibold">{next.title}</span>
             <span aria-hidden="true">→</span>
+          </button>
+        )}
+        {linesHidden && (
+          <button
+            onClick={() => useLesson.getState().setHideSideLines(false)}
+            className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium hover:bg-hover"
+            title="This lesson has side lines, and Hide side lines is on"
+          >
+            Show side lines
           </button>
         )}
         <button
