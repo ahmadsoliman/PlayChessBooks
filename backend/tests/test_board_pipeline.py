@@ -2,8 +2,9 @@
 import io
 from pathlib import Path
 
+import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.pipeline.board import (
     BoardModelReader,
@@ -14,10 +15,10 @@ from app.pipeline.board import (
     validate_placement,
 )
 from app.pipeline.errors import PipelineError
-from app.pipeline.image import load_image
-from app.pipeline.layout import split_page
+from app.pipeline.image import load_image, to_gray
+from app.pipeline.layout import find_board, split_page
 from app.pipeline.side import side_from_first_move, side_from_marker, side_to_move
-from app.pipeline.synth import render_page
+from app.pipeline.synth import font, render_diagram, render_page
 from tests.fake_models import write_fake_board_model
 
 SAMPLE = "8/3k4/8/3b1P1K/7P/6P1/8/8"
@@ -77,6 +78,44 @@ def test_layout_handles_rotation_and_perspective() -> None:
     page = render_page(f"{SAMPLE} b - - 0 1").rotate(4, expand=True, fillcolor="white")
     layout = split_page(page)
     assert layout.board.size == (768, 768)
+
+
+def small_page(width: int, gap: int) -> tuple[Image.Image, list[float]]:
+    """A lesson with a caption `gap` px above its diagram and the files' letters `gap` px below,
+    shrunk so that the board is `width` px wide. Also where the board is: x0, y0, x1, y1."""
+    diagram = render_diagram(f"{SAMPLE} b - - 0 1")
+    page = Image.new("RGB", (1500, 900), "white")
+    page.paste(diagram, (120, 140))
+    d = ImageDraw.Draw(page)
+    d.text((120, 140 - gap), "Diagram 1-1", font=font(40), anchor="ls", fill="black")
+    for i, file in enumerate("abcdefgh"):
+        x, y = 153 + 60 * i, 140 + diagram.height + gap
+        d.text((x, y), file, font=font(38), anchor="mt", fill="black")
+    scale = width / diagram.width
+    size = (round(page.width * scale), round(page.height * scale))
+    right, bottom = 120 + diagram.width, 140 + diagram.height
+    return page.resize(size, Image.Resampling.LANCZOS), [
+        v * scale for v in (120, 140, right, bottom)
+    ]
+
+
+@pytest.mark.parametrize("gap", [10, 14, 20])
+@pytest.mark.parametrize("width", [300, 222, 180, 140])
+def test_the_outline_of_a_small_board_leaves_out_the_caption_and_letters(
+    width: int, gap: int
+) -> None:
+    # The frame is closed over 5 px, which on a small board also joins it to the print around
+    # it: the board came out a square too tall, and every row was read from the wrong place.
+    page, box = small_page(width, gap)
+    quad = find_board(to_gray(page))
+    assert np.abs(np.array([*quad[0], *quad[2]]) - box).max() < 2.5
+
+
+def test_a_very_small_page_still_has_no_board() -> None:
+    # The whole image is looked at again larger when nothing was found in it.
+    with pytest.raises(PipelineError) as e:
+        split_page(render_page(f"{SAMPLE} b - - 0 1").crop((0, 540, 700, 640)))
+    assert e.value.code == "BOARD_NOT_FOUND"
 
 
 def test_layout_without_board() -> None:

@@ -9,7 +9,7 @@ import {
   type JobError,
 } from '../lib/api'
 import { buildFen, isLegal, type EditorPosition } from '../lib/boardEdit'
-import { importReducer, START, type ImportPhase } from '../lib/importFlow'
+import { boardUnreadable, importReducer, START, type ImportPhase } from '../lib/importFlow'
 import { bookRef, returnPath, type ImportSource } from '../lib/importSource'
 import { recordLesson, savePuzzleSide } from '../lib/books'
 import { setPendingPuzzle } from '../lib/puzzleStart'
@@ -47,8 +47,7 @@ export function useImportFlow(source: ImportSource) {
   }, [source])
 
   const readFirst = useCallback(async () => {
-    if (source.noBoard)
-      return dispatch({ type: 'noBoard', misread: false, move1: source.noBoard.move1 })
+    if (source.noBoard) return dispatch({ type: 'noBoard', move1: source.noBoard.move1 })
     dispatch({ type: 'readBoard' })
     try {
       dispatch({
@@ -60,9 +59,9 @@ export function useImportFlow(source: ImportSource) {
     } catch (e) {
       const error = toError(e)
       // A border in a PDF may hold only text: say so, and let the user go on without a board.
-      const misread = error.code === 'BOARD_INVALID'
-      if (source.origin.kind === 'pdf' && (misread || error.code === 'BOARD_NOT_FOUND'))
-        dispatch({ type: 'noBoard', misread })
+      const mayBeText = source.origin.kind === 'pdf' && !source.positionOnly
+      if (mayBeText && error.code === 'BOARD_NOT_FOUND') dispatch({ type: 'noBoard' })
+      else if (boardUnreadable(error.code)) dispatch({ type: 'setUp', unread: true })
       else dispatch({ type: 'failed', error })
     }
   }, [image, source])

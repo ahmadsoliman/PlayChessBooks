@@ -16,6 +16,28 @@
   the daily goal. No AI is used: scanned pages are checked by the engine alone for now. See
   docs/puzzles.md.
 
+- **Small diagrams are read right.** On a whole page at screen size, a diagram is only about 220
+  pixels wide. There the board's outline also took in the caption above it and the letters below it,
+  so every row was read from the wrong place, and the answer could be as odd as "White has 2 kings".
+  The detail was enough: the same board, cut out right, is read without a mistake. A board narrower
+  than 512 pixels is now looked at again, enlarged, to find its real outline. On 780 small copies of
+  49 pictures of book diagrams, 769 are now read exactly (525 before), and larger ones are read as before.
+
+- **A board that can't be read opens the board editor.** An uploaded photo whose position was
+  impossible, or where no diagram was found, ended in an error with only "Try again". The editor now
+  opens on the normal starting position, next to the photo, with a note to set the board up by hand.
+  The same goes for a PDF border whose board can't be read. A PDF border with no diagram in it still
+  offers to read its text. Errors that aren't about the board, such as no connection, keep "Try
+  again" and also offer to set up the board by hand.
+
+- **Text beside a diagram is read.** In a photo, a screenshot or a PDF border with the diagram on one
+  side and the text on the other, only what stood above or below the diagram was read. The readers got
+  an almost blank strip, and the lesson came out empty or ended with "No moves in bold were found".
+  Lines of text left or right of the diagram now count as the lesson's text, both in the picture that
+  is read and in a PDF's own text. A label such as "25c" and the W or B beside a diagram are still
+  left out. A picture of a board with no text at all is no longer sent to a reader: you get the
+  position straight away, with a note that no text was found.
+
 - **No more "unlimited lessons".** The landing page, the pricing page's answer about the free week,
   and the descriptions for search engines and AI tools promised "unlimited lessons" or "every page of
   your books". They now say "lessons from all your books". The plan's upper limit, 300 pages a month

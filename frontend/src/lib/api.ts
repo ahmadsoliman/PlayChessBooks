@@ -264,8 +264,9 @@ export async function downscale(file: Blob): Promise<Blob> {
 export const ERROR_HELP: Record<string, string> = {
   BAD_IMAGE: 'The file could not be read as an image. Try a JPG or PNG photo.',
   BOARD_NOT_FOUND:
-    'No chess diagram was found. Take the photo straight on, with the whole diagram in view.',
-  BOARD_INVALID: 'The diagram was read, but the position is not legal. A clearer photo may help.',
+    'No chess diagram was found. Take the photo straight on, with the whole diagram in view, or set up the board by hand.',
+  BOARD_INVALID:
+    'The diagram was read, but the position is not legal. Try a clearer photo, or set up the board by hand.',
   SIDE_TO_MOVE_UNKNOWN: 'It was not clear who is to move.',
   TEXT_UNREADABLE: 'No moves in bold were found in the text next to the diagram.',
   ILLEGAL_MOVE:

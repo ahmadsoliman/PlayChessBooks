@@ -220,7 +220,8 @@ draws one more part on this or any later page (stored like a moved border, in
 `regionText` collects the PDF text runs inside the same parts. It drops the runs beside or
 above the bottom of the diagram (the diagram label and the W/B marker) and converts
 coordinates to PDF points, so x and y share one unit. Each run keeps its font name and its
-`part` index.
+`part` index. Lines of text beside the diagram (at least 0.3 of its width, as in 5.1) are kept,
+as a part of their own before the text below it.
 
 `sideFromText` looks for a lone "W" or "B" run beside the diagram, level with its top half
 and close to its edge. That becomes the `sideHint` in the review.
@@ -253,6 +254,16 @@ board to a straight 768 px square for the board model. The side marker is the ar
 the top 45% of the board. The text is everything below the board, plus the part above it
 when that is more than 15% of the image, without the letters and numbers printed around the
 board (5.1a).
+
+Some books print the diagrams in one column and the text in the next, or run the text around
+the diagram. `text_beside` looks left and right of the board for a line of print at least 2.4
+squares wide and at most one square tall; the label and the side marker are narrower. When there
+is one, the text is the whole image with the board painted out (`without_board`), not cut into
+strips, so no line beside the board is cut in two at its bottom edge.
+
+A picture with nothing as tall as a letter on it (`has_print`) is not sent to a reader, which
+would make something up for it ("Blank page edge image"). The lesson then has the position and
+the note "No text was found next to the diagram."
 
 ### 5.1a The letters and numbers around a board
 

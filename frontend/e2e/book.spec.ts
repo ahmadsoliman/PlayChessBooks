@@ -480,8 +480,7 @@ test('a border without a board: a notice, then the text read from the starting p
 
 test('a border without a board: the position can be set up by hand', async ({ page }) => {
   const seen = await mockApi(page)
-  await drawWithoutBoard(page, 'BOARD_INVALID')
-  await expect(page.getByRole('alert')).toContainText('We couldn’t read a board in this selection')
+  await drawWithoutBoard(page)
   await page.getByRole('button', { name: 'Set up the board by hand' }).click()
 
   const setUp = page.getByRole('region', { name: 'Set up the board' })
@@ -492,6 +491,15 @@ test('a border without a board: the position can be set up by hand', async ({ pa
   await setUp.getByRole('button', { name: 'Looks right, read the text' }).click()
   await expect(page).toHaveURL(/\/lesson\/from-pdf\?.*mode=study/)
   expect(seen.extract).toContain(EXERCISE_FEN)
+})
+
+test('a border whose board can’t be read opens the editor, with a note', async ({ page }) => {
+  await mockApi(page)
+  await drawWithoutBoard(page, 'BOARD_INVALID')
+  const setUp = page.getByRole('region', { name: 'Set up the board' })
+  await expect(setUp.getByRole('alert')).toContainText('We couldn’t read the board in this picture')
+  await expect(setUp.getByLabel('FEN')).toHaveValue(INITIAL_FEN)
+  await expect(page.getByRole('link', { name: 'Back to the book' })).toBeVisible()
 })
 
 test('a border without a board, on a free account: going on costs one lesson', async ({ page }) => {

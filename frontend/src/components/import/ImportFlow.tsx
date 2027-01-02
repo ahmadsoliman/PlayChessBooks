@@ -35,15 +35,13 @@ function FreeLessonsLeft({ locks }: { locks: Locks }) {
   )
 }
 
-/** The part of the page inside the border has no board that could be read: the text can still
+/** The part of the page inside the border has no board: the text can still
  * be read, from the starting position or from one the user sets up. */
 export function NoBoardNotice({
-  misread,
   move1,
   onReadText,
   onSetUp,
 }: {
-  misread: boolean
   /** The text starts with move 1: nothing is missing. */
   move1?: boolean
   onReadText: (fen: string) => void
@@ -57,11 +55,7 @@ export function NoBoardNotice({
         className="mb-4 rounded-md border-l-4 border-marker bg-surface px-4 py-3 shadow-lift"
       >
         <h2 className="font-semibold">
-          {move1
-            ? 'This game starts from move 1'
-            : misread
-              ? 'We couldn’t read a board in this selection'
-              : 'We couldn’t find a board in this selection'}
+          {move1 ? 'This game starts from move 1' : 'We couldn’t find a board in this selection'}
         </h2>
         <p className="mt-1 text-ink-soft">
           {move1
@@ -123,6 +117,17 @@ export function ReviewStep({
           ? ''
           : ' The moves in the text are read from this position. If they show it’s the other side’s move, we switch it.'}
       </p>
+      {phase.unread && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border-l-4 border-marker bg-surface px-4 py-3 shadow-lift"
+        >
+          <p className="font-semibold">We couldn’t read the board in this picture</p>
+          <p className="mt-1 text-ink-soft">
+            Please set it up by hand. The board below starts from the normal starting position.
+          </p>
+        </div>
+      )}
       <FreeLessonsLeft locks={locks} />
       <BoardEditor
         value={phase.position}
@@ -217,11 +222,13 @@ export function ImportError({
   error,
   startFen,
   onRetry,
+  onSetUp,
   onOpen,
 }: {
   error: JobError
   startFen?: string
   onRetry: () => void
+  onSetUp: () => void
   onOpen: (fen: string) => void
 }) {
   return (
@@ -250,9 +257,13 @@ export function ImportError({
         <button className={BUTTON} onClick={onRetry}>
           Try again
         </button>
-        {startFen && (
+        {startFen ? (
           <button className={BUTTON} onClick={() => onOpen(startFen)}>
             Open the board in Explore
+          </button>
+        ) : (
+          <button className={BUTTON} onClick={onSetUp}>
+            Set up the board by hand
           </button>
         )}
       </div>
