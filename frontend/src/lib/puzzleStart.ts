@@ -48,7 +48,8 @@ export const pendingPuzzle = () => pending
 const HAS_MOVE = /(?:^|[\s.])(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|O-O)/
 
 /** The letters and numbers printed around a diagram, which are no part of its text. */
-const BOARD_LABELS = /^[\s1-8]+$|^[\sa-h]+$/
+const FILE_LABELS = /^[\sa-h]+$/
+const RANK_LABELS = /^[\s1-8]+$/
 
 const inside = (l: TextLine, [x0, y0, x1, y1]: PageBox) => {
   const [cx, cy] = [(l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2]
@@ -64,10 +65,11 @@ export function puzzleLines(
   if (!layer || !region.boardBox) return { above: [], below: [] }
   const part = region.parts[0].box
   const board = region.boardBox
-  const lines = linesOf(layer).filter(
-    (l) => inside(l, part) && !inside(l, board) && !BOARD_LABELS.test(l.text),
-  )
   const mid = (l: TextLine) => (l.y0 + l.y1) / 2
+  // Ranks run beside the board, so a lone 1 to 8 over it is the puzzle's number.
+  const label = (l: TextLine) =>
+    FILE_LABELS.test(l.text) || (RANK_LABELS.test(l.text) && mid(l) >= board[1])
+  const lines = linesOf(layer).filter((l) => inside(l, part) && !inside(l, board) && !label(l))
   return {
     above: lines.filter((l) => mid(l) < board[1]).map((l) => l.text.trim()),
     below: lines.filter((l) => mid(l) >= board[1]).map((l) => l.text.trim()),
