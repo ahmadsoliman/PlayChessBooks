@@ -50,6 +50,30 @@ same in every column at 32 MB instead of 125 MB, but ran about 3 times slower on
 The synthetic pages come from our own renderer (`app/pipeline/synth.py`), whose pieces and
 hatching don't look like a real book. Use the real set to judge a model.
 
+### Small diagrams on a page (2027-01-02)
+
+The tests above spoil the board after it is cut out. A small board on a page has another problem:
+the board finder (`pipeline/layout.py`) closes the frame over 5 px to find it, and on a board under
+about 230 px that also joins it to the caption above and the letters below. The outline is then up
+to a square too tall, and the model reads every row from the wrong place, often with high
+confidence. So `find_board` looks again at an enlarged copy when a board is narrower than 512 px.
+
+Measured on 49 diagrams: the 47 in `fixtures-private/digital-pages/` (`answers.json` holds the
+positions), each with its caption and some text around it, and two pictures of one more diagram.
+Each was shrunk until the board had the width below, and saved as a JPEG. Exact boards out of 49
+(48 at 250 px, as one picture is smaller than that):
+
+| Board width | Before | After |
+|---|---|---|
+| 250 px | 48 of 48 | 48 of 48 |
+| 200 px | 27 | 49 |
+| 150 px | 30 | 49 |
+| 110 px | 16 | 47 |
+
+With blur, uneven light and a 2 degree turn as well, 780 readings in all: 525 exact before, 769
+after. None of 85 pieces of page with text only was taken for a board, at five sizes. Looking again
+takes about 0.04 s on a 4-core machine.
+
 ## How to run
 
 ```sh

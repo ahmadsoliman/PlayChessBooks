@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import { START_POSITION } from './boardEdit'
-import { importReducer, START, type ImportPhase } from './importFlow'
+import { boardUnreadable, importReducer, START, type ImportPhase } from './importFlow'
 
 const FEN = '8/3k4/8/3b1P1K/7P/6P1/8/8 b - - 0 1'
 const read = { fen: FEN, lowConfidence: ['d5'], flipped: false, sideKnown: true }
@@ -31,14 +31,29 @@ describe('import flow', () => {
     expect(q).toMatchObject({ position: { turn: 'w' } })
   })
 
-  it('a board that is not a FEN is an error', () => {
-    const p = importReducer(START, { type: 'boardRead', read: { ...read, fen: 'nonsense' } })
-    expect(p).toMatchObject({ kind: 'error', error: { code: 'BOARD_INVALID' } })
+  it('a board that can’t be read is set up by hand, from the starting position', () => {
+    const unread = { kind: 'review', position: START_POSITION, read: null, unread: true }
+    const p = importReducer(START, { type: 'setUp', unread: true })
+    expect(p).toMatchObject(unread)
+    // The note stays while the board is being set up.
+    const position = { ...START_POSITION, turn: 'b' as const }
+    expect(importReducer(p, { type: 'edit', position })).toMatchObject({ position, unread: true })
+    // An answer that is not a position counts as a board that can't be read.
+    expect(
+      importReducer(START, { type: 'boardRead', read: { ...read, fen: 'nonsense' } }),
+    ).toMatchObject(unread)
+  })
+
+  it('only errors about reading the board lead to the editor', () => {
+    for (const code of ['BOARD_INVALID', 'BOARD_NOT_FOUND', 'MODEL_MISSING', 'TIMEOUT'])
+      expect(boardUnreadable(code)).toBe(true)
+    for (const code of ['RATE_LIMITED', 'AUTH_REQUIRED', 'BAD_IMAGE', 'NETWORK', 'NO_ACCESS'])
+      expect(boardUnreadable(code)).toBe(false)
   })
 
   it('a selection without a board can go on from a position set up by hand', () => {
-    const none = importReducer(START, { type: 'noBoard', misread: false })
-    expect(none).toEqual({ kind: 'no-board', misread: false })
+    const none = importReducer(START, { type: 'noBoard' })
+    expect(none).toEqual({ kind: 'no-board' })
     const byHand = importReducer(none, { type: 'setUp' })
     // Nothing was read, so there is nothing to go back to.
     expect(byHand).toMatchObject({ kind: 'review', position: START_POSITION, read: null })

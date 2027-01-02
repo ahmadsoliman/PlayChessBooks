@@ -52,7 +52,6 @@ function Review({ source }: { source: ImportSource }) {
               <LessonImages preview={source.preview} parts={source.positionOnly ? [] : flow.more} />
             </div>
             <NoBoardNotice
-              misread={phase.misread}
               move1={phase.move1}
               onReadText={(fen) => void flow.readText(fen)}
               onSetUp={flow.setUp}
@@ -96,6 +95,7 @@ function Review({ source }: { source: ImportSource }) {
             onRetry={() =>
               phase.startFen ? void flow.readText(phase.startFen) : void flow.readBoard()
             }
+            onSetUp={flow.setUp}
             onOpen={(fen) => flow.openBoard(fen, 'explore')}
           />
         )}
