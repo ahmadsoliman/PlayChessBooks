@@ -8,10 +8,11 @@ import {
   startExtract,
   type JobError,
 } from '../lib/api'
-import type { EditorPosition } from '../lib/boardEdit'
+import { buildFen, isLegal, type EditorPosition } from '../lib/boardEdit'
 import { importReducer, START, type ImportPhase } from '../lib/importFlow'
 import { bookRef, returnPath, type ImportSource } from '../lib/importSource'
-import { recordLesson } from '../lib/books'
+import { recordLesson, savePuzzleSide } from '../lib/books'
+import { setPendingPuzzle } from '../lib/puzzleStart'
 import { lessonPath } from '../lib/lessonPath'
 import { saveLesson } from '../lib/library'
 import { openPosition } from '../lib/openPosition'
@@ -54,6 +55,7 @@ export function useImportFlow(source: ImportSource) {
         type: 'boardRead',
         read: await readBoard(await image()),
         sideHint: source.sideHint,
+        side: source.puzzle?.side ?? undefined,
       })
     } catch (e) {
       const error = toError(e)
@@ -131,6 +133,30 @@ export function useImportFlow(source: ImportSource) {
       backTo: source.origin.kind === 'pdf' ? returnPath(source.origin) : undefined,
     })
 
+  /** Open the checked position as the puzzle. Who moves is kept for the book's next puzzles
+   * that don't say. */
+  const openPuzzle = useCallback(
+    (fen: string) => {
+      const puzzle = source.puzzle
+      if (!puzzle) return
+      const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w'
+      if (!puzzle.side) void savePuzzleSide(puzzle.bookId, turn).catch(() => {})
+      setPendingPuzzle({ ...puzzle, fen, recheck: false, side: puzzle.side ?? turn })
+      navigate('/puzzle', true)
+    },
+    [source],
+  )
+
+  // A puzzle whose board was read without doubt, and whose page says who moves, opens at once.
+  const opened = useRef(false)
+  useEffect(() => {
+    const p = source.puzzle
+    if (!p || p.recheck || opened.current || phase.kind !== 'review' || !phase.read) return
+    if (phase.unsure.length || !phase.sideKnown || !isLegal(phase.position)) return
+    opened.current = true
+    openPuzzle(buildFen(phase.position))
+  }, [phase, source, openPuzzle])
+
   /** Stop reading the text and go back to the board as it was confirmed (or to the choice). */
   const cancel = () => {
     abort.current?.abort()
@@ -143,6 +169,7 @@ export function useImportFlow(source: ImportSource) {
     readBoard: readFirst,
     readText,
     openBoard,
+    openPuzzle,
     cancel,
     more,
     setMore,

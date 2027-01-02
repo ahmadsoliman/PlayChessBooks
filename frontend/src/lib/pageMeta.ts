@@ -68,6 +68,7 @@ const PRIVATE: Partial<Record<Route['name'], string>> = {
   library: 'Library',
   import: 'Upload a book page',
   review: 'Check the board',
+  puzzle: 'Puzzle',
   book: 'Book',
   board: 'Board editor',
   lesson: 'Lesson',

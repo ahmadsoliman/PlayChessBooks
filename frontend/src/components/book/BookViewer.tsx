@@ -9,18 +9,25 @@ import {
   boardsInside,
   deleteBook,
   diagramTop,
+  firstMissed,
   hasOldScans,
+  isPuzzle,
   joinAbove,
   joinWithAbove,
   keepFile,
   lessonCount,
+  nextPuzzle,
   nextRegion,
   openBooks,
+  puzzleCounts,
   regionsByPage,
+  regionsOnPage,
   RULES,
+  saveAnswerPage,
   saveBorders,
   saveEdit,
   saveLastPage,
+  saveMode,
   saveRules,
   setBookmark,
   startLessons,
@@ -32,11 +39,15 @@ import {
   withRegion,
   withRegionOf,
   type Book,
+  type BookMode,
   type BookRegion,
   type BorderChange,
   type PageScan,
 } from '../../lib/books'
 import { bookPath, setPendingImport } from '../../lib/importSource'
+import { answersFromLines } from '../../lib/puzzles'
+import { readPuzzle, setPendingPuzzle, type PuzzleStart } from '../../lib/puzzleStart'
+import { PUZZLE_TEXT as T } from '../puzzle/text'
 import { lessonPath } from '../../lib/lessonPath'
 import {
   cropRegion,
@@ -92,6 +103,8 @@ const returnedFrom = () => new URLSearchParams(window.location.search).get('regi
 
 /** "Next lesson" from the end of a lesson: go on to the lesson after this region. */
 const nextAfter = () => new URLSearchParams(window.location.search).get('after')
+/** "Next puzzle" from the puzzle screen: `puzzle`, or `missed` for a round of missed ones. */
+const nextAs = () => new URLSearchParams(window.location.search).get('as')
 /** ... from a lesson opened in the library: the next lesson's back button goes there too. */
 const fromLibrary = () => new URLSearchParams(window.location.search).get('from') === 'library'
 
@@ -142,6 +155,8 @@ export function BookViewer({ initial }: { initial: Book }) {
   const [menu, setMenu] = useState<'book' | 'bookmarks' | null>(null)
   const [returned, setReturned] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const mode: BookMode = book.mode ?? 'lessons'
+  const [suggestOff, setSuggestOff] = useState(false)
   const column = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLElement>(null)
   const bookMenu = useRef<HTMLDivElement>(null)
@@ -413,6 +428,88 @@ export function BookViewer({ initial }: { initial: Book }) {
     })
   }
 
+  /** Lessons or puzzles: how the borders are used. Shown at once, saved after. */
+  const setMode = (m: BookMode) => {
+    setSuggestOff(true)
+    setBook((b) => ({ ...b, mode: m }))
+    void saved(() => saveMode(book.id, m))
+  }
+
+  /** Read the page's answers (its own text) and keep them by number, or take the mark away. */
+  const markAnswers = async (page: number, on: boolean) => {
+    setMenu(null)
+    if (!on) {
+      if (await saved(() => saveAnswerPage(book.id, page, null)))
+        setBook((b) => ({ ...b, answerPages: (b.answerPages ?? []).filter((p) => p !== page) }))
+      return
+    }
+    const layer = await finder.textOf(page)
+    // Down the left column, then the right: an answer may go on at the top of the next column.
+    const col = (l: TextLine) => (l.x0 > 0.45 && l.x1 - l.x0 < 0.55 ? 1 : 0)
+    const lines = looksScanned(layer.runs)
+      ? []
+      : linesOf(layer).sort((a, b) => col(a) - col(b) || a.y0 - b.y0)
+    const found = answersFromLines(lines.map((l) => l.text))
+    const n = Object.keys(found).length
+    if (!n) return setNotice({ text: T.answersNone })
+    if (!(await saved(() => saveAnswerPage(book.id, page, found)))) return
+    setBook((b) => ({
+      ...b,
+      answerPages: [...new Set([...(b.answerPages ?? []), page])].sort((x, y) => x - y),
+      answers: { ...b.answers, ...found },
+    }))
+    setNotice({ text: T.answersRead(n) })
+  }
+
+  /** Cut the puzzle's diagram out of the page, read what the page says about it, and open it:
+   * at once when it was solved before, else after the board is read (and checked if needed). */
+  const solveRegion = async (region: BookRegion, round?: 'missed') => {
+    setBusy(region.id)
+    setMessage(null)
+    try {
+      const layer = await finder.textOf(region.page)
+      const text = looksScanned(layer.runs) ? undefined : layer
+      const said = readPuzzle(text, region, now.current.answers)
+      const [image] = await cropRegion(open.doc, region.parts.slice(0, 1))
+      const preview = URL.createObjectURL(image)
+      const start: PuzzleStart = {
+        bookId: book.id,
+        bookTitle: book.title,
+        regionId: region.id,
+        page: region.page,
+        ...said,
+        side: said.side ?? now.current.puzzleSide ?? null,
+        preview,
+        round,
+      }
+      await saveLastPage(book.id, region.page)
+      setPendingImport({
+        image,
+        preview,
+        groupId: book.groupId,
+        origin: {
+          kind: 'pdf',
+          bookId: book.id,
+          title: book.title,
+          page: region.page,
+          regionId: region.id,
+        },
+        positionOnly: true,
+        sideHint: sideFromText(text, region.boardBox),
+        puzzle: start,
+      })
+      const kept = now.current.puzzles?.[region.id]?.fen
+      if (kept) {
+        setPendingPuzzle({ ...start, fen: kept })
+        navigate('/puzzle')
+      } else navigate('/import/review')
+    } catch {
+      setMessage('This puzzle could not be cut out of the page. Try adjusting the border.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   /** Cut the lesson out of the page and hand it to the review page (PRD §24.4). */
   const importRegion = async (region: BookRegion, positionOnly: boolean, backToLibrary = false) => {
     setBusy(region.id)
@@ -476,20 +573,31 @@ export function BookViewer({ initial }: { initial: Book }) {
   // "Next lesson" at the end of a lesson: find the lesson after it (looking at the next pages
   // if needed) and open it, or take it to the board review if it isn't a lesson yet.
   const [after] = useState(nextAfter)
+  const [as] = useState(nextAs)
+  const round = as === 'missed' ? 'missed' : undefined
+  const asPuzzle = as === 'puzzle' || as === 'missed'
   const [toLibrary] = useState(fromLibrary)
-  const next = useMemo(
-    () => (after ? nextRegion(book, after, (p) => !!book.pages[p]) : null),
-    [after, book],
-  )
+  const next = useMemo(() => {
+    if (!after) return null
+    if (round) {
+      const region = firstMissed(book, after)
+      return region ? { region } : null
+    }
+    const scanned = (p: number) => !!book.pages[p]
+    return asPuzzle ? nextPuzzle(book, after, scanned) : nextRegion(book, after, scanned)
+  }, [after, book, asPuzzle, round])
+  const noun = asPuzzle ? 'puzzle' : 'lesson'
   const waiting = next && 'wait' in next ? next.wait : null
   const nextMessage = !after
     ? null
     : waiting !== null
       ? finder.status[waiting] === 'failed'
-        ? `Page ${waiting} could not be looked at, so the next lesson wasn't found.`
-        : 'Finding the next lesson…'
+        ? `Page ${waiting} could not be looked at, so the next ${noun} wasn't found.`
+        : `Finding the next ${noun}…`
       : !next
-        ? 'No more lessons were found in the next pages. Pick one on the page.'
+        ? round
+          ? T.noMissed
+          : `No more ${noun}s were found in the next pages. Pick one on the page.`
         : null
   const wentOn = useRef(false)
   useEffect(() => {
@@ -499,6 +607,10 @@ export function BookViewer({ initial }: { initial: Book }) {
       return
     }
     wentOn.current = true
+    if (asPuzzle) {
+      queueMicrotask(() => void solveRegion(next.region, round))
+      return
+    }
     const lessonId = book.lessons[next.region.id]
     if (lessonId) openLesson(lessonId, next.region, { toLibrary })
     // After this render: the import shows its progress on this screen.
@@ -514,6 +626,7 @@ export function BookViewer({ initial }: { initial: Book }) {
         if (done) setNotice({ text: 'Joined with the lesson above.', undo: done.undo })
       })
     } else if (action === 'open') openLesson(book.lessons[region.id], region)
+    else if (action === 'puzzle') void solveRegion(region)
     // Without the plan and with the free lessons used: the offer, not the board review.
     else if (action === 'lesson') {
       if (!lessonsAllowed()) openPaywall('lesson')
@@ -571,6 +684,13 @@ export function BookViewer({ initial }: { initial: Book }) {
   const byPage = useMemo(() => regionsByPage(book), [book])
   const withLessons = pages.filter((p) => (lessonCount(book, p) ?? 0) > 0)
   const sizeMb = Math.max(1, Math.round(book.fileSize / 1024 / 1024))
+  const counts = puzzleCounts(book)
+  const puzzlesHere = regionsOnPage(book, current).filter(
+    (r) => isPuzzle(r) && r.kind === 'position',
+  ).length
+  // Offered until the reader picks a mode for the book.
+  const suggest = !book.mode && !suggestOff && puzzlesHere >= 3
+  const answerPages = book.answerPages ?? []
 
   return (
     <div className="min-h-dvh bg-sunken text-ink">
@@ -585,6 +705,25 @@ export function BookViewer({ initial }: { initial: Book }) {
           <h1 className="sr-only min-w-0 flex-1 truncate font-book text-base font-semibold sm:not-sr-only lg:text-lg">
             {book.title}
           </h1>
+          <div
+            role="group"
+            aria-label={T.modeLabel}
+            data-testid="book-mode"
+            className="flex rounded-full border border-line bg-sunken p-0.5 text-sm"
+          >
+            {(['lessons', 'puzzles'] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                className={`rounded-full px-3 py-1 font-medium ${
+                  mode === m ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-hover'
+                }`}
+              >
+                {m === 'lessons' ? T.lessonsMode : T.puzzlesMode}
+              </button>
+            ))}
+          </div>
           <form
             data-tour="page-number"
             className="flex items-center gap-1 text-sm"
@@ -694,6 +833,21 @@ export function BookViewer({ initial }: { initial: Book }) {
                     {keepError}
                   </p>
                 )}
+                {mode === 'puzzles' && (
+                  <div className="mt-3">
+                    <button
+                      className="font-medium underline underline-offset-2"
+                      onClick={() => void markAnswers(current, !answerPages.includes(current))}
+                    >
+                      {answerPages.includes(current)
+                        ? `Page ${current}: ${T.answersNot.toLowerCase()}`
+                        : `Page ${current}: ${T.answersHere.toLowerCase()}`}
+                    </button>
+                    <p className="text-ink-faint">
+                      Puzzles whose answers are printed together get them by number.
+                    </p>
+                  </div>
+                )}
                 {!book.shared && hasOldScans(book) && (
                   <div className="mt-3">
                     <button
@@ -727,6 +881,47 @@ export function BookViewer({ initial }: { initial: Book }) {
           <HelpButton label="Help (?)" />
           <ThemeToggle />
         </div>
+        {suggest && !notice && (
+          <p
+            role="status"
+            data-testid="puzzle-suggest"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft"
+          >
+            <span>{T.suggest}</span>
+            <button
+              className="font-medium text-ink underline underline-offset-2"
+              onClick={() => setMode('puzzles')}
+            >
+              {T.suggestYes}
+            </button>
+            <button className="underline underline-offset-2" onClick={() => setSuggestOff(true)}>
+              {T.suggestNo}
+            </button>
+          </p>
+        )}
+        {mode === 'puzzles' && !drawing && !extending && !notice && !message && !nextMessage && (
+          <p
+            data-testid="puzzle-counts"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft px-4 py-1.5 text-sm text-ink-soft"
+          >
+            {counts.solved + counts.missed > 0 ? (
+              <span>{T.counts(counts.solved, counts.missed)}</span>
+            ) : (
+              <span>Click a puzzle’s border to solve it.</span>
+            )}
+            {counts.missed > 0 && (
+              <button
+                className="font-medium text-ink underline underline-offset-2"
+                onClick={() => {
+                  const r = firstMissed(book)
+                  if (r) void solveRegion(r, 'missed')
+                }}
+              >
+                {T.retryMissed}
+              </button>
+            )}
+          </p>
+        )}
         {!drawing &&
           !extending &&
           !finder.error &&
@@ -891,6 +1086,10 @@ export function BookViewer({ initial }: { initial: Book }) {
                 }}
                 onStart={(at, canvas) => void onStart(p, at, canvas)}
                 onPage={(spot) => void onPage(spot)}
+                mode={mode}
+                puzzles={book.puzzles}
+                answerPage={answerPages.includes(p)}
+                onAnswers={(page, on) => void markAnswers(page, on)}
               />
             ))}
         </div>
@@ -909,7 +1108,7 @@ export function BookViewer({ initial }: { initial: Book }) {
           role="status"
           className="fixed inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-canvas shadow-lift"
         >
-          Cutting out the lesson…
+          {asPuzzle || mode === 'puzzles' ? 'Opening the puzzle…' : 'Cutting out the lesson…'}
         </div>
       )}
       <ShortcutsSheet screen="book" />

@@ -94,11 +94,14 @@ export function ReviewStep({
   onEdit,
   onReadText,
   onOpen,
+  onSolve,
   more,
 }: {
   phase: Extract<ImportPhase, { kind: 'review' }>
   preview: string
   positionOnly?: boolean
+  /** A puzzle: the board opens to be solved. */
+  onSolve?: (fen: string) => void
   /** Shown under the photo: where the lesson's text goes on. */
   more?: ReactNode
   onEdit: (p: EditorPosition) => void
@@ -133,7 +136,16 @@ export function ReviewStep({
           </>
         }
         actions={(fen) =>
-          positionOnly ? (
+          onSolve ? (
+            <>
+              <button onClick={() => onSolve(fen)} className={PRIMARY_BUTTON}>
+                Solve this puzzle
+              </button>
+              <button className={BUTTON} onClick={() => onOpen(fen, 'explore')}>
+                Open in Explore
+              </button>
+            </>
+          ) : positionOnly ? (
             <>
               <button onClick={() => onOpen(fen, 'explore')} className={PRIMARY_BUTTON}>
                 Open in Explore

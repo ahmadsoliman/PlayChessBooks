@@ -19,7 +19,12 @@ export interface StudyDay {
   found: number
   /** Rounds of Retry mistakes played through. */
   retries: number
+  /** Puzzles solved (each PUZZLES_A_LESSON of them count as one lesson). */
+  puzzles?: number
 }
+
+/** Solved puzzles that count as one lesson toward the daily goal and the streak. */
+export const PUZZLES_A_LESSON = 5
 
 export interface StudyPrefs {
   /** Lessons a day; 0 is no goal. */
@@ -339,6 +344,7 @@ function cleanDay(v: unknown): StudyDay | null {
     lessons: Array.isArray(d.lessons) ? d.lessons.filter((x) => typeof x === 'string') : [],
     found: Number.isFinite(d.found) ? Math.max(0, Number(d.found)) : 0,
     retries: Number.isFinite(d.retries) ? Math.max(0, Number(d.retries)) : 0,
+    ...(Number.isFinite(d.puzzles) ? { puzzles: Math.max(0, Number(d.puzzles)) } : {}),
   }
 }
 
@@ -440,6 +446,9 @@ export function mergeRecords(first: StudyRecord, second: StudyRecord): StudyReco
             lessons: [...new Set([...x.lessons, ...y.lessons])].slice(0, MAX_DAY_LESSONS),
             found: Math.max(x.found, y.found),
             retries: Math.max(x.retries, y.retries),
+            ...(x.puzzles || y.puzzles
+              ? { puzzles: Math.max(x.puzzles ?? 0, y.puzzles ?? 0) }
+              : {}),
           }
         : { ...(x ?? y)!, lessons: [...(x ?? y)!.lessons] }
   }
@@ -574,6 +583,21 @@ export async function recordLessonEnd(end: LessonEnd, now = new Date()): Promise
     const given = [...(end.given ?? [])]
     if (s && s.asked >= 5 && s.found === s.asked) given.push('sharp-eye')
     return award(rec, key, given)
+  })
+  return result
+}
+
+/** A puzzle was solved: on the first try it is a move found too. Each PUZZLES_A_LESSON of the
+ * day's puzzles count as a lesson. Returns the badges it earned now. */
+export async function recordPuzzle(firstTry: boolean, now = new Date()): Promise<string[]> {
+  const key = dayKey(now)
+  const { result } = await change((rec) => {
+    const day = today(rec, key)
+    day.puzzles = (day.puzzles ?? 0) + 1
+    if (firstTry) day.found++
+    if (day.puzzles % PUZZLES_A_LESSON === 0 && day.lessons.length < MAX_DAY_LESSONS)
+      day.lessons.push(lessonKey(`puzzles-${key}-${day.puzzles}`))
+    return award(rec, key)
   })
   return result
 }

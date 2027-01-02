@@ -27,7 +27,7 @@ export type ImportPhase =
 
 export type ImportEvent =
   | { type: 'readBoard' }
-  | { type: 'boardRead'; read: BoardRead; sideHint?: 'w' | 'b' }
+  | { type: 'boardRead'; read: BoardRead; sideHint?: 'w' | 'b'; side?: 'w' | 'b' }
   | { type: 'noBoard'; misread: boolean; move1?: boolean }
   | { type: 'setUp' }
   | { type: 'edit'; position: EditorPosition }
@@ -50,7 +50,8 @@ export function importReducer(phase: ImportPhase, event: ImportEvent): ImportPha
           error: { code: 'BOARD_INVALID', message: 'The board could not be read.', detail: {} },
         }
       // The W/B marker printed beside a PDF diagram, when the server couldn't read it.
-      const hint = !event.read.sideKnown && event.sideHint
+      // `side`: what a puzzle's page says about who moves, which wins over the board.
+      const hint = event.side ?? (!event.read.sideKnown && event.sideHint)
       const read = hint ? { ...position, turn: hint } : position
       return {
         kind: 'review',

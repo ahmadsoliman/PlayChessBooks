@@ -7,6 +7,7 @@ import { repo, type Progress } from './repo'
 import { createGroup } from './library'
 import { MAX_PARTS } from './parts'
 import type { OpenBook, RegionPart } from './pdf'
+import type { PuzzleRecord, Side } from './puzzles'
 
 /** What finding lessons on one page gave, cached so a book is never scanned twice. */
 export interface PageScan {
@@ -80,7 +81,18 @@ export interface Book {
   /** One of the site's free books, by its slug: its PDF is the server's (lib/freeLibrary.ts), and
    * its lessons are the free ones. */
   shared?: string
+  /** How the reader uses the book's borders: as lessons (the default) or as puzzles to solve. */
+  mode?: BookMode
+  /** Puzzles tried, by region id. */
+  puzzles?: Record<string, PuzzleRecord>
+  /** Answers printed together, by the puzzle's number, read from the pages in `answerPages`. */
+  answers?: Record<string, string>
+  answerPages?: number[]
+  /** Who moves in this book's puzzles when a puzzle doesn't say: the reader's last choice. */
+  puzzleSide?: Side
 }
+
+export type BookMode = 'lessons' | 'puzzles'
 
 export interface BookFile {
   id: string
@@ -739,6 +751,97 @@ export function lessonsInReadingOrder(book: Book, page: number): BookRegion[] {
   const order = readingOrder(regions)
   return regions.sort((a, b) => order(a.parts[0]) - order(b.parts[0]))
 }
+
+/** A border that can be a puzzle: it has a diagram to start from. */
+export const isPuzzle = (r: BookRegion) => !r.titled && r.boardBox !== null
+
+/** Puzzles on a page in the order they are numbered, whether found as lessons or as bare
+ * positions. Diagrams side by side in rows (tops within half a board) go row by row, left to
+ * right, as puzzle pages are set; otherwise in reading order, down one column, then the next. */
+export function puzzlesInReadingOrder(book: Book, page: number): BookRegion[] {
+  const regions = regionsOnPage(book, page).filter(isPuzzle)
+  const order = readingOrder(regions)
+  const inReading = regions.sort((a, b) => order(a.parts[0]) - order(b.parts[0]))
+  const top = (r: BookRegion) => r.boardBox![1]
+  const half = (r: BookRegion) => (r.boardBox![3] - r.boardBox![1]) / 2
+  const byTop = [...inReading].sort((a, b) => top(a) - top(b))
+  const rows: BookRegion[][] = []
+  for (const r of byTop) {
+    const row = rows.at(-1)
+    if (row && top(r) - top(row[0]) < half(row[0])) row.push(r)
+    else rows.push([r])
+  }
+  if (!rows.some((row) => row.length > 1)) return inReading
+  return rows.flatMap((row) => row.sort((a, b) => a.boardBox![0] - b.boardBox![0]))
+}
+
+/** The puzzle after `regionId`, in reading order across pages; like nextRegion. `only`: just
+ * the ones this test keeps (the missed ones, for another round). */
+export function nextPuzzle(
+  book: Book,
+  regionId: string,
+  scanned: (page: number) => boolean,
+  only: (r: BookRegion) => boolean = () => true,
+): { region: BookRegion } | { wait: number } | null {
+  const from = Number(/^p(\d+)-/.exec(regionId)?.[1] ?? 0)
+  if (!from) return null
+  const last = Math.min(book.pageCount, from + NEXT_LESSON_PAGES)
+  for (let page = from; page <= last; page++) {
+    if (!scanned(page)) return { wait: page }
+    const list = puzzlesInReadingOrder(book, page)
+    const at = list.findIndex((r) => r.id === regionId)
+    const after = (page === from ? (at < 0 ? [] : list.slice(at + 1)) : list).filter(only)
+    if (after.length) return { region: after[0] }
+  }
+  return null
+}
+
+/** How the book's puzzles went: solved and missed, of those tried. */
+export function puzzleCounts(book: Book): { solved: number; missed: number } {
+  const all = Object.values(book.puzzles ?? {})
+  return {
+    solved: all.filter((p) => p.result === 'solved').length,
+    missed: all.filter((p) => p.result === 'missed').length,
+  }
+}
+
+/** The first missed puzzle, in page order, whose border is still there. */
+export function firstMissed(book: Book, except?: string): BookRegion | null {
+  const missed = new Set(
+    Object.entries(book.puzzles ?? {})
+      .filter(([id, p]) => p.result === 'missed' && id !== except)
+      .map(([id]) => id),
+  )
+  if (!missed.size) return null
+  for (const [page] of [...regionsByPage(book)].sort((a, b) => a[0] - b[0])) {
+    const hit = puzzlesInReadingOrder(book, page).find((r) => missed.has(r.id))
+    if (hit) return hit
+  }
+  return null
+}
+
+export const saveMode = (id: string, mode: BookMode) =>
+  change(id, (b) => {
+    b.mode = mode
+  })
+
+export const savePuzzle = (id: string, regionId: string, record: PuzzleRecord) =>
+  change(id, (b) => {
+    b.puzzles = { ...b.puzzles, [regionId]: record }
+  })
+
+export const savePuzzleSide = (id: string, side: Side) =>
+  change(id, (b) => {
+    b.puzzleSide = side
+  })
+
+/** Mark a page as answers (with what was read from it), or take the mark away. */
+export const saveAnswerPage = (id: string, page: number, answers: Record<string, string> | null) =>
+  change(id, (b) => {
+    const pages = (b.answerPages ?? []).filter((p) => p !== page)
+    b.answerPages = answers ? [...pages, page].sort((x, y) => x - y) : pages
+    if (answers) b.answers = { ...b.answers, ...answers }
+  })
 
 /** How far on "Next lesson" looks for the next lesson in a book. */
 export const NEXT_LESSON_PAGES = 6

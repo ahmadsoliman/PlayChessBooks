@@ -3,6 +3,7 @@
 // The review page doesn't know or care which; only where it returns to differs.
 import type { TextRun } from './api'
 import type { BookRef } from '../types/lesson'
+import type { PuzzleStart } from './puzzleStart'
 
 export type ImportOrigin = { kind: 'photo' } | ({ kind: 'pdf' } & BookRef)
 
@@ -23,6 +24,9 @@ export interface ImportSource {
   noBoard?: { move1: boolean }
   /** "Just load the position": skip the text and open the board in Explore. */
   positionOnly?: boolean
+  /** "Solve this puzzle": once the board is checked, the puzzle screen opens. It opens at once
+   * when the board was read without doubt and the page says who moves. */
+  puzzle?: PuzzleStart
   /** Reached with "Next lesson" from a lesson opened in the library: the new lesson's back
    * button goes there too, instead of to the book. */
   backToLibrary?: boolean
