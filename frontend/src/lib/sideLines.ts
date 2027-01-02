@@ -48,3 +48,9 @@ export function sideLineShown(s: SideLineView, start: MoveNode): boolean {
 export function shownChildren(s: SideLineView, n: MoveNode): MoveNode[] {
   return n.children.filter((c, i) => i === 0 || sideLineShown(s, c))
 }
+
+/** Whether "Hide side lines" keeps any line of the lesson out of the text right now. */
+export function anyLineHidden(s: SideLineView): boolean {
+  if (!s.hideSideLines || !s.tree) return false
+  return [...s.tree.byId.values()].some((n) => shownChildren(s, n).length < n.children.length)
+}

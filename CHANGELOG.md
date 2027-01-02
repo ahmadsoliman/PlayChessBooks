@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Puzzle books, a first draft.** A book's borders can be used as **Lessons** or as **Puzzles**,
-  switched in the book's header and kept per book; a page of three or more bare positions offers
+  switched in the book's header on wide screens or under **Book** on any screen, and kept per book; a page of three or more bare positions offers
   puzzle mode. In puzzle mode a diagram's border shows whether its puzzle was solved or missed,
   opens with **Solve this puzzle**, and covers the text under the task line. The puzzle opens on
   its own screen (`/puzzle`), at once when the board was read without doubt and the page says
@@ -15,6 +15,10 @@
   first try is a move found in the study record, and five solved puzzles count as a lesson toward
   the daily goal. No AI is used: scanned pages are checked by the engine alone for now. See
   docs/puzzles.md.
+
+- **"Show side lines" at the end of a lesson.** With "Hide side lines" on, it was easy to forget that
+  the author gave more lines than the text shows. The end of lesson banner now has a button that
+  brings them back, the same as unticking the box. It shows only while the lesson has lines hidden.
 
 - **Small diagrams are read right.** On a whole page at screen size, a diagram is only about 220
   pixels wide. There the board's outline also took in the caption above it and the letters below it,
