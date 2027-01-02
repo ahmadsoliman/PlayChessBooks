@@ -4,7 +4,7 @@ import fixture from '../fixtures/repeated-move.lesson.json'
 import { useLesson } from '../store/lessonStore'
 import type { Lesson, MoveNode } from '../types/lesson'
 import { mainBlocks } from './blocks'
-import { shownChildren, sideLinesHidden, sideLineShown } from './sideLines'
+import { anyLineHidden, shownChildren, sideLinesHidden, sideLineShown } from './sideLines'
 import { node, variationStarts } from './tree'
 
 const s = () => useLesson.getState()
@@ -58,6 +58,18 @@ describe('Hide side lines', () => {
     s().setHideSideLines(true)
     expect(cur().san).toBe('O-O')
     expect(variationStarts(s().tree!, s().currentId)).toHaveLength(0)
+  })
+
+  it('knows when it leaves something out', () => {
+    expect(anyLineHidden(s())).toBe(false)
+    s().setHideSideLines(true)
+    expect(anyLineHidden(s())).toBe(true)
+    // A lesson with the game alone has nothing to show.
+    const alone = structuredClone(fixture) as Lesson
+    for (let n = alone.root; n; n = n.children[0]) n.children = n.children.slice(0, 1)
+    s().load(alone)
+    expect(s().hideSideLines).toBe(true)
+    expect(anyLineHidden(s())).toBe(false)
   })
 
   it('stays where it is on the main line', () => {

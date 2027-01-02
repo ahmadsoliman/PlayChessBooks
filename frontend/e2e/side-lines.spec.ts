@@ -77,3 +77,26 @@ test('Study shows the whole game, and side lines can be hidden', async ({ page }
   await page.getByLabel('Hide side lines').uncheck()
   await expect(tree).toContainText('Qh5')
 })
+
+test('The end of the lesson offers hidden side lines, only while they are hidden', async ({
+  page,
+}) => {
+  await open(page)
+  await options(page)
+  await page.getByLabel('Guess the move as').filter({ visible: true }).uncheck()
+  await page.getByLabel('Hide side lines').check()
+  const end = page.getByTestId('lesson-end')
+  const show = end.getByRole('button', { name: 'Show side lines' })
+  await expect(show).toHaveCount(0)
+  await page.getByRole('button', { name: 'End of line (End)' }).filter({ visible: true }).click()
+  const lines = page.getByTestId('study-text').locator('[data-variation]')
+  await expect(end).toBeVisible()
+  await expect(lines).toHaveCount(0)
+
+  await show.click()
+  await expect(lines).toHaveCount(12)
+  await expect(end).toBeVisible()
+  await expect(show).toHaveCount(0)
+  await options(page)
+  await expect(page.getByLabel('Hide side lines')).not.toBeChecked()
+})
