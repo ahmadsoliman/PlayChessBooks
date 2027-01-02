@@ -131,6 +131,40 @@ function openMenuForTour() {
   )
 }
 
+/** Lessons or puzzles: how the book's borders are used. */
+function ModeSwitch({
+  label,
+  mode,
+  onChange,
+  className,
+}: {
+  label: string
+  mode: BookMode
+  onChange: (m: BookMode) => void
+  className: string
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`${className} rounded-full border border-line bg-sunken p-0.5 text-sm`}
+    >
+      {(['lessons', 'puzzles'] as const).map((m) => (
+        <button
+          key={m}
+          aria-pressed={mode === m}
+          onClick={() => onChange(m)}
+          className={`rounded-full px-3 py-1 font-medium ${
+            mode === m ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-hover'
+          }`}
+        >
+          {m === 'lessons' ? T.lessonsMode : T.puzzlesMode}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** What the reader just changed about the borders, under the header, with a way back. */
 interface Notice {
   text: string
@@ -446,9 +480,8 @@ export function BookViewer({ initial }: { initial: Book }) {
     const layer = await finder.textOf(page)
     // Down the left column, then the right: an answer may go on at the top of the next column.
     const col = (l: TextLine) => (l.x0 > 0.45 && l.x1 - l.x0 < 0.55 ? 1 : 0)
-    const lines = looksScanned(layer.runs)
-      ? []
-      : linesOf(layer).sort((a, b) => col(a) - col(b) || a.y0 - b.y0)
+    // A page of short answers has little text: any is read (a scan has none).
+    const lines = linesOf(layer).sort((a, b) => col(a) - col(b) || a.y0 - b.y0)
     const found = answersFromLines(lines.map((l) => l.text))
     const n = Object.keys(found).length
     if (!n) return setNotice({ text: T.answersNone })
@@ -468,7 +501,8 @@ export function BookViewer({ initial }: { initial: Book }) {
     setMessage(null)
     try {
       const layer = await finder.textOf(region.page)
-      const text = looksScanned(layer.runs) ? undefined : layer
+      // Puzzle pages have little text, so any is read: a scan has none.
+      const text = layer.runs.some((r) => r.text.trim()) ? layer : undefined
       const said = readPuzzle(text, region, now.current.answers)
       const [image] = await cropRegion(open.doc, region.parts.slice(0, 1))
       const preview = URL.createObjectURL(image)
@@ -705,25 +739,13 @@ export function BookViewer({ initial }: { initial: Book }) {
           <h1 className="sr-only min-w-0 flex-1 truncate font-book text-base font-semibold sm:not-sr-only lg:text-lg">
             {book.title}
           </h1>
-          <div
-            role="group"
-            aria-label={T.modeLabel}
-            data-testid="book-mode"
-            className="flex rounded-full border border-line bg-sunken p-0.5 text-sm"
-          >
-            {(['lessons', 'puzzles'] as const).map((m) => (
-              <button
-                key={m}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={`rounded-full px-3 py-1 font-medium ${
-                  mode === m ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-hover'
-                }`}
-              >
-                {m === 'lessons' ? T.lessonsMode : T.puzzlesMode}
-              </button>
-            ))}
-          </div>
+          {/* On a narrow screen the header has no room: the switch is under Book. */}
+          <ModeSwitch
+            label={T.modeLabel}
+            mode={mode}
+            onChange={setMode}
+            className="hidden lg:flex"
+          />
           <form
             data-tour="page-number"
             className="flex items-center gap-1 text-sm"
@@ -833,6 +855,15 @@ export function BookViewer({ initial }: { initial: Book }) {
                     {keepError}
                   </p>
                 )}
+                <ModeSwitch
+                  label={T.modeMenuLabel}
+                  mode={mode}
+                  onChange={(m) => {
+                    setMenu(null)
+                    setMode(m)
+                  }}
+                  className="mt-3 flex w-fit"
+                />
                 {mode === 'puzzles' && (
                   <div className="mt-3">
                     <button
@@ -843,9 +874,7 @@ export function BookViewer({ initial }: { initial: Book }) {
                         ? `Page ${current}: ${T.answersNot.toLowerCase()}`
                         : `Page ${current}: ${T.answersHere.toLowerCase()}`}
                     </button>
-                    <p className="text-ink-faint">
-                      Puzzles whose answers are printed together get them by number.
-                    </p>
+                    <p className="text-ink-faint">{T.answersByNumber}</p>
                   </div>
                 )}
                 {!book.shared && hasOldScans(book) && (
@@ -907,7 +936,7 @@ export function BookViewer({ initial }: { initial: Book }) {
             {counts.solved + counts.missed > 0 ? (
               <span>{T.counts(counts.solved, counts.missed)}</span>
             ) : (
-              <span>Click a puzzle’s border to solve it.</span>
+              <span>{T.clickToSolve}</span>
             )}
             {counts.missed > 0 && (
               <button

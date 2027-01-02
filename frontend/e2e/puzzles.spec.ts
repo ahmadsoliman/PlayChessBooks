@@ -97,11 +97,7 @@ test('a puzzle book: puzzle mode, answers by number, next puzzle and the count',
     .getByTestId('puzzle-suggest')
     .getByRole('button', { name: 'Switch to puzzles' })
     .click()
-  await expect(
-    page
-      .getByRole('group', { name: 'Use the borders as' })
-      .getByRole('button', { name: 'Puzzles' }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('puzzle-counts')).toContainText('Click a puzzle’s border')
   await expect(page.getByRole('button', { name: 'Puzzle on page 1' })).toHaveCount(4)
   // The answer under puzzle 1 is hidden until asked for.
   await expect(page.getByTestId('answer-cover')).toHaveCount(1)
@@ -157,8 +153,10 @@ test('a puzzle book: puzzle mode, answers by number, next puzzle and the count',
 
   // Lesson mode is one click away, and the borders are lessons' again.
   await page.getByRole('link', { name: 'Back to the book' }).first().click()
+  // Under Book on every screen (wide screens also show it in the header).
+  await page.getByRole('button', { name: 'Book ▾' }).click()
   await page
-    .getByRole('group', { name: 'Use the borders as' })
+    .getByRole('group', { name: 'Use this book’s borders as' })
     .getByRole('button', { name: 'Lessons' })
     .click()
   await expect(page.getByRole('button', { name: 'Position on page 1' })).toHaveCount(4)
