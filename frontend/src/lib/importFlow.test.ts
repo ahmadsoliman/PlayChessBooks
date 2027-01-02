@@ -31,6 +31,11 @@ describe('import flow', () => {
     expect(q).toMatchObject({ position: { turn: 'w' } })
   })
 
+  it('a puzzle’s page decides who moves, over the board', () => {
+    const p = importReducer(START, { type: 'boardRead', read, side: 'w' })
+    expect(p).toMatchObject({ kind: 'review', sideKnown: true, position: { turn: 'w' } })
+  })
+
   it('a board that can’t be read is set up by hand, from the starting position', () => {
     const unread = { kind: 'review', position: START_POSITION, read: null, unread: true }
     const p = importReducer(START, { type: 'setUp', unread: true })

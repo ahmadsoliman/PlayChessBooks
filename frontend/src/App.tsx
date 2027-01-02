@@ -26,6 +26,9 @@ const ImportScreen = lazy(() =>
 const ReviewScreen = lazy(() =>
   import('./components/import/ReviewScreen').then((m) => ({ default: m.ReviewScreen })),
 )
+const PuzzleScreen = lazy(() =>
+  import('./components/puzzle/PuzzleScreen').then((m) => ({ default: m.PuzzleScreen })),
+)
 const BookScreen = lazy(() =>
   import('./components/book/BookScreen').then((m) => ({ default: m.BookScreen })),
 )
@@ -166,6 +169,7 @@ function loginMode() {
 function Screen({ route }: { route: Route }) {
   if (route.name === 'import') return <ImportScreen />
   if (route.name === 'review') return <ReviewScreen />
+  if (route.name === 'puzzle') return <PuzzleScreen />
   if (route.name === 'book') return <BookScreen key={route.id ?? ''} id={route.id} />
   if (route.name === 'about') return <AboutScreen />
   if (route.name === 'account') return <AccountScreen />

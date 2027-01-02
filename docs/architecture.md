@@ -836,6 +836,12 @@ the innermost variation began), and every node in book order.
 - A move that is not in the book is shown as a temporary line; Study itself reads the book
   only.
 
+### Puzzles
+
+A diagram of a puzzle book is solved on its own screen, `/puzzle`, checked against the book's
+answer or Stockfish in the browser. How it reads a puzzle's number, task and answer from the
+page: [puzzles.md](puzzles.md).
+
 ### Explore
 
 The board, the move tree ([explore/MoveTree.tsx](../frontend/src/components/explore/MoveTree.tsx)),

@@ -67,6 +67,7 @@ function Review({ source }: { source: ImportSource }) {
             onEdit={flow.edit}
             onReadText={(fen) => void flow.readText(fen)}
             onOpen={flow.openBoard}
+            onSolve={source.puzzle ? flow.openPuzzle : undefined}
             more={
               source.positionOnly ? undefined : (
                 <MoreParts

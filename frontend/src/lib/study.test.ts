@@ -27,6 +27,7 @@ import {
   loadStudy,
   mergeRecords,
   recordLessonEnd,
+  recordPuzzle,
   recordRetryDone,
   setStudyPrefs,
   streakOf,
@@ -121,6 +122,16 @@ describe('recording study', () => {
     const rec = await loadStudy()
     expect(lessonsOn(rec, '2026-12-31')).toBe(2)
     expect(totalsOf(rec)).toEqual({ lessons: 2, found: 4, retries: 0 })
+  })
+
+  it('counts puzzles: a first try as a move found, and five of them as a lesson', async () => {
+    const now = at('2026-12-31')
+    for (let i = 0; i < 4; i++) await recordPuzzle(i % 2 === 0, now)
+    expect(lessonsOn(await loadStudy(), '2026-12-31')).toBe(0)
+    await recordPuzzle(false, now)
+    const rec = await loadStudy()
+    expect(lessonsOn(rec, '2026-12-31')).toBe(1)
+    expect(totalsOf(rec)).toMatchObject({ lessons: 1, found: 2 })
   })
 
   it('gives Sharp eye for every move found in a lesson that asks five or more', async () => {

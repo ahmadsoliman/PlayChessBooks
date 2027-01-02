@@ -9,7 +9,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { PageBox } from '../../lib/api'
-import { LOW_SCORE, MAX_PARTS, type BookRegion } from '../../lib/books'
+import { isPuzzle, LOW_SCORE, MAX_PARTS, type BookMode, type BookRegion } from '../../lib/books'
+import type { PuzzleRecord } from '../../lib/puzzles'
+import { PUZZLE_TEXT } from '../puzzle/text'
 import { drawPage, type OpenBook } from '../../lib/pdf'
 import { openingPoint, type Area } from '../../lib/placeMenu'
 import type { ProgressMap } from '../../lib/progress'
@@ -45,6 +47,7 @@ export type RegionAction =
   | 'extend' // add a part where the text goes on
   | 'shorten' // remove the last part
   | 'join' // make it a part of the lesson above
+  | 'puzzle' // solve it as a puzzle
 
 interface Props {
   open: OpenBook
@@ -80,6 +83,14 @@ interface Props {
   onStart: (at: { x: number; y: number }, canvas: HTMLCanvasElement) => void
   /** A click on the page outside every border, with no menu open. */
   onPage: (spot: MenuSpot) => void
+  /** Lessons or puzzles: puzzles put "Solve" first, mark how each went and hide answers. */
+  mode?: BookMode
+  /** Puzzles tried, by region id. */
+  puzzles?: Record<string, PuzzleRecord>
+  /** The page holds the book's answers: covered in puzzle mode until the reader opens it. */
+  answerPage?: boolean
+  /** Mark the page as answers, or take the mark away. */
+  onAnswers?: (page: number, on: boolean) => void
 }
 
 const pct = (n: number) => `${(n * 100).toFixed(3)}%`
@@ -103,6 +114,16 @@ export function PageView(p: Props) {
   // Without the plan: the free lessons left on the buttons that make one, or a lock.
   const cost = useLessonCost()
   const { page, onVisible } = p
+  const puzzles = p.mode === 'puzzles'
+  // Answers shown by the reader, under a diagram or on a page of answers.
+  const [shown, setShown] = useState<Set<string>>(() => new Set())
+  const show = (key: string) => setShown((s) => new Set(s).add(key))
+  const solveButton = (r: BookRegion) =>
+    isPuzzle(r) && (
+      <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'puzzle')}>
+        {p.puzzles?.[r.id] ? PUZZLE_TEXT.solveAgain : PUZZLE_TEXT.solve}
+      </button>
+    )
   const joinButton = (r: BookRegion) => {
     const why = p.whyNoJoin(r)
     const label = 'Join with the lesson above'
@@ -270,15 +291,19 @@ export function PageView(p: Props) {
           const mine = r.page === page
           const done = Boolean(p.lessons[r.id])
           const state = done ? (p.progress[p.lessons[r.id]]?.status ?? 'new') : null
-          const label = `${r.kind === 'lesson' ? 'Lesson' : 'Position'} on page ${r.page}${
-            state === 'finished'
-              ? ', lesson done'
-              : state === 'started'
-                ? ', lesson started'
-                : done
-                  ? ', already a lesson'
-                  : ''
-          }`
+          const tried = puzzles && isPuzzle(r) ? p.puzzles?.[r.id]?.result : undefined
+          const label =
+            puzzles && isPuzzle(r)
+              ? `Puzzle on page ${r.page}${tried ? `, ${tried}` : ''}`
+              : `${r.kind === 'lesson' ? 'Lesson' : 'Position'} on page ${r.page}${
+                  state === 'finished'
+                    ? ', lesson done'
+                    : state === 'started'
+                      ? ', lesson started'
+                      : done
+                        ? ', already a lesson'
+                        : ''
+                }`
           return parts.map((part, i) => {
             const isOpen =
               p.selected?.id === r.id && p.selected.page === page && p.selected.part === part.n
@@ -330,7 +355,10 @@ export function PageView(p: Props) {
                       state === 'finished' ? 'region-finished' : ''
                     }`}
                   />
-                  {state && mine && i === 0 && <LessonMark state={state} />}
+                  {state && mine && i === 0 && !puzzles && <LessonMark state={state} />}
+                  {puzzles && mine && i === 0 && isPuzzle(r) && (
+                    <PuzzleMark result={p.puzzles?.[r.id]?.result} />
+                  )}
                   {isEditing &&
                     ([0, 1, 2, 3] as const).map((k) => (
                       <span
@@ -347,6 +375,37 @@ export function PageView(p: Props) {
                       />
                     ))}
                 </div>
+                {puzzles &&
+                  mine &&
+                  i === 0 &&
+                  isPuzzle(r) &&
+                  !shown.has(r.id) &&
+                  !p.puzzles?.[r.id] &&
+                  (() => {
+                    // What is under the diagram and its task line may be the answer.
+                    const top = r.boardBox![3] + 0.03
+                    if (part.box[3] - top < 0.015) return null
+                    return (
+                      <div
+                        data-testid="answer-cover"
+                        className="pointer-events-none absolute z-[5] flex items-start justify-center rounded-md bg-sunken/80 backdrop-blur-[6px]"
+                        style={{
+                          left: pct(part.box[0]),
+                          top: pct(top),
+                          width: pct(part.box[2] - part.box[0]),
+                          height: pct(part.box[3] - top),
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="pointer-events-auto mt-1 rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium shadow-lift"
+                          onClick={() => show(r.id)}
+                        >
+                          {PUZZLE_TEXT.answerHidden}
+                        </button>
+                      </div>
+                    )
+                  })()}
                 {isOpen && p.selected && (
                   <RegionMenu
                     spot={p.selected}
@@ -367,6 +426,7 @@ export function PageView(p: Props) {
                       </>
                     ) : (
                       <>
+                        {puzzles && solveButton(r)}
                         {done && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'open')}>
                             Open the lesson
@@ -383,6 +443,7 @@ export function PageView(p: Props) {
                             Just load the position
                           </button>
                         )}
+                        {!puzzles && r.kind === 'position' && solveButton(r)}
                         {r.kind === 'position' && (
                           <button className={MENU_BUTTON} onClick={() => p.onAction(r, 'lesson')}>
                             Read its text as a lesson
@@ -438,6 +499,17 @@ export function PageView(p: Props) {
             onClose={() => p.onSelect(null)}
           >
             {startHere('Start a border here')}
+            {puzzles && p.onAnswers && (
+              <button
+                className={MENU_BUTTON}
+                onClick={() => {
+                  p.onSelect(null)
+                  p.onAnswers!(page, !p.answerPage)
+                }}
+              >
+                {p.answerPage ? PUZZLE_TEXT.answersNot : PUZZLE_TEXT.answersHere}
+              </button>
+            )}
           </RegionMenu>
         )}
         {sketch && (
@@ -451,6 +523,20 @@ export function PageView(p: Props) {
         )}
       </div>
 
+      {puzzles && p.answerPage && !shown.has('page') && (
+        <div
+          data-testid="answers-cover"
+          className="absolute inset-0 z-[26] flex flex-col items-center justify-center gap-3 rounded bg-sunken/85 backdrop-blur-md"
+        >
+          <p className="font-medium">{PUZZLE_TEXT.answersHidden}</p>
+          <button
+            className="rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-lift"
+            onClick={() => show('page')}
+          >
+            {PUZZLE_TEXT.showAnswers}
+          </button>
+        </div>
+      )}
       {p.status === 'finding' && (
         <span className="absolute top-2 right-2 rounded-full bg-surface/90 px-2.5 py-1 text-xs text-ink-soft shadow-lift">
           Looking for lessons…
@@ -465,6 +551,33 @@ export function PageView(p: Props) {
         </button>
       )}
     </div>
+  )
+}
+
+/** The mark on a puzzle in puzzle mode: solved, missed, or not tried yet. */
+function PuzzleMark({ result }: { result?: PuzzleRecord['result'] }) {
+  const base =
+    'pointer-events-none absolute -top-3 -right-3 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold shadow-lift'
+  if (!result)
+    return (
+      <span
+        aria-hidden="true"
+        data-testid="puzzle-mark"
+        data-state="new"
+        className={`${base} border border-line bg-surface text-ink-faint`}
+      >
+        ?
+      </span>
+    )
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="puzzle-mark"
+      data-state={result}
+      className={`${base} ${result === 'solved' ? 'bg-green-700' : 'bg-red-700'} text-surface`}
+    >
+      {result === 'solved' ? '✓' : '✗'}
+    </span>
   )
 }
 

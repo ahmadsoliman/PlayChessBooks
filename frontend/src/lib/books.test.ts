@@ -15,6 +15,7 @@ import {
   recordLesson,
   MAX_PAGES,
   nextRegion,
+  puzzlesInReadingOrder,
   regionsByPage,
   regionsOnPage,
   regionsTouching,
@@ -27,6 +28,7 @@ import {
   withPart,
   type Book,
   type BookRegion,
+  type PageScan,
 } from './books'
 import type { OpenBook } from './pdf'
 import { bookPath } from './importSource'
@@ -274,5 +276,55 @@ describe('next lesson in a book', () => {
   it('waits for a page not yet looked at, and gives up after a few pages', () => {
     expect(nextRegion(book, 'p3-r2', (p) => p !== 4)).toEqual({ wait: 4 })
     expect(nextRegion(book, 'p5-r1', (p) => p <= 11)).toBeNull()
+  })
+})
+
+describe('puzzlesInReadingOrder', () => {
+  const scan = (boxes: [number, number][]) =>
+    ({
+      regions: boxes.map(([x, y], i) => ({
+        id: `r${i + 1}`,
+        boxes: [[x - 0.02, y - 0.02, x + 0.32, y + 0.3]],
+        boardBox: [x, y, x + 0.28, y + 0.2],
+        kind: 'position',
+        score: 1,
+        continues: false,
+      })),
+      lead: null,
+      rules: 5,
+    }) as unknown as PageScan
+  const bookOf = (s: PageScan) =>
+    ({ pageCount: 3, pages: { 1: s }, edits: {}, drawn: {}, lessons: {} }) as unknown as Book
+  it('goes row by row on a page of puzzles two by two', () => {
+    const book = bookOf(
+      scan([
+        [0.1, 0.1],
+        [0.55, 0.1],
+        [0.1, 0.5],
+        [0.55, 0.5],
+      ]),
+    )
+    expect(puzzlesInReadingOrder(book, 1).map((r) => r.id)).toEqual([
+      'p1-r1',
+      'p1-r2',
+      'p1-r3',
+      'p1-r4',
+    ])
+  })
+  it('goes down each column when no diagrams stand side by side', () => {
+    const book = bookOf(
+      scan([
+        [0.1, 0.1],
+        [0.55, 0.3],
+        [0.1, 0.55],
+        [0.55, 0.7],
+      ]),
+    )
+    expect(puzzlesInReadingOrder(book, 1).map((r) => r.id)).toEqual([
+      'p1-r1',
+      'p1-r3',
+      'p1-r2',
+      'p1-r4',
+    ])
   })
 })
